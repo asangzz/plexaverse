@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:plexaverse/core/config/env.dart';
 import 'package:plexaverse/core/router/zave_routes.dart';
+import 'package:plexaverse/features/home/data/connections_repositories.dart';
+import 'package:plexaverse/features/home/domain/connections_repository.dart';
 import 'package:plexaverse/features/missions/application/journey_controller.dart';
 import 'package:plexaverse/features/missions/application/missions_controllers.dart';
 import 'package:plexaverse/features/missions/domain/missions_repository.dart';
@@ -53,6 +55,7 @@ void main() {
       journeyNumber: 2,
     ),
     bool deepLink = false,
+    ConnectionSummary? connections,
   }) async {
     tester.view.physicalSize = const Size(375, 667) * 3;
     tester.view.devicePixelRatio = 3;
@@ -90,6 +93,10 @@ void main() {
           ),
         ),
         journeyStartControllerProvider.overrideWith(() => start),
+        if (connections != null)
+          connectionsRepositoryProvider.overrideWithValue(
+            _Connections(connections),
+          ),
       ],
     );
     addTearDown(container.dispose);
@@ -130,6 +137,67 @@ void main() {
     // The current role is offered as the default to keep.
     expect(find.text('Keep "Staff Engineer"'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the tiles are the days and the posts, nothing guessed', (
+    WidgetTester tester,
+  ) async {
+    await pump(tester, finished, connections: const ConnectionSummary());
+    expect(find.text('Days'), findsOneWidget);
+    expect(find.text('1,000'), findsOneWidget);
+    expect(find.text('Posts published'), findsOneWidget);
+    // No read for the newsletter count: the tile is left out, never a 0.
+    expect(find.text('Newsletter articles'), findsNothing);
+    // No connections logged: no panel.
+    expect(find.text('LinkedIn connections'), findsNothing);
+  });
+
+  testWidgets('shows the first and last connection counts of the journey', (
+    WidgetTester tester,
+  ) async {
+    await pump(
+      tester,
+      finished,
+      connections: const ConnectionSummary(
+        history: <ConnectionReading>[
+          // Before the journey started, and after it finished: not its own.
+          ConnectionReading(count: 300, measuredAt: '2024-01-10T12:00:00Z'),
+          ConnectionReading(count: 480, measuredAt: '2024-03-01T12:00:00Z'),
+          ConnectionReading(count: 900, measuredAt: '2025-06-01T12:00:00Z'),
+          ConnectionReading(count: 1240, measuredAt: '2026-11-01T12:00:00Z'),
+          ConnectionReading(count: 1300, measuredAt: '2026-12-01T12:00:00Z'),
+        ],
+      ),
+    );
+    expect(find.text('LinkedIn connections'), findsOneWidget);
+    expect(find.text('480'), findsOneWidget);
+    expect(find.text('1,240'), findsOneWidget);
+    expect(find.text('You logged it on Fri 1 Mar 2024'), findsOneWidget);
+    expect(find.text('300'), findsNothing);
+    expect(find.text('900'), findsNothing);
+    expect(find.text('1,300'), findsNothing);
+    expect(
+      find.text(
+        'Every number here is one you logged or one LinkedIn confirmed.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('one reading in the journey is shown alone', (
+    WidgetTester tester,
+  ) async {
+    await pump(
+      tester,
+      finished,
+      connections: const ConnectionSummary(
+        history: <ConnectionReading>[
+          ConnectionReading(count: 1240, measuredAt: '2026-11-01T12:00:00Z'),
+        ],
+      ),
+    );
+    expect(find.text('LinkedIn connections'), findsOneWidget);
+    expect(find.text('1,240'), findsOneWidget);
   });
 
   testWidgets('never says season and never shows XP', (
@@ -242,7 +310,7 @@ void main() {
   ) async {
     await pump(tester, running);
 
-    expect(find.text('JOURNEY 2'), findsOneWidget);
+    expect(find.text('Journey 2'), findsOneWidget);
     expect(find.text('Day 42 of 1,000'), findsOneWidget);
     expect(find.text('Start a new journey'), findsNothing);
   });
@@ -264,6 +332,19 @@ void main() {
     );
     expect(find.text('HOME'), findsOneWidget);
   });
+}
+
+/// Answers [summary] for the connections read.
+class _Connections implements ConnectionsRepository {
+  _Connections(this.summary);
+
+  final ConnectionSummary summary;
+
+  @override
+  Future<ConnectionSummary> fetchSummary() async => summary;
+
+  @override
+  Future<void> record(int count) async {}
 }
 
 class _FixedPrefs extends PreferencesController {
