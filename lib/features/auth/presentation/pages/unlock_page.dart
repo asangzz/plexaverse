@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/responsive/screen_util.dart';
 import '../../../../core/security/biometric_auth_service.dart';
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/unlock_controller.dart';
+import '../widgets/auth_parts.dart';
 
 /// The biometric / device-credential unlock gate (root navigator), shown over
 /// everything when a signed-in session is locked — on resume from background or
@@ -16,16 +15,10 @@ import '../../application/unlock_controller.dart';
 /// fallback when biometrics changed, the device is locked out, or the user
 /// simply prefers to re-enter their password.
 ///
-/// Built from the Zave kit, like everything else behind it.
-///
-/// It was not, for longer than anything else: a bare [Scaffold] on flat
-/// midnight with none of [ZaveGroundBox]'s wash, Material's `FilledButton`
-/// and `TextButton`, and a 72pt disc filled with `scheme.primaryContainer` —
-/// a key [ZaveTheme] never sets, so it fell through to Material's baseline
-/// indigo, a colour that appears nowhere else in this app. The gate is shown
-/// over everything on resume from background and on relaunch, which makes it
-/// one of the most-seen screens in the product and the worst one to leave
-/// looking borrowed.
+/// In the Landing kit, as the sign-in screens are (no board draws the gate):
+/// on black, a 72px glass disc with the fingerprint, "Locked" in Manrope, the
+/// prompt or what went wrong, and the two ways on pinned in the auth boards'
+/// bar — the white "Unlock" pill and the ghost "Log out instead".
 ///
 /// **Both operations live on [UnlockController], not here.** `_inProgress`,
 /// `_loggingOut` and `_message` were fields on this State, read after an
@@ -71,69 +64,78 @@ class _UnlockPageState extends ConsumerState<UnlockPage> {
     final UnlockState unlock = ref.watch(unlockControllerProvider);
     final String? message = _messageFor(unlock.lastFailure);
 
-    return ZaveScaffold(
+    return LandingScaffold(
+      bottomSafe: true,
       body: Center(
         child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: ZaveSpace.xl),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              // The `now` step — the kit's "this is the one" surface, the
-              // same tone ZaveRowCircle uses for the day you are on.
               Container(
-                width: 72.r,
-                height: 72.r,
+                width: 72,
+                height: 72,
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  color: ZaveGlass.now,
+                  color: LandingColors.glass,
                   border: Border.fromBorderSide(
-                    BorderSide(color: ZaveGlass.nowBorder),
+                    BorderSide(color: LandingColors.glassLine),
                   ),
                 ),
-                child: Icon(
-                  AppIcons.fingerprint,
-                  size: 30.r,
-                  color: ZaveColors.white,
+                child: const LandingIcon(
+                  AuthGlyphs.fingerprint,
+                  size: 30,
+                  color: LandingColors.white,
                 ),
               ),
-              SizedBox(height: ZaveSpace.xl),
-              Text('Locked', textAlign: TextAlign.center, style: ZaveType.h2),
-              SizedBox(height: ZaveSpace.sm),
-              Text(
-                message ?? 'Confirm it\'s you to get back into Plexaverse.',
-                textAlign: TextAlign.center,
-                // Amber, not `scheme.error`: Zave has no red, and a failed
-                // unlock is "try again", not "something is broken".
-                style: message != null
-                    ? ZaveType.body.copyWith(color: ZaveColors.amber)
-                    : ZaveType.bodyMuted,
-              ),
-              SizedBox(height: ZaveSpace.xxl),
-              ZaveButton.primary(
-                label: 'Unlock',
-                expand: true,
-                icon: const Icon(AppIcons.lock),
-                busy: unlock.authenticating,
-                onPressed: unlock.busy
-                    ? null
-                    : () => ref
-                          .read(unlockControllerProvider.notifier)
-                          .authenticate(),
-              ),
-              SizedBox(height: ZaveSpace.md),
-              ZaveButton(
-                label: 'Log out instead',
-                expand: true,
-                busy: unlock.signingOut,
-                onPressed: unlock.signingOut
-                    ? null
-                    : () =>
-                          ref.read(unlockControllerProvider.notifier).signOut(),
+              const SizedBox(height: 24),
+              const AuthTitle('Locked', textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: message != null,
+                child: Text(
+                  message ?? 'Confirm it\'s you to get back into Plexaverse.',
+                  textAlign: TextAlign.center,
+                  style: LandingType.body(
+                    16,
+                    height: 1.6,
+                    color: message != null
+                        ? LandingColors.error
+                        : LandingColors.ink62,
+                  ),
+                ),
               ),
             ],
           ),
         ),
+      ),
+      bottom: AuthBar(
+        children: <Widget>[
+          AuthPrimaryPill(
+            label: 'Unlock',
+            leading: const LandingIcon(
+              LandingIcons.lock,
+              size: 20,
+              color: LandingColors.lavenderInk,
+            ),
+            busy: unlock.authenticating,
+            onPressed: unlock.busy
+                ? null
+                : () => ref
+                      .read(unlockControllerProvider.notifier)
+                      .authenticate(),
+          ),
+          GhostButton(
+            label: 'Log out instead',
+            size: LandingButtonSize.lg,
+            expand: true,
+            busy: unlock.signingOut,
+            onPressed: unlock.signingOut
+                ? null
+                : () => ref.read(unlockControllerProvider.notifier).signOut(),
+          ),
+        ],
       ),
     );
   }
