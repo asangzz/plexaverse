@@ -1,27 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/calendar_month.dart';
 import '../../domain/calendar_post.dart';
 import '../calendar_status_ui.dart';
+import 'calendar_kit.dart';
 
-/// The month grid — six rows of seven days, Monday-first.
+/// The month grid — six rows of seven days, Monday-first, as the web's
+/// `CalendarGrid` draws it.
 ///
 /// ## What a phone cell can and cannot show
 ///
-/// The web cell is 110px tall and shows up to three full post chips, each with
-/// a time and 30 characters of title. A phone column is roughly 42dp wide;
-/// thirty characters is not legible at that width at any type size in the
-/// system, and shrinking the type to fit would break the Zave scale.
+/// The web cell is 110px tall and shows up to three post chips, each with a
+/// time and 30 characters of title. A phone column is about 45px wide, where
+/// thirty characters are not legible at any size. So the cell shows the date
+/// and up to three status DOTS, and the chips move into the day sheet; the
+/// legend under the grid names every dot colour in words.
 ///
-/// **So the cell shows the date and up to three status DOTS, and the chips move
-/// into the day sheet.** That is a deliberate departure: the grid answers "which
-/// days have something, and is it healthy?" at a glance, and one tap answers
-/// "what exactly?". Trying to keep the chips would have produced a grid that
-/// says nothing legibly instead of one thing legibly.
-///
-/// The web's drag-and-drop is likewise absent — see `CalendarPage`, which moves
-/// a post by putting the grid into an explicit pick-a-day mode.
+/// The web's drag-and-drop is likewise absent — see `CalendarPage`, which
+/// moves a post by putting the grid into an explicit pick-a-day mode.
 class CalendarMonthGrid extends StatelessWidget {
   const CalendarMonthGrid({
     required this.viewMonth,
@@ -42,8 +40,10 @@ class CalendarMonthGrid extends StatelessWidget {
   final DateTime? selectedDay;
 
   /// The page is waiting for the user to choose a day for a post being moved.
-  /// Every cell becomes a target, including the empty ones.
+  /// Every day of the month becomes a target, including the empty ones.
   final bool pickMode;
+
+  static const double _gap = 4;
 
   @override
   Widget build(BuildContext context) {
@@ -51,29 +51,37 @@ class CalendarMonthGrid extends StatelessWidget {
     final DateTime today = DateTime.now();
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            for (final String label in kWeekdayLabels)
-              Expanded(
-                child: Center(
-                  child: Text(label.toUpperCase(), style: ZaveType.kicker),
+        ExcludeSemantics(
+          child: Row(
+            children: <Widget>[
+              for (final String label in kWeekdayLabels)
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      label,
+                      style: LandingType.mono(12, color: LandingColors.ink50),
+                    ),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-        SizedBox(height: ZaveSpace.md),
+        const SizedBox(height: 8),
         for (int row = 0; row < 6; row++) ...<Widget>[
           Row(
             children: <Widget>[
               for (int col = 0; col < 7; col++) ...<Widget>[
-                if (col > 0) SizedBox(width: ZaveSpace.xs),
+                if (col > 0) const SizedBox(width: _gap),
                 Expanded(child: _cell(days[row * 7 + col], today)),
               ],
             ],
           ),
-          if (row < 5) SizedBox(height: ZaveSpace.xs),
+          if (row < 5) const SizedBox(height: _gap),
         ],
+        const SizedBox(height: 16),
+        const _Legend(),
       ],
     );
   }
@@ -92,12 +100,8 @@ class CalendarMonthGrid extends StatelessWidget {
   }
 }
 
-/// One day.
-///
-/// Depth is the fill step and nothing else: a day outside the month is
-/// transparent, a day inside it rests, and the selected day (or, in pick mode,
-/// every day) is raised. There is no shadow and no border colour that is not a
-/// Zave glass border.
+/// One day: a glass tile for a day of the month, nothing for a day outside
+/// it, a white edge when selected or waiting to be picked.
 class _DayCell extends StatelessWidget {
   const _DayCell({
     required this.day,
@@ -117,56 +121,61 @@ class _DayCell extends StatelessWidget {
   final bool pickMode;
   final VoidCallback onTap;
 
-  /// How many status dots a cell can hold before it stops trying.
+  /// How many status dots a cell holds before it stops trying.
   static const int _maxDots = 3;
+
+  String get _semanticLabel {
+    final String date = DateFormat('EEEE d MMMM').format(day);
+    final String today = isToday ? ', today' : '';
+    if (posts.isEmpty) return '$date$today, nothing scheduled';
+    final String statuses = <String>{
+      for (final CalendarPost p in posts) calendarSignal(p.status).label,
+    }.join(', ');
+    final String count = posts.length == 1 ? '1 post' : '${posts.length} posts';
+    return '$date$today, $count: $statuses';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final bool raised = isSelected || (pickMode && inMonth);
+    final bool target = pickMode && inMonth;
 
-    // `Colors.transparent` rather than a hex literal: a day outside the month
-    // has no surface at all, which is the absence of a fill step, not a sixth
-    // one.
-    final Color fill = raised
-        ? ZaveGlass.now
-        : (inMonth ? ZaveGlass.rest : Colors.transparent);
-    final Color border = raised
-        ? ZaveGlass.nowBorder
-        : (inMonth ? ZaveGlass.restBorder : Colors.transparent);
-
-    return Semantics(
-      button: true,
+    return LandingPressable(
+      onTap: onTap,
+      semanticLabel: _semanticLabel,
       selected: isSelected,
-      label: '${day.day}, ${posts.length} posts',
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AspectRatio(
-          // Slightly taller than wide, so the date and its dot row both have
-          // room. The web's fixed 110px height has no phone equivalent — at
-          // seven columns on a 360dp screen the cell's width is what decides
-          // its size, so the ratio is the honest way to express it.
+      builder: (BuildContext context, bool pressed) {
+        final Color fill = pressed || isSelected
+            ? LandingColors.ghostHover
+            : (inMonth ? LandingColors.glass : const Color(0x00000000));
+        final Color edge = isSelected || target
+            ? LandingColors.ghostLine
+            : (inMonth ? LandingColors.hairline : const Color(0x00000000));
+
+        return AspectRatio(
+          // A little taller than wide, so the date and its dot row both have
+          // room; at seven columns the width decides the size.
           aspectRatio: 0.86,
           child: AnimatedContainer(
-            duration: ZaveMotion.fast,
-            curve: ZaveMotion.curve,
-            padding: EdgeInsets.all(ZaveSpace.xs),
+            duration: calendarMotion(
+              context,
+              const Duration(milliseconds: 180),
+            ),
+            padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
               color: fill,
-              border: Border.all(color: border, width: 1),
-              // The web cell is r12; Zave's smallest surface radius is r16
-              // (`ZaveRadius.input`), which is the nearest token and the one
-              // used here rather than a literal 12.
-              borderRadius: BorderRadius.circular(ZaveRadius.input),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: edge,
+                width: isSelected || target ? 1.5 : 1,
+              ),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 _DayNumber(day: day, inMonth: inMonth, isToday: isToday),
-                SizedBox(height: ZaveSpace.xs),
+                const SizedBox(height: 4),
                 SizedBox(
-                  height: ZaveSpace.dot,
+                  height: 6,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(
@@ -177,8 +186,11 @@ class _DayCell extends StatelessWidget {
                           i < posts.length && i < _maxDots;
                           i++
                         ) ...<Widget>[
-                          if (i > 0) SizedBox(width: ZaveSpace.xs / 2),
-                          ZaveDot(calendarSignal(posts[i].status).color),
+                          if (i > 0) const SizedBox(width: 3),
+                          CalendarDot(
+                            calendarSignal(posts[i].status).color,
+                            size: 6,
+                          ),
                         ],
                       ],
                     ),
@@ -187,18 +199,14 @@ class _DayCell extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-/// The date itself.
-///
-/// Today inverts to a solid white disc with ink letters — the same "selected
-/// becomes white" language as a chip or a nav item. The web paints a
-/// blue→green gradient here; Zave has no gradient fills and no decorative
-/// colour, so the inversion carries the meaning instead.
+/// The date. Today is a white disc with dark figures — the kit's "this one"
+/// (a white pill is the one selected thing on a view).
 class _DayNumber extends StatelessWidget {
   const _DayNumber({
     required this.day,
@@ -212,35 +220,56 @@ class _DayNumber extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isToday) {
-      return Container(
-        height: ZaveSpace.xl,
-        width: ZaveSpace.xl,
-        alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          color: ZaveColors.white,
-          shape: BoxShape.circle,
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            '${day.day}',
-            style: ZaveType.label.copyWith(color: ZaveColors.ink),
-          ),
-        ),
-      );
-    }
-
-    return SizedBox(
-      height: ZaveSpace.xl,
-      child: Center(
-        child: Text(
-          '${day.day}',
-          style: ZaveType.label.copyWith(
-            color: inMonth ? ZaveColors.ink85 : ZaveColors.ink35,
-          ),
-        ),
+    final TextStyle style = LandingType.body(
+      14,
+      weight: isToday ? FontWeight.w800 : FontWeight.w600,
+      height: 1,
+      color: isToday
+          ? LandingColors.lavenderInk
+          : (inMonth ? LandingColors.ink88 : LandingColors.ink45),
+    );
+    return Container(
+      width: 26,
+      height: 26,
+      alignment: Alignment.center,
+      decoration: isToday
+          ? const BoxDecoration(
+              color: LandingColors.white,
+              shape: BoxShape.circle,
+            )
+          : null,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text('${day.day}', style: style),
       ),
     );
   }
+}
+
+/// The dot colours, in words.
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  static const List<CalendarPostStatus> _shown = <CalendarPostStatus>[
+    CalendarPostStatus.scheduled,
+    CalendarPostStatus.approved,
+    CalendarPostStatus.pendingApproval,
+    CalendarPostStatus.published,
+    CalendarPostStatus.failed,
+  ];
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[
+        for (final CalendarPostStatus s in _shown)
+          LandingChip(
+            label: calendarSignal(s).label,
+            dot: calendarSignal(s).color,
+          ),
+      ],
+    ),
+  );
 }

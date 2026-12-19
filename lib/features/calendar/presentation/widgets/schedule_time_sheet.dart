@@ -1,25 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/calendar_month.dart';
 import '../../domain/calendar_post.dart';
-import 'calendar_sheet.dart';
 import 'time_slot_picker.dart';
 
-/// Picks the time a post lands on a chosen day.
+/// Picks the time a post lands on a chosen day — the web's
+/// `TimePickerDialog` ("Schedule post", the date, the post, a time,
+/// Cancel / Schedule), as a kit sheet.
 ///
-/// The web's `TimePickerDialog`, as a sheet. Its own comment says it is
-/// "intentionally minimal — one time input, one button… defaults to the first
-/// free slot for the day so the common case is one click", and that default is
-/// the part worth keeping: [suggestTimeForDay] is ported verbatim, so the sheet
-/// opens already pointing at a sensible free hour.
+/// It opens on [suggestTimeForDay], the web's "first free slot for the day",
+/// so the common case is one tap.
 ///
-/// Returns the chosen instant, or null if the user backed out. The mutation is
-/// the PAGE's job — the web keeps the dialog open with a "Scheduling…" label
-/// through the round-trip, but a sheet that stays up while the screen behind it
-/// changes reads as stuck on a phone, so the sheet closes and the page shows
-/// the busy state.
+/// Returns the chosen instant, or null if the user backed out. The write is
+/// the PAGE's job: the web keeps its dialog open with "Scheduling…", but a
+/// sheet that stays up while the screen behind it changes reads as stuck on a
+/// phone, so the sheet closes and the page says "Scheduling…".
 class ScheduleTimeSheet extends StatefulWidget {
   const ScheduleTimeSheet({
     required this.day,
@@ -40,10 +37,8 @@ class ScheduleTimeSheet extends StatefulWidget {
     required DateTime day,
     required CalendarPost post,
     required List<DateTime> occupied,
-  }) => showModalBottomSheet<DateTime>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
+  }) => LandingSheet.show<DateTime>(
+    context,
     builder: (BuildContext _) =>
         ScheduleTimeSheet(day: day, post: post, occupied: occupied),
   );
@@ -59,66 +54,72 @@ class _ScheduleTimeSheetState extends State<ScheduleTimeSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // "Friday, December 18" — the web's
+    // `toLocaleDateString(undefined, {weekday, month, day})`.
     final String dateLabel = DateFormat('EEEE, MMMM d').format(widget.day);
 
-    return CalendarSheet(
-      footer: Row(
-        children: <Widget>[
-          Expanded(
-            child: ZaveButton(
-              label: 'Cancel',
-              expand: true,
-              onPressed: () => Navigator.of(context).pop(),
+    return LandingSheet(
+      title: 'Schedule post',
+      description: dateLabel,
+      footer: <Widget>[
+        QuietButton(
+          label: 'Cancel',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        PrimaryButton(
+          label: 'Schedule',
+          semanticLabel: 'Schedule for ${TimeSlotPicker.format(_time)}',
+          onPressed: () => Navigator.of(context).pop(
+            DateTime(
+              widget.day.year,
+              widget.day.month,
+              widget.day.day,
+              _time.hour,
+              _time.minute,
             ),
           ),
-          SizedBox(width: ZaveSpace.md),
-          Expanded(
-            child: ZaveButton(
-              label: 'Schedule',
-              kind: ZaveButtonKind.primarySmall,
-              expand: true,
-              onPressed: () => Navigator.of(context).pop(
-                DateTime(
-                  widget.day.year,
-                  widget.day.month,
-                  widget.day.day,
-                  _time.hour,
-                  _time.minute,
-                ),
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          LandingPanel(
+            tone: PanelTone.glass,
+            radius: 20,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Text(
+              truncate(widget.post.displayText, 200),
+              style: LandingType.body(
+                15,
+                height: 1.6,
+                color: LandingColors.ink62,
               ),
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
             ),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            children: <Widget>[
+              Expanded(child: Text('Time', style: LandingType.fieldLabel)),
+              Text(
+                TimeSlotPicker.format(_time),
+                style: LandingType.body(15, weight: FontWeight.w700),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TimeSlotPicker(
+            value: _time,
+            occupied: <TimeOfDay>[
+              for (final DateTime t in widget.occupied)
+                TimeOfDay.fromDateTime(t),
+            ],
+            onChanged: (TimeOfDay t) => setState(() => _time = t),
           ),
         ],
       ),
-      children: <Widget>[
-        CalendarSheetTitle(kicker: 'Schedule post', title: dateLabel),
-        SizedBox(height: ZaveSpace.xl),
-        ZaveCard(
-          size: ZaveCardSize.small,
-          padding: ZaveSpace.rowPad,
-          child: Text(
-            truncate(widget.post.displayText, 200),
-            style: ZaveType.bodyMuted,
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        SizedBox(height: ZaveSpace.xl),
-        Row(
-          children: <Widget>[
-            Expanded(child: Text('TIME', style: ZaveType.kicker)),
-            Text(TimeSlotPicker.format(_time), style: ZaveType.label),
-          ],
-        ),
-        SizedBox(height: ZaveSpace.md),
-        TimeSlotPicker(
-          value: _time,
-          occupied: <TimeOfDay>[
-            for (final DateTime t in widget.occupied) TimeOfDay.fromDateTime(t),
-          ],
-          onChanged: (TimeOfDay t) => setState(() => _time = t),
-        ),
-      ],
     );
   }
 }

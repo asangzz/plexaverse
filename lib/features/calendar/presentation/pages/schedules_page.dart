@@ -1,30 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/router/zave_routes.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/schedule_write_controller.dart';
 import '../../application/schedules_controller.dart';
 import '../../domain/post_schedule.dart';
-import '../widgets/calendar_sheet.dart';
+import '../widgets/calendar_kit.dart';
 import '../widgets/schedule_card.dart';
 import '../widgets/schedule_form_sheet.dart';
 
-/// **Schedules** — the web's `/schedules`.
+/// **Schedules** — the web's `/schedules`, on the Landing kit.
 ///
-/// Recurring auto-post rules: "write and publish something about topic X every
-/// weekday at 09:00". Not a queue of posts — the web's own subtitle,
-/// "Configure when AI generates your posts", is kept verbatim because users who
-/// read this screen as their queue go looking for drafts here and find none.
+/// Recurring auto-post rules, not a queue of posts — the web's own line,
+/// "Configure when AI generates your posts", is kept under the title because
+/// users who read this screen as their queue go looking for drafts here.
+///
+/// The web's order: the title, "Add schedule", the "LinkedIn account
+/// required" notice when it is true, then the schedules or "No schedules
+/// yet".
 ///
 /// ## One web bug deliberately not ported
 ///
-/// `app/(dashboard)/schedules/page.tsx` hard-codes `const accounts = []`. The
-/// consequence on the web today is that "Add Schedule" is permanently disabled,
-/// the yellow "LinkedIn account required" notice always renders, and the create
-/// modal's account dropdown is always empty — for every user, connected or not.
-/// That is a bug rather than a design, so this screen reads the real account
-/// list and the notice appears only when it is true.
+/// `app/(dashboard)/schedules/page.tsx` hard-codes `const accounts = []`, so
+/// on the web "Add Schedule" is always disabled and the notice always shows.
+/// This screen reads the real account list and shows the notice only when it
+/// is true.
 class SchedulesPage extends ConsumerStatefulWidget {
   const SchedulesPage({super.key});
 
@@ -33,12 +35,18 @@ class SchedulesPage extends ConsumerStatefulWidget {
 }
 
 /// Holds no write state of its own. Which row is mutating, whether a create is
-/// in flight and how the last write went all live on [ScheduleWriteController]
-/// — they are in-flight flags for an async use case and the result of a
-/// repository call, and a page the user is free to leave mid-round-trip cannot
-/// be their owner. See that controller for the failure this page used to
-/// discard.
+/// in flight and how the last write went all live on
+/// [ScheduleWriteController], which outlives a page the user is free to
+/// leave mid-round-trip.
 class _SchedulesPageState extends ConsumerState<SchedulesPage> {
+  Future<void> _refresh() async {
+    ref
+      ..invalidate(schedulesControllerProvider)
+      ..invalidate(scheduleAccountsProvider)
+      ..invalidate(scheduleTopicsProvider);
+    await ref.read(schedulesControllerProvider.future);
+  }
+
   @override
   Widget build(BuildContext context) {
     final AsyncValue<List<PostSchedule>> schedules = ref.watch(
@@ -47,27 +55,20 @@ class _SchedulesPageState extends ConsumerState<SchedulesPage> {
     final AsyncValue<List<CalendarAccount>> accounts = ref.watch(
       scheduleAccountsProvider,
     );
-    // Watched, not merely read when the sheet opens. These are autoDispose
-    // providers: one that nothing is watching is created and torn down inside
-    // the same frame, so a `ref.read` at sheet-open time would hand the form an
-    // empty topic list every single time.
+    // Watched, not merely read when the sheet opens: these are autoDispose
+    // providers, and one nothing watches is torn down inside the same frame,
+    // so a `ref.read` at sheet-open time would hand the form no topics.
     final AsyncValue<List<ScheduleTopic>> topics = ref.watch(
       scheduleTopicsProvider,
     );
 
-    return ZaveScaffold(
-      largeTitle: 'Schedules',
-      subtitle: 'When AI generates your posts',
+    return LandingScaffold(
+      bottomSafe: true,
+      header: LandingBackHeader(onBack: () => calendarBack(context)),
       body: RefreshIndicator(
-        color: ZaveColors.white,
-        backgroundColor: ZaveColors.deep,
-        onRefresh: () async {
-          ref
-            ..invalidate(schedulesControllerProvider)
-            ..invalidate(scheduleAccountsProvider)
-            ..invalidate(scheduleTopicsProvider);
-          await ref.read(schedulesControllerProvider.future);
-        },
+        color: LandingColors.white,
+        backgroundColor: LandingColors.inkCardTop,
+        onRefresh: _refresh,
         child: schedules.when(
           loading: () => const _SchedulesSkeleton(),
           error: (Object error, StackTrace _) => _SchedulesError(
@@ -84,41 +85,30 @@ class _SchedulesPageState extends ConsumerState<SchedulesPage> {
     AsyncValue<List<CalendarAccount>> accounts,
     AsyncValue<List<ScheduleTopic>> topics,
   ) {
-    // Which row is writing, whether a create is in flight, and the last
-    // failure. On the controller so none of the three dies with this screen.
     final ScheduleWriteState write = ref.watch(scheduleWriteControllerProvider);
 
-    // The CTA stays disabled until the account list has actually arrived —
+    // The button stays disabled until the account list has arrived —
     // enabling it and then failing on submit is worse than a moment of
-    // patience. `write.creating` is deliberately NOT folded in here:
-    // ZaveButton already refuses taps while busy, and passing null would dim
-    // the button behind its own spinner.
+    // patience. `write.creating` is NOT folded in: the kit button already
+    // refuses taps while busy, and null would dim it behind its own spinner.
     final bool accountsLoaded = accounts.hasValue;
     final List<CalendarAccount> connected =
         accounts.value ?? const <CalendarAccount>[];
     final bool canCreate = accountsLoaded && connected.isNotEmpty;
+    final int active = rows.where((PostSchedule s) => s.isActive).length;
 
-    return ZaveScrollView(
+    return _SchedulesList(
       children: <Widget>[
-        if (accountsLoaded && connected.isEmpty) ...<Widget>[
-          const _NoAccountNotice(),
-          SizedBox(height: ZaveSpace.lg),
-        ],
-
-        if (write.error case final String message) ...<Widget>[
-          _ErrorNotice(
-            message: message,
-            onDismiss: () => ref
-                .read(scheduleWriteControllerProvider.notifier)
-                .acknowledge(),
-          ),
-          SizedBox(height: ZaveSpace.lg),
-        ],
-
-        ZaveButton(
+        _SchedulesTitle(
+          kicker:
+              '${rows.length} ${rows.length == 1 ? 'schedule' : 'schedules'}'
+              ' · $active active',
+        ),
+        const SizedBox(height: 24),
+        PrimaryButton(
           label: 'Add schedule',
-          kind: ZaveButtonKind.primarySmall,
-          icon: const Icon(AppIcons.add),
+          icon: LandingIcons.plus,
+          size: LandingButtonSize.lg,
           expand: true,
           busy: write.creating,
           onPressed: canCreate
@@ -128,13 +118,47 @@ class _SchedulesPageState extends ConsumerState<SchedulesPage> {
                 )
               : null,
         ),
-        SizedBox(height: ZaveSpace.xl),
 
+        if (accountsLoaded && connected.isEmpty) ...<Widget>[
+          const SizedBox(height: 16),
+          CalendarNotice(
+            dot: LandingColors.xp,
+            title: 'LinkedIn account required',
+            body: 'Connect your LinkedIn account to create posting schedules.',
+            action: GhostButton(
+              label: 'Connect LinkedIn',
+              icon: LandingIcons.linkedin,
+              onPressed: () => context.push(ZaveRoutes.accounts),
+            ),
+          ),
+        ],
+
+        if (write.error case final String message) ...<Widget>[
+          const SizedBox(height: 16),
+          CalendarNotice(
+            dot: LandingColors.red,
+            title: 'That did not save',
+            body: message,
+            live: true,
+            action: GhostButton(
+              label: 'Dismiss',
+              onPressed: () => ref
+                  .read(scheduleWriteControllerProvider.notifier)
+                  .acknowledge(),
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 32),
         if (rows.isEmpty)
-          const _SchedulesEmpty()
+          const CalendarEmpty(
+            label: 'Nothing automated yet',
+            title: 'No schedules yet',
+            body: 'Create a schedule to automate your LinkedIn posting.',
+          )
         else
           for (int i = 0; i < rows.length; i++) ...<Widget>[
-            if (i > 0) SizedBox(height: ZaveSpace.lg),
+            if (i > 0) const SizedBox(height: 12),
             ScheduleCard(
               schedule: rows[i],
               busy: write.isBusy(rows[i].id),
@@ -157,12 +181,11 @@ class _SchedulesPageState extends ConsumerState<SchedulesPage> {
       accounts: accounts,
       topics: topics,
     );
-    // `mounted` still guards the START of the write — `ref.read` on a disposed
-    // ConsumerState throws — but no longer its OUTCOME: that is the
-    // controller's now, and survives the user leaving mid-round-trip.
+    // `mounted` guards the START of the write — `ref.read` on a disposed
+    // ConsumerState throws — but not its outcome, which is the controller's.
     if (draft == null || !mounted) return;
 
-    await ref
+    final bool ok = await ref
         .read(scheduleWriteControllerProvider.notifier)
         .create(
           linkedinAccountId: draft.linkedinAccountId,
@@ -170,133 +193,63 @@ class _SchedulesPageState extends ConsumerState<SchedulesPage> {
           timeOfDay: draft.timeOfDay,
           topicId: draft.topicId,
         );
+    if (ok && mounted) showLandingToast(context, 'Schedule created.');
   }
 
   Future<void> _confirmDelete(PostSchedule schedule) async {
-    final bool? confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) => CalendarSheet(
-        footer: Row(
-          children: <Widget>[
-            Expanded(
-              child: ZaveButton(
-                label: 'Keep',
-                expand: true,
-                onPressed: () => Navigator.of(sheetContext).pop(false),
-              ),
-            ),
-            SizedBox(width: ZaveSpace.md),
-            Expanded(
-              child: ZaveButton(
-                label: 'Delete',
-                kind: ZaveButtonKind.primarySmall,
-                expand: true,
-                onPressed: () => Navigator.of(sheetContext).pop(true),
-              ),
-            ),
-          ],
-        ),
-        children: <Widget>[
-          const CalendarSheetTitle(
-            kicker: 'Delete schedule',
-            title: 'Stop posting on this schedule?',
-          ),
-          SizedBox(height: ZaveSpace.lg),
-          Text(
-            '${schedule.accountLabel} · ${schedule.daysLabel}. '
-            'Posts already generated are not affected — only the rule that '
-            'keeps generating them.',
-            style: ZaveType.bodyMuted,
-          ),
-        ],
-      ),
+    final bool confirmed = await showLandingConfirm(
+      context,
+      title: 'Delete this schedule?',
+      description:
+          '${schedule.accountLabel} · ${schedule.daysLabel}. Posts already '
+          'made are not affected, only the rule that keeps making them.',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Keep',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
-    // The round-trip's state is the controller's. Deleting a schedule and
-    // leaving the screen used to discard the outcome entirely — no notice, no
-    // log, and a rule that may or may not still be posting for the user.
-    await ref
+    final bool ok = await ref
         .read(scheduleWriteControllerProvider.notifier)
         .remove(schedule.id);
+    if (ok && mounted) showLandingToast(context, 'Schedule deleted.');
   }
 }
 
-/// The web's yellow "LinkedIn account required" card, in Zave's amber.
-class _NoAccountNotice extends StatelessWidget {
-  const _NoAccountNotice();
+/// The page's scroll: always scrollable, so pull to refresh works on a short
+/// list too.
+class _SchedulesList extends StatelessWidget {
+  const _SchedulesList({required this.children});
+
+  final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
-    size: ZaveCardSize.small,
-    padding: ZaveSpace.rowPad,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            // Amber is Zave's "waiting on something" — the same meaning the
-            // web's yellow carries here.
-            const ZaveDot(ZaveColors.amber),
-            SizedBox(width: ZaveSpace.sm),
-            Expanded(
-              child: Text('LINKEDIN ACCOUNT REQUIRED', style: ZaveType.kicker),
-            ),
-          ],
-        ),
-        SizedBox(height: ZaveSpace.md),
-        Text(
-          'Connect your LinkedIn account to create posting schedules.',
-          style: ZaveType.bodyMuted,
-        ),
-      ],
+  Widget build(BuildContext context) => ListView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.fromLTRB(
+      LandingSize.gutter,
+      24,
+      LandingSize.gutter,
+      40,
     ),
+    children: children,
   );
 }
 
-class _ErrorNotice extends StatelessWidget {
-  const _ErrorNotice({required this.message, required this.onDismiss});
+/// "Schedules" and the web's own line under it.
+class _SchedulesTitle extends StatelessWidget {
+  const _SchedulesTitle({this.kicker});
 
-  final String message;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) => ZaveCard(
-    size: ZaveCardSize.small,
-    padding: ZaveSpace.rowPad,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            // Amber, not red: Zave has no red.
-            const ZaveDot(ZaveColors.amber),
-            SizedBox(width: ZaveSpace.sm),
-            Expanded(child: Text('THAT DID NOT SAVE', style: ZaveType.kicker)),
-          ],
-        ),
-        SizedBox(height: ZaveSpace.md),
-        Text(message, style: ZaveType.bodyMuted),
-        SizedBox(height: ZaveSpace.md),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ZaveButton(label: 'Dismiss', onPressed: onDismiss),
-        ),
-      ],
-    ),
-  );
-}
-
-class _SchedulesEmpty extends StatelessWidget {
-  const _SchedulesEmpty();
+  final String? kicker;
 
   @override
-  Widget build(BuildContext context) => const ZaveEmptyState(
-    kicker: 'NOTHING AUTOMATED YET',
-    title: 'No schedules yet',
-    body: 'Create a schedule to automate your LinkedIn posting.',
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      CalendarPageTitle(kicker: kicker, title: 'Schedules'),
+      const SizedBox(height: 12),
+      Text('Configure when AI generates your posts.', style: LandingType.lead),
+    ],
   );
 }
 
@@ -304,17 +257,24 @@ class _SchedulesSkeleton extends StatelessWidget {
   const _SchedulesSkeleton();
 
   @override
-  Widget build(BuildContext context) => ZaveShimmer(
-    child: ZaveScrollView(
-      children: <Widget>[
-        ZaveSkeleton.block(height: ZaveSpace.section * 0.6),
-        SizedBox(height: ZaveSpace.xl),
-        for (int i = 0; i < 3; i++) ...<Widget>[
-          if (i > 0) SizedBox(height: ZaveSpace.lg),
-          ZaveSkeleton.block(height: ZaveSpace.section * 2.4),
-        ],
-      ],
-    ),
+  Widget build(BuildContext context) => const _SchedulesList(
+    children: <Widget>[
+      _SchedulesTitle(),
+      SizedBox(height: 24),
+      LandingSkeletonGroup(
+        label: 'Loading your schedules',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            LandingSkeleton(height: LandingSize.hitLarge, radius: 999),
+            SizedBox(height: 32),
+            LandingSkeleton(height: 168, radius: 28),
+            SizedBox(height: 12),
+            LandingSkeleton(height: 168, radius: 28),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
@@ -324,26 +284,22 @@ class _SchedulesError extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => ZaveScrollView(
+  Widget build(BuildContext context) => _SchedulesList(
     children: <Widget>[
-      ZaveCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                // Amber, not red: Zave has no red, and a failed fetch is
-                // "needs attention", not a destructive state.
-                const ZaveDot(ZaveColors.amber),
-                SizedBox(width: ZaveSpace.sm),
-                Text('COULD NOT LOAD', style: ZaveType.kicker),
-              ],
-            ),
-            SizedBox(height: ZaveSpace.md),
-            Text('Your schedules did not load.', style: ZaveType.h3),
-            SizedBox(height: ZaveSpace.lg),
-            ZaveButton(label: 'Try again', onPressed: onRetry),
-          ],
+      const _SchedulesTitle(),
+      const SizedBox(height: 24),
+      Semantics(
+        liveRegion: true,
+        child: CalendarEmpty(
+          dot: LandingColors.red,
+          label: 'Could not load',
+          title: 'Your schedules did not load.',
+          body: 'Check your connection, then try again.',
+          action: GhostButton(
+            label: 'Try again',
+            icon: LandingIcons.retry,
+            onPressed: onRetry,
+          ),
         ),
       ),
     ],

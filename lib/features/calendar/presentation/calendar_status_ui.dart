@@ -1,44 +1,33 @@
 import 'package:flutter/widgets.dart' show Color;
 
-import '../../../core/theme/zave/zave.dart';
+import '../../../core/theme/landing/landing_tokens.dart';
 import '../domain/calendar_post.dart';
 
-/// Maps a post's status onto a Zave signal colour.
+/// Maps a post's status onto a Landing-kit dot colour and its words.
 ///
-/// Zave's first rule is that **colour only ever names a status**, so this is the
-/// single place the calendar decides what each state looks like. Every other
-/// file asks this function rather than picking a colour.
+/// The single place the calendar decides what each state looks like; every
+/// other file asks this function rather than picking a colour. A colour never
+/// stands alone — every dot it paints sits beside [label], or under a legend
+/// that names it.
 ///
-/// ## The web's palette, restated in Zave
-///
-/// The web calendar carries its own five-colour `STATUS_META` map. None of those
-/// hexes exist in Zave, so each is mapped to the token that names the same
-/// thing:
-///
-/// | web           | hex       | Zave token              | why |
-/// |---------------|-----------|-------------------------|-----|
-/// | `scheduled`   | `#5761EB` | [ZaveColors.scheduled]  | the queued/scheduled token, and the nearest hue |
-/// | `approved`    | `#06B6D4` | [ZaveColors.mint]       | past the human gate; the nearest cool-bright token |
-/// | `published`   | `#00DC82` | [ZaveColors.green]      | exact match — green is "done" in both systems |
-/// | `pending_…`   | `#F59E0B` | [ZaveColors.amber]      | exact meaning — amber is "waiting" in both |
-/// | `failed`      | `#EF4444` | [ZaveColors.amber]      | **Zave has no red.** See below. |
-/// | `draft`       | `#94A3B8` | [ZaveColors.ink35]      | inert, not a status colour at all |
-///
-/// **Failed is amber, not red, because Zave has no red.** A failed publish is
-/// "this needs you", which is what amber means here; it shares the colour with
-/// an awaiting-approval post and is told apart by its label and by the failure
-/// reason under it. Introducing a red for this one state would break the
-/// palette's only rule to recover a distinction the label already carries.
+/// | web (`STATUS_META`) | kit token                    | why |
+/// |---------------------|------------------------------|-----|
+/// | `published`         | [LandingColors.live]         | the kit's green — done, live |
+/// | `pending_approval`  | [LandingColors.xp]           | gold — waiting on the user |
+/// | `scheduled`         | [LandingColors.periwinkle]   | queued, the kit's blue-violet |
+/// | `approved`          | [LandingColors.lavender]     | past the gate, queued |
+/// | `failed`            | [LandingColors.red]          | the kit's red — needs the user |
+/// | `draft`             | [LandingColors.ink50]        | inert, not a status colour |
 ({Color color, String label, String description}) calendarSignal(
   CalendarPostStatus status,
 ) => (
   color: switch (status) {
-    CalendarPostStatus.published => ZaveColors.green,
-    CalendarPostStatus.approved => ZaveColors.mint,
-    CalendarPostStatus.scheduled => ZaveColors.scheduled,
-    CalendarPostStatus.pendingApproval => ZaveColors.amber,
-    CalendarPostStatus.failed => ZaveColors.amber,
-    CalendarPostStatus.draft => ZaveColors.ink35,
+    CalendarPostStatus.published => LandingColors.live,
+    CalendarPostStatus.approved => LandingColors.lavender,
+    CalendarPostStatus.scheduled => LandingColors.periwinkle,
+    CalendarPostStatus.pendingApproval => LandingColors.xp,
+    CalendarPostStatus.failed => LandingColors.red,
+    CalendarPostStatus.draft => LandingColors.ink50,
   },
   label: status.label,
   description: status.description,

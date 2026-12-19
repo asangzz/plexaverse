@@ -1,20 +1,17 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/post_schedule.dart';
+import 'calendar_kit.dart';
 import 'time_slot_picker.dart';
 
-/// One recurring auto-post schedule.
+/// One recurring auto-post schedule, as the web's row has it: the LinkedIn
+/// account, "Weekdays · 9:00 AM", the topic, and Active / Paused.
 ///
-/// The web row is an account name, a "Weekdays · 09:00" meta line, an optional
-/// topic chip and an Active/Paused pill. The pill becomes a [ZaveSwitch] here:
-/// the mobile API exposes `PATCH /schedules/{id}`, and a status pill you cannot
-/// act on is a worse answer to "stop posting for me" than a switch is. See
-/// `SchedulesController` for why that addition is deliberate.
-///
-/// Active is GREEN and paused is ink-35 — done-and-running versus inert. The
-/// web uses the same two meanings (`#00DC82` / grey).
+/// The web's status pill becomes a kit switch beside the same words: the
+/// mobile API exposes `PATCH /schedules/{id}`, and a pill you cannot act on is
+/// a worse answer to "stop posting for me" than a switch. Delete is the app's
+/// own, after a confirm.
 class ScheduleCard extends StatelessWidget {
   const ScheduleCard({
     required this.schedule,
@@ -40,61 +37,87 @@ class ScheduleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ScheduleTopic? topic = schedule.topic;
+    final String when =
+        '${schedule.daysLabel} · ${_readableTime(schedule.timeOfDay)}';
 
-    return ZaveCard(
+    return LandingPanel(
+      tone: PanelTone.ink,
+      radius: 28,
+      padding: const EdgeInsets.fromLTRB(20, 18, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              ZaveDot(schedule.isActive ? ZaveColors.green : ZaveColors.ink35),
-              SizedBox(width: ZaveSpace.sm),
-              Expanded(
-                child: Text(
-                  schedule.isActive ? 'ACTIVE' : 'PAUSED',
-                  style: ZaveType.kicker,
+              const ExcludeSemantics(
+                child: LandingIcon(
+                  LandingIcons.linkedin,
+                  size: 18,
+                  color: LandingColors.ink62,
                 ),
               ),
-              // Never gated on [busy]. `SchedulesController.setActive` is
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  schedule.accountLabel,
+                  style: LandingType.display(
+                    18,
+                    weight: FontWeight.w800,
+                    em: -0.02,
+                    height: 1.25,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(when, style: LandingType.mono(13, color: LandingColors.ink62)),
+          if (topic != null && topic.name.trim().isNotEmpty) ...<Widget>[
+            const SizedBox(height: 12),
+            CalendarTextChip(topic.name),
+          ],
+          const SizedBox(height: 14),
+          Container(height: 1, color: LandingColors.hairline),
+          const SizedBox(height: 6),
+          Row(
+            children: <Widget>[
+              CalendarDot(
+                schedule.isActive ? LandingColors.live : LandingColors.ink50,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  schedule.isActive ? 'Active' : 'Paused',
+                  style: LandingType.body(
+                    14,
+                    weight: FontWeight.w600,
+                    color: LandingColors.ink88,
+                  ),
+                ),
+              ),
+              // Never gated on [busy]. `ScheduleWriteController.setActive` is
               // optimistic precisely so this switch moves on the tap; a
-              // disabled ZaveSwitch is drawn at 50% opacity, so gating it
-              // would dim the very state change the controller just made and
-              // put the round-trip back in the user's face.
-              ZaveSwitch(
+              // disabled switch is drawn at half opacity, so gating it would
+              // dim the very change the controller just made.
+              LandingSwitch(
                 value: schedule.isActive,
-                semanticLabel: schedule.isActive
+                label: schedule.isActive
                     ? 'Pause this schedule'
                     : 'Resume this schedule',
                 onChanged: onToggle,
               ),
+              const SizedBox(width: 4),
+              // `busy`, not a nulled handler: the kit button refuses taps
+              // while busy. Blocks the double tap that would delete twice.
+              QuietButton(
+                label: 'Delete',
+                icon: CalendarGlyphs.trash,
+                busy: busy,
+                semanticLabel: 'Delete the ${schedule.accountLabel} schedule',
+                onPressed: onDelete,
+              ),
             ],
-          ),
-          SizedBox(height: ZaveSpace.md),
-          Text(schedule.accountLabel, style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.sm),
-          Text(
-            '${schedule.daysLabel} · ${_readableTime(schedule.timeOfDay)}',
-            style: ZaveType.bodyMuted,
-          ),
-          if (topic != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ZavePill(label: topic.name, color: ZaveColors.peri),
-            ),
-          ],
-          SizedBox(height: ZaveSpace.lg),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ZaveButton(
-              label: 'Delete',
-              icon: const Icon(AppIcons.delete),
-              // `busy`, not a nulled handler: ZaveButton already refuses taps
-              // while busy, and null would dim the button behind its own
-              // spinner. Blocks the double-tap that would DELETE twice.
-              busy: busy,
-              onPressed: onDelete,
-            ),
           ),
         ],
       ),
@@ -104,8 +127,7 @@ class ScheduleCard extends StatelessWidget {
   /// `09:00` → the device's own rendering of nine in the morning.
   ///
   /// The wire value is always 24-hour `HH:MM` because that is what the server
-  /// validates; showing it raw to a user on a 12-hour locale is a small, daily
-  /// annoyance. An unparseable value falls back to the raw string rather than
+  /// validates. An unparseable value falls back to the raw string rather than
   /// throwing — a schedule that renders oddly beats a screen that does not.
   static String _readableTime(String hhmm) {
     final List<String> parts = hhmm.split(':');

@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/post_schedule.dart';
-import 'calendar_sheet.dart';
 import 'time_slot_picker.dart';
 
 /// Everything the create-schedule form collects.
@@ -25,13 +24,10 @@ class ScheduleDraft {
   final String? topicId;
 }
 
-/// Create a recurring auto-post schedule.
-///
-/// The web's "Create Schedule" modal, as a sheet, field for field: account
-/// (required), topic (optional), days, time. The four `<select>` / toggle /
-/// `<input type=time>` controls all become chips, because a selected chip
-/// inverting to solid white is the selection language this system already has —
-/// and because Material's own dropdown and clock picker carry none of it.
+/// Create a recurring auto-post schedule — the web's "Create Schedule" modal
+/// as a kit sheet, field for field: LinkedIn account (required), topic
+/// (optional), days (required), time. Its `<select>`s, day toggles and time
+/// input are kit toggle chips: the chosen one is lavender with a check.
 ///
 /// Returns the draft, or null if the user backed out.
 class ScheduleFormSheet extends StatefulWidget {
@@ -48,10 +44,8 @@ class ScheduleFormSheet extends StatefulWidget {
     BuildContext context, {
     required List<CalendarAccount> accounts,
     required List<ScheduleTopic> topics,
-  }) => showModalBottomSheet<ScheduleDraft>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
+  }) => LandingSheet.show<ScheduleDraft>(
+    context,
     builder: (BuildContext _) =>
         ScheduleFormSheet(accounts: accounts, topics: topics),
   );
@@ -74,100 +68,107 @@ class _ScheduleFormSheetState extends State<ScheduleFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return CalendarSheet(
-      footer: Row(
+    return LandingSheet(
+      title: 'Create schedule',
+      footer: <Widget>[
+        QuietButton(
+          label: 'Cancel',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        PrimaryButton(
+          label: 'Create schedule',
+          onPressed: _valid ? () => _submit(context) : null,
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Expanded(
-            child: ZaveButton(
-              label: 'Cancel',
-              expand: true,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
+          const _FieldLabel('LinkedIn account', LandingFieldTag.required),
+          const SizedBox(height: 10),
+          _Choices(
+            children: <Widget>[
+              for (final CalendarAccount account in widget.accounts)
+                ChipToggle(
+                  label: account.displayName,
+                  pressed: account.id == _accountId,
+                  onPressed: () => setState(() => _accountId = account.id),
+                ),
+            ],
           ),
-          SizedBox(width: ZaveSpace.md),
-          Expanded(
-            child: ZaveButton(
-              label: 'Create',
-              kind: ZaveButtonKind.primarySmall,
-              expand: true,
-              onPressed: _valid ? () => _submit(context) : null,
+
+          const SizedBox(height: 24),
+          const _FieldLabel('Topic', LandingFieldTag.optional),
+          const SizedBox(height: 10),
+          _Choices(
+            children: <Widget>[
+              // The web's placeholder option, made selectable: "no topic" is a
+              // real choice here, not an empty state.
+              ChipToggle(
+                label: 'No specific topic',
+                pressed: _topicId == null,
+                onPressed: () => setState(() => _topicId = null),
+              ),
+              for (final ScheduleTopic topic in widget.topics)
+                ChipToggle(
+                  label: topic.name,
+                  pressed: topic.id == _topicId,
+                  onPressed: () => setState(() => _topicId = topic.id),
+                ),
+            ],
+          ),
+
+          const SizedBox(height: 24),
+          const _FieldLabel('Days', LandingFieldTag.required),
+          const SizedBox(height: 10),
+          _Choices(
+            children: <Widget>[
+              for (int day = 0; day < kScheduleDayNames.length; day++)
+                ChipToggle(
+                  label: kScheduleDayNames[day],
+                  showCheck: false,
+                  pressed: _days.contains(day),
+                  onPressed: () => setState(() {
+                    if (!_days.remove(day)) _days.add(day);
+                  }),
+                ),
+            ],
+          ),
+          if (_days.isEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'Pick at least one day.',
+                style: LandingType.body(
+                  13,
+                  weight: FontWeight.w600,
+                  height: 1.6,
+                  color: LandingColors.error,
+                ),
+              ),
             ),
+          ],
+
+          const SizedBox(height: 24),
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: _FieldLabel('Time', LandingFieldTag.required),
+              ),
+              Text(
+                TimeSlotPicker.format(_time),
+                style: LandingType.body(15, weight: FontWeight.w700),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TimeSlotPicker(
+            value: _time,
+            onChanged: (TimeOfDay t) => setState(() => _time = t),
           ),
         ],
       ),
-      children: <Widget>[
-        const CalendarSheetTitle(kicker: 'Automate', title: 'Create schedule'),
-        SizedBox(height: ZaveSpace.xl),
-
-        Text('LINKEDIN ACCOUNT', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
-        Wrap(
-          spacing: ZaveSpace.sm,
-          runSpacing: ZaveSpace.sm,
-          children: <Widget>[
-            for (final CalendarAccount account in widget.accounts)
-              ZaveChip(
-                label: account.displayName,
-                selected: account.id == _accountId,
-                onTap: () => setState(() => _accountId = account.id),
-              ),
-          ],
-        ),
-
-        SizedBox(height: ZaveSpace.xl),
-        Text('TOPIC', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
-        Wrap(
-          spacing: ZaveSpace.sm,
-          runSpacing: ZaveSpace.sm,
-          children: <Widget>[
-            // The web's placeholder option, made selectable: "no topic" is a
-            // real choice here, not an empty state.
-            ZaveChip(
-              label: 'No specific topic',
-              selected: _topicId == null,
-              onTap: () => setState(() => _topicId = null),
-            ),
-            for (final ScheduleTopic topic in widget.topics)
-              ZaveChip(
-                label: topic.name,
-                selected: topic.id == _topicId,
-                onTap: () => setState(() => _topicId = topic.id),
-              ),
-          ],
-        ),
-
-        SizedBox(height: ZaveSpace.xl),
-        Text('DAYS', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
-        Wrap(
-          spacing: ZaveSpace.sm,
-          runSpacing: ZaveSpace.sm,
-          children: <Widget>[
-            for (int day = 0; day < kScheduleDayNames.length; day++)
-              ZaveChip(
-                label: kScheduleDayNames[day],
-                selected: _days.contains(day),
-                onTap: () => setState(() {
-                  if (!_days.remove(day)) _days.add(day);
-                }),
-              ),
-          ],
-        ),
-
-        SizedBox(height: ZaveSpace.xl),
-        Row(
-          children: <Widget>[
-            Expanded(child: Text('TIME', style: ZaveType.kicker)),
-            Text(TimeSlotPicker.format(_time), style: ZaveType.label),
-          ],
-        ),
-        SizedBox(height: ZaveSpace.md),
-        TimeSlotPicker(
-          value: _time,
-          onChanged: (TimeOfDay t) => setState(() => _time = t),
-        ),
-      ],
     );
   }
 
@@ -185,4 +186,36 @@ class _ScheduleFormSheetState extends State<ScheduleFormSheet> {
       ),
     );
   }
+}
+
+/// A field's label as `LandingField` sets it: 14px semibold white/62 and the
+/// Required / Optional chip.
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.label, this.tag);
+
+  final String label;
+  final LandingFieldTag tag;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        Text(label, style: LandingType.fieldLabel),
+        LandingTagChip(tag),
+      ],
+    ),
+  );
+}
+
+class _Choices extends StatelessWidget {
+  const _Choices({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) =>
+      Wrap(spacing: 8, runSpacing: 8, children: children);
 }
