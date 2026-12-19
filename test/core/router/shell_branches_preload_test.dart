@@ -76,10 +76,15 @@ void main() {
     }
   });
 
-  test('the contest is the first branch, where a signed-in user lands', () {
-    // The web's home since 11 Nov 2026 (`/dashboard` forwards to it), with
-    // the roadmap that used to be home right behind it.
-    expect(tabRoutes.take(2), <String>[ZaveRoutes.contest, ZaveRoutes.roadmap]);
+  test('the branches are the dock\'s four pages, levels first', () {
+    // The web's home since 11 Nov 2026 (`/dashboard` forwards to it) leads;
+    // the rest are the dock's order (Write is pushed, not a branch).
+    expect(tabRoutes, <String>[
+      ZaveRoutes.contest,
+      ZaveRoutes.planner,
+      ZaveRoutes.roadmap,
+      ZaveRoutes.profile,
+    ]);
     expect(RoutePaths.home, tabRoutes.first);
   });
 

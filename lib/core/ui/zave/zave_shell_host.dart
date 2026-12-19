@@ -1,32 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../access/feature_access.dart';
+import '../../links/plexaverse.dart';
 import '../../router/zave_destinations.dart';
 import '../../router/zave_routes.dart';
+import '../../../features/auth/application/sign_out_controller.dart';
 import '../../../features/contest/application/contest_controllers.dart'
-    show refreshContestStanding;
+    show contestOverviewProvider, refreshContestStanding;
+import '../../../features/contest/domain/contest_overview.dart';
 import '../../../features/home/application/home_controllers.dart'
     show levelsFinishedProvider;
+import '../../../features/home/domain/roadmap_planets.dart'
+    show roadmapTotalDays;
+import '../../../features/notifications/application/notification_controllers.dart'
+    show unreadNotificationCountProvider;
+import '../../../features/notifications/presentation/notification_drawer.dart';
+import '../../../features/preferences/application/preferences_controller.dart';
 import '../../../features/preferences/domain/user_preferences.dart';
 import '../../../features/settings/application/settings_controllers.dart';
 import '../../../features/settings/domain/settings_entities.dart';
-import '../../../features/preferences/application/preferences_controller.dart';
-import 'zave_shell.dart';
+import '../landing/landing_kit.dart';
+import '../widgets/open_link.dart';
 
-/// Binds [ZaveShell] to the app's state.
+/// The signed-in shell, drawn as the web's phone app (the Landing-style
+/// boards; web: components/automate/{MobileHeader,AppDock,Sidebar}.tsx): the
+/// header on black — the mark and word, the levels chip, the menu button and
+/// the notifications bell — the page, and the dock of the five sections.
 ///
-/// [ZaveShell] itself is deliberately dumb — it takes `role` and `brandType` as
-/// plain values so it renders in a test without a session or a network. This is
-/// the one place that reads them, and the one place that turns a route string
-/// into navigation.
-///
-/// Both reads fail SOFT. If preferences or the account have not resolved yet,
-/// the shell is handed nulls, which withholds brand- and admin-specific
-/// destinations rather than guessing at them — showing a personal user a
-/// company tab for one frame is a worse failure than showing four tabs for one
-/// frame.
+/// This is the one place that reads the role and the brand for navigation,
+/// and the one place that turns a route into navigation. Both reads fail
+/// SOFT: while preferences or the account load, brand- and admin-only pages
+/// are withheld from the menu rather than guessed at.
 class ZaveShellHost extends ConsumerWidget {
   const ZaveShellHost({required this.navigationShell, super.key});
 
@@ -34,51 +41,231 @@ class ZaveShellHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final BrandType? brandType = ref
+    final UserPreferences? prefs = ref
         .watch(preferencesControllerProvider)
-        .whenOrNull(
-          data: (UserPreferences p) =>
-              p.isCompany ? BrandType.company : BrandType.personal,
-        );
-
-    final String? role = ref
+        .whenOrNull(data: (UserPreferences p) => p);
+    final BrandType? brandType = prefs == null
+        ? null
+        : prefs.isCompany
+        ? BrandType.company
+        : BrandType.personal;
+    final AccountIdentity? me = ref
         .watch(accountSnapshotProvider)
-        .whenOrNull(data: (AccountSnapshot a) => a.user.role);
+        .whenOrNull(data: (AccountSnapshot a) => a.user);
+    final int unread = ref
+        .watch(unreadNotificationCountProvider)
+        .maybeWhen(data: (int c) => c, orElse: () => 0);
 
     final String currentRoute = tabRoutes[navigationShell.currentIndex];
 
-    return ZaveShell(
-      currentRoute: currentRoute,
-      role: role,
-      brandType: brandType,
-      onNavigate: (String route) {
-        final int branch = tabRoutes.indexOf(route);
-        if (branch >= 0 && branch != navigationShell.currentIndex) {
-          // The tabs are preloaded and stay mounted, so a tab coming back into
-          // view shows what it read when it was first built. Two of them show
-          // state another tab moves: a Sunday set-up level is done in the
-          // Planner, and the roadmap's "levels finished" figures move with
-          // every level. Re-read those on the way back (the web refetches on
-          // mount).
-          if (route == ZaveRoutes.contest) {
-            refreshContestStanding(ref.invalidate);
-          } else if (route == ZaveRoutes.roadmap) {
-            ref.invalidate(levelsFinishedProvider);
-          }
+    void navigate(String route) {
+      final int branch = tabRoutes.indexOf(route);
+      if (branch >= 0 && branch != navigationShell.currentIndex) {
+        // The branches are preloaded and stay mounted, so one coming back into
+        // view shows what it read when it was first built. Two show state
+        // another page moves: a set-up level is done in the Planner, and the
+        // roadmap's "levels finished" figures move with every level. Re-read
+        // those on the way back (the web refetches on mount).
+        if (route == ZaveRoutes.contest) {
+          refreshContestStanding(ref.invalidate);
+        } else if (route == ZaveRoutes.roadmap) {
+          ref.invalidate(levelsFinishedProvider);
         }
-        if (branch >= 0) {
-          // A tab. `initialLocation: true` when re-tapping the current tab
-          // pops that branch to its root, which is the platform convention.
-          navigationShell.goBranch(
-            branch,
-            initialLocation: branch == navigationShell.currentIndex,
-          );
-        } else {
-          // Anything else is a full-screen route pushed over the shell.
-          context.push(route);
-        }
-      },
-      child: navigationShell,
+      }
+      if (branch >= 0) {
+        // Re-tapping the current section pops it to its root.
+        navigationShell.goBranch(
+          branch,
+          initialLocation: branch == navigationShell.currentIndex,
+        );
+      } else {
+        // Anything else is a full-screen route pushed over the shell.
+        context.push(route);
+      }
+    }
+
+    Future<void> openMenu(BuildContext ctx) => LandingMenuDrawer.show(
+      ctx,
+      (BuildContext drawer) => LandingMenuDrawer(
+        name: me == null ? null : (me.name.isEmpty ? 'Your profile' : me.name),
+        photoUrl: me?.avatarUrl,
+        dayLine: prefs?.roadmapStartedAt == null
+            ? null
+            : 'Day ${prefs!.journeyDay} of $roadmapTotalDays',
+        onProfile: () {
+          Navigator.of(drawer).pop();
+          navigate(ZaveRoutes.profile);
+        },
+        entries: <LandingMenuEntry>[
+          for (final ZaveDestination d in menuDestinations(
+            role: me?.role,
+            brandType: brandType,
+          ))
+            LandingMenuEntry(
+              label: d.label,
+              subtitle: menuDetails[d.route] ?? 'Admin tools',
+              glyph: menuGlyphs[d.route] ?? LandingIcons.grid,
+              route: d.route,
+            ),
+        ],
+        onSelect: (String route) {
+          Navigator.of(drawer).pop();
+          navigate(route);
+        },
+        footerLinks: <(String, VoidCallback)>[
+          (
+            'How levels work · on the web',
+            () => openLinkAndReport(drawer, ref, plexaverseLevelsRulesUrl),
+          ),
+          (
+            'Appeals · on the web',
+            () => openLinkAndReport(drawer, ref, plexaverseLevelsAppealsUrl),
+          ),
+        ],
+        onSignOut: () {
+          Navigator.of(drawer).pop();
+          // The shared path: server teardown (time-boxed), the local session
+          // clear, then the auth gate flips and the router redirects.
+          ref.read(signOutControllerProvider.notifier).signOut();
+        },
+      ),
+    );
+
+    return Scaffold(
+      backgroundColor: LandingColors.black,
+      // The inbox, until it is its own page (LandingNotifications).
+      endDrawer: const NotificationDrawer(),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SafeArea(
+            bottom: false,
+            child: SizedBox(
+              height: 64,
+              child: Builder(
+                builder: (BuildContext ctx) => LandingAppHeader(
+                  unread: unread,
+                  onBell: () => openNotificationDrawer(ctx),
+                  onMenu: () => openMenu(ctx),
+                  extras: <Widget>[
+                    _LevelsChip(onTap: () => navigate(ZaveRoutes.contest)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              removeBottom: true,
+              child: navigationShell,
+            ),
+          ),
+          LandingDock(
+            current: dockSectionOf(currentRoute),
+            onSelect: (DockSection s) => navigate(dockRouteOf(s, brandType)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The header's levels chip (the web's `ContestStanding compact`): while a
+/// round runs and the learner is in it, a glass pill with the gold bolt, the
+/// XP in Manrope 800 gold, "XP" in ink-62 and — in the round's last days —
+/// the rank. Nothing otherwise.
+class _LevelsChip extends ConsumerWidget {
+  const _LevelsChip({required this.onTap});
+
+  final VoidCallback onTap;
+
+  static const String _bolt =
+      '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">'
+      '<defs><linearGradient id="g" x1="6" y1="2" x2="16" y2="22" '
+      'gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff3b0"/>'
+      '<stop offset=".3" stop-color="#ffd166"/>'
+      '<stop offset=".65" stop-color="#f5a623"/>'
+      '<stop offset="1" stop-color="#b9770e"/></linearGradient>'
+      '<linearGradient id="s" x1="8" y1="3" x2="11" y2="13" '
+      'gradientUnits="userSpaceOnUse"><stop offset="0" '
+      'stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" '
+      'stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>'
+      '<path d="M13 2L4 14h7.5L9 22l12-13h-7.5z" fill="url(#g)"/>'
+      '<path d="M13 2L9.5 9.5H13.5L13 2Z" fill="url(#s)"/></svg>';
+
+  static String _n(int v) => v.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => ',',
+  );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ContestOverview? o = ref
+        .watch(contestOverviewProvider)
+        .whenOrNull(data: (ContestOverview? v) => v);
+    final ContestEntryView? entry = o?.entry;
+    if (o == null || !o.isRunning || entry == null) {
+      return const SizedBox.shrink();
+    }
+    final int? rank = entry.rank;
+    return LandingPressable(
+      onTap: onTap,
+      semanticLabel: rank != null
+          ? 'Your levels: ${_n(entry.total)} XP, rank ${_n(rank)}'
+          : 'Your levels: ${_n(entry.total)} XP',
+      builder: (BuildContext context, bool pressed) => ExcludeSemantics(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: LandingSize.hit),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: LandingColors.glassLine),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              SvgPicture.string(_bolt, width: 16, height: 16),
+              const SizedBox(width: 8),
+              Text(
+                _n(entry.total),
+                style: LandingType.display(
+                  13,
+                  weight: FontWeight.w800,
+                  color: LandingColors.xp,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'XP',
+                style: LandingType.body(
+                  13,
+                  weight: FontWeight.w600,
+                  color: LandingColors.ink62,
+                ),
+              ),
+              if (rank != null) ...<Widget>[
+                const SizedBox(width: 8),
+                Text(
+                  '·',
+                  style: LandingType.body(13, color: LandingColors.ink50),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '#${_n(rank)}',
+                  style: LandingType.display(
+                    13,
+                    weight: FontWeight.w800,
+                    color: LandingColors.ink88,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

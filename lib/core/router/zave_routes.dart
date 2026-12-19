@@ -109,6 +109,11 @@ class ZaveRoutes {
 
   static const String settings = '/settings';
 
+  /// The signed-in Profile page — the dock's fifth section (the web's
+  /// `/profile`, the LandingProfile board). Not the public page, which is
+  /// `www.plexaverse.com/<handle>` on the web.
+  static const String profile = '/profile';
+
   // ── Reached contextually, not from the nav ────────────────────────────────
   // These have no sidebar entry on the web either; they are opened from inside
   // another screen (a daily habit, a roadmap task, an upsell).

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../access/feature_access.dart';
 import '../ui/app_icons.dart';
+import '../ui/landing/landing_dock.dart' show DockSection;
+import '../ui/landing/landing_icon.dart';
 import 'zave_routes.dart';
 
 /// One navigable destination, mirroring a `NavItem` in the web sidebar.
@@ -55,6 +57,14 @@ const List<ZaveDestination> zaveDestinations = <ZaveDestination>[
     visibility: NavVisibility.both,
     group: 'Overview',
   ),
+  // The dock's fifth section (owner, 30 Nov 2026 — the web's /profile).
+  ZaveDestination(
+    label: 'Profile',
+    route: ZaveRoutes.profile,
+    icon: AppIcons.person,
+    visibility: NavVisibility.both,
+    group: 'Overview',
+  ),
   ZaveDestination(
     label: 'Analytics',
     route: ZaveRoutes.companyAnalytics,
@@ -72,7 +82,7 @@ const List<ZaveDestination> zaveDestinations = <ZaveDestination>[
 
   // ── Creation ──
   ZaveDestination(
-    label: 'Plan',
+    label: 'Planner',
     route: ZaveRoutes.planner,
     icon: AppIcons.grid,
     visibility: NavVisibility.both,
@@ -168,36 +178,107 @@ const List<ZaveDestination> zaveDestinations = <ZaveDestination>[
   ),
 ];
 
-/// The five routes that get their own shell BRANCH, in branch order.
+/// The routes that get their own shell BRANCH, in branch order — the dock's
+/// four pages (Write is pushed over the shell).
 ///
-/// Four of them were the bottom bar's tabs; the bar is gone and every
-/// destination now lives in the More sheet. These keep a branch anyway, and
-/// the distinction is state, not navigation: a branch is an entry in the
-/// shell's IndexedStack, so its page stays built and keeps its scroll
-/// position, filters and in-progress edits while you are elsewhere. They also
-/// preload, so none of them opens on a skeleton — see `app_router.dart`.
+/// A branch is an entry in the shell's IndexedStack, so its page stays built
+/// and keeps its scroll position and in-progress edits while you are
+/// elsewhere, and every branch preloads, so none of them opens on a skeleton —
+/// see `app_router.dart`. Posts and Calendar were branches while the app had
+/// no dock; on the web they are menu pages (Roadmap took Posts' place in the
+/// dock on 14 Dec 2026), so here they are pushed over the shell like every
+/// other menu page.
 ///
-/// These five earn it because they are the ones a user returns to within a
-/// session: the Contest is the daily habit and the home, the Roadmap is the
-/// journey it sits on, Plan is the week, Calendar is the schedule, Posts is
-/// the library. Everything else is pushed over the shell and rebuilt on each
-/// visit, which is the right trade for a screen you open once and leave.
-///
-/// The first entry is where a signed-in user lands. It is the web's home since
-/// 11 Nov 2026, when `/dashboard` began forwarding to the contest.
+/// The first entry is where a signed-in user lands: the levels, the web's
+/// home since 11 Nov 2026.
 ///
 /// **The name is kept deliberately.** `ZaveShellHost` indexes this list to
 /// name the current route, the order must match the branch order in
-/// `app_router.dart`, and a test pins the two together — renaming it to
-/// `branchRoutes` would be more accurate and would touch every one of those
-/// call sites for a word. If you do rename it, rename it everywhere in one go.
+/// `app_router.dart`, and a test pins the two together.
 const List<String> tabRoutes = <String>[
   ZaveRoutes.contest,
-  ZaveRoutes.roadmap,
   ZaveRoutes.planner,
-  ZaveRoutes.calendar,
-  ZaveRoutes.posts,
+  ZaveRoutes.roadmap,
+  ZaveRoutes.profile,
 ];
+
+/// The dock's section for a route, or null.
+DockSection? dockSectionOf(String route) => switch (route) {
+  ZaveRoutes.contest => DockSection.levels,
+  ZaveRoutes.planner => DockSection.planner,
+  ZaveRoutes.create || ZaveRoutes.companyPost => DockSection.write,
+  ZaveRoutes.roadmap => DockSection.roadmap,
+  ZaveRoutes.profile => DockSection.profile,
+  _ => null,
+};
+
+/// Where a dock item goes. Write follows the brand (the web's AppDock).
+String dockRouteOf(DockSection section, BrandType? brandType) =>
+    switch (section) {
+      DockSection.levels => ZaveRoutes.contest,
+      DockSection.planner => ZaveRoutes.planner,
+      DockSection.write => composeRouteFor(brandType),
+      DockSection.roadmap => ZaveRoutes.roadmap,
+      DockSection.profile => ZaveRoutes.profile,
+    };
+
+/// The phone menu's line under each item (the web's `MENU_DETAILS`,
+/// components/automate/Sidebar.tsx); an admin tool reads "Admin tools".
+const Map<String, String> menuDetails = <String, String>{
+  ZaveRoutes.posts: 'Every post, from draft to published',
+  ZaveRoutes.companyAnalytics: 'How your company page is doing',
+  ZaveRoutes.companyAutoComment: 'Comments on your company’s posts',
+  ZaveRoutes.persona: 'Who you are, and the stories your posts come from',
+  ZaveRoutes.calendar: 'Every post day, month by month',
+  ZaveRoutes.settings: 'Consent, your data, reminders, LinkedIn',
+};
+
+/// The menu's tile for each route (the web menu's icons).
+const Map<String, LandingGlyph> menuGlyphs = <String, LandingGlyph>{
+  ZaveRoutes.posts: LandingIcons.grid,
+  ZaveRoutes.companyAnalytics: LandingIcons.analytics,
+  ZaveRoutes.companyAutoComment: LandingIcons.inbox,
+  ZaveRoutes.persona: LandingIcons.menuPersona,
+  ZaveRoutes.calendar: LandingIcons.menuCalendar,
+  ZaveRoutes.settings: LandingIcons.menuSettings,
+  ZaveRoutes.studio: LandingIcons.studio,
+  ZaveRoutes.reimagine: LandingIcons.reimagine,
+  ZaveRoutes.templateCreator: LandingIcons.templates,
+  ZaveRoutes.festive: LandingIcons.festive,
+  ZaveRoutes.companyAdvocacy: LandingIcons.advocacy,
+  ZaveRoutes.accounts: LandingIcons.accounts,
+};
+
+/// The web menu's order: Posts, the company pages, Persona, Calendar,
+/// Settings; the admin tools after them.
+const List<String> _menuOrder = <String>[
+  ZaveRoutes.posts,
+  ZaveRoutes.companyAnalytics,
+  ZaveRoutes.companyAutoComment,
+  ZaveRoutes.persona,
+  ZaveRoutes.calendar,
+  ZaveRoutes.settings,
+];
+
+/// Every page this user can open that the dock does not carry, as the menu
+/// drawer lists them. Dock ∪ menu covers [visibleDestinations] — a test pins
+/// it, so nothing the web offers is unreachable here.
+List<ZaveDestination> menuDestinations({
+  required String? role,
+  required BrandType? brandType,
+}) {
+  final List<ZaveDestination> rest = visibleDestinations(
+    role: role,
+    brandType: brandType,
+  ).where((ZaveDestination d) => dockSectionOf(d.route) == null).toList();
+  int rank(ZaveDestination d) {
+    final int i = _menuOrder.indexOf(d.route);
+    return i < 0 ? _menuOrder.length + zaveDestinations.indexOf(d) : i;
+  }
+
+  rest.sort((ZaveDestination a, ZaveDestination b) => rank(a) - rank(b));
+  return rest;
+}
 
 /// Which compose screen the centre button opens.
 ///

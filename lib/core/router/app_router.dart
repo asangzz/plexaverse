@@ -49,6 +49,7 @@ import '../../features/planner/presentation/pages/planner_page.dart';
 import '../../features/plexa/presentation/pages/plexa_journey_page.dart';
 import '../../features/posts/presentation/pages/post_detail_page.dart';
 import '../../features/posts/presentation/pages/posts_page.dart';
+import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/settings/presentation/pages/accounts_page.dart';
 import '../../features/pricing/presentation/pages/pricing_page.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
@@ -75,16 +76,16 @@ part 'app_router.g.dart';
 ///   /unlock      — biometric re-auth for a locked signed-in session
 ///   /styleguide  — the Zave reference (public)
 ///
-///   ── the signed-in shell (its branches; the More sheet reaches them) ──
+///   ── the signed-in shell (its branches; the dock reaches them) ──
 ///   /contest     — the levels: the daily path, XP and the top learners
 ///                  (home; `/levels` on the web)
-///   /roadmap     — the 1000-day journey
 ///   /planner     — the week
-///   /calendar    — the month
-///   /posts       — the library
+///   /roadmap     — the 1000-day journey
+///   /profile     — your page, your plan and your data
 ///
 ///   ── pushed over the shell ──
-///   /create · /company-post · /posts/:id · /schedules · /persona ·
+///   /create · /company-post · /posts · /posts/:id · /calendar ·
+///   /schedules · /persona ·
 ///   /settings · /accounts · /placement · the levels:
 ///   /contest/{lesson,comment,feed-comments,invites,plan,claim,follow}
 ///
@@ -93,7 +94,7 @@ part 'app_router.g.dart';
 ///   /contest/quiz → /contest/lesson · /season-complete → /journey-complete ·
 ///   /levels/… → /contest/… (the web's addresses since 24 Nov 2026)
 ///
-/// The five shell branches match [tabRoutes], so the shell host and the router
+/// The four shell branches match [tabRoutes], so the shell host and the router
 /// cannot disagree about which branch is which.
 ///
 /// `refreshListenable` re-runs the guard whenever the tenant, auth gate, app
@@ -162,14 +163,14 @@ GoRouter appRouter(Ref ref) {
       // 400-500ms against the mock's own latency, and worse against the real
       // backend, which is in Tokyo.
       //
-      // Preloading builds all five at shell construction, so their fetches run
+      // Preloading builds all four at shell construction, so their fetches run
       // in parallel while the user is still on the contest, and the data is
       // there before the branch is ever opened. The IndexedStack then keeps
       // them alive, so this cost is paid once per launch rather than once per
       // visit.
       //
-      // It is not free: five branches fetch at sign-in instead of on demand,
-      // and a user who never leaves the contest did not need four of them.
+      // It is not free: four branches fetch at sign-in instead of on demand,
+      // and a user who never leaves the contest did not need three of them.
       // That is the right trade here — these are the surfaces the product
       // expects someone to touch daily, and go_router's own note calls branch
       // preloading's primary purpose exactly this. The roadmap was already a
@@ -187,20 +188,6 @@ GoRouter appRouter(Ref ref) {
                 pageBuilder: (context, state) => NoTransitionPage<void>(
                   key: state.pageKey,
                   child: const ContestPage(),
-                ),
-              ),
-            ],
-          ),
-          // The 1000-day journey — what /dashboard showed until the contest
-          // took the home slot.
-          StatefulShellBranch(
-            preload: true,
-            routes: <RouteBase>[
-              GoRoute(
-                path: ZaveRoutes.roadmap,
-                pageBuilder: (context, state) => NoTransitionPage<void>(
-                  key: state.pageKey,
-                  child: const HomePage(),
                 ),
               ),
             ],
@@ -231,26 +218,29 @@ GoRouter appRouter(Ref ref) {
               ),
             ],
           ),
+          // The 1000-day journey — what /dashboard showed until the contest
+          // took the home slot.
           StatefulShellBranch(
             preload: true,
             routes: <RouteBase>[
               GoRoute(
-                path: ZaveRoutes.calendar,
+                path: ZaveRoutes.roadmap,
                 pageBuilder: (context, state) => NoTransitionPage<void>(
                   key: state.pageKey,
-                  child: const CalendarPage(),
+                  child: const HomePage(),
                 ),
               ),
             ],
           ),
+          // The Profile page — the dock's fifth section (the web's /profile).
           StatefulShellBranch(
             preload: true,
             routes: <RouteBase>[
               GoRoute(
-                path: ZaveRoutes.posts,
+                path: ZaveRoutes.profile,
                 pageBuilder: (context, state) => NoTransitionPage<void>(
                   key: state.pageKey,
-                  child: const PostsPage(),
+                  child: const ProfilePage(),
                 ),
               ),
             ],
@@ -324,6 +314,10 @@ GoRouter appRouter(Ref ref) {
         ),
       ),
       _fullScreen(ZaveRoutes.schedules, const SchedulesPage()),
+      // Menu pages since the dock (the web's phone menu): pushed over the
+      // shell, as every page the dock does not carry.
+      _fullScreen(ZaveRoutes.posts, const PostsPage()),
+      _fullScreen(ZaveRoutes.calendar, const CalendarPage()),
       _fullScreen(ZaveRoutes.persona, const PersonaPage()),
       _fullScreen(ZaveRoutes.settings, const SettingsPage()),
       _fullScreen(
