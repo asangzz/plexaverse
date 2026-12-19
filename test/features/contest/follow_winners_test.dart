@@ -12,7 +12,7 @@ import 'package:plexaverse/features/contest/data/contest_repositories.dart';
 import 'package:plexaverse/features/contest/domain/contest_repository.dart';
 import 'package:plexaverse/features/contest/domain/levels_words.dart';
 import 'package:plexaverse/features/contest/presentation/pages/contest_follow_page.dart';
-import 'package:plexaverse/features/contest/presentation/widgets/contest_kit.dart';
+import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/profile/data/profile_repositories.dart';
 import 'package:plexaverse/features/profile/domain/public_profile.dart';
 
@@ -280,8 +280,8 @@ void main() {
     ) async {
       final _HeldProfiles held = _HeldProfiles();
       final _Opener opener = await pump(tester, fake(), profiles: held);
-      ContestGhostPill pill(Finder label) => tester.widget<ContestGhostPill>(
-        find.ancestor(of: label, matching: find.byType(ContestGhostPill)),
+      GhostButton pill(Finder label) => tester.widget<GhostButton>(
+        find.ancestor(of: label, matching: find.byType(GhostButton)),
       );
       final Finder otherLinkedIn = find.text(kFollowOnLinkedIn).last;
       expect(pill(otherLinkedIn).onPressed, isNotNull);

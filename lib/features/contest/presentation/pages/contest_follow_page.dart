@@ -1,21 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/links/plexaverse.dart';
-import '../../../../core/responsive/screen_util.dart';
-import '../../../../core/ui/app_icons.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
 import '../../application/contest_controllers.dart';
 import '../../application/follow_winners_controllers.dart';
 import '../../domain/contest_repository.dart';
 import '../../domain/levels_words.dart';
 import '../../domain/linkedin_profile_url.dart';
-import '../widgets/contest_kit.dart';
 import '../widgets/featured/person_tile.dart';
-import '../widgets/sheet/contest_sheet.dart';
-import '../widgets/web_link.dart';
+import '../widgets/level_sheet/level_sheet.dart';
 
 /// `/contest/follow` — "Follow last round's top learners" (owner, 24 Nov
 /// 2026). The web's `FollowWinners` (`/levels/follow`).
@@ -59,7 +54,7 @@ class ContestFollowPage extends ConsumerWidget {
     );
     final FollowWinnersView? view = level.value;
 
-    return ContestSheet(
+    return LevelSheet(
       onRefresh: () async {
         ref.invalidate(followWinnersProvider);
         try {
@@ -69,39 +64,57 @@ class ContestFollowPage extends ConsumerWidget {
         }
       },
       children: <Widget>[
-        ContestSheetHeader(
+        const LevelBack(),
+        LevelHeader(
           kicker: 'Level',
           title: kFollowWinnersTitle,
           lead: followWinnersLead(view?.pointsEach ?? 0),
         ),
         if (view == null && level.hasError)
-          Text(contestMessage(level.error!), style: ContestType.meta)
+          LevelPanel(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                contestMessage(level.error!),
+                style: LandingType.body(
+                  15,
+                  height: 1.55,
+                  color: LevelColors.wrongText,
+                ),
+              ),
+            ),
+          )
         else if (view == null)
-          const ContestSheetSkeleton(label: 'Loading last round’s top learners')
+          const LevelSheetSkeleton(
+            shape: LevelSkeletonShape.claim,
+            label: 'Loading last round’s top learners',
+          )
         else if (view.status == FollowWinnersStatus.unavailable ||
             view.winners.isEmpty)
-          ContestPanel(
+          LevelPanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const ContestDot(
-                  tone: ContestTone.idle,
+                const LevelDot(
+                  tone: LevelTone.idle,
                   label: 'Nothing to follow',
                 ),
-                SizedBox(height: ZaveSpace.sm),
+                const SizedBox(height: 8),
                 Text(
                   _unavailable[view.reason] ??
                       _unavailable[FollowWinnersReason.noWinners]!,
-                  style: ZaveType.body.copyWith(fontSize: 15.sp),
+                  style: LevelType.body,
                 ),
               ],
             ),
           )
         else
           _Winners(view: view),
-        const ContestWebLink(
+        LevelTextLink(
           label: 'How this level pays',
-          url: '$plexaverseLevelsRulesUrl#xp',
+          size: 14,
+          onTap: () =>
+              openLinkAndReport(context, ref, '$plexaverseLevelsRulesUrl#xp'),
         ),
       ],
     );
@@ -125,21 +138,28 @@ class _Winners extends StatelessWidget {
           Text(
             'The top learners of ${roundEndedPhrase(from)} who agreed to be '
             'featured.',
-            style: ContestType.meta,
+            style: LevelType.meta,
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 16),
         ],
         for (final FollowWinnerView w in view.winners) ...<Widget>[
           FollowWinnerCard(winner: w, pointsEach: view.pointsEach),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 16),
         ],
         if (view.status == FollowWinnersStatus.done) ...<Widget>[
-          const ContestDot(
-            tone: ContestTone.live,
-            label: 'You follow every one of them',
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: const LevelDot(
+              tone: LevelTone.live,
+              label: 'You follow every one of them',
+            ),
           ),
-          SizedBox(height: ZaveSpace.lg),
-          const NextLevelPill(from: PathNodeKind.followWinners),
+          const SizedBox(height: 16),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: LevelNext(from: PathNodeKind.followWinners),
+          ),
         ],
       ],
     );
@@ -187,79 +207,94 @@ class FollowWinnerCard extends ConsumerWidget {
         : winner.name.trim();
     final String? headline = winner.headline?.trim();
     final int? paid = winner.paid;
+    final int? tag = winner.done && paid != null && paid > 0
+        ? paid
+        : (!winner.done && pointsEach > 0 ? pointsEach : null);
 
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       label: name,
-      child: ContestPanel(
+      child: LevelPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                PersonAvatar(name: name, image: winner.image, diameter: 56),
-                SizedBox(width: ZaveSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Semantics(
-                        header: true,
-                        child: Text(name, style: ContestType.cardTitle),
-                      ),
-                      if (headline != null && headline.isNotEmpty) ...<Widget>[
-                        SizedBox(height: 2.h),
-                        Text(
-                          headline,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: ZaveType.body.copyWith(
-                            fontSize: 14.sp,
-                            height: 1.5,
-                            color: ZaveColors.ink62,
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints box) => Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  PersonAvatar(name: name, image: winner.image, diameter: 56),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Semantics(
+                          header: true,
+                          child: Text(name, style: LevelType.cardTitle),
+                        ),
+                        if (headline != null &&
+                            headline.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 2),
+                          Text(
+                            headline,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: LandingType.body(
+                              14,
+                              height: 1.5,
+                              color: LandingColors.ink62,
+                            ),
+                          ),
+                        ],
+                        LevelTextLink(
+                          label: 'plexaverse.com/${winner.handle}',
+                          size: 14,
+                          onTap: () => openLinkAndReport(
+                            context,
+                            ref,
+                            plexaverseProfileUrl(winner.handle),
                           ),
                         ),
                       ],
-                      ContestWebLink(
-                        label: 'plexaverse.com/${winner.handle}',
-                        url: plexaverseProfileUrl(winner.handle),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: ZaveSpace.sm),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: <Widget>[
-                    ContestDot(
-                      tone: winner.done
-                          ? ContestTone.live
-                          : ContestTone.waiting,
-                      label: winner.done ? 'Done' : 'To do',
                     ),
-                    SizedBox(height: ZaveSpace.xs),
-                    if (winner.done && paid != null && paid > 0)
-                      XpTag(points: paid)
-                    else if (!winner.done && pointsEach > 0)
-                      XpTag(points: pointsEach),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(width: 8),
+                  // Never wider than half the row: the name keeps its room.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: <Widget>[
+                        LevelDot(
+                          tone: winner.done
+                              ? LevelTone.live
+                              : LevelTone.waiting,
+                          label: winner.done ? 'Done' : 'To do',
+                        ),
+                        if (tag != null) ...<Widget>[
+                          const SizedBox(height: 4),
+                          LevelXp(points: tag),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
             _StepRow(
               step: 'Step 1',
               note: kLinkedInSelfReportedLine,
               child: Wrap(
-                spacing: ZaveSpace.md,
-                runSpacing: ZaveSpace.sm,
+                spacing: 12,
+                runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
                   if (linkedin != null)
-                    ContestGhostPill(
+                    GhostButton(
                       label: kFollowOnLinkedIn,
-                      trailing: AppIcons.openExternal,
+                      trailingIcon: LandingIcons.external,
                       // Off while ANY step is in flight, on every card — as
                       // Step 2 is: the actions run one step at a time and
                       // drop a second, so a tap here would open LinkedIn and
@@ -269,37 +304,42 @@ class FollowWinnerCard extends ConsumerWidget {
                           : () => _followOnLinkedIn(context, ref, linkedin),
                     ),
                   if (winner.linkedinDone)
-                    const ContestDot(tone: ContestTone.live, label: 'Tapped'),
+                    const LevelDot(tone: LevelTone.live, label: 'Tapped'),
                 ],
               ),
             ),
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 16),
             _StepRow(
               step: 'Step 2',
               child: winner.plexaverseDone
-                  ? const ContestDot(
-                      tone: ContestTone.live,
+                  ? const LevelDot(
+                      tone: LevelTone.live,
                       label: 'Following on Plexaverse',
                     )
-                  : ContestGhostPill(
-                      label: mine && busy.step == FollowWinnerStep.plexaverse
-                          ? 'Following…'
-                          : kFollowOnPlexaverse,
-                      onPressed: busy.busy
-                          ? null
-                          : () => ref
-                                .read(followWinnersActionsProvider.notifier)
-                                .followOnPlexaverse(winner.handle),
+                  : Align(
+                      alignment: Alignment.centerLeft,
+                      child: GhostButton(
+                        label: mine && busy.step == FollowWinnerStep.plexaverse
+                            ? 'Following…'
+                            : kFollowOnPlexaverse,
+                        onPressed: busy.busy
+                            ? null
+                            : () => ref
+                                  .read(followWinnersActionsProvider.notifier)
+                                  .followOnPlexaverse(winner.handle),
+                      ),
                     ),
             ),
             if (problem != null) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
+              const SizedBox(height: 12),
               Semantics(
                 liveRegion: true,
                 child: Text(
                   problem,
-                  style: ContestType.meta.copyWith(
-                    color: ContestColors.wrongText,
+                  style: LandingType.body(
+                    14,
+                    height: 1.5,
+                    color: LevelColors.wrongText,
                   ),
                 ),
               ),
@@ -311,7 +351,8 @@ class FollowWinnerCard extends ConsumerWidget {
   }
 }
 
-/// "Step 1" in the kicker's style, its control, and a line under it.
+/// "Step 1" in lavender mono, its control, and a line under it. The web's
+/// step label: `font-mono text-[14px] font-medium text-[#b8b0ff]`.
 class _StepRow extends StatelessWidget {
   const _StepRow({required this.step, required this.child, this.note});
 
@@ -326,19 +367,18 @@ class _StepRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          step.toUpperCase(),
-          style: GoogleFonts.manrope(
-            fontSize: 13.sp,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.5,
-            color: ContestColors.peri,
+          step,
+          style: LandingType.mono(
+            14,
+            weight: FontWeight.w500,
+            color: LandingColors.lavender,
           ),
         ),
-        SizedBox(height: ZaveSpace.xs),
+        const SizedBox(height: 8),
         child,
         if (n != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.xs),
-          Text(n, style: ContestType.meta),
+          const SizedBox(height: 8),
+          Text(n, style: LevelType.meta),
         ],
       ],
     );
