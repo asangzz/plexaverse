@@ -8,29 +8,25 @@ import 'package:plexaverse/features/home/domain/roadmap_level.dart';
 import 'package:plexaverse/features/home/domain/roadmap_planets.dart';
 import 'package:plexaverse/features/home/domain/roadmap_progress.dart';
 import 'package:plexaverse/features/home/presentation/pages/home_page.dart';
-import 'package:plexaverse/features/home/presentation/roadmap_status_ui.dart';
 import 'package:plexaverse/features/home/presentation/widgets/follower_checkpoint.dart';
-import 'package:plexaverse/features/home/presentation/widgets/roadmap_timeline.dart';
+import 'package:plexaverse/features/home/presentation/widgets/persona_chip.dart';
+import 'package:plexaverse/features/home/presentation/widgets/roadmap_path.dart';
 import 'package:plexaverse/features/preferences/application/preferences_controller.dart';
 import 'package:plexaverse/features/preferences/domain/user_preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The roadmap is a calendar of the journey (web, 12 Nov 2026): a day's place
-/// on it is the date and nothing else, a day opens nothing, and the sheet
-/// holds the planner and the connections check-in — not the day's missions,
-/// which are the levels' now, and not the follower card (25 Nov 2026).
+/// on it is the date and nothing else, a day opens nothing, and under the
+/// path are the planner and the connections check-in — not the day's
+/// missions, which are the levels' now, and not the follower card (25 Nov
+/// 2026). Drawn as a phone draws it (LandingRoadmap): yesterday to two days
+/// ahead, under the head of each planet they fall on.
 void main() {
   group('a day is behind, today, or ahead', () {
     test('read off the date alone', () {
       expect(roadmapDayStatus(47, 48), LevelStatus.completed);
       expect(roadmapDayStatus(48, 48), LevelStatus.active);
       expect(roadmapDayStatus(49, 48), LevelStatus.locked);
-    });
-
-    test("named in the web's words, with nothing for a day ahead", () {
-      expect(roadmapStatusLabel(LevelStatus.completed), 'Travelled');
-      expect(roadmapStatusLabel(LevelStatus.active), 'Today');
-      expect(roadmapStatusLabel(LevelStatus.locked), isNull);
     });
 
     test('there is no missed day to name', () {
@@ -54,10 +50,10 @@ void main() {
     });
   });
 
-  group('the timeline', () {
-    /// Day 48 of a journey nobody has ticked a step on: the window runs
-    /// 35…55 and starts nowhere near day 1, which is the case that matters.
-    Future<Rect> pumpTimeline(WidgetTester tester, {int today = 48}) async {
+  group('the path', () {
+    /// Day 48 of a journey nobody has ticked a step on: Venus (31–60), far
+    /// from day 1, which is the case that matters.
+    Future<void> pumpPath(WidgetTester tester, {int today = 48}) async {
       tester.view.physicalSize = const Size(375, 667) * 3;
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -71,102 +67,89 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: Align(
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                height: 400,
-                child: RoadmapTimeline(
-                  levels: levels,
-                  today: today,
-                  topInset: 0,
-                ),
-              ),
+            body: SingleChildScrollView(
+              child: RoadmapPath(levels: levels, today: today),
             ),
           ),
         ),
       );
-      // The active planet pulses for ever; step past the first frame and the
-      // post-frame scroll instead of settling.
-      for (int i = 0; i < 4; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      return tester.getRect(find.byType(RoadmapTimeline));
+      await tester.pump();
     }
 
-    testWidgets('opens on today, even far from day 1', (
+    List<int> daysDrawn(WidgetTester tester) => tester
+        .widgetList<RoadmapDayRow>(find.byType(RoadmapDayRow))
+        .map((RoadmapDayRow r) => r.day)
+        .toList();
+
+    testWidgets('draws yesterday, today and two days ahead', (
       WidgetTester tester,
     ) async {
-      final Rect viewport = await pumpTimeline(tester);
-      final double rowHeight = viewport.height * 25 / 58;
+      await pumpPath(tester);
+      expect(daysDrawn(tester), <int>[47, 48, 49, 50]);
+      // Every day behind is travelled, missions or not: the old verdict
+      // would have called it "Steps Missed".
+      expect(find.text('Travelled'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('STEPS MISSED'), findsNothing);
+      expect(find.text('IN PROGRESS'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
 
-      final Offset today = tester.getCenter(find.text('TODAY'));
+    testWidgets("today's planet heads it, with today's place on it", (
+      WidgetTester tester,
+    ) async {
+      await pumpPath(tester);
+      expect(find.text('Venus'), findsOneWidget);
+      // The mono line under the name: day 48 is Venus's 18th of 30.
+      expect(find.text('Day 18 of 30'), findsOneWidget);
+      // Each row names its day on its planet.
+      expect(find.textContaining('Day 17 of 30 — '), findsOneWidget);
+      expect(find.textContaining('Day 20 of 30 — '), findsOneWidget);
+    });
+
+    testWidgets('days on the next planet sit under that planet\'s head', (
+      WidgetTester tester,
+    ) async {
+      // Day 30 is Mercury's last; 31 and 32 are Venus's first two.
+      await pumpPath(tester, today: 30);
+      expect(daysDrawn(tester), <int>[29, 30, 31, 32]);
+      expect(find.text('Mercury'), findsOneWidget);
+      expect(find.text('Day 30 of 30'), findsOneWidget);
+      expect(find.text('Venus'), findsOneWidget);
+      expect(find.text('Ahead'), findsOneWidget);
       expect(
-        (today.dy - viewport.center.dy).abs(),
-        lessThan(rowHeight / 2),
-        reason: 'today must be the centred row',
+        tester.getTopLeft(find.text('Venus')).dy,
+        greaterThan(
+          tester.getTopLeft(find.textContaining('Day 30 of 30 — ')).dy,
+        ),
       );
     });
 
-    testWidgets("today's planet is on screen beside it", (
-      WidgetTester tester,
-    ) async {
-      final Rect viewport = await pumpTimeline(tester);
-      // Day 48 is Venus (31–60).
-      final Finder venus = find.text('VENUS');
-      expect(venus, findsOneWidget);
-      final Offset at = tester.getCenter(venus);
-      expect(at.dy, inInclusiveRange(viewport.top, viewport.bottom));
-    });
-
-    testWidgets('every day behind is travelled, missions or not', (
-      WidgetTester tester,
-    ) async {
-      await pumpTimeline(tester);
-      // 35…47, and not one step was ever done: the old verdict would have
-      // called all thirteen "Steps Missed".
-      expect(find.text('TRAVELLED'), findsNWidgets(13));
-      expect(find.text('TODAY'), findsOneWidget);
-      expect(find.text('STEPS MISSED'), findsNothing);
-      expect(find.text('IN PROGRESS'), findsNothing);
+    testWidgets('day 1 has nothing behind it', (WidgetTester tester) async {
+      await pumpPath(tester, today: 1);
+      expect(daysDrawn(tester), <int>[1, 2, 3]);
+      expect(find.text('Travelled'), findsNothing);
     });
 
     testWidgets('a day is a marker, not a control', (
       WidgetTester tester,
     ) async {
-      await pumpTimeline(tester);
+      await pumpPath(tester);
       expect(
         find.descendant(
-          of: find.byType(RoadmapTimeline),
+          of: find.byType(RoadmapPath),
           matching: find.byType(GestureDetector),
         ),
         findsNothing,
       );
     });
-
-    testWidgets(
-      "the header names today's phase and its mark, as the web does",
-      (WidgetTester tester) async {
-        await pumpTimeline(tester);
-        expect(find.text('Getting Seen'), findsOneWidget);
-        // The journey's length ungrouped and the mark grouped, as the web
-        // prints them.
-        expect(roadmapTotalDays.toString(), '1000');
-        expect(
-          find.text(
-            'Day 48 of $roadmapTotalDays — next checkpoint 3,000 followers.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.textContaining('66-day'), findsNothing);
-      },
-    );
   });
 
-  group('the sheet', () {
+  group('the page', () {
     setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
     Future<GoRouter> pumpRoadmap(WidgetTester tester) async {
-      // Tall enough that the whole sheet is built without a drag.
+      // Tall enough that the whole page is built without a scroll.
       tester.view.physicalSize = const Size(430, 1600) * 3;
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -181,6 +164,10 @@ void main() {
           GoRoute(
             path: ZaveRoutes.planner,
             builder: (_, _) => const Scaffold(body: Text('PLANNER')),
+          ),
+          GoRoute(
+            path: ZaveRoutes.persona,
+            builder: (_, _) => const Scaffold(body: Text('PERSONA')),
           ),
         ],
       );
@@ -201,11 +188,44 @@ void main() {
       return router;
     }
 
-    testWidgets('holds the planner and the connections check-in only', (
+    testWidgets(
+      "the heading names today's phase and its mark, as the web does",
+      (WidgetTester tester) async {
+        await pumpRoadmap(tester);
+        // Day 12 of the journey: Getting Seen, aiming at 3,000 followers.
+        expect(find.text('Getting Seen'), findsOneWidget);
+        // The journey's length ungrouped and the mark grouped, as the web
+        // prints them.
+        expect(roadmapTotalDays.toString(), '1000');
+        expect(
+          find.text(
+            'Day 12 of $roadmapTotalDays — next checkpoint 3,000 followers.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('66-day'), findsNothing);
+      },
+    );
+
+    testWidgets('a screen reader hears the page by its name', (
+      WidgetTester tester,
+    ) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await pumpRoadmap(tester);
+      expect(
+        find.bySemanticsLabel('LinkedIn Personal Branding Roadmap'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('holds the planner and the connections check-in', (
       WidgetTester tester,
     ) async {
       await pumpRoadmap(tester);
 
+      // The path draws no back button of its own: it is a dock page.
+      expect(find.bySemanticsLabel('Back'), findsNothing);
       expect(find.text('Open planner'), findsOneWidget);
       // The mock's count has lapsed, so the weekly question is up.
       expect(
@@ -217,6 +237,16 @@ void main() {
       expect(find.text('How many followers do you have?'), findsNothing);
       expect(find.text('Open Plexa'), findsNothing);
       expect(find.textContaining('small things'), findsNothing);
+      // The persona pill, after the card (the web's phone keeps it).
+      expect(find.byType(PersonaChip), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(PersonaChip)).dy,
+        greaterThan(
+          tester
+              .getTopLeft(find.text('How many connections do you have now?'))
+              .dy,
+        ),
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -232,6 +262,18 @@ void main() {
         router.routerDelegate.currentConfiguration.uri.path,
         ZaveRoutes.planner,
       );
+    });
+
+    testWidgets('the persona pill opens the persona', (
+      WidgetTester tester,
+    ) async {
+      await pumpRoadmap(tester);
+      await tester.ensureVisible(find.byType(PersonaChip));
+      await tester.tap(find.byType(PersonaChip));
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 120));
+      }
+      expect(find.text('PERSONA'), findsOneWidget);
     });
   });
 }

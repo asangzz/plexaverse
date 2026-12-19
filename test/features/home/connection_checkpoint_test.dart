@@ -3,19 +3,19 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:plexaverse/core/ui/zave/zave_kit.dart';
+import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/home/application/connections_controller.dart';
 import 'package:plexaverse/features/home/data/connections_repositories.dart';
 import 'package:plexaverse/features/home/domain/connections_repository.dart';
 import 'package:plexaverse/features/home/presentation/widgets/connection_checkpoint.dart';
 import 'package:plexaverse/features/home/presentation/widgets/connection_series_chart.dart';
-import 'package:plexaverse/features/home/presentation/widgets/follower_series_chart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The roadmap's weekly connections check-in, held to the web's
 /// `ConnectionCheckpoint` (`__tests__/components/connection-checkpoint.test.tsx`
-/// pins the same behaviour there): when it asks, what it says, what it sends,
-/// and what an answer turns into.
+/// pins the same behaviour there) and the LandingRoadmap / LandingRoadmapStates
+/// boards: when it asks, what it says, what it sends, and what an answer turns
+/// into.
 void main() {
   const String why =
       'Connection growth is how your connect and invite levels show up over '
@@ -23,7 +23,11 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
-  Future<void> pump(WidgetTester tester, ConnectionsRepository repo) async {
+  Future<void> pump(
+    WidgetTester tester,
+    ConnectionsRepository repo, {
+    bool settle = true,
+  }) async {
     tester.view.physicalSize = const Size(375, 667) * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -38,7 +42,17 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
+  }
+
+  /// The count and the word under it, as the card prints them.
+  void expectCount(WidgetTester tester, String count) {
+    expect(find.text(count), findsOneWidget);
+    expect(find.text('connections'), findsOneWidget);
   }
 
   /// Every string on screen, rich text included.
@@ -67,6 +81,10 @@ void main() {
       );
       expect(find.text('Not now'), findsOneWidget);
       expect(find.text('e.g. 480'), findsOneWidget);
+      // When "Not now" would ask again (the board).
+      expect(find.text('Not now asks again in 3 days.'), findsOneWidget);
+      // The one white pill of the view.
+      expect(find.widgetWithText(PrimaryButton, 'Save'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -95,17 +113,21 @@ void main() {
       );
 
       expect(find.text('How many connections do you have now?'), findsNothing);
-      expect(allText(tester), contains('1,240 connections'));
+      expectCount(tester, '1,240');
     });
 
-    testWidgets('renders nothing while the first read is in flight', (
+    testWidgets('holds its place while the first read is in flight', (
       WidgetTester tester,
     ) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
       final _Repo repo = _Repo(const ConnectionSummary())
         ..pending = Completer<ConnectionSummary>();
-      await pump(tester, repo);
+      await pump(tester, repo, settle: false);
 
-      expect(find.byType(ZaveCard), findsNothing);
+      expect(find.byType(LandingSkeleton), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading your connections'), findsOneWidget);
+      expect(find.text('How many connections do you have now?'), findsNothing);
+      semantics.dispose();
       repo.pending!.complete(const ConnectionSummary());
       await tester.pumpAndSettle();
       expect(
@@ -140,7 +162,7 @@ void main() {
       expect(repo.recorded, <int>[1240]);
       // The answer turns into the figure.
       expect(find.text('How many connections do you have now?'), findsNothing);
-      expect(allText(tester), contains('1,240 connections'));
+      expectCount(tester, '1,240');
       expect(
         find.text('First reading — growth shows from next week.'),
         findsOneWidget,
@@ -173,19 +195,32 @@ void main() {
       );
     });
 
-    testWidgets('an empty answer cannot be saved, and Done says why', (
+    testWidgets('an empty answer is not sent, and Save and Done say why', (
       WidgetTester tester,
     ) async {
       final _Repo repo = _Repo(const ConnectionSummary());
       await pump(tester, repo);
 
+      // Save is never greyed out (the board): an empty one is answered.
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(repo.recorded, isEmpty);
       expect(
         find.text('Enter a whole number between 0 and 30,000.'),
+        findsOneWidget,
+      );
+      // The alert stands in for "Not now asks again".
+      expect(find.text('Not now asks again in 3 days.'), findsNothing);
+
+      // Typing clears it; emptied again, Done answers the same way.
+      await tester.enterText(find.byType(TextField), '3');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Enter a whole number between 0 and 30,000.'),
         findsNothing,
       );
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
 
       await tester.showKeyboard(find.byType(TextField));
       await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -214,6 +249,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('That number is not one we keep.'), findsOneWidget);
+      // A refusal is not retried as it stands: the button stays "Save".
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Save'), findsOneWidget);
     });
 
     testWidgets('any other failure is one plain sentence, never an exception', (
@@ -229,8 +267,42 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Could not save that number.'), findsOneWidget);
+      // LandingRoadmapStates "Could not save": the question, the number
+      // still in the field, the alert and "Try again" — nothing else.
+      expect(
+        find.text('Could not save that. Your number is still here.'),
+        findsOneWidget,
+      );
       expect(allText(tester), isNot(contains('socket closed')));
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('480'), findsOneWidget);
+      expect(find.text('$why One number a week is enough.'), findsNothing);
+      expect(
+        find.text(
+          'Find it on your LinkedIn profile under your name, or in My '
+          'Network → Connections.',
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('"Try again" sends the same number again', (
+      WidgetTester tester,
+    ) async {
+      final _Repo repo = _Repo(const ConnectionSummary())
+        ..refusal = StateError('socket closed');
+      await pump(tester, repo);
+
+      await tester.enterText(find.byType(TextField), '480');
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      repo.refusal = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(repo.recorded, <int>[480]);
+      expectCount(tester, '480');
     });
   });
 
@@ -315,7 +387,8 @@ void main() {
 
       expect(find.text('How many connections do you have now?'), findsNothing);
       expect(find.text('Update'), findsNothing);
-      expect(find.byType(ZaveButton), findsNothing);
+      expect(find.byType(PrimaryButton), findsNothing);
+      expect(find.byType(GhostButton), findsNothing);
       expect(
         find.bySemanticsLabel('Update your connection count'),
         findsNothing,
@@ -341,6 +414,8 @@ void main() {
         );
         expect(find.text('Cancel'), findsOneWidget);
         expect(find.text('Not now'), findsNothing);
+        // An opened question is not a snooze to explain.
+        expect(find.text('Not now asks again in 3 days.'), findsNothing);
 
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
@@ -387,12 +462,10 @@ void main() {
       WidgetTester tester,
     ) async {
       final String text = await lineFor(tester, week: 25, sinceFirst: 50);
-      expect(text, contains('530 connections'));
+      expectCount(tester, '530');
       expect(text, contains('+25 this week · +50 since 1 Oct'));
       expect(find.byType(ConnectionSeriesChart), findsOneWidget);
-      // Spaced by time, not the index-spaced sparkline.
-      expect(find.byType(FollowerSeriesChart), findsOneWidget);
-      expect(find.byType(ZaveSparkline), findsNothing);
+      expect(chartDrawn(), findsOneWidget);
       expect(find.text(why), findsOneWidget);
       expect(find.text('Update'), findsNothing);
     });
@@ -433,8 +506,9 @@ void main() {
         findsOneWidget,
       );
       expect(allText(tester), isNot(contains('this week')));
-      expect(find.byType(FollowerSeriesChart), findsNothing);
-      expect(find.byType(ZaveSparkline), findsNothing);
+      expect(chartDrawn(), findsNothing);
+      // When the one reading was logged, in the board's mono line.
+      expect(find.textContaining('Last updated '), findsOneWidget);
     });
   });
 
@@ -479,10 +553,16 @@ void main() {
           ),
         ),
       );
-      expect(find.byType(FollowerSeriesChart), findsNothing);
+      expect(chartDrawn(), findsNothing);
     });
   });
 }
+
+/// The series chart's drawing, if it drew one.
+Finder chartDrawn() => find.descendant(
+  of: find.byType(ConnectionSeriesChart),
+  matching: find.byType(CustomPaint),
+);
 
 ConnectionReading _reading(int count, {required int daysAgo}) =>
     ConnectionReading(
