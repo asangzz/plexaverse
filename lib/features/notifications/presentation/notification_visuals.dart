@@ -1,36 +1,139 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart';
+import 'package:intl/intl.dart';
 
-import '../../../core/theme/plexaverse_colors.dart';
-import '../../../core/ui/app_icons.dart';
-import '../domain/notification_models.dart';
+import '../../../core/ui/landing/landing_kit.dart';
 
-/// The leading badge icon for a notification `type` (the persisted Drift
-/// `type` literal, e.g. `post_published`). Decorative — the row's text
-/// carries the meaning for screen readers.
-IconData notificationIcon(String type) {
-  return switch (NotificationCategoryX.fromWire(type)) {
-    NotificationCategory.postPublished => AppIcons.odyssey,
-    NotificationCategory.postScheduled => AppIcons.schedule,
-    NotificationCategory.postFailed => AppIcons.error,
-    NotificationCategory.missionComplete => AppIcons.trophy,
-    NotificationCategory.xpEarned => AppIcons.bolt,
-    NotificationCategory.analytics => AppIcons.insights,
-    NotificationCategory.system => AppIcons.notifications,
-  };
+// How a notification is said on the Landing-style notifications page — the
+// app's copy of the web's lib/notification-display.ts. Everything is read off
+// what an inbox row already holds (its route, type and title); a route this
+// table does not know gets no category and no button, and the whole card
+// still opens it.
+
+/// The type that asks the reader to act. The web's "error" / "warning"; the
+/// app's inbox carries a category, and a post that did not go out is the one
+/// category that needs doing.
+bool notificationNeedsAction(String type) => type == 'post_failed';
+
+/// The 8px dot beside "New": red for a failure, gold for something waiting
+/// or earned, green for everything else (the web's `dotColour`). Decorative —
+/// the words carry the meaning.
+Color notificationDotColor(String type) => switch (type) {
+  'post_failed' => LandingColors.red,
+  'post_scheduled' || 'mission_complete' || 'xp_earned' => LandingColors.xp,
+  _ => LandingColors.live,
+};
+
+/// Money words in a /settings notice's title (AutoPay, a refund, a tax
+/// document) — the web's MONEY_TITLE.
+final RegExp _moneyTitle = RegExp(
+  r'autopay|refund|invoice|credit note|voucher|tax|₹|free month|payment|debit',
+  caseSensitive: false,
+);
+
+String? _pathOf(String? route) {
+  if (route == null || route.trim().isEmpty) return null;
+  final Uri? uri = Uri.tryParse(route.trim());
+  if (uri == null) return null;
+  final String path = uri.path.replaceAll(RegExp(r'/+$'), '');
+  return path.isEmpty ? '/' : path;
 }
 
-/// The tint colour for a notification `type`, sourced from the brand palette
-/// (never a raw hex). `mission_complete` uses the brand gold accent.
-Color notificationColor(BuildContext context, String type) {
-  final brand = context.brand;
-  final scheme = Theme.of(context).colorScheme;
-  return switch (NotificationCategoryX.fromWire(type)) {
-    NotificationCategory.postPublished => scheme.primary,
-    NotificationCategory.postScheduled => brand.warning,
-    NotificationCategory.postFailed => scheme.error,
-    NotificationCategory.missionComplete => brand.warning,
-    NotificationCategory.xpEarned => scheme.secondary,
-    NotificationCategory.analytics => brand.info,
-    NotificationCategory.system => scheme.onSurfaceVariant,
-  };
+bool _under(String path, String root) =>
+    path == root || path.startsWith('$root/');
+
+/// Which part of the product a notice is from: "Posts", "Levels", "Money" or
+/// "Settings" — or null for a route this table does not know.
+String? notificationCategory({required String? route, required String title}) {
+  final String? path = _pathOf(route);
+  if (path == null) return null;
+  if (_under(path, '/levels') ||
+      _under(path, '/contest') ||
+      _under(path, '/roadmap') ||
+      _under(path, '/odyssey')) {
+    return 'Levels';
+  }
+  if (_under(path, '/posts') ||
+      _under(path, '/planner') ||
+      _under(path, '/comments') ||
+      path == '/accounts' ||
+      path == '/schedules' ||
+      path == '/schedule' ||
+      path == '/calendar' ||
+      path == '/persona' ||
+      path == '/analytics') {
+    return 'Posts';
+  }
+  if (path == '/pricing') return 'Money';
+  if (path == '/settings') {
+    return _moneyTitle.hasMatch(title) ? 'Money' : 'Settings';
+  }
+  return null;
 }
+
+/// The button under a notice that needs doing, as the web words it — null
+/// for any other notice (the whole card opens its route).
+class NotificationAction {
+  const NotificationAction(this.label, {this.primary = false});
+
+  final String label;
+
+  /// The white pill: the one thing the reader must do (reconnect LinkedIn).
+  final bool primary;
+}
+
+NotificationAction? notificationAction({
+  required String? route,
+  required String type,
+  required String title,
+}) {
+  if (!notificationNeedsAction(type)) return null;
+  final String? path = _pathOf(route);
+  if (path == null) return null;
+  if (path == '/levels/appeals' || path == '/contest/appeals') {
+    return const NotificationAction('See why and appeal');
+  }
+  if (path == '/accounts') {
+    return const NotificationAction('Reconnect LinkedIn', primary: true);
+  }
+  if (path.startsWith('/posts/')) {
+    return const NotificationAction('Open the post');
+  }
+  if (_under(path, '/planner')) {
+    return const NotificationAction('Open the Planner');
+  }
+  if (path == '/schedules' || path == '/schedule') {
+    return const NotificationAction('Open your schedule');
+  }
+  if (path == '/calendar') {
+    return const NotificationAction('Open the calendar');
+  }
+  if (path == '/pricing') return const NotificationAction('See what to do');
+  if (path == '/settings') {
+    return NotificationAction(
+      _moneyTitle.hasMatch(title) ? 'See it in Settings' : 'Open Settings',
+    );
+  }
+  return null;
+}
+
+/// "8:00 am" today; "Tue 24 Nov, 9:01 am" on any other day — the viewer's
+/// own clock (the web's `noticeTime`).
+String notificationTime(DateTime at, DateTime now) {
+  final DateTime local = at.toLocal();
+  final DateTime today = now.toLocal();
+  final String time = DateFormat('h:mm a').format(local).toLowerCase();
+  final bool sameDay =
+      local.year == today.year &&
+      local.month == today.month &&
+      local.day == today.day;
+  if (sameDay) return time;
+  return '${DateFormat('EEE d MMM').format(local)}, $time';
+}
+
+/// "Posts · 8:00 am", "8:00 am" with no category, "… · read" once read.
+String notificationMeta(String? category, String when, {bool read = false}) =>
+    <String>[
+      ?category,
+      if (when.isNotEmpty) when,
+      if (read) 'read',
+    ].join(' · ');
