@@ -69,7 +69,7 @@ void main() {
       );
       await _pump(tester, repo, kind: 'video', occurrence: '6:1:2');
 
-      expect(find.text('LINKEDIN · POST LINK'), findsOneWidget);
+      expect(find.text('LinkedIn · post link'), findsOneWidget);
       expect(find.text('Share your video’s link'), findsOneWidget);
       expect(find.text(kClaimsLine), findsOneWidget);
       expect(find.text('Goes out Wed 11 Nov'), findsOneWidget);

@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/responsive/screen_util.dart';
-import '../../../../core/ui/app_icons.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
 import '../../application/claim_controllers.dart';
 import '../../application/contest_controllers.dart';
 import '../../domain/contest_repository.dart';
-import '../widgets/contest_kit.dart';
-import '../widgets/sheet/contest_sheet.dart';
+import '../widgets/level_sheet/level_sheet.dart';
+import '../widgets/sheet/contest_sheet.dart' show weekdayDate;
 import '../widgets/skip_level.dart';
+
+/// The web's `VIDEO_LEVELS_RETIRED_LINE` and what follows it, for a video
+/// the path no longer lists (lib/contest-week.ts).
+const String kVideoRetiredLine =
+    'Video levels were retired on 25 Nov 2026. Only a video link you sent '
+    'before then can still be corrected or sent again.';
 
 /// `/contest/claim?kind=&occurrence=` — one post-link claim, as a level of
 /// its posting day. The web's `ClaimLevel`.
@@ -38,7 +42,7 @@ class ContestClaimPage extends ConsumerWidget {
     final bool isVideo = claimKind == ClaimKind.video;
     final AsyncValue<ContestPath> path = ref.watch(contestPathProvider);
 
-    return ContestSheet(
+    return LevelSheet(
       onRefresh: () async {
         ref.invalidate(contestPathProvider);
         try {
@@ -48,24 +52,19 @@ class ContestClaimPage extends ConsumerWidget {
         }
       },
       children: <Widget>[
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            ContestSheetHeader(
-              kicker: 'LinkedIn · post link',
-              title: isVideo
-                  ? 'Share your video’s link'
-                  : 'Share your article’s link',
-              lead: isVideo
-                  ? 'Post the video you recorded on LinkedIn, then paste its '
-                        'link here.'
-                  : 'Paste the article into LinkedIn’s newsletter and publish '
-                        'it, then paste its link here.',
-            ),
-            SizedBox(height: ZaveSpace.xl),
-            Text(kClaimsLine, style: ContestType.meta),
-          ],
+        const LevelBack(),
+        LevelHeader(
+          kicker: 'LinkedIn · post link',
+          title: isVideo
+              ? 'Share your video’s link'
+              : 'Share your article’s link',
+          lead: isVideo
+              ? 'Post the video you recorded on LinkedIn, then paste its '
+                    'link here.'
+              : 'Paste the article into LinkedIn’s newsletter and publish '
+                    'it, then paste its link here.',
         ),
+        Text(kClaimsLine, style: LevelType.meta),
         _body(path, claimKind),
       ],
     );
@@ -75,23 +74,28 @@ class ContestClaimPage extends ConsumerWidget {
     final ContestPath? data = path.value;
     if (data == null) {
       if (path.hasError) {
-        return Text(contestMessage(path.error!), style: ContestType.meta);
+        return Semantics(
+          liveRegion: true,
+          child: Text(contestMessage(path.error!), style: LevelType.meta),
+        );
       }
-      return const ContestSheetSkeleton();
+      return const LevelSheetSkeleton(shape: LevelSkeletonShape.claim);
     }
     if (data.status != ContestPathStatus.running) {
       return Text(
         'Links are claimed while a round of levels runs. Open your levels page first.',
-        style: ContestType.meta,
+        style: LevelType.meta,
       );
     }
     final ClaimLevel level = claimLevelOf(data, claimKind, occurrence);
     final PostClaim? claim = level.claim;
     if (claim == null) {
       return Text(
-        'This piece is not open to claim. Check the week card on the path for '
-        'what is.',
-        style: ContestType.meta,
+        claimKind == ClaimKind.video
+            ? kVideoRetiredLine
+            : 'This piece is not open to claim. Check the week card on the '
+                  'path for what is.',
+        style: LevelType.meta,
       );
     }
     return Column(
@@ -134,12 +138,12 @@ class _ClaimRowState extends ConsumerState<_ClaimRow> {
   static bool _handedIn(ClaimStatus status) =>
       status == ClaimStatus.pending || status == ClaimStatus.approved;
 
-  static (ContestTone, String) _status(ClaimStatus status) => switch (status) {
-    ClaimStatus.notReady => (ContestTone.idle, 'Not open yet'),
-    ClaimStatus.open => (ContestTone.waiting, 'Share the link'),
-    ClaimStatus.pending => (ContestTone.waiting, 'Waiting for our team'),
-    ClaimStatus.approved => (ContestTone.live, 'Approved'),
-    ClaimStatus.rejected => (ContestTone.wrong, 'Not approved'),
+  static (LevelTone, String) _status(ClaimStatus status) => switch (status) {
+    ClaimStatus.notReady => (LevelTone.idle, 'Not open yet'),
+    ClaimStatus.open => (LevelTone.waiting, 'Share the link'),
+    ClaimStatus.pending => (LevelTone.waiting, 'Waiting for our team'),
+    ClaimStatus.approved => (LevelTone.live, 'Approved'),
+    ClaimStatus.rejected => (LevelTone.wrong, 'Not approved'),
   };
 
   @override
@@ -157,7 +161,7 @@ class _ClaimRowState extends ConsumerState<_ClaimRow> {
         ? sent
         : listed;
     final String? locked = widget.lockedDetail;
-    final (ContestTone tone, String word) = _status(claim.status);
+    final (LevelTone tone, String word) = _status(claim.status);
     final String opens = weekdayDate(claim.opensOnKey);
     final String goesOut = weekdayDate(claim.postingDayKey);
     final bool isArticle = claim.kind == ClaimKind.article;
@@ -172,93 +176,120 @@ class _ClaimRowState extends ConsumerState<_ClaimRow> {
     return Semantics(
       label: '${isArticle ? 'Article' : 'Video'}: ${claim.title}',
       container: true,
-      child: ContestPanel(
+      explicitChildNodes: true,
+      child: LevelPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(isArticle ? 'Article' : 'Video', style: ContestType.meta),
-            SizedBox(height: ZaveSpace.xs),
-            Text(claim.title, style: ContestType.cardTitle),
-            if (goesOut.isNotEmpty) ...<Widget>[
-              SizedBox(height: ZaveSpace.xs),
-              Text('Goes out $goesOut', style: ContestType.meta),
-            ],
-            SizedBox(height: ZaveSpace.md),
-            Wrap(
-              spacing: ZaveSpace.lg,
-              runSpacing: ZaveSpace.sm,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                ContestDot(tone: tone, label: word),
-                if (claim.points > 0) XpTag(points: claim.points),
-              ],
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints box) {
+                final double half = box.maxWidth / 2;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            isArticle ? 'Article' : 'Video',
+                            style: LevelType.meta,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(claim.title, style: LevelType.cardTitle),
+                          if (goesOut.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: 4),
+                            Text('Goes out $goesOut', style: LevelType.meta),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    // Never more than half the row: the title keeps its room
+                    // when the status is long.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: half),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          LevelDot(tone: tone, label: word),
+                          if (claim.points > 0) ...<Widget>[
+                            const SizedBox(height: 8),
+                            LevelXp(points: claim.points),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
             if (locked != null) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
+              const SizedBox(height: 12),
               Text(
                 '$locked. Finish it on the path, then come back here.',
-                style: ZaveType.body.copyWith(fontSize: 15.sp),
+                style: LevelType.body,
               ),
             ] else if (claim.status == ClaimStatus.notReady) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
+              const SizedBox(height: 12),
               Text(
                 opens.isNotEmpty
                     ? 'You can share its link from $opens, the day it goes out.'
                     : 'You can share its link from the day it goes out.',
-                style: ContestType.meta,
+                style: LevelType.meta,
               ),
             ],
             if (claim.status == ClaimStatus.rejected) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
+              const SizedBox(height: 12),
               Text(
                 '${claim.rejectReason ?? 'Our team could not approve that link.'} '
                 'Send the right link below.',
-                style: ZaveType.body.copyWith(fontSize: 15.sp),
+                style: LevelType.body,
               ),
             ],
             if (handedIn && postUrl != null) ...<Widget>[
-              SizedBox(height: ZaveSpace.sm),
-              SheetLink(
+              const SizedBox(height: 8),
+              LevelTextLink(
                 label: postUrl,
                 size: 14,
-                icon: AppIcons.openExternal,
+                trailing: LandingIcons.external,
                 onTap: () => openLinkAndReport(context, ref, postUrl),
               ),
             ],
             if (handedIn) ...<Widget>[
-              SizedBox(height: ZaveSpace.lg),
-              NextLevelPill(
+              const SizedBox(height: 12),
+              LevelNext(
                 from: isArticle ? PathNodeKind.article : PathNodeKind.video,
               ),
             ],
             if (canClaim) ...<Widget>[
-              SizedBox(height: ZaveSpace.lg),
-              ZaveField(
+              const SizedBox(height: 12),
+              LevelLinkField(
+                label: 'LinkedIn post link for ${claim.title}',
                 controller: _link,
-                pill: true,
-                hint: 'https://www.linkedin.com/posts/…',
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.send,
-                autofillHints: const <String>[AutofillHints.url],
+                placeholder: 'https://www.linkedin.com/posts/…',
                 onChanged: (_) => ref.read(provider.notifier).edited(),
                 onSubmitted: (String raw) =>
                     ref.read(provider.notifier).submit(raw),
               ),
-              SizedBox(height: ZaveSpace.md),
+              const SizedBox(height: 12),
               ListenableBuilder(
                 listenable: _link,
-                builder: (BuildContext context, Widget? _) => ContestGhostPill(
-                  label: 'Submit',
-                  busy: send.busy,
-                  onPressed: _link.text.trim().isEmpty
-                      ? null
-                      : () => ref.read(provider.notifier).submit(_link.text),
+                builder: (BuildContext context, Widget? _) => Align(
+                  alignment: Alignment.centerLeft,
+                  child: GhostButton(
+                    label: 'Submit',
+                    busy: send.busy,
+                    onPressed: _link.text.trim().isEmpty
+                        ? null
+                        : () => ref.read(provider.notifier).submit(_link.text),
+                  ),
                 ),
               ),
             ],
             if (send.problem != null || send.error != null) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
-              SheetAlert(
+              const SizedBox(height: 12),
+              LevelAlert(
                 message: send.problem ?? send.error!,
                 backToPath: send.locked,
               ),
