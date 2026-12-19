@@ -181,7 +181,7 @@ void main() {
         _Picker(PickedImage(bytes: _png, name: 'sent.png')),
       );
 
-      expect(find.text('SATURDAY · WEEKLY INVITES'), findsOneWidget);
+      expect(find.text('Saturday · weekly invites'), findsOneWidget);
       expect(find.text('Send this week’s invitations'), findsOneWidget);
       expect(
         find.text('Upload a screenshot of your sent invitations'),
@@ -298,7 +298,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await _pump(tester, _Repo(path: _path(_lastWeekSunday())));
-      expect(find.text('LAST WEEK · WEEKLY INVITES'), findsOneWidget);
+      expect(find.text('Last week · weekly invites'), findsOneWidget);
       expect(find.text('Last week’s invitations'), findsOneWidget);
       expect(find.text('Not approved'), findsOneWidget);
       expect(find.text('Rejected: The names are cut off'), findsOneWidget);

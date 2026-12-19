@@ -3,16 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/platform/image_picking.dart';
-import '../../../../core/responsive/screen_util.dart';
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/app_icons.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
 import '../../application/contest_controllers.dart';
 import '../../application/invites_controllers.dart';
 import '../../domain/contest_repository.dart';
-import '../widgets/contest_kit.dart';
-import '../widgets/sheet/contest_sheet.dart';
+import '../widgets/level_sheet/level_sheet.dart';
 import '../widgets/skip_level.dart';
 import '../widgets/web_link.dart';
 
@@ -39,7 +36,7 @@ class ContestInvitesPage extends ConsumerWidget {
     final bool lastWeek = upload.sent?.lastWeek ?? found?.lastWeek ?? false;
     final int points = found?.node.points ?? 0;
 
-    return ContestSheet(
+    return LevelSheet(
       onRefresh: () async {
         ref.invalidate(contestPathProvider);
         try {
@@ -49,7 +46,8 @@ class ContestInvitesPage extends ConsumerWidget {
         }
       },
       children: <Widget>[
-        ContestSheetHeader(
+        const LevelBack(),
+        LevelHeader(
           kicker: lastWeek
               ? 'Last week · weekly invites'
               : 'Saturday · weekly invites',
@@ -87,14 +85,14 @@ class ContestInvitesPage extends ConsumerWidget {
     if (data == null) {
       if (path.hasError) {
         return _Notice(
-          dot: const ContestDot(
-            tone: ContestTone.idle,
+          dot: const LevelDot(
+            tone: LevelTone.idle,
             label: 'Could not load this week',
           ),
           line: contestMessage(path.error!),
         );
       }
-      return const ContestSheetSkeleton();
+      return const LevelSheetSkeleton(shape: LevelSkeletonShape.invites);
     }
 
     if (data.status != ContestPathStatus.running) {
@@ -122,10 +120,7 @@ class ContestInvitesPage extends ConsumerWidget {
       PathNodeState.approved => _Approved(points: points),
       // Found fake: final, with the reason and what it cost in `detail`.
       PathNodeState.revoked => _Notice(
-        dot: const ContestDot(
-          tone: ContestTone.wrong,
-          label: 'Screenshot removed',
-        ),
+        dot: const LevelDot(tone: LevelTone.wrong, label: 'Screenshot removed'),
         line: node.detail ?? 'Our team found this screenshot was not genuine.',
         meta:
             'A fake screenshot loses its XP and the same again as a penalty. '
@@ -137,13 +132,10 @@ class ContestInvitesPage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           _Notice(
-            dot: const ContestDot(
-              tone: ContestTone.wrong,
-              label: 'Not approved',
-            ),
+            dot: const LevelDot(tone: LevelTone.wrong, label: 'Not approved'),
             line: node.detail ?? 'Our team could not approve that screenshot.',
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 24),
           _UploadPanel(resend: true, points: points, lastWeek: lastWeek),
           if (!lastWeek)
             const ContestSkipLevel(kind: PathNodeKind.weeklyInvites),
@@ -184,18 +176,17 @@ class _Links extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Wrap(
-      spacing: ZaveSpace.md,
-      runSpacing: ZaveSpace.md,
+      spacing: 12,
+      runSpacing: 12,
       children: <Widget>[
-        // The ordinary Connection Sprint, not the contest's Monday level.
-        ContestGhostPill(
+        // The ordinary Connection Sprint, not the levels' Monday level.
+        GhostButton(
           label: 'Find people to invite',
-          leading: AppIcons.personAdd,
           onPressed: () => context.push(ZaveRoutes.connections),
         ),
-        ContestGhostPill(
+        GhostButton(
           label: 'Open your sent invitations',
-          trailing: AppIcons.openExternal,
+          trailingIcon: LandingIcons.external,
           onPressed: () => openLinkAndReport(context, ref, kSentInvitationsUrl),
         ),
       ],
@@ -213,7 +204,7 @@ class _LockedOrAhead extends ConsumerWidget {
     final String? locked = ref
         .watch(todayLockProvider(PathNodeKind.weeklyInvites))
         .locked;
-    if (locked != null) return LockedNotice(detail: locked);
+    if (locked != null) return LevelLocked(detail: locked);
     return const _Meta(
       'The upload opens on Saturday. You can send invites any day before '
       'then.',
@@ -232,22 +223,22 @@ class _Sent extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       liveRegion: true,
-      child: ContestPanel(
+      child: LevelPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            ContestDot(
-              tone: ContestTone.live,
+            LevelDot(
+              tone: LevelTone.live,
               label: points > 0 ? 'Screenshot sent · XP in' : 'Screenshot sent',
             ),
             if (points > 0) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
-              XpTag(points: points),
+              const SizedBox(height: 12),
+              LevelXp(points: points),
             ],
-            SizedBox(height: ZaveSpace.md),
-            Text(invitesFakeRule(points), style: ContestType.meta),
-            SizedBox(height: ZaveSpace.lg),
-            const NextLevelPill(from: PathNodeKind.weeklyInvites),
+            const SizedBox(height: 12),
+            Text(invitesFakeRule(points), style: LevelType.meta),
+            const SizedBox(height: 20),
+            const LevelNext(from: PathNodeKind.weeklyInvites),
           ],
         ),
       ),
@@ -261,21 +252,21 @@ class _Pending extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ContestPanel(
+    return LevelPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const ContestDot(
-            tone: ContestTone.waiting,
+          const LevelDot(
+            tone: LevelTone.waiting,
             label: 'Waiting for our team',
           ),
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 8),
           Text(
             'We have your screenshot. The XP lands once it is approved.',
-            style: ContestType.meta,
+            style: LevelType.meta,
           ),
-          SizedBox(height: ZaveSpace.lg),
-          const NextLevelPill(from: PathNodeKind.weeklyInvites),
+          const SizedBox(height: 20),
+          const LevelNext(from: PathNodeKind.weeklyInvites),
         ],
       ),
     );
@@ -290,17 +281,17 @@ class _Approved extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ContestPanel(
+    return LevelPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const ContestDot(tone: ContestTone.live, label: 'Approved'),
+          const LevelDot(tone: LevelTone.live, label: 'Approved'),
           if (points > 0) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            XpTag(points: points),
+            const SizedBox(height: 12),
+            LevelXp(points: points),
           ],
-          SizedBox(height: ZaveSpace.lg),
-          const NextLevelPill(from: PathNodeKind.weeklyInvites),
+          const SizedBox(height: 20),
+          const LevelNext(from: PathNodeKind.weeklyInvites),
         ],
       ),
     );
@@ -329,7 +320,8 @@ class _UploadPanel extends ConsumerWidget {
     return Semantics(
       label: 'Upload your screenshot',
       container: true,
-      child: ContestPanel(
+      explicitChildNodes: true,
+      child: LevelPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -337,57 +329,67 @@ class _UploadPanel extends ConsumerWidget {
               resend
                   ? 'Send a new screenshot'
                   : 'Upload a screenshot of your sent invitations',
-              style: ZaveType.body.copyWith(
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w700,
-                color: ZaveColors.white,
-              ),
+              style: LandingType.body(16, weight: FontWeight.w700, height: 1.4),
             ),
-            SizedBox(height: ZaveSpace.lg),
-            ContestGhostPill(
+            const SizedBox(height: 16),
+            // The web's file input, as a phone chooses a picture.
+            GhostButton(
               label: shot == null ? 'Choose a screenshot' : 'Choose another',
-              leading: AppIcons.photoLibrary,
+              icon: LandingIcons.image,
               onPressed: upload.busy ? null : actions.choose,
             ),
             if (shot != null) ...<Widget>[
-              SizedBox(height: ZaveSpace.lg),
+              const SizedBox(height: 16),
               ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: 320.h),
-                child: ClipRRect(
-                  borderRadius: ZaveRadius.cardSmBr,
-                  child: Image.memory(
-                    shot.bytes,
-                    fit: BoxFit.contain,
-                    semanticLabel: 'Your screenshot',
-                    gaplessPlayback: true,
+                constraints: const BoxConstraints(maxHeight: 320),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(
+                      LandingSize.fieldRadius,
+                    ),
+                    border: Border.all(color: LandingColors.glassLine),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(
+                      LandingSize.fieldRadius,
+                    ),
+                    child: Image.memory(
+                      shot.bytes,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Your screenshot',
+                      gaplessPlayback: true,
+                    ),
                   ),
                 ),
               ),
             ],
             if (upload.problem != null) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
-              SheetAlert(message: upload.problem!),
+              const SizedBox(height: 16),
+              LevelAlert(message: upload.problem!),
             ],
             if (upload.error != null) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
-              SheetAlert(message: upload.error!),
+              const SizedBox(height: 16),
+              LevelAlert(message: upload.error!),
             ],
-            SizedBox(height: ZaveSpace.lg),
-            Text(kInvitesPrivacyLine, style: ContestType.meta),
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 16),
+            Text(kInvitesPrivacyLine, style: LevelType.meta),
+            const SizedBox(height: 16),
             // The rule, with the real numbers, where the decision to send is
             // made.
             Text(
               invitesFakeRule(points),
-              style: ZaveType.body.copyWith(
-                fontSize: 14.sp,
-                fontWeight: FontWeight.w700,
-                color: ZaveColors.ink85,
+              style: LandingType.body(
+                14,
+                weight: FontWeight.w700,
+                height: 1.5,
+                color: LandingColors.ink88,
               ),
             ),
-            SizedBox(height: ZaveSpace.lg),
-            ContestPrimaryPill(
+            const SizedBox(height: 16),
+            PrimaryButton(
               label: 'Send screenshot',
+              icon: LandingIcons.image,
               busy: upload.busy,
               onPressed: shot == null
                   ? null
@@ -409,7 +411,7 @@ class _Notice extends StatelessWidget {
     this.footer,
   });
 
-  final ContestDot dot;
+  final LevelDot dot;
   final String line;
   final String? meta;
 
@@ -420,19 +422,19 @@ class _Notice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       liveRegion: true,
-      child: ContestPanel(
+      child: LevelPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             dot,
-            SizedBox(height: ZaveSpace.sm),
-            Text(line, style: ZaveType.body.copyWith(fontSize: 15.sp)),
+            const SizedBox(height: 8),
+            Text(line, style: LevelType.body),
             if (meta != null) ...<Widget>[
-              SizedBox(height: ZaveSpace.sm),
-              Text(meta!, style: ContestType.meta),
+              const SizedBox(height: 8),
+              Text(meta!, style: LevelType.meta),
             ],
             if (footer case final Widget below) ...<Widget>[
-              SizedBox(height: ZaveSpace.sm),
+              const SizedBox(height: 8),
               below,
             ],
           ],
@@ -448,5 +450,5 @@ class _Meta extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(text, style: ContestType.meta);
+  Widget build(BuildContext context) => Text(text, style: LevelType.meta);
 }
