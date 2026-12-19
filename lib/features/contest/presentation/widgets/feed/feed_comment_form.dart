@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../../core/responsive/screen_util.dart';
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../application/feed_comments_controllers.dart';
 import '../../../domain/contest_links.dart';
 import '../../../domain/contest_repository.dart';
 import '../../../domain/contest_words.dart';
-import '../contest_kit.dart';
+import '../level_sheet/level_sheet.dart';
 import 'feed_words.dart';
 import 'sent_links.dart';
 
@@ -91,54 +90,55 @@ class _FeedCommentFormState extends ConsumerState<FeedCommentForm> {
         : send.error;
     final String shares = feedSharesLine(view);
     final FeedCommentSubmitResult? last = send.last;
+    final TextStyle strong = LandingType.body(
+      14,
+      weight: FontWeight.w700,
+      height: 1.5,
+    );
 
     return Semantics(
       label: 'Your comments, one at a time',
       container: true,
-      child: ContestPanel(
+      explicitChildNodes: true,
+      child: LevelPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
               'Your $perDay comments, one at a time',
-              style: ContestType.cardTitle,
+              style: LevelType.cardTitle,
             ),
-            SizedBox(height: ZaveSpace.xs),
-            Text(kFeedHowLine, style: ContestType.meta),
+            const SizedBox(height: 4),
+            Text(kFeedHowLine, style: LevelType.meta),
             if (shares.isNotEmpty) ...<Widget>[
-              SizedBox(height: ZaveSpace.xs),
-              Text(shares, style: ContestType.meta),
+              const SizedBox(height: 4),
+              Text(shares, style: LevelType.meta),
             ],
             if (last != null && last.n == widget.sent.length) ...<Widget>[
-              SizedBox(height: ZaveSpace.lg),
+              const SizedBox(height: 20),
               Semantics(
                 liveRegion: true,
                 child: Text(
                   'Comment ${last.n} sent'
                   '${last.pointsApplied > 0 ? ' · +${formatCount(last.pointsApplied)} XP' : ''}'
                   '. Now comment $k.',
-                  style: ZaveType.body.copyWith(
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w600,
-                    color: ZaveColors.white,
+                  style: LandingType.body(
+                    14,
+                    weight: FontWeight.w600,
+                    height: 1.5,
                   ),
                 ),
               ),
             ],
-            SizedBox(height: ZaveSpace.xl),
-            Text(
-              'Comment $k of $perDay',
-              style: ZaveType.body.copyWith(
-                fontSize: 14.sp,
-                fontWeight: FontWeight.w700,
-                color: ZaveColors.white,
-              ),
-            ),
-            SizedBox(height: 6.h),
-            _LinkField(
+            const SizedBox(height: 20),
+            Text('Comment $k of $perDay', style: strong),
+            const SizedBox(height: 6),
+            LevelLinkField(
+              label: 'Comment $k of $perDay',
               controller: _link,
               focusNode: _focus,
               error: error,
+              placeholder: 'https://www.linkedin.com/feed/update/…',
               onChanged: (_) {
                 ref.read(feedCommentsActionsProvider.notifier).clearError();
                 // Re-checked as it changes once it has been left — the line
@@ -147,25 +147,21 @@ class _FeedCommentFormState extends ConsumerState<FeedCommentForm> {
               },
               onSubmitted: (_) => _send(),
             ),
-            SizedBox(height: ZaveSpace.xl),
+            const SizedBox(height: 20),
             FeedWarning(penalty: view.penalty),
-            SizedBox(height: ZaveSpace.xl),
-            ContestPrimaryPill(
+            const SizedBox(height: 20),
+            PrimaryButton(
               label: 'Send comment $k',
               busy: send.busy,
               onPressed: _send,
             ),
             if (widget.sent.isNotEmpty) ...<Widget>[
-              SizedBox(height: ZaveSpace.xl),
+              const SizedBox(height: 20),
               Text(
                 'Sent today · ${widget.sent.length} of $perDay',
-                style: ZaveType.body.copyWith(
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                  color: ZaveColors.white,
-                ),
+                style: strong,
               ),
-              SizedBox(height: ZaveSpace.sm),
+              const SizedBox(height: 8),
               SentLinks(
                 links: widget.sent,
                 points: widget.linkPoints,
@@ -179,91 +175,8 @@ class _FeedCommentFormState extends ConsumerState<FeedCommentForm> {
   }
 }
 
-/// The link field, drawn the contest's way: a wrong link turns its border
-/// red and says why underneath, in red — the contest names a wrong thing in
-/// red, where the app's own field uses amber.
-class _LinkField extends StatelessWidget {
-  const _LinkField({
-    required this.controller,
-    required this.focusNode,
-    required this.error,
-    required this.onChanged,
-    required this.onSubmitted,
-  });
-
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final String? error;
-  final ValueChanged<String> onChanged;
-  final ValueChanged<String> onSubmitted;
-
-  @override
-  Widget build(BuildContext context) {
-    final String? said = error;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-          decoration: BoxDecoration(
-            color: ZaveGlass.rest,
-            borderRadius: BorderRadius.circular(14.r),
-            border: Border.all(
-              color: said != null
-                  ? ContestColors.wrongDot
-                  : ZaveGlass.restBorder,
-            ),
-          ),
-          child: TextField(
-            controller: controller,
-            focusNode: focusNode,
-            keyboardType: TextInputType.url,
-            textInputAction: TextInputAction.send,
-            autocorrect: false,
-            enableSuggestions: false,
-            onChanged: onChanged,
-            onSubmitted: onSubmitted,
-            cursorColor: ZaveColors.white,
-            style: ZaveType.body.copyWith(
-              fontSize: 15.sp,
-              color: ZaveColors.white,
-            ),
-            decoration: InputDecoration(
-              isDense: true,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              contentPadding: EdgeInsets.zero,
-              semanticCounterText: '',
-              hintText: 'https://www.linkedin.com/feed/update/…',
-              hintStyle: ZaveType.body.copyWith(
-                fontSize: 15.sp,
-                color: ZaveColors.ink50,
-              ),
-              hintMaxLines: 1,
-            ),
-          ),
-        ),
-        if (said != null) ...<Widget>[
-          SizedBox(height: 6.h),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              said,
-              style: ContestType.meta.copyWith(
-                fontSize: 13.sp,
-                color: ContestColors.wrongText,
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
 /// "We check these." — the false-claim rule with the real penalty, in a
-/// red-edged box. The web's `Warning`.
+/// red-edged box: 18px corners, the danger red at 8%. The web's `Warning`.
 class FeedWarning extends StatelessWidget {
   const FeedWarning({required this.penalty, super.key});
 
@@ -274,22 +187,18 @@ class FeedWarning extends StatelessWidget {
     return Semantics(
       label: 'We check these',
       container: true,
+      explicitChildNodes: true,
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.all(16.r),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: ContestColors.wrongDot.withValues(alpha: 0.08),
-          border: Border.all(color: ContestColors.wrongDot),
-          borderRadius: BorderRadius.circular(18.r),
+          color: LevelColors.wrongDot.withValues(alpha: 0.08),
+          border: Border.all(color: LevelColors.wrongDot),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Text(
           feedWarningLine(penalty),
-          style: ZaveType.body.copyWith(
-            fontSize: 15.sp,
-            height: 1.55,
-            fontWeight: FontWeight.w600,
-            color: ZaveColors.white,
-          ),
+          style: LandingType.body(15, weight: FontWeight.w600, height: 1.55),
         ),
       ),
     );

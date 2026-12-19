@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/responsive/screen_util.dart';
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../plexa/presentation/widgets/quiz_plexa.dart';
 import '../../application/comment_level_controllers.dart';
 import '../../application/contest_controllers.dart';
@@ -13,9 +11,8 @@ import '../../domain/contest_repository.dart';
 import '../widgets/comment/blank_comment.dart';
 import '../widgets/comment/comment_chrome.dart';
 import '../widgets/comment/comment_words.dart';
-import '../widgets/comment/task_sheet.dart';
 import '../widgets/comment/word_bank.dart';
-import '../widgets/contest_kit.dart';
+import '../widgets/level_sheet/level_sheet.dart';
 import '../widgets/skip_level.dart';
 
 /// **The daily comment level** — the web's `/contest/comment`.
@@ -53,10 +50,11 @@ class ContestCommentPage extends ConsumerWidget {
     );
 
     if (read.hasError && !read.isLoading) {
-      return TaskSheet(
+      return LevelSheet(
+        gap: 24,
         children: <Widget>[
-          const BackToPath(),
-          TaskLoadError(
+          const LevelBack(),
+          LevelLoadError(
             title: 'Could not load the comment level',
             message: contestMessage(read.error!),
             onRetry: () => ref.invalidate(commentLevelControllerProvider),
@@ -67,14 +65,15 @@ class ContestCommentPage extends ConsumerWidget {
 
     return switch (read.value) {
       null || CommentLevelWaiting() => const _CommentSkeleton(),
-      CommentLevelLocked(:final String detail) => TaskSheet(
+      CommentLevelLocked(:final String detail) => LevelSheet(
+        gap: 24,
         children: <Widget>[
-          const BackToPath(),
-          const TaskSheetHeader(
-            eyebrow: kCommentEyebrow,
+          const LevelBack(),
+          const LevelHeader(
+            kicker: kCommentEyebrow,
             title: 'Comment on a top voice',
           ),
-          LockedNotice(detail: detail),
+          LevelLocked(detail: detail),
         ],
       ),
       CommentLevelReady(:final CommentLevelView level) =>
@@ -102,18 +101,19 @@ class _Unavailable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final CommentUnavailableWords words = commentUnavailableWords(level.reason);
-    return TaskSheet(
+    return LevelSheet(
+      gap: 24,
       children: <Widget>[
-        const BackToPath(),
-        TaskSheetHeader(
-          eyebrow: kCommentEyebrow,
+        const LevelBack(),
+        LevelHeader(
+          kicker: kCommentEyebrow,
           title: words.title,
           lead: words.line,
         ),
         if (level.reason == CommentLevelReason.notJoined)
           Align(
             alignment: Alignment.centerLeft,
-            child: ContestGhostPill(
+            child: GhostButton(
               label: 'Open your levels',
               onPressed: () => context.go(ZaveRoutes.contest),
             ),
@@ -123,7 +123,8 @@ class _Unavailable extends StatelessWidget {
   }
 }
 
-/// The word-bank player, full screen.
+/// The word-bank player, full screen on black: the web's `QuizHeader`, the
+/// comment with its blanks, the bank, and the `ResultBar` fixed at the foot.
 class _Player extends ConsumerWidget {
   const _Player({required this.level});
 
@@ -143,81 +144,99 @@ class _Player extends ConsumerWidget {
     final String? error = play.error;
 
     return Scaffold(
-      backgroundColor: kCommentPlayerGround,
+      backgroundColor: LandingColors.black,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: <Widget>[
-            CommentPlayerHeader(
-              progress: blankCount == 0 ? 0 : play.filled / blankCount,
-              onQuit: () => context.go(ZaveRoutes.contest),
-            ),
             Expanded(
               // A column, not a lazy list: the picks live in the
               // controller, but the bank must never be torn down mid-tap.
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(16.w, 24.h, 16.w, 32.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        const Expanded(child: _PlayerTitle()),
-                        SizedBox(width: ZaveSpace.lg),
-                        QuizPlexa(
-                          take: graded != null ? 'comment-wrong' : 'comment',
-                          mood: graded != null
-                              ? QuizMood.wrong
-                              : QuizMood.inspect,
+                        CommentPlayerHeader(
+                          progress: blankCount == 0
+                              ? 0
+                              : play.filled / blankCount,
+                          onQuit: () => context.go(ZaveRoutes.contest),
                         ),
-                      ],
-                    ),
-                    SizedBox(height: ZaveSpace.xl),
-                    if (level.post case final CommentPost post) ...<Widget>[
-                      CommentPostCard(
-                        author: post.author,
-                        firstLine: post.firstLine,
-                      ),
-                      SizedBox(height: ZaveSpace.xl),
-                    ],
-                    if (level.firstTry == CommentFirstTry.wrong &&
-                        graded == null) ...<Widget>[
-                      Text(kFirstTryMissedNote, style: ContestType.meta),
-                      SizedBox(height: ZaveSpace.xl),
-                    ],
-                    BlankComment(
-                      parts: splitTemplate(level.template ?? '', blankCount),
-                      words: <String?>[
-                        for (final int? i in play.slots)
-                          i == null ? null : level.bank[i],
-                      ],
-                      verdicts: graded?.blanks,
-                      onTakeBack: play.frozen ? null : actions.takeBack,
-                    ),
-                    SizedBox(height: ZaveSpace.xl),
-                    WordBank(
-                      bank: level.bank,
-                      used: play.used,
-                      onPick: play.frozen ? null : actions.place,
-                    ),
-                    // The current level can be skipped (17 Nov 2026); it
-                    // stays open today.
-                    const ContestSkipLevel(kind: PathNodeKind.comment),
-                    if (error != null) ...<Widget>[
-                      SizedBox(height: ZaveSpace.xl),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          error,
-                          style: ContestType.meta.copyWith(
-                            fontSize: 13.sp,
-                            color: ContestColors.wrongText,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 32, 16, 32),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: <Widget>[
+                                  const Expanded(child: _PlayerTitle()),
+                                  const SizedBox(width: 16),
+                                  QuizPlexa(
+                                    take: graded != null
+                                        ? 'comment-wrong'
+                                        : 'comment',
+                                    mood: graded != null
+                                        ? QuizMood.wrong
+                                        : QuizMood.inspect,
+                                  ),
+                                ],
+                              ),
+                              if (level.post
+                                  case final CommentPost post) ...<Widget>[
+                                const SizedBox(height: 24),
+                                CommentPostCard(
+                                  author: post.author,
+                                  firstLine: post.firstLine,
+                                ),
+                              ],
+                              if (level.firstTry == CommentFirstTry.wrong &&
+                                  graded == null) ...<Widget>[
+                                const SizedBox(height: 24),
+                                Text(
+                                  kFirstTryMissedNote,
+                                  style: LevelType.meta,
+                                ),
+                              ],
+                              const SizedBox(height: 24),
+                              BlankComment(
+                                parts: splitTemplate(
+                                  level.template ?? '',
+                                  blankCount,
+                                ),
+                                words: <String?>[
+                                  for (final int? i in play.slots)
+                                    i == null ? null : level.bank[i],
+                                ],
+                                verdicts: graded?.blanks,
+                                onTakeBack: play.frozen
+                                    ? null
+                                    : actions.takeBack,
+                              ),
+                              const SizedBox(height: 24),
+                              WordBank(
+                                bank: level.bank,
+                                used: play.used,
+                                onPick: play.frozen ? null : actions.place,
+                              ),
+                              if (error != null) ...<Widget>[
+                                const SizedBox(height: 24),
+                                LevelAlert(message: error),
+                              ],
+                              // The current level can be skipped (17 Nov
+                              // 2026); it stays open today.
+                              const ContestSkipLevel(
+                                kind: PathNodeKind.comment,
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -246,25 +265,25 @@ class _PlayerTitle extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          kCommentEyebrow.toUpperCase(),
-          style: ContestType.kicker.copyWith(
-            fontSize: 11.sp,
-            letterSpacing: 0.14 * 11.sp,
-            color: ZaveColors.ink35,
+          kCommentEyebrow,
+          style: LandingType.body(
+            13,
+            weight: FontWeight.w500,
+            color: LandingColors.ink55,
           ),
         ),
-        SizedBox(height: ZaveSpace.xs),
+        const SizedBox(height: 4),
         Semantics(
           header: true,
           child: Text(
             'Complete the comment',
-            style: ContestType.sectionTitle.copyWith(fontSize: 22.sp),
+            style: LandingType.display(26, em: -0.04, height: 1.08),
           ),
         ),
-        SizedBox(height: ZaveSpace.xs),
+        const SizedBox(height: 4),
         Text(
           'Tap the words in order to fill the blanks.',
-          style: ContestType.meta,
+          style: LevelType.meta,
         ),
       ],
     );
@@ -309,11 +328,10 @@ class _Done extends ConsumerWidget {
       }
     }
 
-    return TaskSheet(
-      gap: 32,
+    return LevelSheet(
       children: <Widget>[
-        const TaskSheetHeader(
-          eyebrow: '$kCommentEyebrow · done',
+        const LevelHeader(
+          kicker: '$kCommentEyebrow · done',
           title: 'Your comment is ready',
           lead: 'Post it under the original, in your own name.',
           beside: QuizPlexa(
@@ -325,79 +343,80 @@ class _Done extends ConsumerWidget {
         ),
         if (level.post case final CommentPost post)
           CommentPostCard(author: post.author, firstLine: post.firstLine),
-        ContestPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text('Your comment', style: ContestType.meta),
-              SizedBox(height: ZaveSpace.md),
-              // Once a copy is refused the plain sentence is shown, ready to
-              // select and copy by hand.
-              if (!refused &&
-                  level.template != null &&
-                  level.answers.isNotEmpty)
-                FinishedComment(
-                  parts: splitTemplate(level.template!, level.answers.length),
-                  answers: level.answers,
-                  comment: comment,
-                )
-              else
-                SelectableText(
-                  comment,
-                  style: ZaveType.body.copyWith(
-                    fontSize: 16.sp,
-                    height: 1.7,
-                    color: ZaveColors.white,
+        Semantics(
+          label: 'Your comment',
+          container: true,
+          explicitChildNodes: true,
+          child: LevelPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('Your comment', style: LevelType.meta),
+                const SizedBox(height: 12),
+                // Once a copy is refused the plain sentence is shown, ready
+                // to select and copy by hand.
+                if (!refused &&
+                    level.template != null &&
+                    level.answers.isNotEmpty)
+                  FinishedComment(
+                    parts: splitTemplate(level.template!, level.answers.length),
+                    answers: level.answers,
+                    comment: comment,
+                  )
+                else
+                  SelectableText(
+                    comment,
+                    style: LandingType.body(16, height: 1.7),
                   ),
-                ),
-              if (paid != null && paid != 0) ...<Widget>[
-                SizedBox(height: ZaveSpace.md),
-                XpTag(points: paid),
+                if (paid != null && paid != 0) ...<Widget>[
+                  const SizedBox(height: 12),
+                  LevelXp(points: paid),
+                ],
+                if (level.firstTry == CommentFirstTry.wrong) ...<Widget>[
+                  const SizedBox(height: 12),
+                  Text(kNoXpTodayLine, style: LevelType.meta),
+                ],
               ],
-              if (level.firstTry == CommentFirstTry.wrong) ...<Widget>[
-                SizedBox(height: ZaveSpace.md),
-                Text(kNoXpTodayLine, style: ContestType.meta),
-              ],
-            ],
+            ),
           ),
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            ContestPrimaryPill(
+            PrimaryButton(
               label: 'Comment on LinkedIn',
               // It copies, then opens: the web's pill shows both.
-              leading: AppIcons.copy,
-              trailing: AppIcons.openExternal,
+              icon: LandingIcons.copy,
+              trailingIcon: LandingIcons.external,
               busy: play.busy,
               onPressed: act,
             ),
             if (_statusLine(handOff) case final String line) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
+              const SizedBox(height: 16),
               Semantics(
                 liveRegion: true,
-                child: Text(line, style: ContestType.meta),
+                child: Text(line, style: LevelType.meta),
               ),
             ],
             if ((refused || handOff == CommentHandOff.notOpened) &&
                 url != null) ...<Widget>[
-              SizedBox(height: ZaveSpace.lg),
-              ContestGhostPill(
+              const SizedBox(height: 32),
+              GhostButton(
                 label: 'Open post',
-                trailing: AppIcons.openExternal,
+                trailingIcon: LandingIcons.external,
                 onPressed: openPost,
               ),
             ],
             if (url == null) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
+              const SizedBox(height: 32),
               Text(
                 'The post’s link is not available, so open it from your LinkedIn feed.',
-                style: ContestType.meta,
+                style: LevelType.meta,
               ),
             ],
           ],
         ),
-        const BackToPath(),
+        const LevelBack(),
       ],
     );
   }
@@ -414,74 +433,139 @@ class _Done extends ConsumerWidget {
 
 /// The player's shape while the level is read — and while the path decides
 /// whether it may be. The ✕ is the real one: a slow open must never leave
-/// someone without a way back. The web's `CommentSkeleton`.
+/// someone without a way back. The web's `CommentSkeleton`, with its Check
+/// at the foot.
 class _CommentSkeleton extends StatelessWidget {
   const _CommentSkeleton();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: kCommentPlayerGround,
+      backgroundColor: LandingColors.black,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: <Widget>[
-            CommentPlayerHeader(
-              progress: 0,
-              onQuit: () => context.go(ZaveRoutes.contest),
-            ),
             Expanded(
-              child: Semantics(
-                label: 'Getting today’s post ready',
-                liveRegion: true,
-                child: ZaveShimmer(
-                  child: ListView(
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(16.w, 24.h, 16.w, 32.h),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: <Widget>[
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                ZaveSkeleton.bar(width: 160.w),
-                                SizedBox(height: ZaveSpace.sm),
-                                ZaveSkeleton.bar(
-                                  height: 22.h,
-                                  widthFactor: 0.7,
-                                ),
-                                SizedBox(height: ZaveSpace.sm),
-                                const ZaveSkeleton.bar(widthFactor: 0.55),
-                              ],
-                            ),
-                          ),
-                          SizedBox(width: ZaveSpace.lg),
-                          ZaveSkeleton.block(width: 86.r, height: 96.r),
-                        ],
+                      CommentPlayerHeader(
+                        progress: 0,
+                        onQuit: () => context.go(ZaveRoutes.contest),
                       ),
-                      SizedBox(height: ZaveSpace.xl),
-                      ZaveSkeleton.block(height: 96.h),
-                      SizedBox(height: ZaveSpace.xl),
-                      Wrap(
-                        spacing: 10.w,
-                        runSpacing: 10.h,
-                        children: <Widget>[
-                          for (int i = 0; i < 7; i++)
-                            ZaveSkeleton.block(
-                              width: (70 + (i * 37) % 50).w,
-                              height: 44.h,
-                            ),
-                        ],
+                      const Expanded(
+                        child: LandingSkeletonGroup(
+                          label: 'Getting today’s post ready',
+                          child: _SkeletonBody(),
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
             ),
+            CommentResultBar(
+              missLine: null,
+              busy: false,
+              canCheck: false,
+              onCheck: () {},
+              onTryAgain: () {},
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SkeletonBody extends StatelessWidget {
+  const _SkeletonBody();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget line(double factor, {double height = 12}) => FractionallySizedBox(
+      alignment: Alignment.centerLeft,
+      widthFactor: factor,
+      child: LandingSkeleton(height: height),
+    );
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 32, 16, 32),
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const LandingSkeleton(width: 160, height: 12),
+                  const SizedBox(height: 8),
+                  line(0.7, height: 22),
+                  const SizedBox(height: 8),
+                  line(0.55),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            const LandingSkeleton(width: 86, height: 96, radius: 18),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: LandingColors.hairline, width: 2),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const LandingSkeleton(width: 120, height: 12),
+              const SizedBox(height: 10),
+              line(1),
+              const SizedBox(height: 10),
+              line(0.8),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        Wrap(
+          spacing: 8,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            for (int i = 0; i < 4; i++) ...<Widget>[
+              LandingSkeleton(width: 56.0 + (i % 2) * 40, height: 16),
+              Container(
+                width: 84,
+                height: 36,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0x33FFFFFF), width: 2),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 32),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: <Widget>[
+            for (int i = 0; i < 7; i++)
+              LandingSkeleton(
+                width: (70 + (i * 37) % 50).toDouble(),
+                height: 44,
+                radius: 12,
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

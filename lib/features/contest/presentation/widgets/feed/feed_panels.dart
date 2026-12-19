@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../../core/responsive/screen_util.dart';
-import '../../../../../core/ui/zave/zave_kit.dart';
 import '../../../../plexa/presentation/widgets/quiz_plexa.dart';
 import '../../../domain/contest_repository.dart';
 import '../../../domain/contest_words.dart';
-import '../contest_kit.dart';
+import '../level_sheet/level_sheet.dart';
 import '../web_link.dart';
 import 'feed_words.dart';
 import 'sent_links.dart';
@@ -33,7 +31,8 @@ class FeedCommentsDone extends StatelessWidget {
     return Semantics(
       label: 'Today’s comments are in',
       container: true,
-      child: ContestPanel(
+      explicitChildNodes: true,
+      child: LevelPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -45,13 +44,13 @@ class FeedCommentsDone extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        const ContestDot(
-                          tone: ContestTone.live,
+                        const LevelDot(
+                          tone: LevelTone.live,
                           label: 'Today’s comments are in',
                         ),
-                        SizedBox(height: ZaveSpace.sm),
+                        const SizedBox(height: 8),
                         if (paid > 0)
-                          XpTag(points: paid)
+                          LevelXp(points: paid)
                         else
                           // Paid nothing: paused scoring only if the task is
                           // worth points at all.
@@ -59,13 +58,13 @@ class FeedCommentsDone extends StatelessWidget {
                             view.points > 0
                                 ? 'Recorded. Your scoring is paused, so no XP was added.'
                                 : 'Recorded.',
-                            style: ContestType.meta,
+                            style: LevelType.meta,
                           ),
                       ],
                     ),
                   ),
                 ),
-                SizedBox(width: ZaveSpace.lg),
+                const SizedBox(width: 16),
                 const QuizPlexa(
                   take: 'feed-comments-done',
                   mood: QuizMood.correct,
@@ -75,20 +74,20 @@ class FeedCommentsDone extends StatelessWidget {
               ],
             ),
             if (links.isNotEmpty) ...<Widget>[
-              SizedBox(height: ZaveSpace.xl),
+              const SizedBox(height: 20),
               SentLinks(links: links, points: linkPoints),
             ],
-            SizedBox(height: ZaveSpace.xl),
-            Text(feedWarningLine(view.penalty), style: ContestType.meta),
-            SizedBox(height: 6.h),
+            const SizedBox(height: 20),
+            Text(feedWarningLine(view.penalty), style: LevelType.meta),
+            const SizedBox(height: 6),
             Text(
               'Five new comments count on each day of the levels.',
-              style: ContestType.meta,
+              style: LevelType.meta,
             ),
-            SizedBox(height: ZaveSpace.xl),
-            const Divider(height: 1, thickness: 1, color: ZaveColors.rule),
-            SizedBox(height: ZaveSpace.xl),
-            const NextLevelPill(from: PathNodeKind.feedComments),
+            const SizedBox(height: 20),
+            const Divider(height: 1, thickness: 1, color: Color(0x1FFFFFFF)),
+            const SizedBox(height: 20),
+            const LevelNext(from: PathNodeKind.feedComments),
           ],
         ),
       ),
@@ -107,31 +106,28 @@ class FeedCommentsRevoked extends StatelessWidget {
   Widget build(BuildContext context) {
     final int deducted = view.pointsDeducted ?? 0;
     final String? reason = view.revokeReason;
-    return ContestPanel(
+    return LevelPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Semantics(
             liveRegion: true,
-            child: const ContestDot(
-              tone: ContestTone.wrong,
+            child: const LevelDot(
+              tone: LevelTone.wrong,
               label: 'Removed after review',
             ),
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 12),
           Text(
             '${reason != null && reason.isNotEmpty ? 'Removed: $reason' : 'Our team found these were not genuine comments.'}'
             '${deducted > 0 ? ' — ${contestXp(-deducted)}' : ''}',
-            style: ZaveType.body.copyWith(
-              fontSize: 15.sp,
-              color: ZaveColors.ink85,
-            ),
+            style: LevelType.body,
           ),
           if (view.links.isNotEmpty) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 12),
             SentLinks(links: view.links),
           ],
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 12),
           // The web's appeal line: a revoke can be appealed once, within its
           // window, on the web's removed claims and appeals page.
           const ContestAppealLine(before: 'Your other days count as usual. '),
@@ -147,16 +143,16 @@ class FeedWhyPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ContestPanel(
+    return LevelPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Semantics(
             header: true,
-            child: Text('Why every day', style: ContestType.cardTitle),
+            child: Text('Why every day', style: LevelType.cardTitle),
           ),
-          SizedBox(height: ZaveSpace.md),
-          const _Bullets(items: kFeedWhyPoints),
+          const SizedBox(height: 12),
+          const LevelBullets(items: kFeedWhyPoints),
         ],
       ),
     );
@@ -169,60 +165,25 @@ class FeedCountsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final TextStyle body = ZaveType.body.copyWith(
-      fontSize: 15.sp,
-      color: ZaveColors.ink85,
-    );
-    return ContestPanel(
+    return LevelPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Semantics(
             header: true,
-            child: Text(
-              'What counts as valuable',
-              style: ContestType.cardTitle,
-            ),
+            child: Text('What counts as valuable', style: LevelType.cardTitle),
           ),
-          SizedBox(height: ZaveSpace.md),
-          Text('A valuable comment adds something to the post:', style: body),
-          SizedBox(height: ZaveSpace.sm),
-          const _Bullets(items: kFeedCountsPoints),
-          SizedBox(height: ZaveSpace.md),
-          Text(kFeedNotCountsLine, style: ContestType.meta),
+          const SizedBox(height: 12),
+          Text(
+            'A valuable comment adds something to the post:',
+            style: LevelType.body,
+          ),
+          const SizedBox(height: 12),
+          const LevelBullets(items: kFeedCountsPoints),
+          const SizedBox(height: 12),
+          Text(kFeedNotCountsLine, style: LevelType.meta),
         ],
       ),
-    );
-  }
-}
-
-class _Bullets extends StatelessWidget {
-  const _Bullets({required this.items});
-
-  final List<String> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final TextStyle style = ZaveType.body.copyWith(
-      fontSize: 15.sp,
-      height: 1.55,
-      color: ZaveColors.ink85,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        for (int i = 0; i < items.length; i++) ...<Widget>[
-          if (i > 0) SizedBox(height: ZaveSpace.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              ExcludeSemantics(child: Text('•', style: style)),
-              SizedBox(width: ZaveSpace.sm),
-              Expanded(child: Text(items[i], style: style)),
-            ],
-          ),
-        ],
-      ],
     );
   }
 }

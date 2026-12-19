@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../../../../core/responsive/screen_util.dart';
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 
 /// The words waiting to fill the blanks: the answers and three that fit
 /// nowhere, in the server's order — shuffled once for the day, so a re-read
-/// shows the same bank. A port of the web's word bank.
+/// shows the same bank. A port of the web's word bank: 44px pills, white/16
+/// edge on white/6.
 ///
-/// A word in a blank stays in its place here, dimmed, so the bank never
-/// reflows under the learner's thumb.
+/// A word in a blank stays in its place here, dimmed and struck through, so
+/// the bank never reflows under the learner's thumb.
 class WordBank extends StatelessWidget {
   const WordBank({
     required this.bank,
@@ -30,19 +30,22 @@ class WordBank extends StatelessWidget {
     return Semantics(
       label: 'Word bank',
       container: true,
-      child: Wrap(
-        spacing: 10.w,
-        runSpacing: 10.h,
-        children: <Widget>[
-          for (int i = 0; i < bank.length; i++)
-            _Chip(
-              word: bank[i],
-              used: used.contains(i),
-              onTap: onPick == null || used.contains(i)
-                  ? null
-                  : () => onPick!(i),
-            ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: <Widget>[
+            for (int i = 0; i < bank.length; i++)
+              _Chip(
+                word: bank[i],
+                used: used.contains(i),
+                onTap: onPick == null || used.contains(i)
+                    ? null
+                    : () => onPick!(i),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -62,31 +65,34 @@ class _Chip extends StatelessWidget {
       enabled: onTap != null,
       label: word,
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12.r),
-          child: Container(
-            // 12 rather than the web's 8: a thumb, not a pointer, picks
-            // these, and 12 brings the chip to about 44 high.
-            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-            decoration: BoxDecoration(
-              color: used ? const Color(0x0AFFFFFF) : const Color(0x0FFFFFFF),
-              borderRadius: BorderRadius.circular(12.r),
-              border: Border.all(
-                color: used ? const Color(0x0FFFFFFF) : const Color(0x24FFFFFF),
-                width: 2,
-              ),
+      child: LandingPressable(
+        onTap: onTap,
+        isButton: false,
+        builder: (BuildContext context, bool pressed) => AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          constraints: const BoxConstraints(minHeight: LandingSize.hit),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          decoration: BoxDecoration(
+            color: used
+                ? const Color(0x00000000)
+                : (pressed ? LandingColors.ghostHover : LandingColors.glass),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: used ? LandingColors.hairline : LandingColors.ghostLine,
             ),
-            child: Text(
-              word,
-              style: ZaveType.body.copyWith(
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w600,
-                color: used ? const Color(0x33FFFFFF) : ZaveColors.white,
-              ),
-            ),
+          ),
+          child: Text(
+            word,
+            style:
+                LandingType.body(
+                  16,
+                  weight: FontWeight.w600,
+                  height: 1.4,
+                  color: used ? const Color(0x59FFFFFF) : LandingColors.white,
+                ).copyWith(
+                  decoration: used ? TextDecoration.lineThrough : null,
+                  decorationColor: const Color(0x4DFFFFFF),
+                ),
           ),
         ),
       ),

@@ -1,20 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/responsive/screen_util.dart';
-import '../../../../core/ui/app_icons.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
 import '../../../plexa/presentation/widgets/quiz_plexa.dart';
 import '../../application/contest_controllers.dart';
 import '../../application/feed_comments_controllers.dart';
 import '../../domain/contest_repository.dart';
-import '../widgets/comment/task_sheet.dart';
-import '../widgets/contest_kit.dart';
-import '../widgets/skip_level.dart';
 import '../widgets/feed/feed_comment_form.dart';
 import '../widgets/feed/feed_panels.dart';
 import '../widgets/feed/feed_words.dart';
+import '../widgets/level_sheet/level_sheet.dart';
+import '../widgets/skip_level.dart';
 
 /// **Post 5 valuable comments** — the web's `/contest/feed-comments`.
 ///
@@ -48,10 +45,11 @@ class ContestFeedCommentsPage extends ConsumerWidget {
     final FeedCommentsView? view = read.value;
 
     if (read.hasError && !read.isLoading && view == null) {
-      return TaskSheet(
+      return LevelSheet(
+        gap: 24,
         children: <Widget>[
-          const BackToPath(),
-          TaskLoadError(
+          const LevelBack(),
+          LevelLoadError(
             title: 'Could not load today’s task',
             message: contestMessage(read.error!),
             onRetry: () => ref.invalidate(feedCommentsProvider),
@@ -73,7 +71,7 @@ class ContestFeedCommentsPage extends ConsumerWidget {
     final Widget body = switch (view.status) {
       FeedCommentsStatus.unavailable => Text(
         feedUnavailableLine(view.reason),
-        style: ContestType.meta,
+        style: LevelType.meta,
       ),
       _ when now.status == FeedCommentsStatus.done => FeedCommentsDone(
         view: view,
@@ -82,7 +80,7 @@ class ContestFeedCommentsPage extends ConsumerWidget {
         paid: now.pointsApplied ?? 0,
       ),
       FeedCommentsStatus.revoked => FeedCommentsRevoked(view: view),
-      _ when locked != null => LockedNotice(detail: locked),
+      _ when locked != null => LevelLocked(detail: locked),
       _ => FeedCommentForm(
         view: view,
         sent: now.links,
@@ -90,12 +88,11 @@ class ContestFeedCommentsPage extends ConsumerWidget {
       ),
     };
 
-    return TaskSheet(
-      gap: 32,
+    return LevelSheet(
       children: <Widget>[
-        const BackToPath(),
-        TaskSheetHeader(
-          eyebrow: kFeedEyebrow,
+        const LevelBack(),
+        LevelHeader(
+          kicker: kFeedEyebrow,
           title: 'Post 5 valuable comments',
           points: view.status == FeedCommentsStatus.revoked ? 0 : view.points,
           lead:
@@ -107,9 +104,9 @@ class ContestFeedCommentsPage extends ConsumerWidget {
         if (open)
           Align(
             alignment: Alignment.centerLeft,
-            child: ContestGhostPill(
+            child: GhostButton(
               label: 'Open your LinkedIn feed',
-              trailing: AppIcons.openExternal,
+              trailingIcon: LandingIcons.external,
               onPressed: () => openLinkAndReport(context, ref, kFeedUrl),
             ),
           ),
@@ -130,46 +127,18 @@ class _FeedSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TaskSheet(
-      gap: 32,
+    return const LevelSheet(
       children: <Widget>[
-        const BackToPath(),
-        Semantics(
+        LevelBack(),
+        LandingSkeletonGroup(
           label: 'Loading today’s task',
-          liveRegion: true,
-          child: ZaveShimmer(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: <Widget>[
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          ZaveSkeleton.bar(height: 14.h, width: 180.w),
-                          SizedBox(height: ZaveSpace.md),
-                          ZaveSkeleton.block(height: 34.h, widthFactor: 0.8),
-                          SizedBox(height: ZaveSpace.md),
-                          ZaveSkeleton.bar(height: 16.h),
-                          SizedBox(height: ZaveSpace.sm),
-                          ZaveSkeleton.bar(height: 16.h, widthFactor: 0.7),
-                        ],
-                      ),
-                    ),
-                    SizedBox(width: ZaveSpace.lg),
-                    ZaveSkeleton.block(width: 86.r, height: 96.r),
-                  ],
-                ),
-                SizedBox(height: 32.h),
-                ZaveSkeleton.block(height: 44.h, width: 240.w),
-                SizedBox(height: 32.h),
-                ZaveSkeleton.block(height: 180.h),
-                SizedBox(height: 32.h),
-                ZaveSkeleton.block(height: 150.h),
-              ],
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              LevelHeaderSkeleton(plexa: true),
+              SizedBox(height: 32),
+              LevelBodySkeleton(shape: LevelSkeletonShape.feed),
+            ],
           ),
         ),
       ],

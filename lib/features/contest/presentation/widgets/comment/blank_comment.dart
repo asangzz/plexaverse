@@ -2,18 +2,17 @@ import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
 
-import '../../../../../core/responsive/screen_util.dart';
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../domain/contest_repository.dart';
-import '../contest_kit.dart';
 import 'comment_words.dart';
 
 /// The comment, whole, with its blanks where they fall — so each word is
 /// chosen in context. A port of the blanks in the web's `CommentLevel.tsx`.
 ///
-/// A blank is dashed while empty, periwinkle-blue once filled, and after a
-/// check green when right or red with "→ the right word" when wrong. Tapping
-/// a filled blank sends its word back to the bank.
+/// A blank is dashed while empty, blue once filled, and after a check green
+/// when right or red with "→ the right word" when wrong — the web's
+/// `slotBase`: at least 88 × 44, 14px corners, a 2px edge. Tapping a filled
+/// blank sends its word back to the bank.
 class BlankComment extends StatelessWidget {
   const BlankComment({
     required this.parts,
@@ -54,10 +53,10 @@ class BlankComment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final TextStyle style = ZaveType.body.copyWith(
-      fontSize: 18.sp,
-      height: 2.2,
-      color: const Color(0xFFD4D8EA),
+    final TextStyle style = LandingType.body(
+      18,
+      height: 2.4,
+      color: LandingColors.ink88,
     );
     return Semantics(
       label: 'The comment',
@@ -102,11 +101,7 @@ class FinishedComment extends StatelessWidget {
       excludeSemantics: true,
       child: Text.rich(
         TextSpan(
-          style: ZaveType.body.copyWith(
-            fontSize: 16.sp,
-            height: 2,
-            color: ZaveColors.white,
-          ),
+          style: LandingType.body(16, height: 2),
           children: <InlineSpan>[
             for (final CommentPart part in parts)
               switch (part) {
@@ -132,6 +127,9 @@ class FinishedComment extends StatelessWidget {
 /// How a blank is drawn. A verdict picks right or wrong, and only the
 /// server's reply gives one.
 enum _Look { empty, filled, right, wrong }
+
+/// The web's `#00DC82`, a right blank.
+const Color _green = LandingColors.live;
 
 /// The comment's blue for a filled blank — the web's `#5761EB`.
 const Color _filled = Color(0xFF5761EB);
@@ -166,16 +164,13 @@ class _Blank extends StatelessWidget {
   Widget build(BuildContext context) {
     final String? w = word;
     final (Color border, Color fill) = switch (look) {
-      _Look.right => (
-        ContestColors.green,
-        ContestColors.green.withValues(alpha: 0.10),
-      ),
+      _Look.right => (_green, _green.withValues(alpha: 0.10)),
       _Look.wrong => (
         _red.withValues(alpha: 0.70),
         _red.withValues(alpha: 0.10),
       ),
       _Look.filled => (_filled, _filled.withValues(alpha: 0.15)),
-      _Look.empty => (const Color(0x4DFFFFFF), Colors.transparent),
+      _Look.empty => (const Color(0x4DFFFFFF), const Color(0x00000000)),
     };
     final String label = switch (look) {
       _Look.right => 'Blank $n: $w, right',
@@ -184,20 +179,22 @@ class _Blank extends StatelessWidget {
       _Look.empty => 'Blank $n',
     };
     final bool graded = look == _Look.right || look == _Look.wrong;
-    final TextStyle text = ZaveType.body.copyWith(
-      fontSize: fontSize.sp,
+    final TextStyle text = LandingType.body(
+      fontSize,
       height: 1.4,
-      color: ZaveColors.white,
-      fontWeight: graded ? FontWeight.w600 : FontWeight.w500,
+      weight: graded ? FontWeight.w600 : FontWeight.w500,
     );
 
     Widget box = Container(
-      constraints: BoxConstraints(minWidth: 88.w, minHeight: 34.h),
-      margin: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 2.h),
+      constraints: const BoxConstraints(
+        minWidth: 88,
+        minHeight: LandingSize.hit,
+      ),
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: fill,
-        borderRadius: BorderRadius.circular(8.r),
+        borderRadius: BorderRadius.circular(14),
         border: look == _Look.empty
             ? null
             : Border.all(color: border, width: 2),
@@ -208,13 +205,14 @@ class _Blank extends StatelessWidget {
         children: <Widget>[
           Flexible(child: Text(w ?? ' ', style: text)),
           if (look == _Look.wrong && answer != null) ...<Widget>[
-            SizedBox(width: 6.w),
+            const SizedBox(width: 6),
             Flexible(
               child: Text(
                 '→ $answer',
-                style: text.copyWith(
-                  fontSize: 13.sp,
-                  fontWeight: FontWeight.w700,
+                style: LandingType.body(
+                  13,
+                  weight: FontWeight.w700,
+                  height: 1.4,
                   color: _answer,
                 ),
               ),
@@ -226,7 +224,7 @@ class _Blank extends StatelessWidget {
     if (look == _Look.empty) {
       // Dashed while empty: a gap waiting for a word, not a box holding one.
       box = CustomPaint(
-        foregroundPainter: _DashedOutline(color: border, radius: 8.r),
+        foregroundPainter: _DashedOutline(color: border, radius: 14),
         child: box,
       );
     }
@@ -261,10 +259,10 @@ class _DashedOutline extends CustomPainter {
     // The container's margin sits inside the painted box; the outline
     // follows the decoration, not the margin.
     final Rect box = Rect.fromLTRB(
-      4.w + 1,
-      2.h + 1,
-      size.width - 4.w - 1,
-      size.height - 2.h - 1,
+      4 + 1,
+      4 + 1,
+      size.width - 4 - 1,
+      size.height - 4 - 1,
     );
     final Path outline = Path()
       ..addRRect(RRect.fromRectAndRadius(box, Radius.circular(radius)));

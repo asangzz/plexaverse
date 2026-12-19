@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../../core/platform/link_opening.dart';
-import '../../../../../core/responsive/screen_util.dart';
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../domain/contest_links.dart';
 import '../../../domain/contest_words.dart';
-import '../contest_kit.dart';
 
 /// Today's comment links, numbered, each with what it paid. The web's
-/// `LinkList`.
+/// `LinkList`: 12px rows of white/3 with a white/6 edge, the link in
+/// lavender, the XP in amber.
 ///
 /// A link opens only if it is one the server's own rule accepts — a comment
 /// on linkedin.com or an lnkd.in short link. The server stores nothing else,
@@ -36,10 +34,11 @@ class SentLinks extends ConsumerWidget {
     return Semantics(
       label: label,
       container: true,
+      explicitChildNodes: true,
       child: Column(
         children: <Widget>[
           for (int i = 0; i < links.length; i++) ...<Widget>[
-            if (i > 0) SizedBox(height: ZaveSpace.sm),
+            if (i > 0) const SizedBox(height: 8),
             _Row(
               n: i + 1,
               link: links[i],
@@ -70,72 +69,68 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const List<FontFeature> tabular = <FontFeature>[
+      FontFeature.tabularFigures(),
+    ];
     return Semantics(
       link: onOpen != null,
       label: 'Comment $n: $link${paid > 0 ? ', ${contestXp(paid)}' : ''}',
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onOpen,
-          borderRadius: BorderRadius.circular(12.r),
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-            decoration: BoxDecoration(
-              color: const Color(0x08FFFFFF),
-              border: Border.all(color: const Color(0x0FFFFFFF)),
-              borderRadius: BorderRadius.circular(12.r),
-            ),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 24.r,
-                  height: 24.r,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: Color(0x14FFFFFF),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '$n',
-                    style: GoogleFonts.manrope(
-                      fontSize: 12.sp,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xB3FFFFFF),
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
-                    ),
+      child: LandingPressable(
+        onTap: onOpen,
+        isButton: false,
+        builder: (BuildContext context, bool pressed) => Container(
+          constraints: const BoxConstraints(minHeight: LandingSize.hit),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: pressed ? LandingColors.glass : const Color(0x08FFFFFF),
+            border: Border.all(color: const Color(0x0FFFFFFF)),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: LandingColors.hairline,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  '$n',
+                  style: LandingType.body(
+                    12,
+                    weight: FontWeight.w700,
+                    color: const Color(0xB3FFFFFF),
+                  ).copyWith(fontFeatures: tabular),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  link,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: LandingType.body(
+                    14,
+                    height: 1.7,
+                    color: LandingColors.lavender,
                   ),
                 ),
-                SizedBox(width: ZaveSpace.md),
-                Expanded(
-                  child: Text(
-                    link,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ZaveType.body.copyWith(
-                      fontSize: 14.sp,
-                      color: ContestColors.peri,
-                    ),
-                  ),
+              ),
+              if (paid > 0) ...<Widget>[
+                const SizedBox(width: 12),
+                Text(
+                  contestXp(paid),
+                  style: LandingType.body(
+                    14,
+                    weight: FontWeight.w700,
+                    color: LandingColors.xp,
+                  ).copyWith(fontFeatures: tabular),
                 ),
-                if (paid > 0) ...<Widget>[
-                  SizedBox(width: ZaveSpace.md),
-                  Text(
-                    contestXp(paid),
-                    style: GoogleFonts.manrope(
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.w700,
-                      color: ContestColors.amber,
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
-                    ),
-                  ),
-                ],
               ],
-            ),
+            ],
           ),
         ),
       ),

@@ -576,7 +576,7 @@ void main() {
         find.bySemanticsLabel('Getting today’s post ready'),
         findsOneWidget,
       );
-      expect(find.byTooltip('Leave the comment level'), findsOneWidget);
+      expect(find.bySemanticsLabel('Leave the comment level'), findsOneWidget);
       expect(repo.reads, 0);
     });
 
