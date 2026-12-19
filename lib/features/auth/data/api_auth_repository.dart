@@ -131,6 +131,7 @@ class ApiAuthRepository implements AuthRepository {
           fieldErrors: failure.statusCode == 409
               ? const <String, String>{'email': 'Email already registered'}
               : const <String, String>{},
+          emailTaken: failure.statusCode == 409,
         );
       }
       return RegisterNetworkFailure(

@@ -92,6 +92,7 @@ class MockAuthRepository implements AuthRepository {
       return const RegisterInvalid(
         message: 'An account with that email already exists.',
         fieldErrors: <String, String>{'email': 'Email already registered'},
+        emailTaken: true,
       );
     }
     try {

@@ -50,9 +50,19 @@ class RegisterSuccess extends RegisterResult {
 /// password, invalid referral code…). Carries the human-readable reason and
 /// any per-field errors so the form can highlight the offending input.
 class RegisterInvalid extends RegisterResult {
-  const RegisterInvalid({this.message, this.fieldErrors = const <String, String>{}});
+  const RegisterInvalid({
+    this.message,
+    this.fieldErrors = const <String, String>{},
+    this.emailTaken = false,
+  });
   final String? message;
   final Map<String, String> fieldErrors;
+
+  /// The email already has an account (the server's 409). The form says so
+  /// under the Email field and offers "Sign in instead" — the one refusal
+  /// with a next step of its own, so it is told apart from the rest here
+  /// rather than by matching the server's words.
+  final bool emailTaken;
 }
 
 class RegisterNetworkFailure extends RegisterResult {
@@ -120,9 +130,9 @@ class GoogleConsentRequired extends GoogleResult {
   final List<ConsentPurposeOption> purposes;
 }
 
-/// The user dismissed the browser sheet — distinct from a failure so the UI
-/// returns to the form silently, with no error banner. Backing out is a
-/// decision, not an error.
+/// The user dismissed the browser sheet — distinct from a failure: the UI
+/// says it was cancelled and that nothing was created (LandingAuthStates),
+/// as news, never as an error. Backing out is a decision.
 class GoogleCancelled extends GoogleResult {
   const GoogleCancelled();
 }

@@ -85,6 +85,17 @@ void main() {
       'An account with this email already exists',
     );
     expect(r.fieldErrors['email'], isNotNull);
+    // The form offers "Sign in instead" off this flag, not off the words.
+    expect(r.emailTaken, isTrue);
+  });
+
+  test('a stale notice is not read as a taken email', () async {
+    final RegisterResult r = await _register(
+      400,
+      'NOTICE_VERSION_STALE',
+      'The privacy notice has changed. Update the app to continue.',
+    );
+    expect((r as RegisterInvalid).emailTaken, isFalse);
   });
 
   test('paused sign-ups keep the server\'s words', () async {
