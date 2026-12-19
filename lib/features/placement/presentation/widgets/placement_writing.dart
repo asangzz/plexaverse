@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/placement_repository.dart';
 import 'placement_parts.dart';
 
@@ -108,109 +108,155 @@ class _PlacementWritingState extends State<PlacementWriting> {
     final bool held = widget.grading || widget.skipping || widget.checking;
     final int length = _text.text.trim().length;
     final int shortBy = (task.minChars - length).clamp(0, task.minChars);
+    final String? error = widget.error;
+    final TextStyle tabularMeta = PlacementLook.meta.copyWith(
+      fontFeatures: PlacementLook.tabular,
+    );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return PlacementStack(
       children: <Widget>[
-        const PlacementHeading(
+        PlacementHeading(
           kicker: 'Writing · optional',
           title: 'One short piece',
-          lead:
-              'Your level is already set. This is feedback on how you write, '
-              'and it does not change your level.',
+          titleStyle: LandingType.display(28, em: -0.035, height: 1.05),
+          leads: const <String>[
+            'Your level is already set. This is feedback on how you write, '
+                'and it does not change your level.',
+          ],
         ),
-        SizedBox(height: ZaveSpace.xl),
-        Text(task.prompt, style: ZaveType.body),
-        SizedBox(height: ZaveSpace.sm),
-        Text(task.hint, style: _meta),
-        SizedBox(height: ZaveSpace.md),
-        ZaveField(
-          controller: _text,
-          enabled: !held,
-          maxLines: 10,
-          minLines: 6,
-          maxLength: task.maxChars,
-          keyboardType: TextInputType.multiline,
-          textInputAction: TextInputAction.newline,
-          hint: 'Write in your own words.',
+        PlacementStack(
+          gap: 12,
+          children: <Widget>[
+            Text(task.prompt, style: PlacementLook.read),
+            Text(task.hint, style: PlacementLook.meta),
+            LandingField(
+              // The prompt above is the field's label, as the web's <label>.
+              label: task.prompt,
+              hideLabel: true,
+              controller: _text,
+              enabled: !held,
+              multiline: true,
+              minLines: 8,
+              maxLines: 14,
+              maxLength: task.maxChars,
+              textInputAction: TextInputAction.newline,
+              placeholder: 'Write in your own words.',
+            ),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                '${_count(length)} / ${_count(task.maxChars)} characters'
+                '${shortBy > 0 && length > 0 ? ' · ${_count(shortBy)} more to go' : ''}',
+                style: tabularMeta,
+                textAlign: TextAlign.right,
+              ),
+            ),
+          ],
         ),
-        SizedBox(height: ZaveSpace.sm),
         Semantics(
-          liveRegion: true,
-          child: Text(
-            '${_count(length)} / ${_count(task.maxChars)} characters'
-            '${shortBy > 0 && length > 0 ? ' · ${_count(shortBy)} more to go' : ''}',
-            style: _meta,
-            textAlign: TextAlign.right,
-          ),
-        ),
-        SizedBox(height: ZaveSpace.xl),
-        ZaveCard(
-          size: ZaveCardSize.small,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                'Grading sends your text to an AI provider',
-                style: ZaveType.label,
-              ),
-              SizedBox(height: ZaveSpace.sm),
-              Text(
-                'It comes back with what works and what to improve. '
-                '${widget.needsAgreement ? 'Pressing Grade my writing is your agreement.' : 'You agreed to this earlier. You can withdraw it in Settings.'} '
-                'Skip it and your level stays exactly as it is.',
-                style: ZaveType.bodyMuted,
-              ),
-              SizedBox(height: ZaveSpace.sm),
-              Semantics(
-                link: true,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: widget.onPrivacy,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: ZaveSpace.xs),
-                    child: Text(
-                      'How we handle your data',
-                      style: ZaveType.label.copyWith(color: ZaveColors.peri),
+          label: 'Grading your writing',
+          container: true,
+          child: DecoratedBox(
+            decoration: PlacementLook.tile,
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Grading sends your text to an AI provider',
+                    style: LandingType.body(
+                      16,
+                      weight: FontWeight.w600,
+                      height: 1.4,
+                      color: LandingColors.ink88,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'It comes back with what works and what to improve. '
+                    '${widget.needsAgreement ? 'Pressing Grade my writing is your agreement.' : 'You agreed to this earlier. You can withdraw it in Settings.'} '
+                    'Skip it and your level stays exactly as it is.',
+                    style: LandingType.body(
+                      14,
+                      height: 1.6,
+                      color: LandingColors.ink62,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _TextLink(
+                    label: 'How we handle your data',
+                    onTap: widget.onPrivacy,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-        SizedBox(height: ZaveSpace.xl),
-        ZaveButton.primary(
-          label: widget.grading ? 'Grading…' : 'Grade my writing',
-          expand: true,
-          busy: widget.grading,
-          onPressed: held || shortBy > 0
-              ? null
-              : () => widget.onGrade(_text.text),
+        PlacementStack(
+          gap: 12,
+          children: <Widget>[
+            PrimaryButton(
+              label: widget.grading ? 'Grading…' : 'Grade my writing',
+              expand: true,
+              busy: widget.grading,
+              onPressed: held || shortBy > 0
+                  ? null
+                  : () => widget.onGrade(_text.text),
+            ),
+            GhostButton(
+              label: 'Skip writing',
+              expand: true,
+              busy: widget.skipping,
+              onPressed: held ? null : widget.onSkip,
+            ),
+            if (widget.grading)
+              Text('This takes a few seconds.', style: PlacementLook.meta)
+            else if (widget.checking)
+              Text('Checking your result…', style: PlacementLook.meta),
+          ],
         ),
-        SizedBox(height: ZaveSpace.sm),
-        ZaveButton(
-          label: 'Skip writing',
-          expand: true,
-          busy: widget.skipping,
-          onPressed: held ? null : widget.onSkip,
-        ),
-        if (widget.grading) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
-          Text('This takes a few seconds.', style: _meta),
-        ] else if (widget.checking) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
-          Text('Checking your result…', style: _meta),
-        ],
         // A refusal being checked: its words would only flash before the
         // answer replaced them.
-        if (!widget.checking)
-          PlacementErrorLine(title: widget.errorTitle, message: widget.error),
+        if (!widget.checking && error != null)
+          PlacementErrorLine(title: widget.errorTitle, message: error),
       ],
     );
   }
 }
 
-String _count(int n) => NumberFormat.decimalPattern().format(n);
+/// The web's `textLink` standing on its own: white, semibold, underlined at
+/// white/40, on a 44px row so a thumb can take it.
+class _TextLink extends StatelessWidget {
+  const _TextLink({required this.label, required this.onTap});
 
-TextStyle get _meta => ZaveType.caption.copyWith(height: 1.6);
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    link: true,
+    button: false,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: LandingSize.hit),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: 1,
+          child: Text(
+            label,
+            style: LandingType.body(14, weight: FontWeight.w600, height: 1.4)
+                .copyWith(
+                  decoration: TextDecoration.underline,
+                  decorationColor: LandingColors.white.withValues(alpha: 0.4),
+                ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+String _count(int n) => NumberFormat.decimalPattern().format(n);

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/core/ui/zave/zave_kit.dart';
 
 import 'placement_harness.dart';
@@ -23,11 +24,16 @@ import 'placement_harness.dart';
 void main() {
   /// Every colour that means a verdict somewhere in the app: Zave's green
   /// and mint (done, right), amber (waiting, a miss in the old learn
-  /// player), and the contest's borrowed reds for a wrong answer.
+  /// player), the contest's borrowed reds for a wrong answer — and the
+  /// Landing kit's red and error pink, with the web `Dot`'s live text
+  /// (#6ee7b7). The kit's live green and XP amber are Zave's green and amber.
   final Set<Color> verdictColours = <Color>{
     ZaveColors.green,
     ZaveColors.mint,
     ZaveColors.amber,
+    LandingColors.red,
+    LandingColors.error,
+    Color(0xFF6EE7B7),
     Color(0xFFE5484D),
     Color(0xFFFF9592),
   };
@@ -103,6 +109,8 @@ void main() {
     // Guards the assertion above: a scan that stopped seeing colours would
     // pass forever.
     expect(verdictColours, contains(ZaveColors.green));
+    expect(verdictColours, contains(LandingColors.live));
+    expect(verdictColours, contains(LandingColors.xp));
   });
 
   group('no placement screen can mark an answer', () {
@@ -160,6 +168,13 @@ void main() {
         'ZaveColors.green',
         'ZaveColors.mint',
         'ZaveColors.amber',
+        'LandingColors.live',
+        'LandingColors.xp',
+        'LandingColors.red',
+        'LandingColors.error',
+        // The lesson's pick is the lavender tab; a placement pick is the
+        // 12% step, as on the web.
+        'lavender',
         'Color(0x',
       ]) {
         expect(src, isNot(contains(colour)));

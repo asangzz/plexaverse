@@ -117,7 +117,7 @@ void main() {
     await pumpPlacement(tester, instantFake());
     await tapVisible(tester, find.text('Start the test'));
 
-    expect(find.text('VOCABULARY'), findsOneWidget);
+    expect(find.text('Vocabulary'), findsOneWidget);
     expect(find.text('Part 1 of 3'), findsOneWidget);
     expect(find.text('Question 1 of about 12'), findsOneWidget);
     expect(
@@ -190,7 +190,7 @@ void main() {
           await pickFirstOption(tester);
           await tapVisible(tester, find.text('Next'));
         }
-        expect(find.text('READING'), findsOneWidget);
+        expect(find.text('Reading'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     });

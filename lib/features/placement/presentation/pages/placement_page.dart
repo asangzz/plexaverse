@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/links/plexaverse.dart';
 import '../../../../core/platform/link_opening.dart';
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../plexa/presentation/widgets/plexa_moment.dart';
 import '../../application/placement_controllers.dart';
 import '../../domain/placement_repository.dart';
@@ -34,6 +34,12 @@ import '../widgets/placement_writing.dart';
 ///
 /// The web hides the studying, result and wrench moments below 640 px. The
 /// app is all phone, so it shows them, smaller (the plan's decision A5).
+///
+/// ## The Landing style
+///
+/// Black ground, the web's placement column (720 wide at most, 16 from the
+/// edges) under the kit's back circle: the web has the browser's back and
+/// the app has this. Everything inside is the web's `components/placement`.
 class PlacementPage extends ConsumerStatefulWidget {
   const PlacementPage({super.key});
 
@@ -59,9 +65,19 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
     super.dispose();
   }
 
-  /// Today's lesson takes this page's place: back from it is the contest,
+  /// Today's lesson takes this page's place: back from it is the levels,
   /// not a result the learner has already read.
   void _toLesson() => context.pushReplacement(ZaveRoutes.contestLesson);
+
+  /// Back pops; opened by a deep link with nothing under it, back is the
+  /// levels page. Every answer is already saved, so leaving loses nothing.
+  void _back() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(ZaveRoutes.contest);
+    }
+  }
 
   /// The privacy notice, from the consent card that refers to it. If nothing
   /// can open it, the address goes on the clipboard instead of the tap doing
@@ -73,18 +89,7 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
     if (opened is LinkOpened || !mounted) return;
     await Clipboard.setData(const ClipboardData(text: plexaversePrivacyUrl));
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: ZaveColors.deep,
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            'Could not open the page — link copied instead.',
-            style: ZaveType.body,
-          ),
-        ),
-      );
+    showLandingToast(context, 'Could not open the page — link copied instead.');
   }
 
   @override
@@ -104,46 +109,53 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
     );
     final PlacementFlow actions = ref.read(placementFlowProvider.notifier);
 
-    return ZaveScaffold(
-      title: 'Placement test',
-      body: ZaveScrollView(
+    final Widget screen = switch (flow.screen) {
+      PlacementIntroScreen() => _intro(flow, status, actions),
+      PlacementQuestionScreen(:final PlacementStep step) => _question(
+        flow,
+        step,
+        actions,
+      ),
+      PlacementWritingScreen(
+        :final String attemptId,
+        :final WritingTask task,
+      ) =>
+        PlacementWriting(
+          key: ValueKey<String>('w:$attemptId'),
+          task: task,
+          needsAgreement: flow.needsAgreement(status.value),
+          grading: flow.work == PlacementWork.grading,
+          skipping: flow.work == PlacementWork.skipping,
+          checking: flow.work == PlacementWork.checking,
+          // Skip only reads the stored result back; the test itself
+          // is already done.
+          errorTitle: flow.problem?.move == PlacementMove.skip
+              ? 'Could not show your result'
+              : 'Not graded yet',
+          error: _problemOf(flow, <PlacementMove>{
+            PlacementMove.grade,
+            PlacementMove.skip,
+          }),
+          onGrade: actions.grade,
+          onSkip: actions.skip,
+          onPrivacy: _openPrivacy,
+        ),
+      PlacementResultScreen(:final PlacementResult result) =>
+        PlacementResultView(result: result, onLesson: _toLesson),
+    };
+
+    return LandingScaffold(
+      bottomSafe: true,
+      header: LandingBackHeader(onBack: _back),
+      body: SingleChildScrollView(
         controller: _scroll,
-        children: <Widget>[
-          switch (flow.screen) {
-            PlacementIntroScreen() => _intro(flow, status, actions),
-            PlacementQuestionScreen(:final PlacementStep step) => _question(
-              flow,
-              step,
-              actions,
-            ),
-            PlacementWritingScreen(
-              :final String attemptId,
-              :final WritingTask task,
-            ) =>
-              PlacementWriting(
-                key: ValueKey<String>('w:$attemptId'),
-                task: task,
-                needsAgreement: flow.needsAgreement(status.value),
-                grading: flow.work == PlacementWork.grading,
-                skipping: flow.work == PlacementWork.skipping,
-                checking: flow.work == PlacementWork.checking,
-                // Skip only reads the stored result back; the test itself
-                // is already done.
-                errorTitle: flow.problem?.move == PlacementMove.skip
-                    ? 'Could not show your result'
-                    : 'Not graded yet',
-                error: _problemOf(flow, <PlacementMove>{
-                  PlacementMove.grade,
-                  PlacementMove.skip,
-                }),
-                onGrade: actions.grade,
-                onSkip: actions.skip,
-                onPrivacy: _openPrivacy,
-              ),
-            PlacementResultScreen(:final PlacementResult result) =>
-              PlacementResultView(result: result, onLesson: _toLesson),
-          },
-        ],
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 64),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: SizedBox(width: double.infinity, child: screen),
+          ),
+        ),
       ),
     );
   }
@@ -158,7 +170,10 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
     // the server would refuse — so it waits for the read.
     if (flow.work == PlacementWork.rereading ||
         (status.isLoading && !status.hasValue && !status.hasError)) {
-      return Text('Loading the placement test…', style: _meta);
+      return Semantics(
+        liveRegion: true,
+        child: Text('Loading the placement test…', style: PlacementLook.meta),
+      );
     }
     final PlacementStatus? value = status.value;
     if (status.hasError || value == null) {
@@ -239,28 +254,36 @@ class _LoadFailed extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => PlacementPanel(
+    child: PlacementStack(
+      gap: 16,
       children: <Widget>[
         Row(
           children: <Widget>[
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: PlacementStack(
+                gap: 4,
                 children: <Widget>[
                   const PlacementDotLine('Could not load the placement test'),
-                  SizedBox(height: ZaveSpace.xs),
-                  Text(message, style: _meta),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(message, style: PlacementLook.meta),
+                  ),
                 ],
               ),
             ),
-            SizedBox(width: ZaveSpace.md),
+            const SizedBox(width: 16),
             const PlexaMoment(PlexaMomentClip.oopsWrench, width: 96),
           ],
         ),
-        SizedBox(height: ZaveSpace.lg),
-        ZaveButton(label: 'Try again', busy: retrying, onPressed: onRetry),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: GhostButton(
+            label: 'Try again',
+            busy: retrying,
+            onPressed: onRetry,
+          ),
+        ),
       ],
     ),
   );
@@ -278,25 +301,31 @@ class _QuestionDidNotLoad extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            const Expanded(
-              child: PlacementDotLine('This question did not load'),
+  Widget build(BuildContext context) {
+    final String? words = error;
+    return PlacementPanel(
+      child: PlacementStack(
+        gap: 16,
+        children: <Widget>[
+          const Row(
+            children: <Widget>[
+              Expanded(child: PlacementDotLine('This question did not load')),
+              SizedBox(width: 16),
+              PlexaMoment(PlexaMomentClip.oopsWrench, width: 96),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: GhostButton(
+              label: 'Try again',
+              busy: busy,
+              onPressed: onRetry,
             ),
-            SizedBox(width: ZaveSpace.md),
-            const PlexaMoment(PlexaMomentClip.oopsWrench, width: 96),
-          ],
-        ),
-        SizedBox(height: ZaveSpace.lg),
-        ZaveButton(label: 'Try again', busy: busy, onPressed: onRetry),
-        PlacementErrorLine(title: 'Could not continue', message: error),
-      ],
-    ),
-  );
+          ),
+          if (words != null)
+            PlacementErrorLine(title: 'Could not continue', message: words),
+        ],
+      ),
+    );
+  }
 }
-
-TextStyle get _meta => ZaveType.caption.copyWith(height: 1.6);
