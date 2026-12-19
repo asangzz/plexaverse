@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/persona_write_controller.dart';
 import '../../domain/persona_repository.dart';
 import 'persona_chrome.dart';
@@ -53,7 +53,7 @@ class _AudienceSectionState extends ConsumerState<AudienceSection> {
 
   /// The PATCH is [PersonaWriteController]'s — it outlives this card, which is
   /// torn down and rebuilt every time the snapshot above it changes. Only the
-  /// two things that have no meaning off this card are left here: the snackbar,
+  /// two things that have no meaning off this card are left here: the toast,
   /// which needs a [BuildContext] application/ cannot hold, and the collapse
   /// back to the summary.
   Future<void> _save() async {
@@ -70,16 +70,14 @@ class _AudienceSectionState extends ConsumerState<AudienceSection> {
       setState(() => _editing = false);
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(failure, style: ZaveType.body)));
+    showLandingToast(context, failure);
   }
 
   @override
   Widget build(BuildContext context) {
     final PersonaAudience audience = widget.audience;
     // `.select` so this card rebuilds for its own save and not for the reach
-    // import running three sections below it.
+    // import running in the section below it.
     final bool saving = ref.watch(
       personaWriteControllerProvider.select(
         (Set<String> open) => open.contains(PersonaWrite.audience),
@@ -88,10 +86,11 @@ class _AudienceSectionState extends ConsumerState<AudienceSection> {
 
     return PersonaSection(
       title: "Who you're writing for",
+      tone: PanelTone.nightCorner,
       status: audience.isSet
           ? null
-          // Amber: waiting on the user, not broken. Zave has no red.
-          : const ZavePill(label: 'Not set', color: ZaveColors.amber),
+          // Gold: waiting on the user, not broken.
+          : const LandingChip(label: 'Not set', dot: LandingColors.xp),
       lead: audience.isSet
           ? 'Every post is written for this person. Change it whenever the '
                 'work changes.'
@@ -105,21 +104,32 @@ class _AudienceSectionState extends ConsumerState<AudienceSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(audience.headline, style: ZaveType.h3),
+        Text(
+          audience.headline,
+          style: LandingType.display(
+            22,
+            weight: FontWeight.w800,
+            em: -0.03,
+            height: 1.2,
+          ),
+        ),
         if (audience.problem != null && audience.problem!.isNotEmpty) ...[
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 8),
           Text(
             'You help them with: ${audience.problem}',
-            style: ZaveType.bodyMuted,
+            style: LandingType.body(
+              15,
+              height: 1.6,
+              color: LandingColors.ink62,
+            ),
           ),
         ],
-        SizedBox(height: ZaveSpace.lg),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ZaveButton(
-            label: 'Edit',
-            onPressed: () => setState(() => _editing = true),
-          ),
+        const SizedBox(height: 18),
+        GhostButton(
+          label: 'Edit',
+          icon: LandingIcons.pencil,
+          semanticLabel: "Edit who you're writing for",
+          onPressed: () => setState(() => _editing = true),
         ),
       ],
     );
@@ -127,54 +137,56 @@ class _AudienceSectionState extends ConsumerState<AudienceSection> {
 
   Widget _form(bool saving) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        ZaveField(
+        LandingField(
           controller: _role,
           label: 'Who they are',
-          hint: 'Heads of Operations',
+          placeholder: 'Heads of Operations',
           maxLength: 120,
+          enabled: !saving,
           textInputAction: TextInputAction.next,
+          textCapitalization: TextCapitalization.sentences,
         ),
-        SizedBox(height: ZaveSpace.lg),
-        ZaveField(
+        const SizedBox(height: 16),
+        LandingField(
           controller: _industry,
           label: 'Their industry',
-          hint: 'logistics',
+          placeholder: 'logistics',
           maxLength: 120,
+          enabled: !saving,
           textInputAction: TextInputAction.next,
         ),
-        SizedBox(height: ZaveSpace.lg),
-        ZaveField(
+        const SizedBox(height: 16),
+        LandingField(
           controller: _problem,
           label: 'What you help them with',
-          hint: 'Delivery costs rising without service levels dropping',
+          placeholder: 'Delivery costs rising without service levels dropping',
           maxLength: 120,
+          enabled: !saving,
+          multiline: true,
           minLines: 2,
           maxLines: 4,
+          textCapitalization: TextCapitalization.sentences,
         ),
-        SizedBox(height: ZaveSpace.lg),
-        Wrap(
-          spacing: ZaveSpace.sm,
-          runSpacing: ZaveSpace.sm,
-          children: <Widget>[
-            // The one white button on this screen: the audience is the field
-            // the whole page is arguing for.
-            ZaveButton.primary(
-              label: saving ? 'Saving…' : 'Save',
-              busy: saving,
-              onPressed: saving ? null : _save,
-            ),
-            if (widget.audience.isSet)
-              ZaveButton(
-                label: 'Cancel',
-                onPressed: saving
-                    ? null
-                    : () => setState(() => _editing = false),
-              ),
-          ],
+        const SizedBox(height: 20),
+        // The one white button on this tab: the audience is the field the
+        // whole page is arguing for.
+        PrimaryButton(
+          label: saving ? 'Saving…' : 'Save',
+          busy: saving,
+          expand: true,
+          size: LandingButtonSize.lg,
+          onPressed: saving ? null : _save,
         ),
-        SizedBox(height: ZaveSpace.lg),
+        if (widget.audience.isSet) ...<Widget>[
+          const SizedBox(height: 8),
+          QuietButton(
+            label: 'Cancel',
+            onPressed: saving ? null : () => setState(() => _editing = false),
+          ),
+        ],
+        const SizedBox(height: 18),
         const PersonaUnavailableNote(
           title: 'Suggestions are web-only for now',
           message:

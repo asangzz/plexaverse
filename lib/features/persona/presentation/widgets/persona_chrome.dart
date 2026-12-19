@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 
-/// One block of the persona screen: a heading, an optional status pill, a line
-/// of sub-copy, and a glass panel.
+/// One block of the persona screen: a heading, an optional status chip, a
+/// line of sub-copy, and the block's body — all inside one Landing panel.
 ///
-/// The web renders these as `rounded-2xl bg-white/[0.03] border-white/[0.07]
-/// p-5` cards with an Urbanist `font-black text-base` heading. Zave's nearest
-/// equivalents are [ZaveCard] at the default radius and [ZaveType.h3] — a
-/// Manrope heading, because in Zave "Manrope names, Urbanist reads" and a
-/// section title is a name.
+/// The web renders these as rounded cards with the heading inside them; the
+/// Landing boards draw a card as a [LandingPanel] with a mono card title. So
+/// the heading moved INTO the panel (it sat above a separate card before).
 ///
 /// Deliberately its own widget rather than an import from the Settings slice:
 /// the two screens are separate feature slices, and a shared presentation
@@ -21,6 +19,7 @@ class PersonaSection extends StatelessWidget {
     required this.child,
     this.lead,
     this.status,
+    this.tone = PanelTone.glass,
     super.key,
   });
 
@@ -31,36 +30,57 @@ class PersonaSection extends StatelessWidget {
   /// descriptions.
   final String? lead;
 
-  /// A trailing pill, e.g. the audience's "not set" marker.
+  /// A trailing chip, e.g. the audience's "Not set" marker.
   final Widget? status;
 
   final Widget child;
 
-  /// The gap between two persona blocks. The web uses 24px (`space-y-6`).
-  static double get gap => ZaveSpace.xl;
+  /// The panel's tone. The audience block, the one the page argues for, is
+  /// drawn in the night corner; the rest are glass or ink.
+  final PanelTone tone;
+
+  /// The gap between two persona blocks.
+  static const double gap = 16;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(child: Text(title, style: ZaveType.h3)),
-            if (status != null) ...<Widget>[
-              SizedBox(width: ZaveSpace.md),
-              status!,
+    return LandingPanel(
+      tone: tone,
+      radius: 28,
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(title, style: LandingType.cardTitle),
+                ),
+              ),
+              if (status != null) ...<Widget>[
+                const SizedBox(width: 12),
+                status!,
+              ],
             ],
+          ),
+          if (lead != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              lead!,
+              style: LandingType.body(
+                15,
+                height: 1.6,
+                color: LandingColors.ink62,
+              ),
+            ),
           ],
-        ),
-        if (lead != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          Text(lead!, style: ZaveType.caption),
+          const SizedBox(height: 18),
+          child,
         ],
-        SizedBox(height: ZaveSpace.md),
-        ZaveCard(child: child),
-      ],
+      ),
     );
   }
 }
@@ -88,25 +108,26 @@ class PersonaField extends StatelessWidget {
         child != null || (value != null && value!.trim().isNotEmpty);
 
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: ZaveSpace.md),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(label.toUpperCase(), style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.sm),
+          // Mono, sentence case — the boards never uppercase-track a label.
+          LandingLabel(label, size: 13),
+          const SizedBox(height: 6),
           if (child != null)
             child!
           else
             Text(
-              isSet ? value!.trim() : 'Not set yet',
+              isSet ? value!.trim() : _notSet,
               style: isSet
-                  ? ZaveType.body
-                  // Unset is the faintest legible step, not an error — the
-                  // screen is a mirror, and a blank field is information.
-                  : ZaveType.body.copyWith(
-                      color: ZaveColors.ink35,
-                      fontStyle: FontStyle.italic,
-                    ),
+                  ? LandingType.body(
+                      15,
+                      weight: FontWeight.w600,
+                      height: 1.5,
+                      color: LandingColors.ink88,
+                    )
+                  : _notSetStyle,
             ),
         ],
       ),
@@ -114,11 +135,22 @@ class PersonaField extends StatelessWidget {
   }
 }
 
-/// A run of static pills — expertise, topics, products.
+const String _notSet = 'Not set yet';
+
+/// Unset is the faintest legible step, not an error — the screen is a mirror,
+/// and a blank field is information.
+final TextStyle _notSetStyle = LandingType.body(
+  15,
+  height: 1.5,
+  color: LandingColors.ink45,
+).copyWith(fontStyle: FontStyle.italic);
+
+/// A run of static tags — expertise, topics, products.
 ///
-/// These are [ZavePill]s, not [ZaveChip]s: nothing here is selectable, and a
-/// chip that does not respond to touch reads as a chip whose selected state is
-/// broken.
+/// Static glass tags, not toggles: nothing here is selectable, and a chip that
+/// does not respond to touch reads as a chip whose selected state is broken.
+/// Drawn here rather than with [LandingChip] because these are the user's own
+/// words of any length, and a tag must wrap rather than overflow the row.
 class PersonaChips extends StatelessWidget {
   const PersonaChips({required this.items, super.key});
 
@@ -126,21 +158,43 @@ class PersonaChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      return Text(
-        'Not set yet',
-        style: ZaveType.body.copyWith(
-          color: ZaveColors.ink35,
-          fontStyle: FontStyle.italic,
-        ),
-      );
-    }
+    if (items.isEmpty) return Text(_notSet, style: _notSetStyle);
     return Wrap(
-      spacing: ZaveSpace.sm,
-      runSpacing: ZaveSpace.sm,
-      children: <Widget>[
-        for (final String item in items) ZavePill(label: item),
-      ],
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[for (final String item in items) PersonaTag(item)],
+    );
+  }
+}
+
+/// One static glass tag that wraps its text instead of overflowing.
+class PersonaTag extends StatelessWidget {
+  const PersonaTag(this.label, {this.color, super.key});
+
+  final String label;
+
+  /// The text colour; ink-88 by default.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: LandingColors.glass,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: LandingColors.glassLine),
+      ),
+      child: Text(
+        label,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: LandingType.body(
+          13,
+          weight: FontWeight.w600,
+          color: color ?? LandingColors.ink88,
+        ),
+      ),
     );
   }
 }
@@ -151,7 +205,7 @@ class PersonaDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const Divider(color: ZaveColors.rule, height: 1, thickness: 1);
+      Container(height: 1, color: LandingColors.hairline);
 }
 
 /// Says that a block the web has is not reachable from the app, and why.
@@ -164,7 +218,8 @@ class PersonaDivider extends StatelessWidget {
 /// mobile version of "unavailable" is "there is no endpoint yet", and it gets
 /// the same treatment.
 ///
-/// Amber, because Zave has no red and this is a waiting state.
+/// Drawn as the boards' notice: a glass box, the alert glyph, a bold line and
+/// a quiet one. Gold, not red — this is a waiting state, not a failure.
 class PersonaUnavailableNote extends StatelessWidget {
   const PersonaUnavailableNote({
     required this.title,
@@ -177,28 +232,54 @@ class PersonaUnavailableNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Padding(
-          padding: EdgeInsets.only(top: ZaveSpace.xs + 2),
-          child: const ZaveDot(ZaveColors.amber),
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: LandingColors.glass,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: LandingColors.glassLine),
         ),
-        SizedBox(width: ZaveSpace.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                title,
-                style: ZaveType.label.copyWith(color: ZaveColors.white),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Padding(
+              padding: EdgeInsets.only(top: 1),
+              child: LandingIcon(
+                LandingIcons.alert,
+                size: 20,
+                color: LandingColors.xp,
               ),
-              SizedBox(height: ZaveSpace.xs),
-              Text(message, style: ZaveType.caption),
-            ],
-          ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: LandingType.body(
+                      15,
+                      weight: FontWeight.w700,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    message,
+                    style: LandingType.body(
+                      14,
+                      height: 1.6,
+                      color: LandingColors.ink62,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -211,14 +292,18 @@ class PersonaSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
-      child: ZaveShimmer(
-        child: Column(
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 28,
+      padding: const EdgeInsets.all(20),
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
+            LandingSkeleton(width: box.maxWidth * 0.55, height: 22),
             for (int i = 0; i < lines; i++) ...<Widget>[
-              if (i > 0) SizedBox(height: ZaveSpace.md),
-              ZaveSkeleton.bar(height: ZaveSpace.lg, widthFactor: 1 - i * 0.12),
+              const SizedBox(height: 14),
+              LandingSkeleton(width: box.maxWidth * (1 - i * 0.12), height: 14),
             ],
           ],
         ),

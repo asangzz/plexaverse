@@ -1,6 +1,6 @@
-import '../../../../core/ui/zave/zave_kit.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/persona_repository.dart';
 import 'persona_chrome.dart';
 
@@ -31,6 +31,7 @@ class IdentitySection extends StatelessWidget {
   Widget build(BuildContext context) {
     return PersonaSection(
       title: 'Who you are',
+      tone: PanelTone.ink,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -44,7 +45,12 @@ class IdentitySection extends StatelessWidget {
                         'voice until you give it one.'
                   : 'Learned from $voiceSampleCount of your own '
                         '${voiceSampleCount == 1 ? 'sample' : 'samples'}.',
-              style: ZaveType.body,
+              style: LandingType.body(
+                15,
+                weight: FontWeight.w600,
+                height: 1.5,
+                color: LandingColors.ink88,
+              ),
             ),
           ),
         ],
