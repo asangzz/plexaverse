@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/pricing.dart';
 
-/// "Refer a friend" — the code, its counter, and the one action.
+/// "Refer a friend" — the code, its counter, and the one action (the web's
+/// `/pricing` referral section, a glass row at 24px corners).
 ///
 /// The reward is the REFERRER'S only: a month of plan time (30 days) when a
 /// friend they referred first subscribes. The friend gets nothing, so the copy
@@ -19,8 +19,7 @@ import '../../domain/pricing.dart';
 /// (`…/api/mobile/v1`), which is not the sign-up origin — deriving a public URL
 /// from it would produce a link that either 404s or points at the wrong
 /// environment. Rather than guess a hostname into a user's WhatsApp message,
-/// this copies the code itself and says what to do with it. The dependency the
-/// link form needs is reported in the summary.
+/// this copies the code itself and says what to do with it.
 class ReferralCard extends StatelessWidget {
   const ReferralCard({
     required this.summary,
@@ -33,54 +32,104 @@ class ReferralCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
+    return ReferralFrame(
+      children: <Widget>[
+        if (!summary.hasCode)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: GhostButton(
+              label: 'Generate referral code',
+              onPressed: onGenerate,
+            ),
+          )
+        else ...<Widget>[
+          Text(
+            'Your referral code',
+            style: LandingType.mono(13, color: LandingColors.ink55),
+          ),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: LandingSize.hit),
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: const Color(0x66000000),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: LandingColors.glassLine),
+                  ),
+                  child: SelectableText(
+                    summary.code!,
+                    maxLines: 1,
+                    style: LandingType.mono(13, color: LandingColors.ink88),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _CopyButton(code: summary.code!),
+            ],
+          ),
+          Text(
+            'Share it with a friend. They enter it when they sign up on '
+            'plexaverse.com. When they first subscribe, you get a month '
+            'free.',
+            style: LandingType.body(
+              13,
+              height: 1.6,
+              color: LandingColors.ink55,
+            ),
+          ),
+          if (summary.totalReferrals > 0)
+            _Counter(
+              value: '${summary.totalReferrals}',
+              label: 'Friends referred',
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The referral section's glass row and its heading, shared with the
+/// page's "didn't load" state so both read as the same section.
+class ReferralFrame extends StatelessWidget {
+  const ReferralFrame({required this.children, super.key});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      decoration: BoxDecoration(
+        color: LandingColors.glass,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: LandingColors.glassLine),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('REFER A FRIEND', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.sm),
+          Semantics(
+            header: true,
+            child: Text(
+              'Refer a friend',
+              style: LandingType.body(16, weight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: 4),
           Text(
             'Get a month free when a friend you refer subscribes',
-            style: ZaveType.bodyMuted,
+            style: LandingType.body(
+              14,
+              height: 1.6,
+              color: LandingColors.ink62,
+            ),
           ),
-          SizedBox(height: ZaveSpace.xl),
-
-          if (!summary.hasCode)
-            ZaveButton(
-              label: 'Generate referral code',
-              kind: ZaveButtonKind.primarySmall,
-              onPressed: onGenerate,
-              expand: true,
-            )
-          else ...<Widget>[
-            Text('YOUR REFERRAL CODE', style: ZaveType.kicker),
-            SizedBox(height: ZaveSpace.sm),
-            Container(
-              width: double.infinity,
-              decoration: ZaveSurface.codeBlock,
-              padding: ZaveSpace.inputPad,
-              child: SelectableText(
-                summary.code!,
-                style: ZaveType.mono.copyWith(color: ZaveColors.white),
-              ),
-            ),
-            SizedBox(height: ZaveSpace.md),
-            _CopyButton(code: summary.code!),
-            SizedBox(height: ZaveSpace.md),
-            Text(
-              'Share it with a friend. They enter it when they sign up on '
-              'plexaverse.com. When they first subscribe, you get a month '
-              'free.',
-              style: ZaveType.caption,
-            ),
-
-            if (summary.totalReferrals > 0) ...<Widget>[
-              SizedBox(height: ZaveSpace.xl),
-              _Counter(
-                value: '${summary.totalReferrals}',
-                label: 'Friends referred',
-              ),
-            ],
+          for (final Widget child in children) ...<Widget>[
+            const SizedBox(height: 12),
+            child,
           ],
         ],
       ),
@@ -113,11 +162,13 @@ class _CopyButtonState extends State<_CopyButton> {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveButton(
-      label: _copied ? 'Copied' : 'Copy code',
-      icon: Icon(_copied ? AppIcons.check : AppIcons.copy),
-      onPressed: _copy,
-      expand: true,
+    return Semantics(
+      liveRegion: _copied,
+      child: GhostButton(
+        label: _copied ? 'Copied' : 'Copy code',
+        icon: _copied ? LandingIcons.check : LandingIcons.copy,
+        onPressed: _copy,
+      ),
     );
   }
 }
@@ -131,15 +182,17 @@ class _Counter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: ZaveSurface.row,
-      padding: ZaveSpace.rowPad,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: LandingColors.hairline),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(value, style: ZaveType.h3.copyWith(color: ZaveColors.white)),
-          SizedBox(height: ZaveSpace.xs),
-          Text(label.toUpperCase(), style: ZaveType.kicker),
+          Text(value, style: LandingType.display(22, weight: FontWeight.w800)),
+          Text(label, style: LandingType.body(13, color: LandingColors.ink55)),
         ],
       ),
     );

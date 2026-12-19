@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/allowance.dart';
 
-/// "What every plan includes" — one row per AI feature, with its allowance.
+/// "What every plan includes" — one row per AI feature, with its allowance
+/// (the web's `/pricing` panel of the same name, `Panel tone="ink"`).
 ///
 /// Replaced the "Daily XP Budget" card when wallet XP was retired. The rows
 /// come from `GET /user/allowances`, the same table the server's gates count
 /// against, so this cannot promise more than the product allows. When that
 /// read fails the static defaults stand in, and the "left today" line is
 /// dropped because the fallback knows nothing about this user.
+///
+/// Self-contained, so it reads the same on Pricing and inside a sheet.
 class AllowancesCard extends StatelessWidget {
   const AllowancesCard({required this.table, super.key});
 
@@ -17,24 +20,31 @@ class AllowancesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
+    return LandingPanel(
+      tone: PanelTone.ink,
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('WHAT EVERY PLAN INCLUDES', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.sm),
+          Semantics(
+            header: true,
+            child: Text('What every plan includes', style: LandingType.h3),
+          ),
+          const SizedBox(height: 4),
           // India time for everyone: the server counts on IST so a user
           // cannot reset their own limits by changing their timezone.
           Text(
-            'Daily allowances reset at midnight India time (IST). Monthly ones '
-            'reset on the 1st.',
-            style: ZaveType.bodyMuted,
+            'Daily allowances reset at midnight India time (IST), weekly ones '
+            'on Sunday, monthly ones on the 1st.',
+            style: LandingType.body(
+              14,
+              height: 1.6,
+              color: LandingColors.ink62,
+            ),
           ),
-          SizedBox(height: ZaveSpace.lg),
-          for (int i = 0; i < table.rows.length; i++) ...<Widget>[
-            if (i > 0) Container(height: 1, color: ZaveColors.rule),
-            _AllowanceRow(allowance: table.rows[i], showRemaining: table.live),
-          ],
+          const SizedBox(height: 16),
+          for (final Allowance row in table.rows)
+            _AllowanceRow(allowance: row, showRemaining: table.live),
         ],
       ),
     );
@@ -50,27 +60,38 @@ class _AllowanceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? left = showRemaining ? allowance.remainingLabel : null;
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: ZaveSpace.md),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Expanded(child: Text(allowance.label, style: ZaveType.label)),
-          SizedBox(width: ZaveSpace.md),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: <Widget>[
-              Text(
-                allowance.amountLabel,
-                style: ZaveType.label.copyWith(color: ZaveColors.white),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: LandingColors.hairline)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                allowance.label,
+                style: LandingType.body(15, color: LandingColors.ink88),
               ),
-              if (left != null) ...<Widget>[
-                SizedBox(height: ZaveSpace.xs),
-                Text(left, style: ZaveType.caption),
+            ),
+            const SizedBox(width: 16),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                Text(
+                  allowance.amountLabel,
+                  style: LandingType.body(15, weight: FontWeight.w700),
+                ),
+                if (left != null)
+                  Text(
+                    left,
+                    style: LandingType.body(13, color: LandingColors.ink55),
+                  ),
               ],
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

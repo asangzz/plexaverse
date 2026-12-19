@@ -5,16 +5,21 @@ import 'package:go_router/go_router.dart';
 
 import 'package:plexaverse/core/config/env.dart';
 import 'package:plexaverse/core/platform/checkout.dart';
+import 'package:plexaverse/features/contest/data/contest_repositories.dart';
+import 'package:plexaverse/features/contest/domain/contest_consistency.dart';
+import 'package:plexaverse/features/pricing/domain/consistency_reward.dart';
 import 'package:plexaverse/features/pricing/data/pricing_repositories.dart';
 import 'package:plexaverse/features/pricing/domain/pricing_repository.dart';
 import 'package:plexaverse/features/pricing/presentation/pages/pricing_page.dart';
 
-/// The Pricing screen, read for what it SAYS: a plan is described by what it
-/// includes, the referral promises the referrer a month, wallet XP appears
-/// nowhere — and each card is sold as the server's offer decides
-/// (TOKEN_AUTOPAY_SPEC.md §4.1, §4.4): UPI AutoPay where it is quoted, the
-/// 30-day pass everywhere else, a retry when it cannot be worked out. An
-/// India buyer with no GST State on record is asked it on the card first.
+/// The Pricing screen (the board LandingPlan), read for what it SAYS: a plan
+/// is described by what it includes, the referral promises the referrer a
+/// month, wallet XP appears nowhere — and each plan is sold as the server's
+/// offer decides (TOKEN_AUTOPAY_SPEC.md §4.1, §4.4): UPI AutoPay where it is
+/// quoted, the 30-day pass everywhere else, a retry when it cannot be worked
+/// out. An India buyer with no GST State on record is asked it in the
+/// button's place first. The consistency ladder is drawn only from real
+/// figures: the mandate's price, the server's line and its own debit.
 
 /// The mock backend with the payment config and the mandate status scripted,
 /// recording which checkout each tap opened.
@@ -76,6 +81,15 @@ class _Probe implements UpiAppProbe {
   Future<bool?> anyUpiApp() async => found;
 }
 
+/// The levels backend with the meter scripted.
+class _Meter extends FakeContestRepository {
+  _Meter(this.view) : super(latency: Duration.zero);
+  final ConsistencyView view;
+
+  @override
+  Future<ConsistencyView> fetchConsistency() async => view;
+}
+
 class _Sheet implements CheckoutService {
   final List<bool> recurring = <bool>[];
   final List<String?> customers = <String?>[];
@@ -105,6 +119,7 @@ void main() {
     WidgetTester tester, {
     _Pricing? pricing,
     UpiAppProbe? probe,
+    ConsistencyView? meter,
   }) async {
     // Tall enough that the lazily built scroll view builds every block — the
     // assertions read the whole screen, not the first fold.
@@ -129,6 +144,8 @@ void main() {
           if (probe != null) upiAppProbeProvider.overrideWithValue(probe),
           if (pricing != null)
             pricingRepositoryProvider.overrideWithValue(pricing),
+          if (meter != null)
+            contestRepositoryProvider.overrideWithValue(_Meter(meter)),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
@@ -144,13 +161,18 @@ void main() {
       t.data ?? t.textSpan?.toPlainText() ?? '',
   ];
 
+  /// Some line on screen says [words] — the terms under the button are one
+  /// sentence made of several facts.
+  bool says(WidgetTester tester, String words) =>
+      allText(tester).any((String line) => line.contains(words));
+
   testWidgets('Pricing lists what a plan includes and never says XP', (
     WidgetTester tester,
   ) async {
     await pump(tester);
 
     final List<String> text = allText(tester);
-    expect(text, contains('WHAT EVERY PLAN INCLUDES'));
+    expect(text, contains('What every plan includes'));
     expect(text, contains('Posts'));
     expect(text, contains('Carousels'));
     expect(text, contains('4 a month'));
@@ -185,12 +207,15 @@ void main() {
 
     final List<String> text = allText(tester);
     expect(text, contains('First 30 days free'));
-    expect(text, contains('UPI Autopay · ₹1 today, refunded'));
+    expect(says(tester, 'UPI Autopay · ₹1 today, refunded.'), isTrue);
     expect(text, contains('Start my free month'));
-    expect(
-      text.any((String l) => l.startsWith('Then ₹399 a month from ')),
-      isTrue,
-    );
+    expect(says(tester, 'Then ₹399 a month from '), isTrue);
+    expect(says(tester, 'Stop autopay any time.'), isTrue);
+    expect(says(tester, 'India · GST included'), isTrue);
+    // No consistency reward on an offer this app cannot read one from: one
+    // price, no ladder.
+    expect(text, contains('One plan pays for the AI features.'));
+    expect(text, isNot(contains('The same plan at every price.')));
     // The old Subscriptions copy is gone.
     expect(text, isNot(contains('Monthly plan')));
     expect(text, isNot(contains('Renews every month')));
@@ -258,7 +283,8 @@ void main() {
 
     final List<String> text = allText(tester);
     expect(text, contains('30-day pass'));
-    expect(text, contains('Paid once, no renewal'));
+    expect(says(tester, 'Paid once, no renewal'), isTrue);
+    expect(says(tester, 'Stop autopay'), isFalse);
     expect(text, contains('Get the 30-day pass · ₹399'));
     expect(text, isNot(contains('Start my free month')));
 
@@ -282,7 +308,7 @@ void main() {
     );
     final List<String> text = allText(tester);
     expect(text, contains('Get the 30-day pass · ₹399'));
-    expect(text, isNot(contains('UPI Autopay · ₹1 today, refunded')));
+    expect(says(tester, 'UPI Autopay · ₹1 today, refunded'), isFalse);
   });
 
   testWidgets('an offer that could not be worked out is a retry, never the '
@@ -362,6 +388,92 @@ void main() {
       contains('Your next payment and Stop autopay are in Settings → Billing.'),
     );
     expect(text, isNot(contains('Get the 30-day pass · ₹399')));
+  });
+
+  /// A live mandate on which the consistency reward is live: what a test
+  /// account in `shadow` gets from the server.
+  _Pricing rewardLive({bool consented = true, String? pricing}) => _Pricing(
+    config: const PaymentConfig(indiaTokenAutopay: true),
+    status: AutopayStatus(
+      rail: 'token',
+      canStop: true,
+      monthlyPaise: 39900,
+      consistencyReward: ConsistencyRewardStatus(
+        live: true,
+        consented: consented,
+        minDays: 20,
+        thresholdPct: 75,
+        pricing: pricing,
+      ),
+    ),
+  );
+
+  testWidgets('the reward ladder is the rule\'s points, priced from the '
+      'mandate, with the server\'s own debit marked', (
+    WidgetTester tester,
+  ) async {
+    await pump(
+      tester,
+      pricing: rewardLive(pricing: 'consistency'),
+      meter: ConsistencyView(
+        state: ConsistencyState.measuring,
+        percent: 82,
+        rawPrice: <String, dynamic>{
+          'live': true,
+          'consented': true,
+          'minDays': 20,
+          'nextDebitAt': '2026-12-08T18:30:00.000Z',
+          'fixed': <String, dynamic>{'amountPaise': 10000, 'basePaise': 39900},
+        },
+      ),
+    );
+
+    final List<String> text = allText(tester);
+    expect(text, contains('Plexaverse Personal'));
+    expect(text, contains('The same plan at every price.'));
+    expect(
+      text,
+      contains('Your consistency changes what you pay, never what you get.'),
+    );
+    expect(text, contains('Your consistency this month'));
+    expect(text, contains('82%'));
+    expect(text, contains('Next debit: ₹100 on 9 Dec.'));
+    // The rule's points at the ₹399 plan and the 75% line.
+    expect(text, contains('Under 75%'));
+    expect(text, contains('₹399'));
+    expect(text, contains('At 75% · you are here'));
+    expect(text, contains('₹100'));
+    expect(text, contains('At 90%'));
+    expect(text, contains('₹40'));
+    expect(text, contains('Every day, 100%'));
+    expect(text, contains('₹1'));
+    // Nothing to buy: the mandate is running.
+    expect(text, contains('UPI AutoPay is on'));
+    expect(text, isNot(contains('Start for ₹1')));
+  });
+
+  testWidgets('with the reward switched off, nobody is told a price they '
+      'will not be charged', (WidgetTester tester) async {
+    await pump(
+      tester,
+      pricing: rewardLive(consented: false),
+      meter: const ConsistencyView(
+        state: ConsistencyState.measuring,
+        percent: 82,
+      ),
+    );
+
+    final List<String> text = allText(tester);
+    expect(text, contains('The same plan at every price.'));
+    expect(text, contains('At 75%'));
+    expect(text.any((String l) => l.contains('you are here')), isFalse);
+    expect(
+      text,
+      contains(
+        '“Use my consistency to set my monthly price” is off, so a month is '
+        'the plan price. Switch it on in Settings → Billing.',
+      ),
+    );
   });
 }
 
