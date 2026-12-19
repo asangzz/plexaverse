@@ -33,7 +33,7 @@ void main() {
     final _Repo repo = _Repo(_view(planned: false));
     await _pump(tester, repo);
 
-    expect(find.text('SUNDAY · PLAN THIS WEEK'), findsOneWidget);
+    expect(find.text('Sunday · plan this week'), findsOneWidget);
     expect(find.text('Plan this week'), findsOneWidget);
     expect(
       find.text(

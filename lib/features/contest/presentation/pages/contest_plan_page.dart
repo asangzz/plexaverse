@@ -2,14 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/responsive/screen_util.dart';
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/week/week_shape.dart';
 import '../../application/plan_week_controllers.dart';
 import '../../domain/contest_repository.dart';
-import '../widgets/contest_kit.dart';
-import '../widgets/sheet/contest_sheet.dart';
+import '../widgets/level_sheet/level_sheet.dart';
+import '../widgets/sheet/contest_sheet.dart' show weekdayDate;
 import '../widgets/skip_level.dart';
 
 /// `/contest/plan` — Sunday's level: plan this week, day by day. The web's
@@ -30,10 +29,12 @@ import '../widgets/skip_level.dart';
 ///
 /// ## What the web has that this does not
 ///
-/// The web puts the Planner's ChatGPT connector panel under the list. The app
-/// has no connector UI, so the page keeps the list, "Open the Planner" and
-/// "I've planned this week" — and the not-planned line drops its mention of
-/// the connector rather than pointing at a panel that is not there.
+/// The web puts the Planner's ChatGPT connector panel under the list, and
+/// walks a planned week's set-up steps one at a time (`setup`). The app's
+/// read carries no steps and the app has no connector UI, so the page keeps
+/// the list, "Open the Planner" and "I've planned this week" — and the
+/// not-planned line drops its mention of the connector rather than pointing
+/// at a panel that is not there.
 class ContestPlanPage extends ConsumerWidget {
   const ContestPlanPage({super.key});
 
@@ -41,7 +42,7 @@ class ContestPlanPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<PlanWeekView> plan = ref.watch(contestPlanWeekProvider);
 
-    return ContestSheet(
+    return LevelSheet(
       onRefresh: () async {
         ref.invalidate(contestPlanWeekProvider);
         try {
@@ -51,7 +52,8 @@ class ContestPlanPage extends ConsumerWidget {
         }
       },
       children: <Widget>[
-        const ContestSheetHeader(
+        const LevelBack(),
+        const LevelHeader(
           kicker: 'Sunday · plan this week',
           title: 'Plan this week',
           // No counts or weekdays here: the week's shape is the server's, and
@@ -65,8 +67,9 @@ class ContestPlanPage extends ConsumerWidget {
         plan.when(
           data: (PlanWeekView view) => _ThisWeek(view: view),
           error: (Object error, StackTrace _) =>
-              Text(contestMessage(error), style: ContestType.meta),
-          loading: () => const ContestSheetSkeleton(),
+              Text(contestMessage(error), style: LevelType.meta),
+          loading: () =>
+              const LevelSheetSkeleton(shape: LevelSkeletonShape.plan),
         ),
       ],
     );
@@ -104,8 +107,8 @@ class _ThisWeek extends StatelessWidget {
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.end,
-          spacing: ZaveSpace.md,
-          runSpacing: ZaveSpace.md,
+          spacing: 12,
+          runSpacing: 12,
           children: <Widget>[
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,35 +116,35 @@ class _ThisWeek extends StatelessWidget {
               children: <Widget>[
                 Semantics(
                   header: true,
-                  child: Text('This week', style: ContestType.sectionTitle),
+                  child: Text('This week', style: LevelType.sectionTitle),
                 ),
                 if (topic != null && topic.isNotEmpty) ...<Widget>[
-                  SizedBox(height: ZaveSpace.xs),
-                  Text(topic, style: ContestType.meta),
+                  const SizedBox(height: 4),
+                  Text(topic, style: LevelType.meta),
                 ],
               ],
             ),
             // The app's own Planner — `plannerHref` is the web's address.
-            ContestGhostPill(
+            GhostButton(
               label: 'Open the Planner',
               onPressed: () => context.go(ZaveRoutes.planner),
             ),
           ],
         ),
         if (!view.planned) ...<Widget>[
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 16),
           Text(
             'This week is not in the Planner yet. Open the Planner to '
             'generate it.',
-            style: ZaveType.body.copyWith(fontSize: 15.sp),
+            style: LevelType.body,
           ),
         ],
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 16),
         for (final PlanWeekDay day in view.days) ...<Widget>[
           _DayRow(day: day),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 12),
         ],
-        SizedBox(height: ZaveSpace.sm),
+        const SizedBox(height: 20),
         _Completion(view: view),
       ],
     );
@@ -149,7 +152,7 @@ class _ThisWeek extends StatelessWidget {
 }
 
 /// One planner day: a rest day as a quiet line, anything else as a panel
-/// with its title, its state and what to do with it.
+/// with its title, its state and what to do with it. The web's `DayRow`.
 class _DayRow extends StatelessWidget {
   const _DayRow({required this.day});
 
@@ -172,26 +175,23 @@ class _DayRow extends StatelessWidget {
         label: '${day.weekday}: rest',
         excludeSemantics: true,
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: ZaveSpace.xs,
-            vertical: ZaveSpace.sm,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               SizedBox(
-                width: 92.w,
+                width: 92,
                 child: Text(
                   date,
-                  style: ContestType.meta.copyWith(
+                  style: LevelType.meta.copyWith(
                     fontFeatures: const <FontFeature>[
                       FontFeature.tabularFigures(),
                     ],
                   ),
                 ),
               ),
-              SizedBox(width: ZaveSpace.md),
-              Expanded(child: Text(day.instruction, style: ContestType.meta)),
+              const SizedBox(width: 12),
+              Expanded(child: Text(day.instruction, style: LevelType.meta)),
             ],
           ),
         ),
@@ -201,32 +201,57 @@ class _DayRow extends StatelessWidget {
     return Semantics(
       label: '${day.weekday}: ${_kindLabel(day.kind)}',
       container: true,
-      child: ContestPanel(
+      explicitChildNodes: true,
+      child: LevelPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('$date · ${_kindLabel(day.kind)}', style: ContestType.meta),
-            SizedBox(height: ZaveSpace.xs),
-            Text(
-              title == null || title.isEmpty ? 'Not planned yet' : title,
-              style: ContestType.cardTitle,
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints box) => Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          '$date · ${_kindLabel(day.kind)}',
+                          style: LevelType.meta,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          title == null || title.isEmpty
+                              ? 'Not planned yet'
+                              : title,
+                          style: LevelType.cardTitle,
+                        ),
+                        if (planPostLine(day)
+                            case final String line) ...<Widget>[
+                          const SizedBox(height: 4),
+                          Text(line, style: LevelType.meta),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  // Never more than half the row: the title keeps its room.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                    child: LevelDot(
+                      tone: day.ready ? LevelTone.live : LevelTone.idle,
+                      label: day.status,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            if (planPostLine(day) case final String line) ...<Widget>[
-              SizedBox(height: ZaveSpace.xs),
-              Text(line, style: ContestType.meta),
-            ],
-            SizedBox(height: ZaveSpace.sm),
-            ContestDot(
-              tone: day.ready ? ContestTone.live : ContestTone.idle,
-              label: day.status,
-            ),
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 12),
             Text(
               day.instruction,
-              style: ZaveType.body.copyWith(
-                fontSize: 15.sp,
+              style: LandingType.body(
+                15,
                 height: 1.6,
-                color: ZaveColors.ink85,
+                color: LandingColors.ink88,
               ),
             ),
           ],
@@ -245,9 +270,10 @@ class _Completion extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final PlanWeekMark mark = ref.watch(planWeekActionsProvider);
-    final TextStyle line = ZaveType.body.copyWith(
-      fontSize: 16.sp,
-      color: ZaveColors.ink85,
+    final TextStyle line = LandingType.body(
+      16,
+      height: 1.6,
+      color: LandingColors.ink88,
     );
 
     if (view.status == PlanWeekStatus.done || mark.done) {
@@ -261,8 +287,8 @@ class _Completion extends ConsumerWidget {
               'add its image; the article’s link is a level of its own day.',
               style: line,
             ),
-            SizedBox(height: ZaveSpace.lg),
-            const NextLevelPill(from: PathNodeKind.planWeek),
+            const SizedBox(height: 20),
+            const LevelNext(from: PathNodeKind.planWeek),
           ],
         ),
       );
@@ -281,13 +307,13 @@ class _Completion extends ConsumerWidget {
                   'day’s level.'
             : 'Marking the week planned is one of your levels. Open your levels '
                   'page first.',
-        style: ContestType.meta,
+        style: LevelType.meta,
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        ContestPrimaryPill(
+        PrimaryButton(
           label: 'I’ve planned this week',
           busy: mark.busy,
           // Refused by the server until the week exists in the Planner, so
@@ -297,12 +323,12 @@ class _Completion extends ConsumerWidget {
               : null,
         ),
         if (!view.planned) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          Text(kNoPlanLine, style: ContestType.meta),
+          const SizedBox(height: 8),
+          Text(kNoPlanLine, style: LevelType.meta),
         ],
         if (mark.error != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
-          SheetAlert(message: mark.error!, backToPath: mark.locked),
+          const SizedBox(height: 12),
+          LevelAlert(message: mark.error!, backToPath: mark.locked),
         ],
         const ContestSkipLevel(kind: PathNodeKind.planWeek),
       ],
