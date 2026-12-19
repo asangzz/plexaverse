@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/compose_draft.dart';
 
 /// Renders whatever a [ComposeImage] currently holds.
@@ -105,9 +105,8 @@ class _ComposeImageViewState extends State<ComposeImageView> {
   }
 }
 
-/// The rest-fill block shown while an image loads or when it cannot be shown.
-/// A fill step, not a spinner: Zave builds depth out of fills, and a spinner
-/// inside a card that is already the right size just adds motion.
+/// The skeleton fill shown while an image loads or when it cannot be shown —
+/// a block the size of the image, not a spinner.
 class _Placeholder extends StatelessWidget {
   const _Placeholder({this.height});
 
@@ -117,6 +116,6 @@ class _Placeholder extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     height: height ?? 160,
     width: double.infinity,
-    color: ZaveGlass.rest,
+    color: LandingColors.skeleton,
   );
 }

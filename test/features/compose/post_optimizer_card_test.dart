@@ -10,8 +10,10 @@ import 'package:plexaverse/features/compose/presentation/widgets/post_optimizer_
 /// markdown emphasis, the banned words and stock phrases, no "not just X".
 void main() {
   /// [n] plain words, with no rule broken.
-  String words(int n) =>
-      List<String>.generate(n, (int i) => i.isEven ? 'notes' : 'helped').join(' ');
+  String words(int n) => List<String>.generate(
+    n,
+    (int i) => i.isEven ? 'notes' : 'helped',
+  ).join(' ');
 
   final String clean = '${words(150)}\n\nWhat would you write down today?';
 
@@ -22,11 +24,14 @@ void main() {
       expect(r.score, 100);
     });
 
-    test('hashtags neither add nor take away, and are not counted as words', () {
-      final PostReview r = reviewManualPost('$clean\n\n#career #growth');
-      expect(r.ok, isTrue);
-      expect(bodyWordCount('one two #three'), 2);
-    });
+    test(
+      'hashtags neither add nor take away, and are not counted as words',
+      () {
+        final PostReview r = reviewManualPost('$clean\n\n#career #growth');
+        expect(r.ok, isTrue);
+        expect(bodyWordCount('one two #three'), 2);
+      },
+    );
 
     test('length is in words, as the server counts them', () {
       expect(
@@ -112,7 +117,10 @@ void main() {
     ]) {
       expect(manual, contains(words), reason: 'reviewManual wording: $words');
     }
-    expect(src, contains('The post body is \${words} words. It must be between'));
+    expect(
+      src,
+      contains('The post body is \${words} words. It must be between'),
+    );
   });
 
   testWidgets('the card shows the review, and says nothing about hashtags', (
@@ -127,14 +135,20 @@ void main() {
     );
 
     await pump(clean);
-    expect(find.text('Post review'), findsOneWidget);
-    expect(find.text('100'), findsOneWidget);
-    expect(find.text('Passes the review.'), findsOneWidget);
+    expect(find.text('Review: passes the writing rules'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('Score 100 out of 100')),
+      findsOneWidget,
+    );
     expect(find.textContaining('hashtag'), findsNothing);
 
     await pump(words(40));
+    expect(find.text('Review, updated as you type: 1 fix'), findsOneWidget);
     expect(find.textContaining('Lengthen the post.'), findsOneWidget);
-    expect(find.text('85'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('Score 85 out of 100')),
+      findsOneWidget,
+    );
 
     await pump('');
     expect(find.text('Start typing to see the review.'), findsOneWidget);
