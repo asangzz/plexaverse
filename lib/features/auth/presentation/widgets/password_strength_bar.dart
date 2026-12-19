@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 
-/// How strong the typed password is. Unchanged from the pre-alignment widget —
-/// [computeStrength] is behaviour, and this restyle is presentation only.
+/// How strong the typed password is. [computeStrength] is behaviour and is
+/// unchanged by the restyle.
 enum PasswordStrength { empty, tooShort, weak, good, strong }
 
 extension PasswordStrengthX on PasswordStrength {
@@ -15,20 +15,11 @@ extension PasswordStrengthX on PasswordStrength {
     PasswordStrength.strong => 1.0,
   };
 
-  /// The status colour.
-  ///
-  /// **Zave has no red**, so the two failing steps are [ZaveColors.amber]
-  /// rather than the old `PlexaversePalette.error`. The passing steps are the
-  /// palette's two greens: [ZaveColors.mint] is green tuned to stay legible on
-  /// a dark surface, so it carries "good", and [ZaveColors.green] — the token
-  /// that means done — carries "strong".
-  Color get color => switch (this) {
-    PasswordStrength.empty => ZaveColors.rule,
-    PasswordStrength.tooShort => ZaveColors.amber,
-    PasswordStrength.weak => ZaveColors.amber,
-    PasswordStrength.good => ZaveColors.mint,
-    PasswordStrength.strong => ZaveColors.green,
-  };
+  /// The kit's one meaningful ramp — the meter's red → green — read at this
+  /// step's share of the bar.
+  Color get color => this == PasswordStrength.empty
+      ? LandingColors.glassLine
+      : landingTickColor((fraction * 47).round(), 48);
 
   String get label => switch (this) {
     PasswordStrength.empty => '',
@@ -56,11 +47,10 @@ PasswordStrength computeStrength(String password) {
   return PasswordStrength.weak;
 }
 
-/// The strength meter under the create-account password field.
-///
-/// A four-logical-pixel track ([ZaveSpace.xs] — Zave pins no meter height, and
-/// this is the nearest token to the web's 3px progress rail) with a full-pill
-/// fill and the word for the current step on the right.
+/// The strength meter under the create-account password — the app's own
+/// (no board draws it), kept as the field's hint: a 4px glass track whose
+/// fill takes the kit's red → green ramp, and the step in words at the right
+/// (13px, white/62), so the colour is never the only signal.
 class PasswordStrengthBar extends StatelessWidget {
   const PasswordStrengthBar({required this.password, super.key});
 
@@ -72,36 +62,41 @@ class PasswordStrengthBar extends StatelessWidget {
     if (strength == PasswordStrength.empty) return const SizedBox.shrink();
 
     return Padding(
-      padding: EdgeInsets.only(top: ZaveSpace.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          ClipRRect(
-            borderRadius: ZaveRadius.pillBr,
-            child: Stack(
-              children: <Widget>[
-                Container(height: ZaveSpace.xs, color: ZaveColors.rule),
-                FractionallySizedBox(
-                  widthFactor: strength.fraction,
-                  child: AnimatedContainer(
-                    duration: ZaveMotion.fast,
-                    curve: ZaveMotion.curve,
-                    height: ZaveSpace.xs,
-                    color: strength.color,
-                  ),
+      padding: const EdgeInsets.only(top: 6),
+      child: Semantics(
+        label: 'Password strength: ${strength.label}',
+        excludeSemantics: true,
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: Stack(
+                  children: <Widget>[
+                    Container(height: 4, color: LandingColors.glassLine),
+                    FractionallySizedBox(
+                      widthFactor: strength.fraction,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        height: 4,
+                        color: strength.color,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-          SizedBox(height: ZaveSpace.xs),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
+            const SizedBox(width: 12),
+            Text(
               strength.label,
-              style: ZaveType.caption.copyWith(color: strength.color),
+              style: LandingType.body(
+                13,
+                height: 1.6,
+                color: LandingColors.ink62,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

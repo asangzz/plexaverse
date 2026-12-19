@@ -1,7 +1,7 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/auth_repository.dart';
 
 /// What the user decided on the notice.
@@ -19,8 +19,26 @@ class ConsentDecision {
   bool get isComplete => acceptedNotice;
 }
 
-/// The DPDP notice + consent block shown on create-account and on the Google
-/// sign-up step.
+/// The required notice line, word for word — legal copy, kept aligned with
+/// the web's `app/login/LoginClient.tsx` so one notice version means one set
+/// of words on both platforms. Drawn in two parts (the AI-providers line in
+/// white/62, as the boards draw it); read as this one string.
+const String kNoticeLead = 'I have read the ';
+const String kNoticeLink = 'Privacy Notice';
+const String kNoticeTail =
+    ' and agree to Plexaverse creating my account and processing my content '
+    'to generate posts. ';
+const String kNoticeAiProviders =
+    'This includes sending your content to AI providers outside India.';
+const String kNoticeLabel =
+    '$kNoticeLead$kNoticeLink$kNoticeTail$kNoticeAiProviders';
+
+/// The line under the boxes, word for word.
+const String kConsentSettingsLine =
+    'You can change or withdraw any of these at any time in Settings.';
+
+/// The DPDP notice + consent boxes on create account (LandingSignUp) and on
+/// the Google sign-up step (LandingAuthStates' "One last thing").
 ///
 /// Three rules this widget exists to enforce, all from s6:
 ///
@@ -33,13 +51,21 @@ class ConsentDecision {
 ///      the SERVER, so the app cannot record an answer to a question the
 ///      server never asked.
 ///
-/// Copy is kept aligned with the web's `app/login/page.tsx` so one notice
-/// version means one set of words on both platforms.
-class ConsentBlock extends StatelessWidget {
+/// The app draws the notice box everywhere — it has no per-country sign-up
+/// read (the web's `privacy-region.ts`), and a box shown outside India is
+/// still accepted by the server (CLAUDE.md §12a).
+///
+/// Each row is the kit's [LandingCheckRow]: a mono "Required" / "Optional"
+/// kicker over the words, "Privacy Notice" a white underlined link to the
+/// notice. [compact] is the sign-up board's 13px rows; otherwise the sheet's
+/// 14px.
+class ConsentBlock extends StatefulWidget {
   const ConsentBlock({
     required this.decision,
     required this.onChanged,
     this.purposes = const <ConsentPurposeOption>[],
+    this.onOpenPrivacy,
+    this.compact = false,
     super.key,
   });
 
@@ -50,130 +76,129 @@ class ConsentBlock extends StatelessWidget {
   /// advertises them; the required acceptance is always shown.
   final List<ConsentPurposeOption> purposes;
 
-  void _setAccepted(bool value) => onChanged(
-    ConsentDecision(acceptedNotice: value, consents: decision.consents),
+  /// Opens the Privacy Notice (the link inside the required line).
+  final VoidCallback? onOpenPrivacy;
+
+  final bool compact;
+
+  @override
+  State<ConsentBlock> createState() => _ConsentBlockState();
+}
+
+class _ConsentBlockState extends State<ConsentBlock> {
+  /// Owned here so it is disposed; one built in `build` leaks per rebuild.
+  late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
+    ..onTap = () => widget.onOpenPrivacy?.call();
+
+  @override
+  void dispose() {
+    _privacyTap.dispose();
+    super.dispose();
+  }
+
+  void _setAccepted(bool value) => widget.onChanged(
+    ConsentDecision(acceptedNotice: value, consents: widget.decision.consents),
   );
 
   void _setPurpose(String purpose, bool value) {
-    final Map<String, bool> next = Map<String, bool>.of(decision.consents);
+    final Map<String, bool> next = Map<String, bool>.of(
+      widget.decision.consents,
+    );
     next[purpose] = value;
-    onChanged(
-      ConsentDecision(acceptedNotice: decision.acceptedNotice, consents: next),
+    widget.onChanged(
+      ConsentDecision(
+        acceptedNotice: widget.decision.acceptedNotice,
+        consents: next,
+      ),
     );
   }
 
+  TextStyle _text(Color color) => LandingType.body(
+    widget.compact ? 13 : 14,
+    height: widget.compact ? 1.55 : 1.6,
+    color: color,
+  );
+
+  Widget _kicker(String word) => Text(
+    word,
+    style: LandingType.mono(13, lineHeight: 18, color: LandingColors.ink62),
+  );
+
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final Widget notice = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        _ConsentRow(
-          value: decision.acceptedNotice,
-          onChanged: _setAccepted,
-          required_: true,
-          label:
-              'I have read the Privacy Notice and agree to Plexaverse creating '
-              'my account and processing my content to generate posts. This '
-              'includes sending your content to AI providers outside India.',
-        ),
-        for (final ConsentPurposeOption p in purposes.where(
-          (ConsentPurposeOption p) => !p.required_,
-        )) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
-          _ConsentRow(
-            value: decision.consents[p.purpose] ?? false,
-            onChanged: (bool v) => _setPurpose(p.purpose, v),
-            required_: false,
-            label: p.label,
+        _kicker('Required'),
+        const SizedBox(height: 4),
+        Text.rich(
+          TextSpan(
+            style: _text(LandingColors.ink88),
+            children: <InlineSpan>[
+              const TextSpan(text: kNoticeLead),
+              TextSpan(
+                text: kNoticeLink,
+                recognizer: widget.onOpenPrivacy == null ? null : _privacyTap,
+                style: const TextStyle(
+                  color: LandingColors.white,
+                  decoration: TextDecoration.underline,
+                  decorationColor: LandingColors.white,
+                ),
+              ),
+              const TextSpan(text: kNoticeTail),
+              TextSpan(
+                text: kNoticeAiProviders,
+                style: const TextStyle(color: LandingColors.ink62),
+              ),
+            ],
           ),
-        ],
-        SizedBox(height: ZaveSpace.md),
-        Text(
-          'You can change or withdraw any of these at any time in Settings.',
-          style: ZaveType.caption,
         ),
       ],
     );
-  }
-}
 
-/// One checkbox row.
-///
-/// A Zave switch would be wrong here: a switch reads as a setting you are
-/// adjusting, and this is a statement you are making. Required rows carry an
-/// amber dot — the Zave signal for "this one needs you" — rather than a
-/// red asterisk, since this palette has no red.
-class _ConsentRow extends StatelessWidget {
-  const _ConsentRow({
-    required this.value,
-    required this.onChanged,
-    required this.required_,
-    required this.label,
-  });
+    final List<ConsentPurposeOption> optional = widget.purposes
+        .where((ConsentPurposeOption p) => !p.required_)
+        .toList();
 
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final bool required_;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      checked: value,
-      label: label,
-      child: GestureDetector(
-        onTap: () => onChanged(!value),
-        behavior: HitTestBehavior.opaque,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            AnimatedContainer(
-              duration: ZaveMotion.fast,
-              curve: ZaveMotion.curve,
-              height: 22,
-              width: 22,
-              decoration: BoxDecoration(
-                color: value ? ZaveColors.white : ZaveGlass.controlFill,
-                border: Border.all(
-                  color: value ? ZaveColors.white : ZaveColors.rule,
-                  width: 1,
-                ),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: value
-                  ? const Icon(AppIcons.check, size: 16, color: ZaveColors.ink)
-                  : null,
-            ),
-            SizedBox(width: ZaveSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  if (required_) ...<Widget>[
-                    Row(
-                      children: <Widget>[
-                        const ZaveDot(ZaveColors.amber, size: 6),
-                        SizedBox(width: ZaveSpace.sm),
-                        Text(
-                          'REQUIRED',
-                          style: ZaveType.kicker.copyWith(
-                            color: ZaveColors.amber,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: ZaveSpace.xs),
-                  ],
-                  Text(
-                    label,
-                    style: ZaveType.caption.copyWith(color: ZaveColors.ink85),
-                  ),
-                ],
-              ),
-            ),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        LandingCheckRow(
+          label: 'Required. $kNoticeLabel',
+          labelWidget: notice,
+          value: widget.decision.acceptedNotice,
+          onChanged: _setAccepted,
         ),
-      ),
+        for (final ConsentPurposeOption p in optional)
+          LandingCheckRow(
+            label: 'Optional. ${p.label}',
+            labelWidget: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _kicker('Optional'),
+                const SizedBox(height: 4),
+                Text(p.label, style: _text(LandingColors.ink88)),
+              ],
+            ),
+            value: widget.decision.consents[p.purpose] ?? false,
+            onChanged: (bool v) => _setPurpose(p.purpose, v),
+          ),
+        Padding(
+          padding: EdgeInsets.only(
+            top: widget.compact ? 0 : 4,
+            bottom: widget.compact ? 0 : 12,
+          ),
+          child: Text(
+            kConsentSettingsLine,
+            style: LandingType.body(
+              13,
+              height: widget.compact ? 1.65 : 1.6,
+              color: LandingColors.ink55,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

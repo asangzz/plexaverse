@@ -127,31 +127,14 @@ void main() {
     expect(settings, contains('largeTitle'));
   });
 
-  /// The one screen allowed to show a bare back arrow.
-  ///
-  /// The sign-in screen names itself with a `ZaveType.hero` watermark —
-  /// right-aligned, 30% opacity, immediately under the bar — which is a
-  /// deliberate piece of the auth layout rather than a heading that drifted
-  /// out of the header. Giving it a bar title would put the words "Sign in"
-  /// on screen twice, which is the fault this file exists to prevent.
-  ///
-  /// Its `leading` is also not a route back button: it unwinds the email
-  /// sub-step to the welcome screen without popping. Nothing else in the app
-  /// is shaped like this, so it is named here rather than softening the rule
-  /// into something that would also let a real regression through.
-  const String heroNamedScreen = 'lib/features/auth/presentation/pages/'
-      'auth_page.dart';
-
   test('no page draws a header holding only a back arrow', () {
     final List<String> nameless = <String>[];
 
     for (final (String path, int line, Set<String> args) in scaffolds()) {
-      if (path == heroNamedScreen) continue;
       final bool named =
           args.contains('title') || args.contains('largeTitle');
       // `leading` or `actions` is what FORCES a header into existence. A page
-      // with neither draws no header at all, which is a legitimate choice —
-      // the lock screen and the sign-in screen do it.
+      // with neither draws no header at all, which is a legitimate choice.
       final bool drawsHeader =
           args.contains('leading') || args.contains('actions');
 

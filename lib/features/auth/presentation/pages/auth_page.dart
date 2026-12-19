@@ -5,61 +5,43 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/extensions/string_extensions.dart';
 import '../../../../core/links/plexaverse.dart';
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/network/internet_monitor.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/auth_controller.dart';
 import '../../domain/auth_repository.dart';
 import '../widgets/auth_divider.dart';
+import '../widgets/auth_links.dart';
+import '../widgets/auth_parts.dart';
 import '../widgets/auth_welcome.dart';
 import '../widgets/consent_block.dart';
 import '../widgets/consent_sheet.dart';
-import '../widgets/form_error_banner.dart';
 import '../widgets/password_strength_bar.dart';
 import '../widgets/referral_code_field.dart';
-import '../widgets/social_auth_button.dart';
 
 enum _AuthMode { signIn, createAccount }
 
-/// `/login` — sign in and create account on one screen.
+/// `/login` — sign in and create account on one screen, in the Landing
+/// style: LandingSignIn, LandingSignUp, LandingAuthSignInError and
+/// LandingAuthStates, and the live web's phone form
+/// (`app/login/LoginClient.tsx`), which draws the same boards.
 ///
-/// The web counterpart is `app/login/page.tsx`: one page with an `isLogin`
-/// flag, a heading that swaps between **Sign in** and **Create an account**, a
-/// Google button above a hairline rule, the email form, one filled CTA, and a
-/// footer line that flips the mode. Every string on this screen is that page's
-/// string. The web's desktop split-screen (a photo panel on `lg:`) has no
-/// mobile branch at all — the phone renders the right-hand column alone, which
-/// is what this is.
+/// On black: the Back circle, the Manrope title, the lavender Sign in /
+/// Create account tabs, the glass Google pill, the mono "or continue with
+/// email" rule, the notice slot, the fields with their icons, and the white
+/// pill pinned in a bar at the foot with a hairline above it.
 ///
-/// ## What changed, and what deliberately did not
+/// **The three use cases are not here.** Sign in, create account and the
+/// Google hand-off — along with their in-flight flags and the `SessionStore`
+/// → `authGateProvider` success tail — live on [AuthController]. What remains
+/// is a form: controllers, validation, the shake, the consent decision, and
+/// the words for every outcome.
 ///
-/// **Skin only.** The previous version of this file was the pre-alignment
-/// skin — `#6C63FF` violet pills on `#121212`, a Material [SegmentedButton]
-/// mode toggle, a light/dark fork with a hand-painted grid-paper backdrop, and
-/// its own hex literals throughout. All of that is gone and every value now
-/// comes from a Zave token. The validators and the sealed-result switches are
-/// untouched by that pass.
-///
-/// **The three use cases are not here any more.** Sign in, create account and
-/// the Google hand-off — along with their in-flight flags and the
-/// `SessionStore` → `authGateProvider` success tail — live on
-/// [AuthController]. This file once read `authRepositoryProvider` straight out
-/// of `data/`, which was the slice's only outward-pointing import and the
-/// reason a disposed widget could strand a signed-in user on the login form.
-/// What remains below is a form: controllers, validation, the shake, the
-/// consent decision, and the copy for every outcome.
-///
-/// Three Zave rules drive the layout:
-///
-///  * **One solid-white button per screen.** That is the email CTA. The social
-///    buttons are therefore `ghost`, which also matches the web's hierarchy.
-///  * **Selected inverts to solid white.** The mode toggle is a hand-built
-///    segmented control, never Material's `SegmentedButton` — that would bring
-///    its own selection language (a tinted fill and a check glyph) onto a
-///    surface whose whole selection grammar is the inversion. See
-///    [_ModeToggle] for why it is not a ZaveChip pair either.
-///  * **Dark only.** Zave has one appearance, so the `isDark` fork every child
-///    widget used to carry is removed rather than defaulted.
+/// **What the boards do not draw, kept:** the welcome in front of the form
+/// (the boards' Back goes to it), the password strength meter, the referral
+/// code, the shake on a refused form, and the Google sign-up's consent
+/// sheet. The board for "Use Google for this email" is not built: the server
+/// answers a Google-only email exactly as a wrong password (as on the web),
+/// so the screen cannot know — the bad-password notice says it instead.
 class AuthPage extends ConsumerStatefulWidget {
   const AuthPage({super.key});
 
@@ -75,76 +57,51 @@ class _AuthPageState extends ConsumerState<AuthPage>
   /// behind it. Google signs in straight from the welcome; `Sign in with
   /// Email` is what opens the form.
   ///
-  /// A stage rather than a route: the form's controllers, validators, consent
-  /// state and in-flight flags all live on this State, and pushing a second
-  /// page would mean either lifting all of that out or losing what the user
-  /// had typed every time they went back.
-  ///
-  /// `setState` is right here for the same reason [_mode] keeps it — the two
-  /// stages are two different screens, so the rebuild is not wasted work.
+  /// A stage rather than a route: the form's controllers, validators and
+  /// consent state all live on this State, and pushing a second page would
+  /// mean either lifting all of that out or losing what the user had typed
+  /// every time they went back.
   bool _emailStage = false;
 
   final TextEditingController _emailCtrl = TextEditingController();
   final TextEditingController _passwordCtrl = TextEditingController();
   final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _referralCtrl = TextEditingController();
+  final FocusNode _passwordFocus = FocusNode();
 
-  /// The four error strings, as notifiers rather than plain fields.
-  ///
-  /// Each one is read in exactly ONE place — three of them inside a single
-  /// [ZaveField], the fourth inside the banner above the form — while the
-  /// build they sat in is the whole screen. Worse, `onChanged` clears a field
-  /// error on EVERY keystroke, so typing an email address used to rebuild the
-  /// heading, the mode toggle, the Google button, the divider, the consent
-  /// block and the CTA once per character. A [ValueNotifier] only notifies
-  /// when the value actually changes, so clearing an already-null error is now
-  /// free, and a real error repaints one field.
+  /// The form's own checks, one per field, as notifiers: each is read by one
+  /// field, and `onChanged` clears one on every keystroke — a notifier only
+  /// repaints when the value actually changes.
   final ValueNotifier<String?> _nameError = ValueNotifier<String?>(null);
   final ValueNotifier<String?> _emailError = ValueNotifier<String?>(null);
   final ValueNotifier<String?> _passwordError = ValueNotifier<String?>(null);
-  final ValueNotifier<String?> _formError = ValueNotifier<String?>(null);
+  final ValueNotifier<String?> _referralError = ValueNotifier<String?>(null);
 
-  /// Where the form-level error renders — at the top, while the button that
-  /// produced it is at the bottom of a form taller than the screen. Without
-  /// scrolling it into view, a refused sign-up looked like nothing happened.
-  final GlobalKey _formErrorAnchor = GlobalKey();
+  /// The one notice the boards draw at a time (LandingAuthStates). Its kind
+  /// picks where it goes: "already has an account" under the Email field,
+  /// every other one between the rule and the fields.
+  final ValueNotifier<AuthNoticeData?> _notice = ValueNotifier<AuthNoticeData?>(
+    null,
+  );
 
-  /// What the user has ticked on the create-account notice. Reset when the
-  /// mode toggles, so switching to sign-in and back cannot leave a stale
-  /// acceptance behind.
-  ///
-  /// Stays `setState` rather than becoming a notifier: it is read in two
-  /// places that are not adjacent — the [ConsentBlock] and the CTA's
-  /// `onPressed` gate, with a gap between them in the same `children` list —
-  /// so scoping it would mean either two builders over one value or a wrapper
-  /// that swallows everything in between. It also changes a handful of times
-  /// per account, not once per keystroke.
+  /// On whichever notice is showing. A notice may land out of view — a long
+  /// sign-up form on a short phone — so it is scrolled into view, the least
+  /// scroll that shows it, as the web does.
+  final GlobalKey _noticeKey = GlobalKey();
+
+  /// What the user has ticked on the create-account notice.
   ConsentDecision _consent = const ConsentDecision(
     acceptedNotice: false,
     consents: <String, bool>{},
   );
 
-  /// Built in [initState], NOT lazily.
-  ///
-  /// It was `late final … = AnimationController(vsync: this)`, which defers
-  /// construction to first use — and the first use on a screen nobody shook
-  /// was `dispose()`. Constructing a controller there calls `createTicker`,
-  /// which looks up `TickerMode` on an element that is already deactivated:
-  /// "Looking up a deactivated widget's ancestor is unsafe."
-  ///
-  /// So opening the sign-in screen and leaving WITHOUT a failed submit threw
-  /// on the way out — the common path, and the one nothing exercised, since
-  /// every test that touched this screen submitted something.
+  /// Built in [initState], NOT lazily: the first use on a screen nobody
+  /// shook was `dispose()`, and constructing a controller there looks up
+  /// `TickerMode` on a deactivated element and throws.
   late final AnimationController _shakeCtrl;
 
-  /// The rejected-form shake.
-  ///
-  /// Zave's motion rule is "short and physical. Nothing bounces", which bans
-  /// springs with overshoot — not this. A shake is a single eased ±4px pass
-  /// that ends exactly where it started; there is no release overshoot and no
-  /// elastic curve, and it is the one thing on the screen that tells a user
-  /// who tapped a disabled-looking button that the tap WAS received. It uses
-  /// [ZaveMotion.curve] like everything else.
+  /// The refused-form shake: one eased ±4px pass that ends where it started.
+  /// It is what tells a user who tapped a button that the tap WAS received.
   late final Animation<double> _shakeAnim =
       TweenSequence<double>(<TweenSequenceItem<double>>[
         TweenSequenceItem<double>(
@@ -163,19 +120,15 @@ class _AuthPageState extends ConsumerState<AuthPage>
           tween: Tween<double>(begin: -4, end: 0),
           weight: 1,
         ),
-      ]).animate(CurvedAnimation(parent: _shakeCtrl, curve: ZaveMotion.curve));
+      ]).animate(CurvedAnimation(parent: _shakeCtrl, curve: Curves.easeOut));
 
-  /// Owned here rather than built inline so they are disposed. A recognizer
-  /// created in `build` leaks one per rebuild.
-  ///
-  /// These were bare `TapGestureRecognizer()`s with no `onTap` — two spans
-  /// painted in link colour that did nothing when tapped. Worse than plain
-  /// text, which at least does not promise anything. They open the same two
-  /// pages the web's login footer links to.
+  /// Owned here so they are disposed; one created in `build` leaks per
+  /// rebuild. They open the pages the web's terms line links to.
   late final TapGestureRecognizer _termsTap = TapGestureRecognizer()
-    ..onTap = () => openLinkAndReport(context, ref, plexaverseTermsUrl);
+    ..onTap = () =>
+        openAuthLink(context, ref, plexaverseTermsUrl, 'Terms of Service');
   late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
-    ..onTap = () => openLinkAndReport(context, ref, plexaversePrivacyUrl);
+    ..onTap = _openPrivacy;
 
   @override
   void initState() {
@@ -184,19 +137,20 @@ class _AuthPageState extends ConsumerState<AuthPage>
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
-    _formError.addListener(_revealFormError);
+    _notice.addListener(_revealNotice);
   }
 
-  void _revealFormError() {
-    if (_formError.value == null) return;
+  void _revealNotice() {
+    if (_notice.value == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final BuildContext? anchor = _formErrorAnchor.currentContext;
-      if (!mounted || anchor == null) return;
+      final BuildContext? box = _noticeKey.currentContext;
+      if (!mounted || box == null) return;
+      final bool still = MediaQuery.disableAnimationsOf(context);
       Scrollable.ensureVisible(
-        anchor,
-        duration: ZaveMotion.fast,
-        curve: ZaveMotion.curve,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        box,
+        duration: still ? Duration.zero : const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
       );
     });
   }
@@ -207,13 +161,16 @@ class _AuthPageState extends ConsumerState<AuthPage>
     _passwordCtrl.dispose();
     _nameCtrl.dispose();
     _referralCtrl.dispose();
+    _passwordFocus.dispose();
     _shakeCtrl.dispose();
     _termsTap.dispose();
     _privacyTap.dispose();
     _nameError.dispose();
     _emailError.dispose();
     _passwordError.dispose();
-    _formError.dispose();
+    _referralError.dispose();
+    _notice.removeListener(_revealNotice);
+    _notice.dispose();
     super.dispose();
   }
 
@@ -224,18 +181,38 @@ class _AuthPageState extends ConsumerState<AuthPage>
   /// autoDispose controller alive for as long as this screen is on it.
   AuthController get _auth => ref.read(authControllerProvider.notifier);
 
+  void _openPrivacy() =>
+      openAuthLink(context, ref, plexaversePrivacyUrl, 'Privacy Notice');
+
   void _clearErrors() {
     _nameError.value = null;
     _emailError.value = null;
     _passwordError.value = null;
-    _formError.value = null;
+    _referralError.value = null;
+    _notice.value = null;
   }
 
-  /// No `setState`: [_Shake] listens to the controller through an
-  /// [AnimatedBuilder], so driving the animation is already the repaint. The
-  /// wrapping `setState` these calls used to carry rebuilt the whole screen to
-  /// produce a frame the ticker was about to produce anyway.
+  /// No `setState`: [_Shake] listens to the controller, so driving the
+  /// animation is already the repaint.
   void _triggerShake() => _shakeCtrl.forward(from: 0);
+
+  /// Whether the device is definitely offline — the one failure with its
+  /// own notice ("Cannot reach Plexaverse."). Anything uncertain is not.
+  bool get _offline {
+    try {
+      return ref.read(internetMonitorProvider).isOffline;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// A failed request: offline gets the states board's notice; anything else
+  /// the server's words when it sent any, else the generic line.
+  AuthNoticeData _failure(String? message) => _offline
+      ? AuthNoticeData.offline
+      : AuthNoticeData.error(
+          message ?? 'Something went wrong. Please try again.',
+        );
 
   Future<void> _submitSignIn() async {
     _clearErrors();
@@ -265,14 +242,13 @@ class _AuthPageState extends ConsumerState<AuthPage>
     switch (result) {
       case SignInSuccess():
         // Tokens are written and the gate re-resolved before this returns;
-        // the router owns what happens next and the spinner stays up until
-        // it does. Nothing for the form to say.
+        // the router owns what happens next. Nothing for the form to say.
         break;
       case SignInInvalidCredentials():
-        _formError.value = 'Incorrect email or password';
+        _notice.value = AuthNoticeData.badCredentials;
         _triggerShake();
       case SignInNetworkFailure():
-        _formError.value = 'Something went wrong. Please try again.';
+        _notice.value = _failure(null);
     }
   }
 
@@ -313,6 +289,9 @@ class _AuthPageState extends ConsumerState<AuthPage>
     switch (result) {
       case RegisterSuccess():
         break; // see [_submitSignIn]
+      case RegisterInvalid(emailTaken: true):
+        // The states board's notice under the Email field, with its way on.
+        _notice.value = AuthNoticeData.exists;
       case RegisterInvalid(
         :final String? message,
         :final Map<String, String> fieldErrors,
@@ -320,19 +299,29 @@ class _AuthPageState extends ConsumerState<AuthPage>
         _nameError.value = fieldErrors['name'];
         _emailError.value = fieldErrors['email'];
         _passwordError.value = fieldErrors['password'];
-        _formError.value =
-            message ?? 'Please check your details and try again.';
+        _referralError.value = fieldErrors['referralCode'];
+        _notice.value = AuthNoticeData.error(
+          message ?? 'Please check your details and try again.',
+        );
         _triggerShake();
       case RegisterNetworkFailure(:final String? message):
         // The server's own words when it sent any — "New sign-ups are
         // temporarily paused" is not something to retry.
-        _formError.value =
-            message ?? 'Something went wrong. Please try again.';
+        _notice.value = _failure(message);
     }
   }
 
+  /// "Sign in instead": keeps the email, switches to sign in and puts the
+  /// cursor in the password (the web's `signInInstead`).
+  void _signInInstead() {
+    _setMode(_AuthMode.signIn);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _passwordFocus.requestFocus();
+    });
+  }
+
   Future<void> _startGoogle() async {
-    _formError.value = null;
+    _notice.value = null;
 
     final GoogleResult result = await _auth.startGoogle();
     if (!mounted) return;
@@ -347,15 +336,18 @@ class _AuthPageState extends ConsumerState<AuthPage>
         await _completeGoogleSignUp(result);
 
       case GoogleCancelled():
-        // Backing out is a decision, not an error — no banner.
-        break;
+        // LandingAuthStates: backing out is news, not an error.
+        _notice.value = AuthNoticeData.cancelled;
 
       case GoogleAccountExistsWithPassword(:final String message):
-        _formError.value = message;
+        _notice.value = AuthNoticeData.error(message);
 
       case GoogleFailure(:final String? message):
-        _formError.value =
-            message ?? 'Google sign-in failed. Please try again.';
+        _notice.value = _offline
+            ? AuthNoticeData.offline
+            : AuthNoticeData.error(
+                message ?? 'Google sign-in failed. Please try again.',
+              );
     }
   }
 
@@ -365,6 +357,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
       context,
       profile: step.profile,
       purposes: step.purposes,
+      onOpenPrivacy: _openPrivacy,
     );
     if (!mounted || decision == null) return; // dismissed — nothing written
 
@@ -379,293 +372,266 @@ class _AuthPageState extends ConsumerState<AuthPage>
       case GoogleSignedIn():
         break; // see [_submitSignIn]
       case GoogleFailure(:final String? message):
-        _formError.value = message ?? 'Could not create your account.';
+        _notice.value = AuthNoticeData.error(
+          message ?? 'Could not create your account.',
+        );
       case GoogleResult():
         break;
     }
   }
 
-  /// Still `setState`: the mode swaps the entire form — fields, CTA label,
-  /// heading, consent block — so the rebuild IS the screen. A notifier here
-  /// would be one builder around the whole build method.
+  /// Still `setState`: the mode swaps the whole form — title, fields, the
+  /// consent boxes, the bar — so the rebuild IS the screen.
   void _setMode(_AuthMode next) {
     if (_mode == next) return;
     _clearErrors();
     setState(() => _mode = next);
   }
 
+  void _leaveForm() {
+    _clearErrors();
+    setState(() => _emailStage = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isSignIn = _isSignIn;
 
-    // Both spinners and every disabled-while-working gate come from the one
-    // controller value. They used to be two widget booleans, which meant the
-    // welcome stage and the form stage could only agree about what was in
-    // flight for as long as this State survived the request.
+    // Every spinner and every disabled-while-working gate comes from the one
+    // controller value, so the welcome and the form always agree about what
+    // is in flight.
     final AuthBusy busy = ref.watch(authControllerProvider);
     final bool googleLoading = busy == AuthBusy.google;
     final bool submitting = busy == AuthBusy.credentials;
     final bool anyBusy = busy != AuthBusy.idle;
 
     if (!_emailStage) {
-      return ZaveScaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: ZaveSpace.gutter),
-            child: AuthWelcome(
+      return ValueListenableBuilder<AuthNoticeData?>(
+        valueListenable: _notice,
+        builder: (BuildContext context, AuthNoticeData? notice, Widget? _) =>
+            AuthWelcome(
               googleBusy: googleLoading,
               onGoogle: anyBusy ? null : _startGoogle,
               onEmail: () => setState(() => _emailStage = true),
+              notice: notice == null
+                  ? null
+                  : KeyedSubtree(
+                      key: _noticeKey,
+                      child: AuthNotice(notice: notice),
+                    ),
             ),
-          ),
-        ),
       );
     }
 
-    return ZaveScaffold(
-      // No title: the screen carries its own `.h2` heading inside the scroll
-      // view, and ZaveScaffold's doc is explicit that a screen never has both.
-      leading: ZaveIconButton(
-        icon: const Icon(AppIcons.back),
-        tooltip: 'Back',
-        onPressed: () {
-          _clearErrors();
-          setState(() => _emailStage = false);
-        },
-      ),
+    final bool canSubmit = !anyBusy && (isSignIn || _consent.isComplete);
+    final double gap = isSignIn ? 12 : 10;
+
+    return LandingScaffold(
+      bottomSafe: true,
+      header: AuthBackHeader(onBack: _leaveForm, top: isSignIn ? 16 : 12),
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
-        child: ZaveScrollView(
-          children: <Widget>[
-            // Two lines' worth of room, always.
-            //
-            // The watermark is one line as 'Sign in' and two as 'Create an
-            // account', so flipping the toggle moved it, the toggle, and
-            // every field below it down by a full hero line — a jolt on the
-            // control that caused it, which is the worst place for one.
-            // `height: 1.0` on ZaveType.hero means two lines are exactly
-            // twice the font size — read off the style so a change there
-            // cannot leave this reserving the wrong amount.
-            SizedBox(
-              height: (ZaveType.hero.fontSize ?? 52) * 2,
-              width: double.infinity,
-              child: Align(
-                alignment: Alignment.bottomRight,
-                child: Opacity(
-                  opacity: 0.3,
-                  child: Text(
-                    isSignIn ? 'Sign in' : 'Create an account',
-                    textAlign: TextAlign.right,
-                    style: ZaveType.hero,
-                  ),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(16, isSignIn ? 16 : 12, 16, 16),
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                AuthTitle(isSignIn ? 'Sign in' : 'Create an account'),
+                SizedBox(height: gap),
+                _ModeTabs(signIn: isSignIn, onChanged: _setMode),
+                SizedBox(height: gap),
+                // Google only. The web offers exactly two providers — Google
+                // and credentials — and LinkedIn is never a sign-in there,
+                // only an account you CONNECT once signed in.
+                AuthGooglePill(
+                  label: isSignIn
+                      ? 'Continue with Google'
+                      : 'Sign up with Google',
+                  minHeight: isSignIn ? 52 : 48,
+                  busy: googleLoading,
+                  onPressed: anyBusy ? null : _startGoogle,
                 ),
-              ),
-            ),
-            SizedBox(height: ZaveSpace.xl),
-            _ModeToggle(mode: _mode, onChanged: _setMode),
-            SizedBox(height: ZaveSpace.xl),
-
-            // Form-level error. Sized-in rather than faded so the buttons below
-            // move once, not twice.
-            //
-            // The banner is the only reader of [_formError], so it is the only
-            // thing that rebuilds when one arrives — a failed sign-in no longer
-            // repaints the heading, the toggle and the fields to show a line of
-            // text above them.
-            // Zero-height marker the banner is scrolled to — see
-            // [_formErrorAnchor].
-            SizedBox(key: _formErrorAnchor, width: double.infinity),
-            ValueListenableBuilder<String?>(
-              valueListenable: _formError,
-              builder: (BuildContext context, String? formError, Widget? _) =>
-                  AnimatedSwitcher(
-                    duration: ZaveMotion.fast,
-                    switchInCurve: ZaveMotion.curve,
-                    switchOutCurve: ZaveMotion.curve,
-                    transitionBuilder: (Widget child, Animation<double> anim) =>
-                        SizeTransition(
-                          sizeFactor: anim,
-                          child: FadeTransition(opacity: anim, child: child),
-                        ),
-                    child: formError == null
-                        ? const SizedBox(width: double.infinity)
-                        : Padding(
-                            key: ValueKey<String>(formError),
-                            padding: EdgeInsets.only(bottom: ZaveSpace.lg),
-                            child: Semantics(
-                              liveRegion: true,
-                              child: FormErrorBanner(message: formError),
+                SizedBox(height: gap),
+                const AuthDivider(),
+                SizedBox(height: gap),
+                // The states boards' slot for a notice: after the rule,
+                // before the fields. "Already has an account" goes under the
+                // Email field instead.
+                ValueListenableBuilder<AuthNoticeData?>(
+                  valueListenable: _notice,
+                  builder:
+                      (
+                        BuildContext context,
+                        AuthNoticeData? notice,
+                        Widget? _,
+                      ) =>
+                          notice == null || notice.kind == AuthNoticeKind.exists
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: EdgeInsets.only(bottom: gap),
+                              child: KeyedSubtree(
+                                key: _noticeKey,
+                                child: AuthNotice(notice: notice),
+                              ),
                             ),
+                ),
+                _Shake(
+                  shake: _shakeAnim,
+                  child: isSignIn
+                      ? _SignInFields(
+                          emailCtrl: _emailCtrl,
+                          passwordCtrl: _passwordCtrl,
+                          passwordFocus: _passwordFocus,
+                          emailError: _emailError,
+                          passwordError: _passwordError,
+                          notice: _notice,
+                          onEmailChanged: (_) => _emailError.value = null,
+                          onPasswordChanged: (_) => _passwordError.value = null,
+                          onForgotPassword: () => openAuthLink(
+                            context,
+                            ref,
+                            plexaverseResetPasswordUrl,
+                            'reset password page',
                           ),
-                  ),
-            ),
-
-            // Google only. The web offers exactly two providers — Google and
-            // credentials — and LinkedIn is never a sign-in there, only an
-            // account you CONNECT once signed in. The LinkedIn button that
-            // used to sit here had no web counterpart and no working backend
-            // path: /linkedin/auth-url requires a bearer token, so a
-            // signed-out tap could only ever 401.
-            SocialAuthButton(
-              provider: SocialButtonProvider.google,
-              isSignIn: isSignIn,
-              isLoading: googleLoading,
-              onPressed: anyBusy ? null : _startGoogle,
-            ),
-
-            SizedBox(height: ZaveSpace.xl),
-            const AuthDivider(),
-            SizedBox(height: ZaveSpace.xl),
-
-            // Mode switch — a short horizontal slide in the direction of
-            // travel. No spring: Zave does not overshoot.
-            AnimatedSwitcher(
-              duration: ZaveMotion.page,
-              switchInCurve: ZaveMotion.curve,
-              switchOutCurve: ZaveMotion.curve,
-              transitionBuilder: (Widget child, Animation<double> anim) {
-                final bool entering =
-                    child.key ==
-                    ValueKey<_AuthMode>(
-                      isSignIn ? _AuthMode.signIn : _AuthMode.createAccount,
-                    );
-                final double dx = entering
-                    ? (isSignIn ? 0.12 : -0.12)
-                    : (isSignIn ? -0.12 : 0.12);
-                return ClipRect(
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: Offset(dx, 0),
-                      end: Offset.zero,
-                    ).animate(anim),
-                    child: FadeTransition(opacity: anim, child: child),
-                  ),
-                );
-              },
-              layoutBuilder:
-                  (Widget? currentChild, List<Widget> previousChildren) =>
-                      Stack(
-                        alignment: Alignment.topCenter,
-                        children: <Widget>[...previousChildren, ?currentChild],
-                      ),
-              child: isSignIn
-                  ? _SignInFields(
-                      key: const ValueKey<_AuthMode>(_AuthMode.signIn),
-                      emailCtrl: _emailCtrl,
-                      passwordCtrl: _passwordCtrl,
-                      emailError: _emailError,
-                      passwordError: _passwordError,
-                      shake: _shakeAnim,
-                      onEmailChanged: (_) => _emailError.value = null,
-                      onPasswordChanged: (_) => _passwordError.value = null,
-                    )
-                  : _RegisterFields(
-                      key: const ValueKey<_AuthMode>(_AuthMode.createAccount),
-                      nameCtrl: _nameCtrl,
-                      emailCtrl: _emailCtrl,
-                      passwordCtrl: _passwordCtrl,
-                      referralCtrl: _referralCtrl,
-                      nameError: _nameError,
-                      emailError: _emailError,
-                      passwordError: _passwordError,
-                      shake: _shakeAnim,
-                      onNameChanged: (_) => _nameError.value = null,
-                      onEmailChanged: (_) => _emailError.value = null,
-                      onPasswordChanged: (_) => _passwordError.value = null,
+                        )
+                      : _RegisterFields(
+                          nameCtrl: _nameCtrl,
+                          emailCtrl: _emailCtrl,
+                          passwordCtrl: _passwordCtrl,
+                          nameError: _nameError,
+                          emailError: _emailError,
+                          passwordError: _passwordError,
+                          notice: _notice,
+                          noticeKey: _noticeKey,
+                          onSignInInstead: _signInInstead,
+                          onNameChanged: (_) => _nameError.value = null,
+                          onEmailChanged: (_) => _emailError.value = null,
+                          onPasswordChanged: (_) => _passwordError.value = null,
+                        ),
+                ),
+                // LandingAuthStates' signing-in line.
+                if (submitting) ...<Widget>[
+                  SizedBox(height: gap),
+                  Text(
+                    'Your details stay as you typed them.',
+                    style: LandingType.body(
+                      14,
+                      height: 1.6,
+                      color: LandingColors.ink55,
                     ),
+                  ),
+                ],
+                if (!isSignIn) ...<Widget>[
+                  SizedBox(height: gap),
+                  ValueListenableBuilder<String?>(
+                    valueListenable: _referralError,
+                    builder: (BuildContext context, String? error, Widget? _) =>
+                        ReferralCodeField(
+                          controller: _referralCtrl,
+                          errorText: error,
+                          onChanged: (_) => _referralError.value = null,
+                        ),
+                  ),
+                  SizedBox(height: gap),
+                  // The notice goes ABOVE the button, not below it as fine
+                  // print. DPDP s5 wants it before collection.
+                  ConsentBlock(
+                    compact: true,
+                    decision: _consent,
+                    onOpenPrivacy: _openPrivacy,
+                    onChanged: (ConsentDecision d) =>
+                        setState(() => _consent = d),
+                  ),
+                ],
+              ],
             ),
-
-            SizedBox(height: ZaveSpace.xl),
-
-            // The notice goes ABOVE the button, not below it as fine print.
-            // DPDP s5 wants it before collection, and a line under the CTA is
-            // read after the decision, if at all.
-            if (!isSignIn) ...<Widget>[
-              ConsentBlock(
-                decision: _consent,
-                onChanged: (ConsentDecision d) => setState(() => _consent = d),
-              ),
-              SizedBox(height: ZaveSpace.xl),
-            ],
-
-            // The one solid-white button on this screen.
-            ZaveButton.primary(
-              label: isSignIn ? 'Continue' : 'Create account',
-              expand: true,
-              busy: submitting,
-              // Create-account stays disabled until the notice is accepted —
-              // matching the web's submit gate, and the server's.
-              onPressed: anyBusy || (!isSignIn && !_consent.isComplete)
-                  ? null
-                  : (isSignIn ? _submitSignIn : _submitRegister),
-            ),
-
-            if (!isSignIn) ...<Widget>[
-              SizedBox(height: ZaveSpace.lg),
-              _TermsLine(termsTap: _termsTap, privacyTap: _privacyTap),
-            ],
-          ],
+          ),
         ),
       ),
-      // No footer. It offered the same choice as the mode toggle a few
-      // hundred pixels above it, in a second grammar — a tinted link rather
-      // than a control — so the screen asked twice and answered in two
-      // different languages. The toggle is the one that survives: it is a
-      // control, it says which side you are on, and it is where a user who
-      // has read the heading is already looking.
+      bottom: ValueListenableBuilder<AuthNoticeData?>(
+        valueListenable: _notice,
+        builder: (BuildContext context, AuthNoticeData? notice, Widget? _) {
+          final String label = submitting
+              ? (isSignIn ? 'Signing in' : 'Creating account')
+              : notice?.kind == AuthNoticeKind.offline
+              ? 'Try again'
+              : (isSignIn ? 'Continue' : 'Create account');
+          final bool needsBox = !isSignIn && !_consent.isComplete;
+          const String reason = 'Tick the required box to create your account.';
+          return AuthBar(
+            padding: isSignIn
+                ? const EdgeInsets.fromLTRB(16, 12, 16, 14)
+                : const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            children: <Widget>[
+              AuthPrimaryPill(
+                label: label,
+                busy: submitting,
+                semanticHint: needsBox ? reason : null,
+                // Create account stays disabled until the notice is
+                // accepted — the web's submit gate, and the server's.
+                onPressed: canSubmit
+                    ? (isSignIn ? _submitSignIn : _submitRegister)
+                    : null,
+              ),
+              if (!isSignIn)
+                _TermsLine(termsTap: _termsTap, privacyTap: _privacyTap),
+              if (needsBox)
+                ExcludeSemantics(
+                  child: Text(
+                    reason,
+                    textAlign: TextAlign.center,
+                    style: LandingType.body(
+                      13,
+                      height: 1.65,
+                      color: LandingColors.ink55,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// Mode toggle — a chip pair, never a SegmentedButton
+// Sign in / Create account tabs
 // ════════════════════════════════════════════════════════════════════════════
 
-/// Sign in / Create account, as one segmented control.
-///
-/// The selected half inverts to solid white with ink letters, which is the
-/// entire selection language of this system — a tinted pill or an underline
-/// would read as a different product.
-///
-/// **Why this is not a [ZaveChip] pair.** It was, and two chips are two
-/// objects: each drew its own fill and hairline, so the unselected one sat
-/// beside the selected one as a second thing you could also have, rather than
-/// the other half of one switch. Inside a track that reading gets worse, not
-/// better — a hairline pill inside a hairline pill. Here the track owns the
-/// border and the unselected half is drawn with nothing at all, so what you
-/// see is one control with a lit side.
-///
-/// The halves are [Expanded] rather than sized to their labels: equal halves
-/// are what makes a track read as a track, and 'Sign in' and 'Create account'
-/// are nowhere near the same width.
-class _ModeToggle extends StatelessWidget {
-  const _ModeToggle({required this.mode, required this.onChanged});
+/// The boards' two tabs in one glass-edged track: 4px in, 4px apart, each at
+/// least 44px; the chosen one lavender with the lavender ink, 15px bold; the
+/// other white/88, 15px semibold.
+class _ModeTabs extends StatelessWidget {
+  const _ModeTabs({required this.signIn, required this.onChanged});
 
-  final _AuthMode mode;
+  final bool signIn;
   final ValueChanged<_AuthMode> onChanged;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.all(ZaveSpace.xs),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        border: Border.all(color: ZaveColors.rule, width: 1),
-        borderRadius: BorderRadius.circular(ZaveRadius.pill),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: LandingColors.glassLine),
       ),
       child: Row(
         children: <Widget>[
           Expanded(
-            child: _ModeHalf(
+            child: _Tab(
               label: 'Sign in',
-              selected: mode == _AuthMode.signIn,
+              selected: signIn,
               onTap: () => onChanged(_AuthMode.signIn),
             ),
           ),
+          const SizedBox(width: 4),
           Expanded(
-            child: _ModeHalf(
+            child: _Tab(
               label: 'Create account',
-              selected: mode == _AuthMode.createAccount,
+              selected: !signIn,
               onTap: () => onChanged(_AuthMode.createAccount),
             ),
           ),
@@ -675,9 +641,8 @@ class _ModeToggle extends StatelessWidget {
   }
 }
 
-/// One half of [_ModeToggle]. Transparent until selected.
-class _ModeHalf extends StatelessWidget {
-  const _ModeHalf({
+class _Tab extends StatelessWidget {
+  const _Tab({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -689,27 +654,31 @@ class _ModeHalf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
+    return LandingPressable(
+      onTap: onTap,
       selected: selected,
-      label: label,
-      child: ZavePress(
-        child: GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: AnimatedContainer(
-            duration: ZaveMotion.fast,
-            curve: ZaveMotion.curve,
-            alignment: Alignment.center,
-            constraints: BoxConstraints(minHeight: ZaveSpace.minTapTarget),
-            decoration: selected
-                ? ZaveSurface.chipSelected
-                : const BoxDecoration(),
-            child: Text(
-              label,
-              style: ZaveType.label.copyWith(
-                color: selected ? ZaveColors.ink : ZaveColors.ink85,
-              ),
+      semanticLabel: label,
+      builder: (BuildContext context, bool pressed) => AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        constraints: const BoxConstraints(minHeight: LandingSize.hit),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          gradient: selected ? LandingSurfaces.lavender : null,
+          color: selected
+              ? null
+              : (pressed ? const Color(0x12FFFFFF) : const Color(0x00000000)),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: ExcludeSemantics(
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: LandingType.body(
+              15,
+              weight: selected ? FontWeight.w700 : FontWeight.w600,
+              height: 1.2,
+              color: selected ? LandingColors.lavenderInk : LandingColors.ink88,
             ),
           ),
         ),
@@ -722,94 +691,139 @@ class _ModeHalf extends StatelessWidget {
 // Field sets
 // ════════════════════════════════════════════════════════════════════════════
 
-/// The errors arrive as [ValueListenable]s rather than strings so that each
-/// field subscribes to its own: a rejected password repaints the password
-/// field and leaves the email field, the shake wrapper and everything above
-/// them alone.
+/// LandingSignIn's fields: Email address and Password, 52px, 10px apart,
+/// then "Forgot password?" under the password, right-aligned, 4px up. The
+/// errors arrive as listenables so each field subscribes to its own.
 class _SignInFields extends StatelessWidget {
   const _SignInFields({
     required this.emailCtrl,
     required this.passwordCtrl,
+    required this.passwordFocus,
     required this.emailError,
     required this.passwordError,
-    required this.shake,
+    required this.notice,
+    required this.onForgotPassword,
     this.onEmailChanged,
     this.onPasswordChanged,
-    super.key,
   });
 
   final TextEditingController emailCtrl;
   final TextEditingController passwordCtrl;
+  final FocusNode passwordFocus;
   final ValueListenable<String?> emailError;
   final ValueListenable<String?> passwordError;
-  final Animation<double> shake;
+  final ValueListenable<AuthNoticeData?> notice;
+  final VoidCallback onForgotPassword;
   final ValueChanged<String>? onEmailChanged;
   final ValueChanged<String>? onPasswordChanged;
 
   @override
   Widget build(BuildContext context) {
-    return _Shake(
-      shake: shake,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          ValueListenableBuilder<String?>(
-            valueListenable: emailError,
-            builder: (BuildContext context, String? error, Widget? _) =>
-                ZaveField(
-                  controller: emailCtrl,
-                  label: 'Email address',
-                  hint: 'you@example.com',
-                  error: error,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const <String>[AutofillHints.email],
-                  prefix: const Icon(AppIcons.email),
-                  onChanged: onEmailChanged,
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ValueListenableBuilder<String?>(
+          valueListenable: emailError,
+          builder: (BuildContext context, String? error, Widget? _) =>
+              AuthField(
+                controller: emailCtrl,
+                label: 'Email address',
+                icon: AuthFieldIcon.email,
+                placeholder: 'you@example.com',
+                error: error,
+                autocorrect: false,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const <String>[AutofillHints.email],
+                onChanged: onEmailChanged,
+              ),
+        ),
+        const SizedBox(height: 10),
+        ListenableBuilder(
+          listenable: Listenable.merge(<Listenable>[passwordError, notice]),
+          builder: (BuildContext context, Widget? _) => AuthField(
+            controller: passwordCtrl,
+            focusNode: passwordFocus,
+            label: 'Password',
+            icon: AuthFieldIcon.password,
+            placeholder: '••••••••',
+            obscure: true,
+            error: passwordError.value,
+            // LandingAuthSignInError: the refused password is edged red; the
+            // notice above says why.
+            invalid: notice.value?.kind == AuthNoticeKind.badCredentials,
+            textInputAction: TextInputAction.done,
+            autofillHints: const <String>[AutofillHints.password],
+            onChanged: onPasswordChanged,
           ),
-          SizedBox(height: ZaveSpace.lg),
-          ValueListenableBuilder<String?>(
-            valueListenable: passwordError,
-            builder: (BuildContext context, String? error, Widget? _) =>
-                _PasswordField(
-                  controller: passwordCtrl,
-                  autofillHint: AutofillHints.password,
-                  error: error,
-                  onChanged: onPasswordChanged,
+        ),
+        Transform.translate(
+          offset: const Offset(0, -4),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: LandingPressable(
+              onTap: onForgotPassword,
+              semanticLabel: 'Forgot password?',
+              builder: (BuildContext context, bool pressed) => ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: LandingSize.hit),
+                child: Align(
+                  widthFactor: 1,
+                  child: ExcludeSemantics(
+                    child: Text(
+                      'Forgot password?',
+                      style:
+                          LandingType.body(
+                            14,
+                            weight: FontWeight.w600,
+                            height: 1.4,
+                            color: pressed
+                                ? const Color(0xCCFFFFFF)
+                                : LandingColors.white,
+                          ).copyWith(
+                            decoration: TextDecoration.underline,
+                            decorationColor: LandingColors.white,
+                          ),
+                    ),
+                  ),
                 ),
+              ),
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// See [_SignInFields] for why the errors are listenables.
+/// LandingSignUp's fields: Full name, Email address and Password, 48px, 8px
+/// apart, with the password's strength meter under it (the app's own) and,
+/// when the email already has an account, the states board's notice under
+/// the Email field with its "Sign in instead".
 class _RegisterFields extends StatefulWidget {
   const _RegisterFields({
     required this.nameCtrl,
     required this.emailCtrl,
     required this.passwordCtrl,
-    required this.referralCtrl,
     required this.nameError,
     required this.emailError,
     required this.passwordError,
-    required this.shake,
+    required this.notice,
+    required this.noticeKey,
+    required this.onSignInInstead,
     this.onNameChanged,
     this.onEmailChanged,
     this.onPasswordChanged,
-    super.key,
   });
 
   final TextEditingController nameCtrl;
   final TextEditingController emailCtrl;
   final TextEditingController passwordCtrl;
-  final TextEditingController referralCtrl;
   final ValueListenable<String?> nameError;
   final ValueListenable<String?> emailError;
   final ValueListenable<String?> passwordError;
-  final Animation<double> shake;
+  final ValueListenable<AuthNoticeData?> notice;
+  final GlobalKey noticeKey;
+  final VoidCallback onSignInInstead;
   final ValueChanged<String>? onNameChanged;
   final ValueChanged<String>? onEmailChanged;
   final ValueChanged<String>? onPasswordChanged;
@@ -819,17 +833,8 @@ class _RegisterFields extends StatefulWidget {
 }
 
 class _RegisterFieldsState extends State<_RegisterFields> {
-  /// Mirrors the password controller so the strength bar rebuilds live.
-  ///
-  /// A notifier, not a field: this changes on every keystroke of the longest
-  /// field on the screen, and the only thing that reads it is the one-line
-  /// [PasswordStrengthBar] directly below. As `setState` it rebuilt all four
-  /// fields and the referral row per character — including the password field
-  /// the user is typing into.
-  ///
-  /// The old "did it actually change?" guard is gone because [ValueNotifier]
-  /// already drops a write of an equal value, which is why the controller
-  /// listener and the field's own `onChanged` can both set it.
+  /// Mirrors the password so the strength meter rebuilds live, and only it:
+  /// this changes on every keystroke of the longest field on the screen.
   late final ValueNotifier<String> _passwordText;
 
   @override
@@ -850,125 +855,95 @@ class _RegisterFieldsState extends State<_RegisterFields> {
 
   @override
   Widget build(BuildContext context) {
-    return _Shake(
-      shake: widget.shake,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          ValueListenableBuilder<String?>(
-            valueListenable: widget.nameError,
-            builder: (BuildContext context, String? error, Widget? _) =>
-                ZaveField(
-                  controller: widget.nameCtrl,
-                  label: 'Full name',
-                  hint: 'John Doe',
-                  error: error,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const <String>[AutofillHints.name],
-                  prefix: const Icon(AppIcons.person),
-                  onChanged: widget.onNameChanged,
-                ),
-          ),
-          SizedBox(height: ZaveSpace.lg),
-          ValueListenableBuilder<String?>(
-            valueListenable: widget.emailError,
-            builder: (BuildContext context, String? error, Widget? _) =>
-                ZaveField(
-                  controller: widget.emailCtrl,
-                  label: 'Email address',
-                  hint: 'you@example.com',
-                  error: error,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const <String>[AutofillHints.email],
-                  prefix: const Icon(AppIcons.email),
-                  onChanged: widget.onEmailChanged,
-                ),
-          ),
-          SizedBox(height: ZaveSpace.lg),
-          ValueListenableBuilder<String?>(
-            valueListenable: widget.passwordError,
-            builder: (BuildContext context, String? error, Widget? _) =>
-                _PasswordField(
-                  controller: widget.passwordCtrl,
-                  autofillHint: AutofillHints.newPassword,
-                  error: error,
-                  onChanged: (String v) {
-                    widget.onPasswordChanged?.call(v);
-                    _passwordText.value = v;
-                  },
-                ),
-          ),
-          ValueListenableBuilder<String>(
-            valueListenable: _passwordText,
-            builder: (BuildContext context, String password, Widget? _) =>
-                PasswordStrengthBar(password: password),
-          ),
-          SizedBox(height: ZaveSpace.lg),
-          ReferralCodeField(controller: widget.referralCtrl),
-        ],
-      ),
-    );
-  }
-}
-
-/// A [ZaveField] with an eye toggle. Split out because the obscure flag is
-/// local state and both field sets need it.
-///
-/// **The obscure flag stays `setState`.** Splitting it out already did the job
-/// a notifier would do: the tap rebuilds this widget and nothing above it. The
-/// flag is then read in three places inside a build that is one field — the
-/// `obscure` argument, the Semantics label and the icon — so a
-/// [ValueListenableBuilder] would have to wrap the whole build method to reach
-/// them, which is `setState` with more ceremony and no narrower a repaint.
-class _PasswordField extends StatefulWidget {
-  const _PasswordField({
-    required this.controller,
-    required this.autofillHint,
-    this.error,
-    this.onChanged,
-  });
-
-  final TextEditingController controller;
-  final String autofillHint;
-  final String? error;
-  final ValueChanged<String>? onChanged;
-
-  @override
-  State<_PasswordField> createState() => _PasswordFieldState();
-}
-
-class _PasswordFieldState extends State<_PasswordField> {
-  bool _obscure = true;
-
-  @override
-  Widget build(BuildContext context) {
-    return ZaveField(
-      controller: widget.controller,
-      label: 'Password',
-      // The web renders a dot placeholder rather than prose.
-      hint: '••••••••',
-      error: widget.error,
-      obscure: _obscure,
-      textInputAction: TextInputAction.done,
-      autofillHints: <String>[widget.autofillHint],
-      prefix: const Icon(AppIcons.lock),
-      suffix: Semantics(
-        button: true,
-        label: _obscure ? 'Show password' : 'Hide password',
-        child: GestureDetector(
-          onTap: () => setState(() => _obscure = !_obscure),
-          behavior: HitTestBehavior.opaque,
-          child: Icon(_obscure ? AppIcons.eyeSlash : AppIcons.eye),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ValueListenableBuilder<String?>(
+          valueListenable: widget.nameError,
+          builder: (BuildContext context, String? error, Widget? _) =>
+              AuthField(
+                controller: widget.nameCtrl,
+                label: 'Full name',
+                icon: AuthFieldIcon.name,
+                compact: true,
+                placeholder: 'John Doe',
+                error: error,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                autofillHints: const <String>[AutofillHints.name],
+                onChanged: widget.onNameChanged,
+              ),
         ),
-      ),
-      onChanged: widget.onChanged,
+        const SizedBox(height: 8),
+        ValueListenableBuilder<String?>(
+          valueListenable: widget.emailError,
+          builder: (BuildContext context, String? error, Widget? _) =>
+              AuthField(
+                controller: widget.emailCtrl,
+                label: 'Email address',
+                icon: AuthFieldIcon.email,
+                compact: true,
+                placeholder: 'you@example.com',
+                error: error,
+                autocorrect: false,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const <String>[AutofillHints.email],
+                onChanged: widget.onEmailChanged,
+              ),
+        ),
+        ValueListenableBuilder<AuthNoticeData?>(
+          valueListenable: widget.notice,
+          builder: (BuildContext context, AuthNoticeData? notice, Widget? _) =>
+              notice?.kind != AuthNoticeKind.exists
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: KeyedSubtree(
+                    key: widget.noticeKey,
+                    child: AuthNotice(
+                      notice: notice!,
+                      action: AuthPrimaryPill(
+                        label: 'Sign in instead',
+                        minHeight: 50,
+                        onPressed: widget.onSignInInstead,
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+        const SizedBox(height: 8),
+        ValueListenableBuilder<String?>(
+          valueListenable: widget.passwordError,
+          builder: (BuildContext context, String? error, Widget? _) =>
+              AuthField(
+                controller: widget.passwordCtrl,
+                label: 'Password',
+                icon: AuthFieldIcon.password,
+                compact: true,
+                placeholder: 'At least 8 characters',
+                obscure: true,
+                error: error,
+                textInputAction: TextInputAction.done,
+                autofillHints: const <String>[AutofillHints.newPassword],
+                onChanged: (String v) {
+                  widget.onPasswordChanged?.call(v);
+                  _passwordText.value = v;
+                },
+              ),
+        ),
+        ValueListenableBuilder<String>(
+          valueListenable: _passwordText,
+          builder: (BuildContext context, String password, Widget? _) =>
+              PasswordStrengthBar(password: password),
+        ),
+      ],
     );
   }
 }
 
-/// Wraps a field set in the rejected-form shake. See [_AuthPageState._shakeAnim]
-/// for why this is inside Zave's motion rule rather than outside it.
+/// Wraps a field set in the refused-form shake. Still when the system asks
+/// for less motion.
 class _Shake extends StatelessWidget {
   const _Shake({required this.shake, required this.child});
 
@@ -977,6 +952,7 @@ class _Shake extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
     return AnimatedBuilder(
       animation: shake,
       builder: (BuildContext context, Widget? built) =>
@@ -987,18 +963,12 @@ class _Shake extends StatelessWidget {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// Terms — create-account only
+// Terms — create account only
 // ════════════════════════════════════════════════════════════════════════════
 
-/// The terms / privacy line.
-///
-/// The web's create-account form carries a DPDP s6 consent CHECKBOX that is
-/// unticked by default and required to submit — a passive "by signing up you
-/// agree" line is explicitly not the clear affirmative act the Act asks for
-/// (see `app/login/page.tsx`). This screen still shows the passive line
-/// because the mobile register endpoint takes no `acceptedNotice` field, so a
-/// checkbox here would collect a consent nothing records. That gap is reported
-/// rather than papered over.
+/// The terms line under the bar's pill (LandingSignUp; sized as the live
+/// web draws it on phones — 12px / 1.6, white/55, its links white/55 and
+/// underlined). It records nothing: the boxes above are the consent.
 class _TermsLine extends StatelessWidget {
   const _TermsLine({required this.termsTap, required this.privacyTap});
 
@@ -1007,17 +977,25 @@ class _TermsLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final TextStyle link = ZaveType.caption.copyWith(color: ZaveColors.peri);
+    final TextStyle base = LandingType.body(
+      12,
+      height: 1.6,
+      color: LandingColors.ink55,
+    );
+    final TextStyle link = base.copyWith(
+      decoration: TextDecoration.underline,
+      decorationColor: LandingColors.ink55,
+    );
 
     return Text.rich(
       TextSpan(
         text: 'By creating an account, you agree to our ',
-        style: ZaveType.caption,
+        style: base,
         children: <InlineSpan>[
           TextSpan(text: 'Terms of Service', style: link, recognizer: termsTap),
-          TextSpan(text: ' and ', style: ZaveType.caption),
+          const TextSpan(text: ' and '),
           TextSpan(text: 'Privacy Policy', style: link, recognizer: privacyTap),
-          TextSpan(text: '.', style: ZaveType.caption),
+          const TextSpan(text: '.'),
         ],
       ),
       textAlign: TextAlign.center,

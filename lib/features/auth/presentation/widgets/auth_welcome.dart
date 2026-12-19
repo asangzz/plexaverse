@@ -1,31 +1,27 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../plexa/presentation/widgets/plexa_clips.dart';
+import '../../../plexa/presentation/widgets/plexa_mascot.dart';
+import 'auth_parts.dart';
 
-/// The signed-out entry screen: wordmark, hero, two ways in.
+/// The signed-out entry screen: the mark and word, Plexa, the landing's
+/// headline and its lead, and two ways in.
 ///
-/// Ported from the Orbit reference with Plexaverse's name on it. The shape is
-/// theirs — centred wordmark over a beta pill, a two-line heading whose second
-/// line carries the lavender ramp, the orbit art, a lead, and two full-width
-/// buttons with their icons divided off from their labels.
-///
-/// ## What is deliberately not here
-///
-/// **The page dots.** The reference shows four, which promises a four-slide
-/// carousel. There is one slide's worth of copy in this product and inventing
-/// three more would be writing marketing, not building a screen. Dots that do
-/// not page are worse than no dots: they say content exists that does not.
-///
-/// **The email FORM.** The reference's second button is a route, not a field —
-/// tapping it hands over to the existing email screen with all its validation
-/// and consent intact. Nothing about the auth flow changed here; this is the
-/// door in front of it.
+/// No board draws it — the sign-in boards' Back goes to "#welcome", and on
+/// the web a phone's Back goes home. So it is the web's own words in the
+/// kit: the landing's headline (`HERO_TITLE_LINES`), the lead without the
+/// price sentence (`heroLead`'s international base — true in every country,
+/// and the app does not know which one it is in), the plain "LinkedIn +
+/// Business English" line the web shows when it has no levels to name, and
+/// Plexa waving hello as she does beside the web's sign-in form. The
+/// buttons keep their words.
 class AuthWelcome extends StatelessWidget {
   const AuthWelcome({
     required this.onGoogle,
     required this.onEmail,
     this.googleBusy = false,
+    this.notice,
     super.key,
   });
 
@@ -33,201 +29,98 @@ class AuthWelcome extends StatelessWidget {
   final VoidCallback onEmail;
   final bool googleBusy;
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: <Widget>[
-        const Spacer(flex: 2),
-
-        const _Wordmark(),
-        SizedBox(height: ZaveSpace.xl),
-
-        // Two lines, the second in the ramp. The break is hard-coded rather
-        // than left to the layout: the whole effect is one plain line above
-        // one coloured line, and a heading that rewrapped on a narrow phone
-        // would put half the colour on the wrong row.
-        //
-        // Scaled down together rather than allowed to clip. ZaveGradientText
-        // is maxLines: 1 with no overflow, so its default is a hard cut with
-        // no ellipsis — and `LinkedIn presence` at h2 sits within a few
-        // points of a 375pt screen's gutters at default size. Any text
-        // enlargement sliced the second line of the first screen's headline
-        // mid-letter while the plain line above it wrapped. A FittedBox keeps
-        // the hard break the comment above depends on.
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            'Automate your',
-            textAlign: TextAlign.center,
-            style: ZaveType.h2,
-          ),
-        ),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: ZaveGradientText('LinkedIn presence', style: ZaveType.h2),
-        ),
-
-        const Spacer(),
-        // Flexible, not a fixed height: this is the one element that should
-        // give way when the screen is short, because the buttons and the
-        // heading must not.
-        Flexible(
-          flex: 14,
-          child: Image.asset(
-            'assets/branding/orbit_hero.png',
-            fit: BoxFit.contain,
-          ),
-        ),
-        const Spacer(),
-
-        Text(
-          'Your AI co-pilot for building a\nLinkedIn presence that compounds.',
-          textAlign: TextAlign.center,
-          style: ZaveType.lead,
-        ),
-
-        const Spacer(flex: 3),
-
-        _AuthChoice(
-          icon: const ZaveBrandMark(ZaveBrand.google, size: 20, onColor: true),
-          label: 'Sign in with Google',
-          primary: true,
-          busy: googleBusy,
-          onPressed: onGoogle,
-        ),
-        SizedBox(height: ZaveSpace.md),
-        _AuthChoice(
-          icon: const Icon(AppIcons.email, size: 20),
-          label: 'Sign in with Email',
-          onPressed: onEmail,
-        ),
-
-        SizedBox(height: ZaveSpace.lg),
-      ],
-    );
-  }
-}
-
-/// The mark beside the name.
-///
-/// No BETA pill. The reference carries one because Orbit is in beta; this
-/// product is not, and shipping someone else's disclaimer as decoration is how
-/// a mockup detail becomes a claim.
-class _Wordmark extends StatelessWidget {
-  const _Wordmark();
+  /// What the last Google attempt from here came to ("cancelled", a
+  /// failure), drawn above the two ways in so it is read before trying
+  /// again.
+  final Widget? notice;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        // The foreground variant: the mark in white on transparent. The full
-        // app icon is the same mark on a black tile, which would sit here as a
-        // visible square on a ground that is not quite black.
-        Image.asset(
-          'assets/branding/logo_mark.png',
-          // Height only. The mark is taller than it is wide, and forcing a
-          // square would squash it.
-          height: 28,
-          filterQuality: FilterQuality.medium,
-        ),
-        SizedBox(width: ZaveSpace.md),
-        Text('Plexaverse', style: ZaveType.wordmark),
-      ],
-    );
-  }
-}
-
-/// One of the two ways in.
-///
-/// Not [ZaveButton]: the reference divides the icon off from the label with a
-/// hairline, which no button in the kit does, and adding the rule to the
-/// shared button for one screen would put it on every screen.
-class _AuthChoice extends StatelessWidget {
-  const _AuthChoice({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    this.primary = false,
-    this.busy = false,
-  });
-
-  final Widget icon;
-  final String label;
-  final VoidCallback? onPressed;
-  final bool primary;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) {
-    final Color fg = ZaveColors.white;
-
-    return Semantics(
-      button: true,
-      label: label,
-      child: ZavePress(
-        enabled: onPressed != null && !busy,
-        child: GestureDetector(
-          onTap: busy ? null : onPressed,
-          behavior: HitTestBehavior.opaque,
-          child: Container(
-            height: 58,
-            decoration: primary
-                ? BoxDecoration(
-                    color: ZaveColors.violet,
-                    borderRadius: ZaveRadius.pillBr,
-                    boxShadow: ZaveShadow.bloom,
-                  )
-                : BoxDecoration(
-                    borderRadius: ZaveRadius.pillBr,
-                    border: Border.all(
-                      color: ZaveGlass.controlBorder,
-                      width: 1,
-                    ),
-                  ),
-            alignment: Alignment.center,
-            child: busy
-                ? SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(fg),
-                    ),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
+    return LandingScaffold(
+      bottomSafe: true,
+      body: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          // Plexa takes what the words leave, between 140 and 240 tall.
+          final double plexa = (constraints.maxHeight * 0.34).clamp(140, 240);
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Semantics(
+                  header: true,
+                  label: 'Plexaverse',
+                  excludeSemantics: true,
+                  child: Row(
                     children: <Widget>[
-                      IconTheme.merge(
-                        data: IconThemeData(color: fg),
-                        child: icon,
-                      ),
-                      SizedBox(width: ZaveSpace.lg),
-                      // The divider. It is what makes these read as the
-                      // reference's buttons rather than as icon-and-label.
-                      Container(
-                        width: 1,
-                        height: 22,
-                        color: primary
-                            ? ZaveColors.rule
-                            : ZaveGlass.controlBorder,
-                      ),
-                      SizedBox(width: ZaveSpace.lg),
-                      // Flexible: "Continue with Google" past the icon and the
-                      // divider is wider than a 375pt screen leaves, and a
-                      // bare Text in a Row cannot give any of it back.
-                      Flexible(
-                        child: Text(
-                          label,
-                          style: ZaveType.button.copyWith(color: fg),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                      const PlexaverseMark(),
+                      const SizedBox(width: 4),
+                      Text('Plexaverse', style: LandingType.wordmark),
                     ],
                   ),
+                ),
+                const SizedBox(height: 16),
+                Center(
+                  child: PlexaMascot(
+                    clip: PlexaClip.hello,
+                    clips: const <PlexaClip>[PlexaClip.hello],
+                    height: plexa,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'LinkedIn + Business English',
+                  style: LandingType.body(
+                    14,
+                    weight: FontWeight.w700,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Build a 1M\u2011follower LinkedIn brand '
+                    'in 15 minutes a day.',
+                    style: LandingType.display(36, em: -0.045, height: 1.02),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Plexa writes your LinkedIn posts in your voice, and short '
+                  'daily levels teach you to sound like a leader.',
+                  style: LandingType.body(
+                    16,
+                    height: 1.6,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+                if (notice != null) ...<Widget>[
+                  const SizedBox(height: 16),
+                  notice!,
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+      // The two ways in, pinned as the sign-in boards pin their action.
+      bottom: AuthBar(
+        children: <Widget>[
+          AuthPrimaryPill(
+            label: googleBusy ? 'Opening Google\u2026' : 'Sign in with Google',
+            leading: const LandingIcon(LandingIcons.google),
+            busy: googleBusy,
+            onPressed: onGoogle,
           ),
-        ),
+          GhostButton(
+            label: 'Sign in with Email',
+            icon: LandingIcons.mail,
+            size: LandingButtonSize.lg,
+            expand: true,
+            onPressed: onEmail,
+          ),
+        ],
       ),
     );
   }

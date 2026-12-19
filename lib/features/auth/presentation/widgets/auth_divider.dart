@@ -1,16 +1,11 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 
-/// The "or continue with email" rule between the social buttons and the form.
-///
-/// Zave build: two [ZaveColors.rule] hairlines with a [ZaveType.kicker] label
-/// between them. The kicker is uppercased at the call site because Flutter has
-/// no `text-transform` (see [ZaveType.kicker]).
-///
-/// The pre-alignment version took an `isDark` flag and picked between a white
-/// and a black hairline. Zave is dark-only by design (see `ZaveTheme`), so the
-/// flag is gone rather than defaulted.
+/// The "or continue with email" rule between the Google pill and the form
+/// (LandingSignIn / LandingSignUp): two 1px glass lines, the words between
+/// them in JetBrains Mono 13px / 18px, white/55, 12px either side. Sentence
+/// case, never uppercased. Decorative — the fields name themselves.
 class AuthDivider extends StatelessWidget {
   const AuthDivider({this.label = 'or continue with email', super.key});
 
@@ -18,17 +13,25 @@ class AuthDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Widget line = Container(height: 1, color: ZaveColors.rule);
+    final Widget line = Container(height: 1, color: LandingColors.glassLine);
 
-    return Row(
-      children: <Widget>[
-        Expanded(child: line),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: ZaveSpace.md),
-          child: Text(label.toUpperCase(), style: ZaveType.kicker),
-        ),
-        Expanded(child: line),
-      ],
+    return ExcludeSemantics(
+      child: Row(
+        children: <Widget>[
+          Expanded(child: line),
+          const SizedBox(width: 12),
+          Text(
+            label,
+            style: LandingType.mono(
+              13,
+              lineHeight: 18,
+              color: LandingColors.ink55,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: line),
+        ],
+      ),
     );
   }
 }

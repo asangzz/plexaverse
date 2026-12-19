@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
+import 'auth_parts.dart';
 
-/// The collapsible referral-code input on the create-account form.
+/// "Have a referral code?" on the create-account form (LandingSignUp): a
+/// glass pill with the gift, which opens the "Referral code (optional)"
+/// field — the live web's phone form does the same.
 ///
-/// Mobile-only by necessity: the web takes the code from the `?ref=` query
-/// parameter on `/login` and never shows a field, which a phone app opened from
-/// the store has no way to receive. The affordance therefore has no web
-/// counterpart to match — only Zave's grammar to obey, which it does by being a
-/// full-pill ghost button that expands into an ordinary [ZaveField].
+/// The app needs the field more than the web does: the web also takes the
+/// code from `/login?ref=`, which a phone app opened from the store has no
+/// way to receive.
 ///
-/// Behaviour is unchanged from the pre-alignment widget; only the skin moved.
+/// The field says a code was refused only when the server refused it
+/// ([errorText]). It no longer ticks a code green for being four letters
+/// long — nothing had checked it, so the tick promised what was not known.
 class ReferralCodeField extends StatefulWidget {
   const ReferralCodeField({
     required this.controller,
@@ -31,37 +33,36 @@ class ReferralCodeField extends StatefulWidget {
   State<ReferralCodeField> createState() => _ReferralCodeFieldState();
 }
 
-class _ReferralCodeFieldState extends State<ReferralCodeField>
-    with SingleTickerProviderStateMixin {
-  late bool _expanded = widget.autoExpand;
+class _ReferralCodeFieldState extends State<ReferralCodeField> {
+  late bool _expanded =
+      widget.autoExpand ||
+      widget.controller.text.isNotEmpty ||
+      widget.errorText != null;
+  final FocusNode _focus = FocusNode();
 
-  late final AnimationController _anim = AnimationController(
-    vsync: this,
-    duration: ZaveMotion.fast,
-    value: _expanded ? 1 : 0,
-  );
-
-  late final Animation<double> _curve = CurvedAnimation(
-    parent: _anim,
-    curve: ZaveMotion.curve,
-  );
+  @override
+  void didUpdateWidget(ReferralCodeField old) {
+    super.didUpdateWidget(old);
+    // A refused code opens the field, so the reason is never hidden.
+    if (!_expanded && widget.errorText != null) _expanded = true;
+  }
 
   @override
   void dispose() {
-    _anim.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
   void _expand() {
-    if (_expanded) return;
     setState(() => _expanded = true);
-    _anim.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
   }
 
-  /// Uppercases as the user types. The old field used
-  /// `textCapitalization: characters`, which only hints the soft keyboard —
-  /// a hardware keyboard or a paste slipped lower case through, and the codes
-  /// are compared case-sensitively server-side.
+  /// Uppercases as the user types. `textCapitalization: characters` only
+  /// hints the soft keyboard — a hardware keyboard or a paste slipped lower
+  /// case through, and the codes are compared case-sensitively server-side.
   static final TextInputFormatter _upperCase = TextInputFormatter.withFunction(
     (TextEditingValue _, TextEditingValue next) =>
         next.copyWith(text: next.text.toUpperCase()),
@@ -69,42 +70,55 @@ class _ReferralCodeFieldState extends State<ReferralCodeField>
 
   @override
   Widget build(BuildContext context) {
-    final String code = widget.controller.text;
-    final bool valid = code.length >= 4 && widget.errorText == null;
-    final bool invalid = code.isNotEmpty && widget.errorText != null;
+    if (_expanded) {
+      return AuthField(
+        controller: widget.controller,
+        focusNode: _focus,
+        label: 'Referral code (optional)',
+        icon: AuthFieldIcon.gift,
+        compact: true,
+        placeholder: 'e.g. FRIEND2024',
+        error: widget.errorText,
+        autocorrect: false,
+        maxLength: 64,
+        textCapitalization: TextCapitalization.characters,
+        inputFormatters: <TextInputFormatter>[_upperCase],
+        textInputAction: TextInputAction.done,
+        onChanged: widget.onChanged,
+      );
+    }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        if (!_expanded)
-          ZaveButton(
-            label: 'Have a referral code?',
-            onPressed: _expand,
-            icon: const Icon(AppIcons.gift),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: LandingPressable(
+        onTap: _expand,
+        builder: (BuildContext context, bool pressed) => Container(
+          constraints: const BoxConstraints(minHeight: LandingSize.hit),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          decoration: BoxDecoration(
+            color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: LandingColors.ghostLine),
           ),
-        SizeTransition(
-          sizeFactor: _curve,
-          child: FadeTransition(
-            opacity: _curve,
-            child: ZaveField(
-              controller: widget.controller,
-              label: 'Referral code (optional)',
-              hint: 'e.g. FRIEND2024',
-              error: widget.errorText,
-              onChanged: widget.onChanged,
-              inputFormatters: <TextInputFormatter>[_upperCase],
-              prefix: const Icon(AppIcons.gift),
-              suffix: valid
-                  // Green is "done" in Zave; amber carries the failure,
-                  // because the palette has no red.
-                  ? const Icon(AppIcons.checkCircle, color: ZaveColors.green)
-                  : invalid
-                  ? const Icon(AppIcons.error, color: ZaveColors.amber)
-                  : null,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const LandingIcon(
+                AuthGlyphs.gift,
+                size: 18,
+                color: LandingColors.white,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Have a referral code?',
+                  style: LandingType.body(15, weight: FontWeight.w600),
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
