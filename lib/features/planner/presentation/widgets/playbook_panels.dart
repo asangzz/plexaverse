@@ -1,11 +1,11 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/plan/plan_limit_sheet.dart';
 import '../../../../core/platform/image_picking.dart';
-import '../../../../core/ui/app_icons.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
 import '../../../../core/week/week_shape.dart' show PostRole;
 import '../../../posts/application/post_library_controllers.dart'
     show postDetailProvider;
@@ -14,12 +14,12 @@ import '../../application/planner_controller.dart';
 import '../../domain/plan_slot.dart';
 import '../../domain/planner_repository.dart';
 import '../../domain/post_formats.dart';
-import 'slot_card.dart' show roleAccent;
 
 /// The playbook week's parts of a day's sheet (PLANNER_REDESIGN.md §3):
 /// what the day is FOR, the review with "Fix with AI", the image step by the
 /// format's image kind, and the week's news picker. The web's `FormatInfo`,
-/// `ReviewStatus`, `SlotImageStep` and `NewsPicker`.
+/// `ReviewStatus`, `SlotImageStep` and `NewsPicker` — drawn in the Landing
+/// kit (LandingPlannerImage, LandingPlannerEditing, LandingPlannerNews).
 ///
 /// Each reads its day from [plannerControllerProvider] by index, as the
 /// sheet does, so a refine or a new image lands here without a reopen.
@@ -39,9 +39,22 @@ Future<void> _runAction(
       await PlanLimitSheet.show(context, refusal);
     }
   } on Object {
-    // Already said on the day's note.
+    // The controller already wrote the note.
   }
 }
+
+/// A role's accent: teach periwinkle, story live green, opinion the XP gold.
+Color roleAccent(PostRole role) => switch (role) {
+  PostRole.teach => LandingColors.periwinkle,
+  PostRole.story => LandingColors.live,
+  PostRole.opinion => LandingColors.xp,
+};
+
+TextStyle get _label => LandingType.mono(13, color: LandingColors.ink62);
+TextStyle get _body =>
+    LandingType.body(15, height: 1.5, color: LandingColors.ink88);
+TextStyle get _quiet =>
+    LandingType.body(13, height: 1.45, color: LandingColors.ink55);
 
 /// The day's latest note for [work], drawn under the action that wrote it.
 class _Note extends ConsumerWidget {
@@ -59,21 +72,64 @@ class _Note extends ConsumerWidget {
     );
     if (note == null) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.only(top: ZaveSpace.sm),
-      child: Text(
-        note.text,
-        style: ZaveType.caption.copyWith(
-          color: note.isError ? ZaveColors.amber : ZaveColors.green,
+      padding: const EdgeInsets.only(top: 8),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          note.text,
+          style: LandingType.body(
+            13,
+            weight: FontWeight.w600,
+            height: 1.45,
+            color: note.isError ? LandingColors.error : LandingColors.live,
+          ),
         ),
       ),
     );
   }
 }
 
-// ─── What the day is ─────────────────────────────────────────────────────────
+/// A small outlined pill: the role, the format, the image kind.
+class _Tag extends StatelessWidget {
+  const _Tag(this.label, {this.dot});
 
-/// "TEACH · Numbered steps — Something worth saving", and the format's one
-/// line. Shown on a playbook day only.
+  final String label;
+  final Color? dot;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: BoxDecoration(
+      color: LandingColors.glass,
+      border: Border.all(color: LandingColors.glassLine),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        if (dot != null) ...<Widget>[
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+        ],
+        Text(
+          label,
+          style: LandingType.body(
+            13,
+            weight: FontWeight.w600,
+            color: LandingColors.ink88,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// "Teach · Numbered steps · Text card", and the format's one line. Shown on
+/// a playbook day only.
 class SlotFormatBlock extends StatelessWidget {
   const SlotFormatBlock({required this.slot, super.key});
 
@@ -88,35 +144,29 @@ class SlotFormatBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Wrap(
-          spacing: ZaveSpace.sm,
-          runSpacing: ZaveSpace.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: <Widget>[
-            if (role != null)
-              ZavePill(label: role.label, color: roleAccent(role)),
-            ZavePill(label: format.name, color: ZaveColors.ink62),
-            if (slot.imageKind case final ImageKind k)
-              ZavePill(label: k.label, color: ZaveColors.ink62),
+            if (role != null) _Tag(role.label, dot: roleAccent(role)),
+            _Tag(format.name),
+            if (slot.imageKind case final ImageKind k) _Tag(k.label),
           ],
         ),
-        SizedBox(height: ZaveSpace.sm),
+        const SizedBox(height: 8),
         Text(
-          role == null ? format.oneLine : '${rolePurpose(role)}. ${format.oneLine}',
-          style: ZaveType.bodyMuted,
+          role == null
+              ? format.oneLine
+              : '${rolePurpose(role)}. ${format.oneLine}',
+          style: _body,
         ),
         if (slot.formatFellBack && role == PostRole.story) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          Text(
-            'Add a real story to unlock story posts.',
-            style: ZaveType.caption,
-          ),
+          const SizedBox(height: 8),
+          Text('Add a real story to unlock story posts.', style: _quiet),
         ],
       ],
     );
   }
 }
-
-// ─── The review ──────────────────────────────────────────────────────────────
 
 /// The playbook review the server stored, and "Fix with AI".
 ///
@@ -144,8 +194,8 @@ class SlotReviewPanel extends ConsumerWidget {
     final SlotReview? review = slot.review;
     if (review == null) return const SizedBox.shrink();
 
-    // The user's own edits are advice, not a hold: the publish gate passes an
-    // edited playbook post as written (PLANNER_REDESIGN.md §0.4).
+    // The user edited the post by hand: what is listed is advice, and the
+    // post publishes as they wrote it (the server's rule).
     final bool edited = ref.watch(
       postDetailProvider(
         postId,
@@ -154,110 +204,111 @@ class SlotReviewPanel extends ConsumerWidget {
     final Set<SlotWork> working =
         ref.watch(plannerBusyProvider)[slotIndex] ?? const <SlotWork>{};
     final bool fixing = working.contains(SlotWork.refine);
-    // Not while the post is being rewritten: it is about to be replaced.
     final bool rewriting =
         working.contains(SlotWork.writing) ||
         slot.status == SlotStatus.generating;
     final bool canFix = slot.status != SlotStatus.published && !rewriting;
     final int n = review.errors.length;
     final bool ok = review.ok && n == 0;
+    final Color tone = ok
+        ? LandingColors.live
+        : edited
+        ? LandingColors.ink62
+        : LandingColors.xp;
 
-    return ZaveCard(
-      size: ZaveCardSize.small,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              ZaveDot(
-                ok
-                    ? ZaveColors.green
-                    : edited
-                    ? ZaveColors.ink62
-                    : ZaveColors.amber,
-              ),
-              SizedBox(width: ZaveSpace.sm),
-              Expanded(
-                child: Text(
-                  ok
-                      ? 'Passes the playbook review'
-                            '${review.refined ? ' — tidied up by Plexa' : ''}'
-                      : edited
-                      ? '$n suggestion${n == 1 ? '' : 's'}'
-                      : '$n fix${n == 1 ? '' : 'es'} before this can publish',
-                  style: ZaveType.label.copyWith(
-                    color: ok
-                        ? ZaveColors.green
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: LandingColors.ghostLine),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                LandingIcon(
+                  ok ? LandingIcons.check : LandingIcons.alert,
+                  size: 18,
+                  color: tone,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    ok
+                        ? 'Passes the playbook review'
+                              '${review.refined ? ' — tidied up by Plexa' : ''}'
                         : edited
-                        ? ZaveColors.ink62
-                        : ZaveColors.amber,
+                        ? '$n suggestion${n == 1 ? '' : 's'}'
+                        : '$n fix${n == 1 ? '' : 'es'} before this can publish',
+                    style: LandingType.body(
+                      14,
+                      weight: FontWeight.w700,
+                      color: LandingColors.white,
+                    ),
                   ),
                 ),
+              ],
+            ),
+            if (!ok) ...<Widget>[
+              const SizedBox(height: 8),
+              for (final String e in review.errors)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('• $e', style: _body),
+                ),
+              Text(
+                edited
+                    ? 'You edited this post, so it publishes as you wrote it.'
+                    : 'A post that still breaks a rule is held, not published.',
+                style: _quiet,
               ),
             ],
-          ),
-          if (!ok) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
-            for (final String e in review.errors)
-              Padding(
-                padding: EdgeInsets.only(bottom: ZaveSpace.xs),
-                child: Text('• $e', style: ZaveType.body),
+            if (ok && review.warnings.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                '${review.warnings.length} suggestion'
+                '${review.warnings.length == 1 ? '' : 's'}',
+                style: _label,
               ),
-            Text(
-              edited
-                  ? 'You edited this post, so it publishes as you wrote it.'
-                  : 'A post that still breaks a rule is held, not published.',
-              style: ZaveType.caption,
-            ),
-          ],
-          // Warnings only on a passing review, as the web shows them: beside
-          // a failing one they read as a second, contradicting count.
-          if (ok && review.warnings.isNotEmpty) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
-            Text(
-              '${review.warnings.length} suggestion'
-              '${review.warnings.length == 1 ? '' : 's'}',
-              style: ZaveType.kicker,
-            ),
-            SizedBox(height: ZaveSpace.xs),
-            for (final String w in review.warnings)
-              Padding(
-                padding: EdgeInsets.only(bottom: ZaveSpace.xs),
-                child: Text('• $w', style: ZaveType.bodyMuted),
-              ),
-          ],
-          if (!ok && canFix) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            ZaveButton(
-              label: fixing ? 'Fixing…' : 'Fix with AI',
-              expand: true,
-              busy: fixing,
-              onPressed: fixing
-                  ? null
-                  : () => _runAction(
-                      context,
-                      () => ref
-                          .read(plannerControllerProvider.notifier)
-                          .refine(slotIndex),
-                    ),
-            ),
-            if (edited)
-              Padding(
-                padding: EdgeInsets.only(top: ZaveSpace.sm),
-                child: Text(
-                  'Fix with AI rewrites the whole post, your edits too.',
-                  style: ZaveType.caption,
+              const SizedBox(height: 4),
+              for (final String w in review.warnings)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('• $w', style: _quiet),
                 ),
+            ],
+            if (!ok && canFix) ...<Widget>[
+              const SizedBox(height: 12),
+              GhostButton(
+                label: fixing ? 'Fixing…' : 'Fix with AI',
+                busy: fixing,
+                onPressed: fixing
+                    ? null
+                    : () => _runAction(
+                        context,
+                        () => ref
+                            .read(plannerControllerProvider.notifier)
+                            .refine(slotIndex),
+                      ),
               ),
+              if (edited)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Fix with AI rewrites the whole post, your edits too.',
+                    style: _quiet,
+                  ),
+                ),
+            ],
+            _Note(slotIndex: slotIndex, work: SlotWork.refine),
           ],
-          _Note(slotIndex: slotIndex, work: SlotWork.refine),
-        ],
+        ),
       ),
     );
   }
 }
-
-// ─── The image step ──────────────────────────────────────────────────────────
 
 /// The day's image, made the way its format wants (`imageKind`):
 ///
@@ -349,8 +400,6 @@ class _SlotImageStepState extends ConsumerState<SlotImageStep> {
         ref.watch(plannerBusyProvider)[widget.slotIndex] ?? const <SlotWork>{};
     final bool uploading = working.contains(SlotWork.photo);
     final bool making = working.contains(SlotWork.image);
-    // Also while the post is being (re)written: its image is made right
-    // after, and a second one started now would be paid for twice.
     final bool busy =
         uploading ||
         making ||
@@ -370,70 +419,77 @@ class _SlotImageStepState extends ConsumerState<SlotImageStep> {
       case ImageKind.photo:
         final bool hasPhoto = slot.hasReferencePhoto || previewUrl != null;
         body.addAll(<Widget>[
-          Text(photoAsk(slot.formatSpec?.photoGuide), style: ZaveType.body),
-          SizedBox(height: ZaveSpace.md),
+          Text(photoAsk(slot.formatSpec?.photoGuide), style: _body),
+          const SizedBox(height: 12),
           if (previewUrl case final String url)
             Padding(
-              padding: EdgeInsets.only(bottom: ZaveSpace.md),
+              padding: const EdgeInsets.only(bottom: 12),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(ZaveRadius.cardSm),
+                borderRadius: BorderRadius.circular(14),
                 child: SizedBox(
                   height: 160,
                   child: AspectRatio(
                     aspectRatio: 4 / 5,
-                    child: ZaveImage(source: url, tone: ZaveImageTone.quiet),
+                    child: Semantics(
+                      image: true,
+                      label: 'Your photo',
+                      child: CachedNetworkImage(
+                        imageUrl: url,
+                        fit: BoxFit.cover,
+                        errorWidget: (BuildContext _, String _, Object _) =>
+                            const SizedBox.shrink(),
+                      ),
+                    ),
                   ),
                 ),
               ),
             )
           else if (slot.hasReferencePhoto)
             Padding(
-              padding: EdgeInsets.only(bottom: ZaveSpace.md),
+              padding: const EdgeInsets.only(bottom: 12),
               child: Text(
                 'Your photo is added. We keep the original for 30 days.',
-                style: ZaveType.caption,
+                style: _quiet,
               ),
             ),
           if (!published)
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: <Widget>[
-                Expanded(
-                  child: ZaveButton(
-                    label: uploading
-                        ? 'Uploading…'
-                        : hasPhoto
-                        ? 'Change photo'
-                        : 'Upload a photo',
-                    busy: uploading,
-                    onPressed: busy
-                        ? null
-                        : () => _pick(ImageSourceKind.gallery),
-                  ),
+                GhostButton(
+                  label: uploading
+                      ? 'Uploading…'
+                      : hasPhoto
+                      ? 'Change photo'
+                      : 'Upload a photo',
+                  icon: LandingIcons.image,
+                  busy: uploading,
+                  onPressed: busy ? null : () => _pick(ImageSourceKind.gallery),
                 ),
-                SizedBox(width: ZaveSpace.sm),
-                ZaveButton(
+                GhostButton(
                   label: 'Camera',
                   onPressed: busy ? null : () => _pick(ImageSourceKind.camera),
                 ),
               ],
             ),
           if (hasPhoto && slot.hasPost && !published) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 12),
             TickBox(
               checked: _consent,
               title: 'Send my photo to OpenAI',
               body: photoConsentText,
               onChanged: busy ? null : (bool v) => setState(() => _consent = v),
             ),
-            SizedBox(height: ZaveSpace.md),
-            ZaveButton.primary(
+            const SizedBox(height: 12),
+            PrimaryButton(
               label: 'Create image from my photo',
               expand: true,
               busy: making,
               onPressed: busy ? null : () => _make(SlotImageMode.reference),
             ),
-            SizedBox(height: ZaveSpace.sm),
-            ZaveButton(
+            const SizedBox(height: 8),
+            GhostButton(
               label: 'Use my photo as it is',
               expand: true,
               onPressed: busy ? null : () => _make(SlotImageMode.asIs),
@@ -446,11 +502,11 @@ class _SlotImageStepState extends ConsumerState<SlotImageStep> {
           Text(
             '${kind == ImageKind.quoteCard ? 'The post’s quote' : 'The post’s key line'}, '
             'printed on a clean card. No AI image involved.',
-            style: ZaveType.bodyMuted,
+            style: _body,
           ),
           if (slot.hasPost && !published) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            ZaveButton(
+            const SizedBox(height: 12),
+            GhostButton(
               label: hasImage ? 'Create the card again' : 'Create card',
               expand: true,
               busy: making,
@@ -460,13 +516,10 @@ class _SlotImageStepState extends ConsumerState<SlotImageStep> {
         ]);
       case ImageKind.aiPoster:
         body.addAll(<Widget>[
-          Text(
-            'An AI poster made from the post.',
-            style: ZaveType.bodyMuted,
-          ),
+          Text('An AI poster made from the post.', style: _body),
           if (slot.hasPost && !published) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            ZaveButton(
+            const SizedBox(height: 12),
+            GhostButton(
               label: hasImage ? 'Create a new poster' : 'Create poster',
               expand: true,
               busy: making,
@@ -479,22 +532,22 @@ class _SlotImageStepState extends ConsumerState<SlotImageStep> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('IMAGE · ${kind.label.toUpperCase()}', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.sm),
+        Semantics(
+          header: true,
+          child: Text('Image · ${kind.label}', style: _label),
+        ),
+        const SizedBox(height: 8),
         ...body,
         if (!slot.hasPost && kind != ImageKind.photo) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          Text(
-            'Write the post first — then make its image.',
-            style: ZaveType.caption,
-          ),
+          const SizedBox(height: 8),
+          Text('Write the post first — then make its image.', style: _quiet),
         ],
         if (!slot.hasPost && kind == ImageKind.photo) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 8),
           Text(
             'Add your photo now and the image is made when the post is '
             'written.',
-            style: ZaveType.caption,
+            style: _quiet,
           ),
         ],
         _Note(slotIndex: widget.slotIndex, work: SlotWork.photo),
@@ -504,8 +557,8 @@ class _SlotImageStepState extends ConsumerState<SlotImageStep> {
   }
 }
 
-/// A checkbox in its tile, the whole tile its tap target. Zave has a switch
-/// but no checkbox, and a consent is a box that is ticked, not a setting.
+/// A consent box in its tile, the whole tile its tap target — the kit's
+/// check row on glass.
 class TickBox extends StatelessWidget {
   const TickBox({
     required this.checked,
@@ -523,68 +576,21 @@ class TickBox extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final ValueChanged<bool>? change = onChanged;
-    final BorderRadius radius = ZaveRadius.cardSmBr;
-    return Semantics(
-      checked: checked,
-      enabled: change != null,
-      label: '$title. $body',
-      excludeSemantics: true,
-      onTap: change == null ? null : () => change(!checked),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: change == null ? null : () => change(!checked),
-          borderRadius: radius,
-          child: Ink(
-            padding: EdgeInsets.all(ZaveSpace.md),
-            decoration: BoxDecoration(
-              color: ZaveGlass.rest,
-              border: Border.all(color: ZaveGlass.restBorder),
-              borderRadius: radius,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Container(
-                  width: 22,
-                  height: 22,
-                  margin: const EdgeInsets.only(top: 2),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: checked ? ZaveColors.white : Colors.transparent,
-                    border: Border.all(
-                      color: checked ? ZaveColors.white : ZaveColors.ink50,
-                      width: 1.5,
-                    ),
-                    borderRadius: const BorderRadius.all(Radius.circular(6)),
-                  ),
-                  child: checked
-                      ? const Icon(AppIcons.check, size: 16, color: ZaveColors.ink)
-                      : null,
-                ),
-                SizedBox(width: ZaveSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(title, style: ZaveType.label),
-                      SizedBox(height: ZaveSpace.xs),
-                      Text(body, style: ZaveType.caption),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    decoration: BoxDecoration(
+      color: LandingColors.glass,
+      border: Border.all(color: LandingColors.glassLine),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: LandingCheckRow(
+      label: title,
+      description: body,
+      value: checked,
+      onChanged: onChanged,
+    ),
+  );
 }
-
-// ─── The week's news ─────────────────────────────────────────────────────────
 
 /// The week's news post: up to three headlines from the user's field, a pick,
 /// and "Find this week's news" / "Refresh". The web's `NewsPicker`.
@@ -651,80 +657,88 @@ class NewsPicker extends ConsumerWidget {
     return Semantics(
       container: true,
       label: "This week's news post",
-      child: ZaveCard(
-        size: ZaveCardSize.small,
+      child: LandingPanel(
+        tone: PanelTone.ink,
+        radius: 22,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'THIS WEEK’S NEWS POST',
-              style: ZaveType.kicker.copyWith(color: ZaveColors.peri),
+              'This week’s news post',
+              style: LandingType.display(17, em: -0.02, height: 1.3),
             ),
-            SizedBox(height: ZaveSpace.xs),
+            const SizedBox(height: 4),
             Text(
               day.dayIndex == 4
                   ? 'An $formatName on fresh news from your field: the news, '
                         'your position, one reason from your work.'
                   : 'A news-led $formatName: the news, what it means for your '
                         'readers, three takeaways to save.',
-              style: ZaveType.bodyMuted,
+              style: LandingType.body(
+                14,
+                height: 1.45,
+                color: LandingColors.ink62,
+              ),
             ),
             if (news == null) ...<Widget>[
-              SizedBox(height: ZaveSpace.sm),
+              const SizedBox(height: 8),
               Text(
                 'We find up to three headlines from your field, from the last '
                 '$newsRecencyDays days${canSearch ? when : ''}. Pick one and '
                 'the post is written around it. With none, this day keeps its '
                 'usual format.',
-                style: ZaveType.caption,
+                style: _quiet,
               ),
             ] else if (news.candidates.isEmpty) ...<Widget>[
-              SizedBox(height: ZaveSpace.sm),
+              const SizedBox(height: 8),
               Text(
                 'No fresh headline from your field this week, so this day '
                 'keeps its usual format.',
-                style: ZaveType.caption,
+                style: _quiet,
               ),
             ] else ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
+              const SizedBox(height: 12),
               for (int i = 0; i < news.candidates.length; i++)
                 Padding(
-                  padding: EdgeInsets.only(bottom: ZaveSpace.sm),
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: _Headline(
                     item: news.candidates[i],
                     selected: chosen == i,
                     onSelect: open && !busy && i != chosen
                         ? () => _runAction(context, () => planner.pickNews(i))
                         : null,
-                    onOpen: () => openLinkAndReport(
-                      context,
-                      ref,
-                      news.candidates[i].url,
-                    ),
+                    onOpen: () =>
+                        openLinkAndReport(context, ref, news.candidates[i].url),
                   ),
                 ),
               Text(
                 'The post says only what the article says, names the '
                 'publisher, and carries no link.',
-                style: ZaveType.caption,
+                style: _quiet,
               ),
             ],
             if (stale) ...<Widget>[
-              SizedBox(height: ZaveSpace.sm),
+              const SizedBox(height: 8),
               Text(
                 'This headline is over $newsUsableDays days old, so the post '
                 'will use its usual format.${canSearch ? ' Refresh for fresh news.' : ''}',
-                style: ZaveType.caption.copyWith(color: ZaveColors.amber),
+                style: LandingType.body(
+                  13,
+                  height: 1.45,
+                  color: LandingColors.xp,
+                ),
               ),
             ],
             if (canSearch) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
-              ZaveButton(
+              const SizedBox(height: 12),
+              GhostButton(
                 label: busy
                     ? 'Searching…'
                     : news == null
                     ? 'Find this week’s news'
                     : 'Refresh',
+                icon: LandingIcons.search,
                 expand: true,
                 busy: busy,
                 onPressed: busy
@@ -758,95 +772,111 @@ class _Headline extends StatelessWidget {
   final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context) {
-    final BorderRadius radius = ZaveRadius.cardSmBr;
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      enabled: onSelect != null,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onSelect,
-          borderRadius: radius,
-          child: Ink(
-            padding: EdgeInsets.all(ZaveSpace.md),
-            decoration: BoxDecoration(
-              color: selected
-                  ? ZaveColors.peri.withValues(alpha: 0.10)
-                  : ZaveGlass.rest,
-              border: Border.all(
-                color: selected
-                    ? ZaveColors.peri.withValues(alpha: 0.5)
-                    : ZaveGlass.restBorder,
+  Widget build(BuildContext context) => Semantics(
+    inMutuallyExclusiveGroup: true,
+    checked: selected,
+    enabled: onSelect != null,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onSelect,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0x1AB8B0FF) : LandingColors.glass,
+          border: Border.all(
+            color: selected ? LandingColors.lavender : LandingColors.glassLine,
+          ),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Container(
+              width: 20,
+              height: 20,
+              margin: const EdgeInsets.only(top: 2),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected
+                      ? LandingColors.lavender
+                      : LandingColors.fieldLine,
+                  width: 2,
+                ),
               ),
-              borderRadius: radius,
+              child: selected
+                  ? Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: LandingColors.lavender,
+                      ),
+                    )
+                  : null,
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                // Drawn, not a Material glyph: the app has one icon
-                // vocabulary (AppIcons), and it has no radio.
-                Container(
-                  width: 20,
-                  height: 20,
-                  margin: const EdgeInsets.only(top: 2),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: selected ? ZaveColors.peri : ZaveColors.ink50,
-                      width: 1.5,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    item.title,
+                    style: LandingType.body(
+                      15,
+                      weight: FontWeight.w700,
+                      height: 1.35,
                     ),
                   ),
-                  child: selected
-                      ? Container(
-                          width: 10,
-                          height: 10,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: ZaveColors.peri,
-                          ),
-                        )
-                      : null,
-                ),
-                SizedBox(width: ZaveSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(item.title, style: ZaveType.label),
-                      if (item.meta.isNotEmpty) ...<Widget>[
-                        SizedBox(height: ZaveSpace.xs),
-                        Text(item.meta, style: ZaveType.caption),
-                      ],
-                      if (item.summary.isNotEmpty) ...<Widget>[
-                        SizedBox(height: ZaveSpace.xs),
-                        Text(item.summary, style: ZaveType.bodyMuted),
-                      ],
-                      SizedBox(height: ZaveSpace.xs),
-                      Semantics(
-                        link: true,
-                        child: GestureDetector(
-                          onTap: onOpen,
+                  if (item.meta.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Text(
+                      item.meta,
+                      style: LandingType.mono(12, color: LandingColors.ink55),
+                    ),
+                  ],
+                  if (item.summary.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Text(
+                      item.summary,
+                      style: LandingType.body(
+                        14,
+                        height: 1.45,
+                        color: LandingColors.ink62,
+                      ),
+                    ),
+                  ],
+                  Semantics(
+                    link: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onOpen,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: LandingSize.hit,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: 1,
                           child: Text(
                             'Read the article',
-                            style: ZaveType.caption.copyWith(
-                              color: ZaveColors.peri,
-                              decoration: TextDecoration.underline,
-                              decorationColor: ZaveColors.peri,
-                            ),
+                            style: LandingType.body(14, weight: FontWeight.w700)
+                                .copyWith(
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: LandingColors.white,
+                                ),
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
