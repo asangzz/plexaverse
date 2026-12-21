@@ -2,9 +2,11 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/plan/plan_limit_sheet.dart';
 import '../../../../core/plan/plan_refusal.dart';
+import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/zave/zave_image_sheet.dart' show showPosterSheet;
 import '../../../posts/application/post_library_controllers.dart'
@@ -523,6 +525,10 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                       ),
                 ),
               ),
+            ] else if (post?.value?.poll case final PostPoll poll) ...<Widget>[
+              // A poll replaces the image, as the web's preview draws it.
+              const SizedBox(height: 24),
+              _PollCard(poll: poll),
             ] else if (poster case final String src
                 when src.isNotEmpty) ...<Widget>[
               const SizedBox(height: 24),
@@ -654,7 +660,26 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               ),
             if (_canGenerate(slot) || _canRegenerate(slot)) ...<Widget>[
               const SizedBox(height: 12),
-              if (_canGenerate(slot))
+              if (_canGenerate(slot) && slot.isSlay)
+                // A SLAY day is written in the chat Write, on that day (the
+                // web's `writeHref`): its idea, its shape, or Plexa's one
+                // question when it has no story yet.
+                PrimaryButton(
+                  label: 'Write it with Plexa',
+                  expand: true,
+                  onPressed: () {
+                    final GoRouter router = GoRouter.of(context);
+                    Navigator.of(context).pop();
+                    router.push(
+                      ZaveRoutes.createForDay(
+                        widget.weekNumber,
+                        widget.slotIndex,
+                        season: widget.season,
+                      ),
+                    );
+                  },
+                )
+              else if (_canGenerate(slot))
                 PrimaryButton(
                   label: slot.format == 'carousel'
                       ? 'Build this carousel'
@@ -696,6 +721,82 @@ class _DaySheetState extends ConsumerState<DaySheet> {
 }
 
 TextStyle get _label => LandingType.mono(13, color: LandingColors.ink62);
+
+/// A poll-format post's LinkedIn poll — the web preview's `PollCard`: the
+/// question, each option in its own row, and how long it runs.
+class _PollCard extends StatelessWidget {
+  const _PollCard({required this.poll});
+
+  final PostPoll poll;
+
+  @override
+  Widget build(BuildContext context) {
+    final String runs = poll.duration > 0
+        ? '${poll.duration} ${poll.duration == 1 ? 'day' : 'days'} · 0 votes'
+        : '0 votes';
+    return Semantics(
+      container: true,
+      label: 'LinkedIn poll',
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: LandingColors.glass,
+          border: Border.all(color: LandingColors.glassLine),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              child: Text(
+                poll.question,
+                style: LandingType.body(
+                  15,
+                  weight: FontWeight.w600,
+                  height: 1.4,
+                  color: LandingColors.ink88,
+                ),
+              ),
+            ),
+            for (final String option in poll.options)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 40),
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: LandingColors.dockTile,
+                    border: Border.all(color: LandingColors.glassLine),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(option, style: _muted),
+                ),
+              ),
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: LandingColors.glassLine)),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(child: Text(runs, style: _label)),
+                  const LandingChip(label: 'LinkedIn poll'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 TextStyle get _body15 =>
     LandingType.body(15, height: 1.6, color: LandingColors.ink88);
 TextStyle get _muted =>

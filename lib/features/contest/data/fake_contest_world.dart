@@ -2166,6 +2166,46 @@ class FakeContestWorld {
       topic: 'Writing updates people act on',
       plannerHref: '/planner?week=$_plannerWeek',
       days: <PlanWeekDay>[for (int i = 0; i < week.length; i++) dayOf(i)],
+      // `setupSteps` (contest-plan.service): each post day's post, then its
+      // image, done from the Planner's state, missed once the day has gone.
+      setup: <PlanWeekSetupStep>[
+        if (_weekPlanned)
+          for (final (
+                int day,
+                String weekday,
+                _,
+                _,
+                _,
+                _,
+                _,
+                bool postDone,
+                bool imageDone,
+              )
+              in _postDays) ...<PlanWeekSetupStep>[
+            for (final (String step, bool done) in <(String, bool)>[
+              ('post', postDone),
+              ('image', imageDone),
+            ])
+              () {
+                final bool missed =
+                    !done && _addDays(sunday, day + 1).compareTo(_todayKey) < 0;
+                return PlanWeekSetupStep(
+                  id: 'plan_week:$step:$day',
+                  dayIndex: day,
+                  step: step,
+                  title: step == 'post'
+                      ? 'Write $weekday’s post'
+                      : 'Add $weekday’s image',
+                  href: missed
+                      ? null
+                      : '/planner?week=$_plannerWeek&setup=1&day=$day'
+                            '&step=$step',
+                  done: done,
+                  missed: missed,
+                );
+              }(),
+          ],
+      ],
     );
   }
 

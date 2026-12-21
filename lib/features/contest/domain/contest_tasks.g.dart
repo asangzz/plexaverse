@@ -320,6 +320,28 @@ Map<String, dynamic> _$PlanWeekDayToJson(_PlanWeekDay instance) =>
       'instruction': instance.instruction,
     };
 
+_PlanWeekSetupStep _$PlanWeekSetupStepFromJson(Map<String, dynamic> json) =>
+    _PlanWeekSetupStep(
+      id: json['id'] as String? ?? '',
+      dayIndex: (json['dayIndex'] as num?)?.toInt() ?? 0,
+      step: json['step'] as String? ?? 'post',
+      title: json['title'] as String? ?? '',
+      href: json['href'] as String?,
+      done: json['done'] as bool? ?? false,
+      missed: json['missed'] as bool? ?? false,
+    );
+
+Map<String, dynamic> _$PlanWeekSetupStepToJson(_PlanWeekSetupStep instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'dayIndex': instance.dayIndex,
+      'step': instance.step,
+      'title': instance.title,
+      'href': instance.href,
+      'done': instance.done,
+      'missed': instance.missed,
+    };
+
 _PlanWeekView _$PlanWeekViewFromJson(Map<String, dynamic> json) =>
     _PlanWeekView(
       status:
@@ -345,6 +367,13 @@ _PlanWeekView _$PlanWeekViewFromJson(Map<String, dynamic> json) =>
               ?.map((e) => PlanWeekDay.fromJson(e as Map<String, dynamic>))
               .toList() ??
           const <PlanWeekDay>[],
+      setup:
+          (json['setup'] as List<dynamic>?)
+              ?.map(
+                (e) => PlanWeekSetupStep.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          const <PlanWeekSetupStep>[],
     );
 
 Map<String, dynamic> _$PlanWeekViewToJson(_PlanWeekView instance) =>
@@ -358,6 +387,7 @@ Map<String, dynamic> _$PlanWeekViewToJson(_PlanWeekView instance) =>
       'topic': instance.topic,
       'plannerHref': instance.plannerHref,
       'days': instance.days.map((e) => e.toJson()).toList(),
+      'setup': instance.setup.map((e) => e.toJson()).toList(),
     };
 
 const _$PlanWeekStatusEnumMap = {

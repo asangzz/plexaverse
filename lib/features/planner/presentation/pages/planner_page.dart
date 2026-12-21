@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../../core/ui/tour_anchor.dart';
 import '../../../preferences/application/preferences_controller.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../../settings/application/settings_controllers.dart';
@@ -285,6 +286,24 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
       ),
     );
     if (mounted) _reread();
+  }
+
+  /// "Write the post". A SLAY day (planned from the idea pool) is written in
+  /// the chat Write, on that day — the web's `writeHref`; any other day is
+  /// generated in its day sheet.
+  Future<void> _write(MonthDay day, PlannerMonthRead read) async {
+    if (day.slot?.isSlay ?? false) {
+      await context.push<void>(
+        ZaveRoutes.createForDay(
+          day.week.weekNumber,
+          day.slotIndex,
+          season: read.season,
+        ),
+      );
+      if (mounted) _reread();
+      return;
+    }
+    await _openDay(day, read, pendingGenerate: false);
   }
 
   Future<void> _openArticle(MonthDay day, PlannerMonthRead read) async {
@@ -922,7 +941,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
             onApprove: () => _approve(day),
             onPublish: () => _publish(day),
             onBackToDraft: () => _backToDraft(day),
-            onWrite: () => _openDay(day, read, pendingGenerate: false),
+            onWrite: () => _write(day, read),
             onRewrite: () => _confirmRewrite(day, read),
             onOpenDetails: () => _openDay(day, read),
             onEdit: (String id) => context.push(ZaveRoutes.post(id)),
@@ -1324,13 +1343,35 @@ class _WeekTools extends ConsumerWidget {
               ],
               const SizedBox(height: 10),
               Text(_stats(p), style: muted),
-              if (thisWeek) ...<Widget>[
-                const SizedBox(height: 8),
-                QuietButton(
-                  label: 'Fill this week with ChatGPT',
-                  onPressed: () => showChatGptSheet(context),
-                ),
-              ],
+              const SizedBox(height: 12),
+              // The web's week tools: "Set up your week" (this week and
+              // later — a past week's days have gone out) and the optional
+              // ChatGPT panel. Both are page-tour anchors.
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  if (week.weekNumber >= read.currentWeekNumber)
+                    TourAnchor(
+                      id: 'planner-setup',
+                      child: GhostButton(
+                        label: 'Set up your week',
+                        icon: LandingIcons.sparkle,
+                        onPressed: () => context.push(
+                          ZaveRoutes.plannerSetupFor(week: week.weekNumber),
+                        ),
+                      ),
+                    ),
+                  if (thisWeek)
+                    TourAnchor(
+                      id: 'planner-chatgpt',
+                      child: GhostButton(
+                        label: 'Fill this week with ChatGPT (optional)',
+                        onPressed: () => showChatGptSheet(context),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ],
         ),

@@ -1939,7 +1939,8 @@ mixin _$LibraryPost {
  PostReview? get review;/// Detail payload only: the planner day it fills, if any.
  PostPlannedSlot? get plannedSlot;/// Detail payload only: the figures the user typed, and when they were
 /// true (null when none were typed).
- PostReach? get reach; DateTime? get reachMeasuredAt;
+ PostReach? get reach; DateTime? get reachMeasuredAt;/// Detail payload only: the LinkedIn poll a poll-format post carries.
+@JsonKey(name: 'pollData', fromJson: _pollOf, toJson: _pollToJson) PostPoll? get poll;
 /// Create a copy of LibraryPost
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1952,16 +1953,16 @@ $LibraryPostCopyWith<LibraryPost> get copyWith => _$LibraryPostCopyWithImpl<Libr
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&const DeepCollectionEquality().equals(other.imageUrls, imageUrls)&&(identical(other.status, status) || other.status == status)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.metrics, metrics) || other.metrics == metrics)&&(identical(other.account, account) || other.account == account)&&(identical(other.contentEdited, contentEdited) || other.contentEdited == contentEdited)&&(identical(other.failure, failure) || other.failure == failure)&&const DeepCollectionEquality().equals(other.writtenFrom, writtenFrom)&&(identical(other.review, review) || other.review == review)&&(identical(other.plannedSlot, plannedSlot) || other.plannedSlot == plannedSlot)&&(identical(other.reach, reach) || other.reach == reach)&&(identical(other.reachMeasuredAt, reachMeasuredAt) || other.reachMeasuredAt == reachMeasuredAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&const DeepCollectionEquality().equals(other.imageUrls, imageUrls)&&(identical(other.status, status) || other.status == status)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.metrics, metrics) || other.metrics == metrics)&&(identical(other.account, account) || other.account == account)&&(identical(other.contentEdited, contentEdited) || other.contentEdited == contentEdited)&&(identical(other.failure, failure) || other.failure == failure)&&const DeepCollectionEquality().equals(other.writtenFrom, writtenFrom)&&(identical(other.review, review) || other.review == review)&&(identical(other.plannedSlot, plannedSlot) || other.plannedSlot == plannedSlot)&&(identical(other.reach, reach) || other.reach == reach)&&(identical(other.reachMeasuredAt, reachMeasuredAt) || other.reachMeasuredAt == reachMeasuredAt)&&(identical(other.poll, poll) || other.poll == poll));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hashAll([runtimeType,id,title,content,imageUrl,imageThumbUrl,const DeepCollectionEquality().hash(imageUrls),status,linkedinUrl,createdAt,updatedAt,publishedAt,scheduledFor,metrics,account,contentEdited,failure,const DeepCollectionEquality().hash(writtenFrom),review,plannedSlot,reach,reachMeasuredAt]);
+int get hashCode => Object.hashAll([runtimeType,id,title,content,imageUrl,imageThumbUrl,const DeepCollectionEquality().hash(imageUrls),status,linkedinUrl,createdAt,updatedAt,publishedAt,scheduledFor,metrics,account,contentEdited,failure,const DeepCollectionEquality().hash(writtenFrom),review,plannedSlot,reach,reachMeasuredAt,poll]);
 
 @override
 String toString() {
-  return 'LibraryPost(id: $id, title: $title, content: $content, imageUrl: $imageUrl, imageThumbUrl: $imageThumbUrl, imageUrls: $imageUrls, status: $status, linkedinUrl: $linkedinUrl, createdAt: $createdAt, updatedAt: $updatedAt, publishedAt: $publishedAt, scheduledFor: $scheduledFor, metrics: $metrics, account: $account, contentEdited: $contentEdited, failure: $failure, writtenFrom: $writtenFrom, review: $review, plannedSlot: $plannedSlot, reach: $reach, reachMeasuredAt: $reachMeasuredAt)';
+  return 'LibraryPost(id: $id, title: $title, content: $content, imageUrl: $imageUrl, imageThumbUrl: $imageThumbUrl, imageUrls: $imageUrls, status: $status, linkedinUrl: $linkedinUrl, createdAt: $createdAt, updatedAt: $updatedAt, publishedAt: $publishedAt, scheduledFor: $scheduledFor, metrics: $metrics, account: $account, contentEdited: $contentEdited, failure: $failure, writtenFrom: $writtenFrom, review: $review, plannedSlot: $plannedSlot, reach: $reach, reachMeasuredAt: $reachMeasuredAt, poll: $poll)';
 }
 
 
@@ -1972,7 +1973,7 @@ abstract mixin class $LibraryPostCopyWith<$Res>  {
   factory $LibraryPostCopyWith(LibraryPost value, $Res Function(LibraryPost) _then) = _$LibraryPostCopyWithImpl;
 @useResult
 $Res call({
- String id, String? title, String content, String? imageUrl, String? imageThumbUrl, List<String> imageUrls,@JsonKey(unknownEnumValue: PostLibraryStatus.draft) PostLibraryStatus status, String? linkedinUrl, DateTime createdAt, DateTime? updatedAt, DateTime? publishedAt, DateTime? scheduledFor, PostMetrics? metrics, PostAuthor? account,@JsonKey(fromJson: _trueOnly) bool contentEdited, PostFailure? failure, List<PostMaterial> writtenFrom, PostReview? review, PostPlannedSlot? plannedSlot, PostReach? reach, DateTime? reachMeasuredAt
+ String id, String? title, String content, String? imageUrl, String? imageThumbUrl, List<String> imageUrls,@JsonKey(unknownEnumValue: PostLibraryStatus.draft) PostLibraryStatus status, String? linkedinUrl, DateTime createdAt, DateTime? updatedAt, DateTime? publishedAt, DateTime? scheduledFor, PostMetrics? metrics, PostAuthor? account,@JsonKey(fromJson: _trueOnly) bool contentEdited, PostFailure? failure, List<PostMaterial> writtenFrom, PostReview? review, PostPlannedSlot? plannedSlot, PostReach? reach, DateTime? reachMeasuredAt,@JsonKey(name: 'pollData', fromJson: _pollOf, toJson: _pollToJson) PostPoll? poll
 });
 
 
@@ -1989,7 +1990,7 @@ class _$LibraryPostCopyWithImpl<$Res>
 
 /// Create a copy of LibraryPost
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageUrl = freezed,Object? imageThumbUrl = freezed,Object? imageUrls = null,Object? status = null,Object? linkedinUrl = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? publishedAt = freezed,Object? scheduledFor = freezed,Object? metrics = freezed,Object? account = freezed,Object? contentEdited = null,Object? failure = freezed,Object? writtenFrom = null,Object? review = freezed,Object? plannedSlot = freezed,Object? reach = freezed,Object? reachMeasuredAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageUrl = freezed,Object? imageThumbUrl = freezed,Object? imageUrls = null,Object? status = null,Object? linkedinUrl = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? publishedAt = freezed,Object? scheduledFor = freezed,Object? metrics = freezed,Object? account = freezed,Object? contentEdited = null,Object? failure = freezed,Object? writtenFrom = null,Object? review = freezed,Object? plannedSlot = freezed,Object? reach = freezed,Object? reachMeasuredAt = freezed,Object? poll = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -2012,7 +2013,8 @@ as List<PostMaterial>,review: freezed == review ? _self.review : review // ignor
 as PostReview?,plannedSlot: freezed == plannedSlot ? _self.plannedSlot : plannedSlot // ignore: cast_nullable_to_non_nullable
 as PostPlannedSlot?,reach: freezed == reach ? _self.reach : reach // ignore: cast_nullable_to_non_nullable
 as PostReach?,reachMeasuredAt: freezed == reachMeasuredAt ? _self.reachMeasuredAt : reachMeasuredAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,poll: freezed == poll ? _self.poll : poll // ignore: cast_nullable_to_non_nullable
+as PostPoll?,
   ));
 }
 /// Create a copy of LibraryPost
@@ -2169,10 +2171,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom,  PostReview? review,  PostPlannedSlot? plannedSlot,  PostReach? reach,  DateTime? reachMeasuredAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom,  PostReview? review,  PostPlannedSlot? plannedSlot,  PostReach? reach,  DateTime? reachMeasuredAt, @JsonKey(name: 'pollData', fromJson: _pollOf, toJson: _pollToJson)  PostPoll? poll)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _LibraryPost() when $default != null:
-return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom,_that.review,_that.plannedSlot,_that.reach,_that.reachMeasuredAt);case _:
+return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom,_that.review,_that.plannedSlot,_that.reach,_that.reachMeasuredAt,_that.poll);case _:
   return orElse();
 
 }
@@ -2190,10 +2192,10 @@ return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThu
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom,  PostReview? review,  PostPlannedSlot? plannedSlot,  PostReach? reach,  DateTime? reachMeasuredAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom,  PostReview? review,  PostPlannedSlot? plannedSlot,  PostReach? reach,  DateTime? reachMeasuredAt, @JsonKey(name: 'pollData', fromJson: _pollOf, toJson: _pollToJson)  PostPoll? poll)  $default,) {final _that = this;
 switch (_that) {
 case _LibraryPost():
-return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom,_that.review,_that.plannedSlot,_that.reach,_that.reachMeasuredAt);case _:
+return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom,_that.review,_that.plannedSlot,_that.reach,_that.reachMeasuredAt,_that.poll);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2210,10 +2212,10 @@ return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThu
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom,  PostReview? review,  PostPlannedSlot? plannedSlot,  PostReach? reach,  DateTime? reachMeasuredAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom,  PostReview? review,  PostPlannedSlot? plannedSlot,  PostReach? reach,  DateTime? reachMeasuredAt, @JsonKey(name: 'pollData', fromJson: _pollOf, toJson: _pollToJson)  PostPoll? poll)?  $default,) {final _that = this;
 switch (_that) {
 case _LibraryPost() when $default != null:
-return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom,_that.review,_that.plannedSlot,_that.reach,_that.reachMeasuredAt);case _:
+return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom,_that.review,_that.plannedSlot,_that.reach,_that.reachMeasuredAt,_that.poll);case _:
   return null;
 
 }
@@ -2225,7 +2227,7 @@ return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThu
 @JsonSerializable()
 
 class _LibraryPost extends LibraryPost {
-  const _LibraryPost({required this.id, this.title, this.content = '', this.imageUrl, this.imageThumbUrl, final  List<String> imageUrls = const <String>[], @JsonKey(unknownEnumValue: PostLibraryStatus.draft) this.status = PostLibraryStatus.draft, this.linkedinUrl, required this.createdAt, this.updatedAt, this.publishedAt, this.scheduledFor, this.metrics, this.account, @JsonKey(fromJson: _trueOnly) this.contentEdited = false, this.failure, final  List<PostMaterial> writtenFrom = const <PostMaterial>[], this.review, this.plannedSlot, this.reach, this.reachMeasuredAt}): _imageUrls = imageUrls,_writtenFrom = writtenFrom,super._();
+  const _LibraryPost({required this.id, this.title, this.content = '', this.imageUrl, this.imageThumbUrl, final  List<String> imageUrls = const <String>[], @JsonKey(unknownEnumValue: PostLibraryStatus.draft) this.status = PostLibraryStatus.draft, this.linkedinUrl, required this.createdAt, this.updatedAt, this.publishedAt, this.scheduledFor, this.metrics, this.account, @JsonKey(fromJson: _trueOnly) this.contentEdited = false, this.failure, final  List<PostMaterial> writtenFrom = const <PostMaterial>[], this.review, this.plannedSlot, this.reach, this.reachMeasuredAt, @JsonKey(name: 'pollData', fromJson: _pollOf, toJson: _pollToJson) this.poll}): _imageUrls = imageUrls,_writtenFrom = writtenFrom,super._();
   factory _LibraryPost.fromJson(Map<String, dynamic> json) => _$LibraryPostFromJson(json);
 
 @override final  String id;
@@ -2274,6 +2276,8 @@ class _LibraryPost extends LibraryPost {
 /// true (null when none were typed).
 @override final  PostReach? reach;
 @override final  DateTime? reachMeasuredAt;
+/// Detail payload only: the LinkedIn poll a poll-format post carries.
+@override@JsonKey(name: 'pollData', fromJson: _pollOf, toJson: _pollToJson) final  PostPoll? poll;
 
 /// Create a copy of LibraryPost
 /// with the given fields replaced by the non-null parameter values.
@@ -2288,16 +2292,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LibraryPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&const DeepCollectionEquality().equals(other._imageUrls, _imageUrls)&&(identical(other.status, status) || other.status == status)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.metrics, metrics) || other.metrics == metrics)&&(identical(other.account, account) || other.account == account)&&(identical(other.contentEdited, contentEdited) || other.contentEdited == contentEdited)&&(identical(other.failure, failure) || other.failure == failure)&&const DeepCollectionEquality().equals(other._writtenFrom, _writtenFrom)&&(identical(other.review, review) || other.review == review)&&(identical(other.plannedSlot, plannedSlot) || other.plannedSlot == plannedSlot)&&(identical(other.reach, reach) || other.reach == reach)&&(identical(other.reachMeasuredAt, reachMeasuredAt) || other.reachMeasuredAt == reachMeasuredAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LibraryPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&const DeepCollectionEquality().equals(other._imageUrls, _imageUrls)&&(identical(other.status, status) || other.status == status)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.metrics, metrics) || other.metrics == metrics)&&(identical(other.account, account) || other.account == account)&&(identical(other.contentEdited, contentEdited) || other.contentEdited == contentEdited)&&(identical(other.failure, failure) || other.failure == failure)&&const DeepCollectionEquality().equals(other._writtenFrom, _writtenFrom)&&(identical(other.review, review) || other.review == review)&&(identical(other.plannedSlot, plannedSlot) || other.plannedSlot == plannedSlot)&&(identical(other.reach, reach) || other.reach == reach)&&(identical(other.reachMeasuredAt, reachMeasuredAt) || other.reachMeasuredAt == reachMeasuredAt)&&(identical(other.poll, poll) || other.poll == poll));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hashAll([runtimeType,id,title,content,imageUrl,imageThumbUrl,const DeepCollectionEquality().hash(_imageUrls),status,linkedinUrl,createdAt,updatedAt,publishedAt,scheduledFor,metrics,account,contentEdited,failure,const DeepCollectionEquality().hash(_writtenFrom),review,plannedSlot,reach,reachMeasuredAt]);
+int get hashCode => Object.hashAll([runtimeType,id,title,content,imageUrl,imageThumbUrl,const DeepCollectionEquality().hash(_imageUrls),status,linkedinUrl,createdAt,updatedAt,publishedAt,scheduledFor,metrics,account,contentEdited,failure,const DeepCollectionEquality().hash(_writtenFrom),review,plannedSlot,reach,reachMeasuredAt,poll]);
 
 @override
 String toString() {
-  return 'LibraryPost(id: $id, title: $title, content: $content, imageUrl: $imageUrl, imageThumbUrl: $imageThumbUrl, imageUrls: $imageUrls, status: $status, linkedinUrl: $linkedinUrl, createdAt: $createdAt, updatedAt: $updatedAt, publishedAt: $publishedAt, scheduledFor: $scheduledFor, metrics: $metrics, account: $account, contentEdited: $contentEdited, failure: $failure, writtenFrom: $writtenFrom, review: $review, plannedSlot: $plannedSlot, reach: $reach, reachMeasuredAt: $reachMeasuredAt)';
+  return 'LibraryPost(id: $id, title: $title, content: $content, imageUrl: $imageUrl, imageThumbUrl: $imageThumbUrl, imageUrls: $imageUrls, status: $status, linkedinUrl: $linkedinUrl, createdAt: $createdAt, updatedAt: $updatedAt, publishedAt: $publishedAt, scheduledFor: $scheduledFor, metrics: $metrics, account: $account, contentEdited: $contentEdited, failure: $failure, writtenFrom: $writtenFrom, review: $review, plannedSlot: $plannedSlot, reach: $reach, reachMeasuredAt: $reachMeasuredAt, poll: $poll)';
 }
 
 
@@ -2308,7 +2312,7 @@ abstract mixin class _$LibraryPostCopyWith<$Res> implements $LibraryPostCopyWith
   factory _$LibraryPostCopyWith(_LibraryPost value, $Res Function(_LibraryPost) _then) = __$LibraryPostCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String? title, String content, String? imageUrl, String? imageThumbUrl, List<String> imageUrls,@JsonKey(unknownEnumValue: PostLibraryStatus.draft) PostLibraryStatus status, String? linkedinUrl, DateTime createdAt, DateTime? updatedAt, DateTime? publishedAt, DateTime? scheduledFor, PostMetrics? metrics, PostAuthor? account,@JsonKey(fromJson: _trueOnly) bool contentEdited, PostFailure? failure, List<PostMaterial> writtenFrom, PostReview? review, PostPlannedSlot? plannedSlot, PostReach? reach, DateTime? reachMeasuredAt
+ String id, String? title, String content, String? imageUrl, String? imageThumbUrl, List<String> imageUrls,@JsonKey(unknownEnumValue: PostLibraryStatus.draft) PostLibraryStatus status, String? linkedinUrl, DateTime createdAt, DateTime? updatedAt, DateTime? publishedAt, DateTime? scheduledFor, PostMetrics? metrics, PostAuthor? account,@JsonKey(fromJson: _trueOnly) bool contentEdited, PostFailure? failure, List<PostMaterial> writtenFrom, PostReview? review, PostPlannedSlot? plannedSlot, PostReach? reach, DateTime? reachMeasuredAt,@JsonKey(name: 'pollData', fromJson: _pollOf, toJson: _pollToJson) PostPoll? poll
 });
 
 
@@ -2325,7 +2329,7 @@ class __$LibraryPostCopyWithImpl<$Res>
 
 /// Create a copy of LibraryPost
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageUrl = freezed,Object? imageThumbUrl = freezed,Object? imageUrls = null,Object? status = null,Object? linkedinUrl = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? publishedAt = freezed,Object? scheduledFor = freezed,Object? metrics = freezed,Object? account = freezed,Object? contentEdited = null,Object? failure = freezed,Object? writtenFrom = null,Object? review = freezed,Object? plannedSlot = freezed,Object? reach = freezed,Object? reachMeasuredAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageUrl = freezed,Object? imageThumbUrl = freezed,Object? imageUrls = null,Object? status = null,Object? linkedinUrl = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? publishedAt = freezed,Object? scheduledFor = freezed,Object? metrics = freezed,Object? account = freezed,Object? contentEdited = null,Object? failure = freezed,Object? writtenFrom = null,Object? review = freezed,Object? plannedSlot = freezed,Object? reach = freezed,Object? reachMeasuredAt = freezed,Object? poll = freezed,}) {
   return _then(_LibraryPost(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -2348,7 +2352,8 @@ as List<PostMaterial>,review: freezed == review ? _self.review : review // ignor
 as PostReview?,plannedSlot: freezed == plannedSlot ? _self.plannedSlot : plannedSlot // ignore: cast_nullable_to_non_nullable
 as PostPlannedSlot?,reach: freezed == reach ? _self.reach : reach // ignore: cast_nullable_to_non_nullable
 as PostReach?,reachMeasuredAt: freezed == reachMeasuredAt ? _self.reachMeasuredAt : reachMeasuredAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,poll: freezed == poll ? _self.poll : poll // ignore: cast_nullable_to_non_nullable
+as PostPoll?,
   ));
 }
 

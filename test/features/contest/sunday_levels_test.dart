@@ -191,7 +191,7 @@ void main() {
   });
 
   testWidgets('a Sunday level never offers Skip, and its card opens the '
-      'Planner on its day', (WidgetTester tester) async {
+      'set-up stepper on its day', (WidgetTester tester) async {
     // Even were the server to mark one, the card leaves Skip out.
     final GoRouter router = await pumpPath(
       tester,
@@ -210,9 +210,10 @@ void main() {
       tester,
       find.descendant(of: find.byType(NodeCard), matching: find.text('Start')),
     );
-    // That day's sheet of this week: Wednesday is planner day 2.
-    expect(locationOf(router).path, ZaveRoutes.planner);
+    // The set-up stepper on that day and step: Wednesday is planner day 2.
+    expect(locationOf(router).path, ZaveRoutes.plannerSetup);
     expect(locationOf(router).queryParameters['day'], '2');
+    expect(locationOf(router).queryParameters['step'], 'post');
   });
 
   testWidgets('a Sunday level whose day has passed is disabled: it says why, '

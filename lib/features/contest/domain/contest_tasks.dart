@@ -408,6 +408,36 @@ abstract class PlanWeekDay with _$PlanWeekDay {
       _$PlanWeekDayFromJson(json);
 }
 
+/// One planner set-up step of the week (`PlanWeekView.setup`). Mirrors
+/// `PlanWeekSetupStep` in the web's lib/contest-path-types.ts.
+@freezed
+abstract class PlanWeekSetupStep with _$PlanWeekSetupStep {
+  const factory PlanWeekSetupStep({
+    /// `plan_week:post:2`.
+    @Default('') String id,
+
+    /// The planner day, 0 = Monday … 6 = Sunday.
+    @Default(0) int dayIndex,
+
+    /// `post` or `image`.
+    @Default('post') String step,
+
+    /// "Write Wednesday’s post" / "Add Wednesday’s image".
+    @Default('') String title,
+
+    /// The web's stepper address; null once the step is missed. The app
+    /// opens its own stepper from [dayIndex] and [step].
+    String? href,
+    @Default(false) bool done,
+
+    /// Not done, and its day has already gone.
+    @Default(false) bool missed,
+  }) = _PlanWeekSetupStep;
+
+  factory PlanWeekSetupStep.fromJson(Map<String, dynamic> json) =>
+      _$PlanWeekSetupStepFromJson(json);
+}
+
 /// `GET /contest/tasks/plan` → `{view}`. Mirrors `PlanWeekView`.
 @freezed
 abstract class PlanWeekView with _$PlanWeekView {
@@ -433,6 +463,12 @@ abstract class PlanWeekView with _$PlanWeekView {
     /// A WEB path (`/planner?week=N`). The app opens its own Planner.
     @Default('') String plannerHref,
     @Default(<PlanWeekDay>[]) List<PlanWeekDay> days,
+
+    /// The week's planner set-up steps — each post day's "Write `<day>`'s
+    /// post", then "Add `<day>`'s image" — in calendar order. Empty for a week
+    /// not planned in the playbook shape, which keeps "I've planned this
+    /// week" instead. Additive on the server; older servers send none.
+    @Default(<PlanWeekSetupStep>[]) List<PlanWeekSetupStep> setup,
   }) = _PlanWeekView;
 
   factory PlanWeekView.fromJson(Map<String, dynamic> json) =>

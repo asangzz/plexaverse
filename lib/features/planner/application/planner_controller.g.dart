@@ -417,6 +417,144 @@ abstract class _$VideoScriptsController
   }
 }
 
+/// "Read and edit"'s Save: whether it is in flight and what the last one
+/// refused — owned here, not by the sheet (ARCHITECTURE.md: no widget holds
+/// an async outcome). Disposed with the sheet; a save still running when it
+/// closes finishes on the server and writes nothing here.
+
+@ProviderFor(ArticleEditSave)
+final articleEditSaveProvider = ArticleEditSaveProvider._();
+
+/// "Read and edit"'s Save: whether it is in flight and what the last one
+/// refused — owned here, not by the sheet (ARCHITECTURE.md: no widget holds
+/// an async outcome). Disposed with the sheet; a save still running when it
+/// closes finishes on the server and writes nothing here.
+final class ArticleEditSaveProvider
+    extends $NotifierProvider<ArticleEditSave, ({String? error, bool saving})> {
+  /// "Read and edit"'s Save: whether it is in flight and what the last one
+  /// refused — owned here, not by the sheet (ARCHITECTURE.md: no widget holds
+  /// an async outcome). Disposed with the sheet; a save still running when it
+  /// closes finishes on the server and writes nothing here.
+  ArticleEditSaveProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'articleEditSaveProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$articleEditSaveHash();
+
+  @$internal
+  @override
+  ArticleEditSave create() => ArticleEditSave();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(({String? error, bool saving}) value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<({String? error, bool saving})>(
+        value,
+      ),
+    );
+  }
+}
+
+String _$articleEditSaveHash() => r'd7777e455b34b276089f974983f6a6357c6ad87f';
+
+/// "Read and edit"'s Save: whether it is in flight and what the last one
+/// refused — owned here, not by the sheet (ARCHITECTURE.md: no widget holds
+/// an async outcome). Disposed with the sheet; a save still running when it
+/// closes finishes on the server and writes nothing here.
+
+abstract class _$ArticleEditSave
+    extends $Notifier<({String? error, bool saving})> {
+  ({String? error, bool saving}) build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref =
+        this.ref
+            as $Ref<
+              ({String? error, bool saving}),
+              ({String? error, bool saving})
+            >;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                ({String? error, bool saving}),
+                ({String? error, bool saving})
+              >,
+              ({String? error, bool saving}),
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
+/// "Not this week" in flight — owned here, not by the sheet.
+
+@ProviderFor(ArticleSkip)
+final articleSkipProvider = ArticleSkipProvider._();
+
+/// "Not this week" in flight — owned here, not by the sheet.
+final class ArticleSkipProvider extends $NotifierProvider<ArticleSkip, bool> {
+  /// "Not this week" in flight — owned here, not by the sheet.
+  ArticleSkipProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'articleSkipProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$articleSkipHash();
+
+  @$internal
+  @override
+  ArticleSkip create() => ArticleSkip();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$articleSkipHash() => r'812e3a859443f4157d2df1c533d7274eb764ba17';
+
+/// "Not this week" in flight — owned here, not by the sheet.
+
+abstract class _$ArticleSkip extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
 /// The week's long-form article — Thursday's newsletter.
 ///
 /// Separate from [PlannerController] because the article is not one of the
@@ -457,7 +595,7 @@ final class ArticleControllerProvider
   ArticleController create() => ArticleController();
 }
 
-String _$articleControllerHash() => r'028d1da4bb897bdde852be5078ec73cdac5f32bb';
+String _$articleControllerHash() => r'842bf02c6e28fcfcd784b6ea984e029337f1f42d';
 
 /// The week's long-form article — Thursday's newsletter.
 ///
@@ -596,6 +734,73 @@ abstract class _$PlannerNotes extends $Notifier<Map<String, PlannerNote>> {
             as $ClassProviderElement<
               AnyNotifier<Map<String, PlannerNote>, Map<String, PlannerNote>>,
               Map<String, PlannerNote>,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
+/// Plexa's one question per day, when "Write it for me" found no real story
+/// for a SLAY day (409/400 `NO_IDEA`) — "Set up your week" then answers it in
+/// the chat Write. Cleared with the week.
+
+@ProviderFor(PlannerSetupQuestions)
+final plannerSetupQuestionsProvider = PlannerSetupQuestionsProvider._();
+
+/// Plexa's one question per day, when "Write it for me" found no real story
+/// for a SLAY day (409/400 `NO_IDEA`) — "Set up your week" then answers it in
+/// the chat Write. Cleared with the week.
+final class PlannerSetupQuestionsProvider
+    extends $NotifierProvider<PlannerSetupQuestions, Map<int, String>> {
+  /// Plexa's one question per day, when "Write it for me" found no real story
+  /// for a SLAY day (409/400 `NO_IDEA`) — "Set up your week" then answers it in
+  /// the chat Write. Cleared with the week.
+  PlannerSetupQuestionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'plannerSetupQuestionsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$plannerSetupQuestionsHash();
+
+  @$internal
+  @override
+  PlannerSetupQuestions create() => PlannerSetupQuestions();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Map<int, String> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Map<int, String>>(value),
+    );
+  }
+}
+
+String _$plannerSetupQuestionsHash() =>
+    r'85c3c220ae20da4e5cc96fcd7412d36faf5365f9';
+
+/// Plexa's one question per day, when "Write it for me" found no real story
+/// for a SLAY day (409/400 `NO_IDEA`) — "Set up your week" then answers it in
+/// the chat Write. Cleared with the week.
+
+abstract class _$PlannerSetupQuestions extends $Notifier<Map<int, String>> {
+  Map<int, String> build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<Map<int, String>, Map<int, String>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<Map<int, String>, Map<int, String>>,
+              Map<int, String>,
               Object?,
               Object?
             >;

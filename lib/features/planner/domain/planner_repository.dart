@@ -279,6 +279,38 @@ abstract class PlannerRepository {
     required int season,
     String? publishedUrl,
   });
+
+  /// Saves the user's own edits ("Read and edit") — the title, the body, or
+  /// both. Answers the body-less article.
+  ///
+  /// Throws [ArticleEditRefused] with the server's sentence for an empty or
+  /// over-long value, a week with no article, or a published one (frozen).
+  Future<WeeklyArticle?> editArticle({
+    required int weekNumber,
+    required int season,
+    String? title,
+    String? body,
+  });
+
+  /// "Not this week": the article did not go out. Not counted as published,
+  /// any reminder cleared, and still markable as published afterwards.
+  ///
+  /// Throws [ArticleEditRefused] with the server's sentence.
+  Future<WeeklyArticle?> skipArticle({
+    required int weekNumber,
+    required int season,
+  });
+}
+
+/// The server refused an edit to — or "Not this week" on — the article, and
+/// said why.
+class ArticleEditRefused implements Exception {
+  const ArticleEditRefused(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 /// What "Write it now" came to.
@@ -371,9 +403,18 @@ class PlannerGenerateFailure implements Exception {
     required this.kind,
     this.message,
     this.refusal,
+    this.code,
   });
 
   final PlannerGenerateFailureKind kind;
+
+  /// The server's error code, when it sent one — `NO_IDEA` is a SLAY day
+  /// with no story: [message] is then Plexa's one question, answered in the
+  /// chat Write.
+  final String? code;
+
+  /// A SLAY day with no story yet: [message] is Plexa's question.
+  bool get isNoIdea => code == 'NO_IDEA';
 
   /// The server's own words where it sent them — a limit message names the
   /// feature and the period, which a generic string would lose.

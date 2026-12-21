@@ -602,31 +602,40 @@ void main() {
       });
     });
 
-    test('a Sunday set-up level opens the Planner tab; "Plan this week" its '
-        'own page', () {
-      // Its day's sheet of this week: post and image steps alike.
+    test('a set-up level opens the set-up stepper on its week, day and '
+        'step; "Plan this week" its own page', () {
       final String? route = contestLevelRoute(_setup(2, SetupStep.post));
       final Uri uri = Uri.parse(route!);
-      expect(uri.path, ZaveRoutes.planner);
+      expect(uri.path, ZaveRoutes.plannerSetup);
       expect(uri.queryParameters['day'], '2');
+      expect(uri.queryParameters['step'], 'post');
+      expect(uri.queryParameters['from'], 'levels');
       // The week the server's link names — counted on the round's day, not
       // the planner's own "this week" (which can differ around midnight).
       expect(uri.queryParameters['week'], '6');
       expect(
         Uri.parse(
-          contestLevelRoute(_setup(2, SetupStep.post, href: '/planner?setup=1'))!,
+          contestLevelRoute(
+            _setup(2, SetupStep.post, href: '/planner?setup=1'),
+          )!,
         ).queryParameters.containsKey('week'),
         isFalse,
-        reason: 'no week in the link: the planner opens its own week',
+        reason: 'no week in the link: the stepper opens the planner’s week',
       );
-      // A per-tap token, so tapping the same level again reopens its day.
-      expect(uri.queryParameters['at'], isNotEmpty);
-      expect(isContestTabRoute(route), isTrue);
+      // Pushed over the path, not a tab.
+      expect(isContestTabRoute(route), isFalse);
+      final Uri image = Uri.parse(
+        contestLevelRoute(_setup(4, SetupStep.image))!,
+      );
+      expect(image.queryParameters['day'], '4');
+      expect(image.queryParameters['step'], 'image');
+      // A SLAY day's Write level (its link is the chat Write) opens the chat
+      // Write on that day.
       expect(
-        Uri.parse(
-          contestLevelRoute(_setup(4, SetupStep.image))!,
-        ).queryParameters['day'],
-        '4',
+        contestLevelRoute(
+          _setup(0, SetupStep.post, href: '/create?week=6&day=0'),
+        ),
+        ZaveRoutes.createForDay(6, 0),
       );
       expect(isContestTabRoute(ZaveRoutes.planner), isTrue);
       expect(
@@ -711,12 +720,9 @@ void main() {
           ]),
         ],
       );
-      final NextLevel afterPlan = nextOpenLevel(
-        planned,
-        PathNodeKind.planWeek,
-      );
+      final NextLevel afterPlan = nextOpenLevel(planned, PathNodeKind.planWeek);
       expect(afterPlan.isBackToPath, isFalse);
-      expect(Uri.parse(afterPlan.route).path, ZaveRoutes.planner);
+      expect(Uri.parse(afterPlan.route).path, ZaveRoutes.plannerSetup);
 
       // The path still shows the level just finished: back to the path.
       expect(

@@ -90,6 +90,8 @@ class _ArticleSheetState extends ConsumerState<ArticleSheet> {
     _say('Open LinkedIn and start a new article to paste it.');
   }
 
+  /// "Read and edit": the editor while the article is not published, the
+  /// read-only page once it is (a published article is frozen).
   Future<void> _read(ArticleState a) async {
     final String? body = await _body(a);
     if (!mounted) return;
@@ -97,26 +99,64 @@ class _ArticleSheetState extends ConsumerState<ArticleSheet> {
       _say("The article didn't load. Try again.");
       return;
     }
-    await showPlannerSheet<void>(
+    final WeeklyArticle article = a.article!;
+    if (article.isPublished) {
+      await showPlannerSheet<void>(
+        context,
+        builder: (BuildContext ctx) => _ArticleRead(
+          article: article,
+          body: body,
+          day: dayMonth(widget.date),
+        ),
+      );
+      return;
+    }
+    final bool? saved = await showPlannerSheet<bool>(
       context,
-      builder: (BuildContext ctx) => _ArticleRead(
-        article: a.article!,
+      builder: (BuildContext ctx) => ArticleEditSheet(
+        title: article.title,
         body: body,
-        day: dayMonth(widget.date),
+        onSave: (String? title, String? text) => ref
+            .read(articleControllerProvider.notifier)
+            .saveEdits(title: title, body: text),
       ),
     );
+    if (saved != true || !mounted) return;
+    ref.invalidate(
+      plannerArticleBodyProvider(widget.weekNumber, widget.season),
+    );
+    ref.invalidate(plannerMonthProvider);
+    _say('Saved. Copy it from here when you are at a computer.');
   }
 
+  /// "I published it": the link is optional (LandingPlannerArticle's "Mark
+  /// the article as published").
   Future<void> _markPublished() async {
+    final String? link = await LandingSheet.show<String>(
+      context,
+      builder: (BuildContext ctx) => const MarkArticlePublishedSheet(),
+    );
+    if (link == null || !mounted) return;
     setState(() => _marking = true);
     try {
-      await ref.read(articleControllerProvider.notifier).markPublished();
+      await ref
+          .read(articleControllerProvider.notifier)
+          .markPublished(url: link.isEmpty ? null : link);
       ref.invalidate(plannerMonthProvider);
+      if (mounted) _say('Marked as published.');
     } on Object {
       if (mounted) _say('That did not save. Try again.');
     } finally {
       if (mounted) setState(() => _marking = false);
     }
+  }
+
+  /// "Not this week": not counted as published; still markable after.
+  Future<void> _skip() async {
+    final String? failure = await ref.read(articleSkipProvider.notifier).run();
+    if (!mounted) return;
+    ref.invalidate(plannerMonthProvider);
+    if (failure != null) _say(failure);
   }
 
   Future<void> _nameNewsletter(ArticleState state) async {
@@ -286,8 +326,10 @@ class _ArticleSheetState extends ConsumerState<ArticleSheet> {
       title: header,
       closeLabel: 'Close and go back to the Planner',
       action: LandingIconButton(
-        glyph: MonthGlyphs.book,
-        label: 'Read the article',
+        glyph: article.isPublished ? MonthGlyphs.book : MonthGlyphs.pencil,
+        label: article.isPublished
+            ? 'Read the article'
+            : 'Read and edit the article',
         onPressed: () => _read(state),
       ),
       child: SingleChildScrollView(
@@ -306,6 +348,8 @@ class _ArticleSheetState extends ConsumerState<ArticleSheet> {
               day: widget.date,
               publicProfileOn: publicProfileOn,
               marking: _marking,
+              skipping: ref.watch(articleSkipProvider),
+              onSkip: _skip,
               onCopyTitle: () => _copyTitle(article),
               onCopyArticle: () => _copyArticle(state),
               onOpenEditor: _openEditor,
@@ -343,6 +387,9 @@ class ArticleSteps extends StatelessWidget {
     required this.onNameNewsletter,
     required this.onSetReminder,
     this.marking = false,
+    this.skipping = false,
+    this.onSkip,
+    this.now,
     super.key,
   });
 
@@ -361,6 +408,15 @@ class ArticleSteps extends StatelessWidget {
   final VoidCallback onNameNewsletter;
   final VoidCallback onSetReminder;
 
+  /// "Not this week" is busy.
+  final bool skipping;
+
+  /// "Not this week" — offered once the article's day has passed unmarked.
+  final VoidCallback? onSkip;
+
+  /// The clock the day-passed states read; null = now.
+  final DateTime? now;
+
   static String _when(DateTime at) =>
       '${dayMonth(at)}, ${at.hour.toString().padLeft(2, '0')}:'
       '${at.minute.toString().padLeft(2, '0')}';
@@ -369,7 +425,16 @@ class ArticleSteps extends StatelessWidget {
   Widget build(BuildContext context) {
     final WeeklyArticle article = state.article!;
     final bool published = article.isPublished;
+    final bool skipped = article.isSkipped;
+    final DateTime today = midnight(now ?? DateTime.now());
+    // The article's day is over and nobody said whether it went out.
+    final bool unmarked =
+        !published && !skipped && midnight(day).isBefore(today);
     final DateTime? reminder = article.reminderAt();
+    final DateTime? publishedAt = DateTime.tryParse(
+      article.publishedAt ?? '',
+    )?.toLocal();
+    final String? linkedinUrl = articleLinkOf(article.publishedUrl);
     final bool needsName = state.isFirstArticle && state.newsletterName == null;
     final TextStyle sub = LandingType.body(
       13,
@@ -414,6 +479,13 @@ class ArticleSteps extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: published
               ? const LandingChip(label: 'Published', dot: LandingColors.live)
+              : skipped
+              ? const LandingChip(label: 'Not this week')
+              : unmarked
+              ? const LandingChip(
+                  label: 'Not marked as published',
+                  dot: LandingColors.xp,
+                )
               : const LandingChip(
                   label: 'Ready to copy into LinkedIn',
                   dot: LandingColors.white,
@@ -427,7 +499,19 @@ class ArticleSteps extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 14),
-        if (published)
+        if (published) ...<Widget>[
+          if (publishedAt != null) ...<Widget>[
+            Text(
+              'You marked it on ${dayMonth(publishedAt)} at '
+              '${clockLabel(publishedAt)}.',
+              style: LandingType.body(
+                15,
+                height: 1.5,
+                color: LandingColors.ink88,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           LandingPanel(
             tone: PanelTone.nightCorner,
             radius: 24,
@@ -441,8 +525,57 @@ class ArticleSteps extends StatelessWidget {
                 color: LandingColors.ink62,
               ),
             ),
-          )
-        else ...<Widget>[
+          ),
+          if (linkedinUrl != null) ...<Widget>[
+            const SizedBox(height: 14),
+            Center(child: OpenLinkButton(url: linkedinUrl)),
+          ],
+        ] else if (unmarked || skipped) ...<Widget>[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              skipped
+                  ? 'Not counted as published. You can still mark it until '
+                        '${dayMonth(weekEndOf(day))}.'
+                  : '${weekdayName(day)} has passed and the article isn’t '
+                        'marked. If it went out, mark it so it counts.',
+              style: LandingType.body(
+                15,
+                height: 1.5,
+                color: LandingColors.ink88,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          PrimaryButton(
+            label: marking ? 'Saving…' : 'I published it',
+            icon: MonthGlyphs.check,
+            expand: true,
+            busy: marking,
+            onPressed: marking ? null : onMarkPublished,
+          ),
+          if (publicProfileOn) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(
+              kPublicProfileArticleLine,
+              key: const ValueKey<String>('article-public-profile-line'),
+              style: LandingType.body(
+                14,
+                height: 1.6,
+                color: LandingColors.ink62,
+              ),
+            ),
+          ],
+          if (unmarked && onSkip != null) ...<Widget>[
+            const SizedBox(height: 10),
+            GhostButton(
+              label: 'Not this week',
+              expand: true,
+              busy: skipping,
+              onPressed: skipping ? null : onSkip,
+            ),
+          ],
+        ] else ...<Widget>[
           LandingPanel(
             tone: PanelTone.nightCorner,
             radius: 24,
@@ -572,10 +705,7 @@ class ArticleSteps extends StatelessWidget {
                 _Step(
                   n: 4,
                   title: 'I published it',
-                  sub: Text(
-                    'Hit Publish, then come back and press “I published it”.',
-                    style: sub,
-                  ),
+                  sub: Text('Add the link if you like', style: sub),
                   trailing: Text('Not yet', style: tag),
                 ),
               ],
@@ -618,6 +748,7 @@ class ArticleSteps extends StatelessWidget {
           Center(
             child: GhostButton(
               label: marking ? 'Saving…' : 'I published it',
+              icon: MonthGlyphs.check,
               busy: marking,
               onPressed: marking ? null : onMarkPublished,
             ),
@@ -828,6 +959,274 @@ class _NewsletterNameSheetState extends State<_NewsletterNameSheet> {
           onSubmitted: (_) => _save(),
         ),
       ],
+    ),
+  );
+}
+
+const List<String> _weekdays = <String>[
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+/// "Thursday".
+String weekdayName(DateTime d) => _weekdays[d.weekday - 1];
+
+/// The Saturday that ends [d]'s Sunday-to-Saturday planner week.
+DateTime weekEndOf(DateTime d) =>
+    addDays(d, d.weekday == 7 ? 6 : 6 - d.weekday);
+
+/// "8:40 pm".
+String clockLabel(DateTime at) {
+  final int h = at.hour % 12 == 0 ? 12 : at.hour % 12;
+  return '$h:${at.minute.toString().padLeft(2, '0')} '
+      '${at.hour < 12 ? 'am' : 'pm'}';
+}
+
+/// A link to the article on LinkedIn the user pasted, or null: only an
+/// https address on linkedin.com is opened (the web's `linkedinArticleUrl`).
+String? articleLinkOf(String? raw) {
+  final String text = raw?.trim() ?? '';
+  if (text.isEmpty || text.length > 600) return null;
+  final Uri? u = Uri.tryParse(text);
+  if (u == null || u.scheme != 'https' || u.userInfo.isNotEmpty) return null;
+  if (u.hasPort && u.port != 443) return null;
+  final String host = u.host.toLowerCase();
+  return host == 'linkedin.com' || host.endsWith('.linkedin.com') ? text : null;
+}
+
+/// "View on LinkedIn" for a published article with its link.
+class OpenLinkButton extends ConsumerWidget {
+  const OpenLinkButton({required this.url, super.key});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => GhostButton(
+    label: 'View on LinkedIn',
+    icon: LandingIcons.external,
+    onPressed: () => openLinkKeepingClipboard(ref, url),
+  );
+}
+
+/// "Mark the article as published" — pops the link ('' for none), or null
+/// on Cancel.
+class MarkArticlePublishedSheet extends StatefulWidget {
+  const MarkArticlePublishedSheet({super.key});
+
+  @override
+  State<MarkArticlePublishedSheet> createState() =>
+      _MarkArticlePublishedSheetState();
+}
+
+class _MarkArticlePublishedSheetState extends State<MarkArticlePublishedSheet> {
+  final TextEditingController _link = TextEditingController();
+
+  /// The link's format problem, checked here before the sheet closes.
+  String? _linkProblem;
+
+  @override
+  void dispose() {
+    _link.dispose();
+    super.dispose();
+  }
+
+  void _mark() {
+    final String text = _link.text.trim();
+    if (text.isNotEmpty && articleLinkOf(text) == null) {
+      setState(
+        () => _linkProblem =
+            'That isn’t a LinkedIn link. Paste the address from LinkedIn, '
+            'or leave it empty.',
+      );
+      return;
+    }
+    Navigator.of(context).pop(text);
+  }
+
+  @override
+  Widget build(BuildContext context) => LandingSheet(
+    title: 'Mark the article as published',
+    footer: <Widget>[
+      PrimaryButton(label: 'Mark as published', onPressed: _mark),
+      GhostButton(
+        label: 'Cancel',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+    ],
+    child: LandingField(
+      label: 'Link to the article on LinkedIn (optional)',
+      controller: _link,
+      hint: 'It’s in your browser’s address bar on LinkedIn.',
+      error: _linkProblem,
+      placeholder: 'https://www.linkedin.com/pulse/…',
+      keyboardType: TextInputType.url,
+      textInputAction: TextInputAction.done,
+      onChanged: (_) {
+        if (_linkProblem != null) setState(() => _linkProblem = null);
+      },
+      onSubmitted: (_) => _mark(),
+    ),
+  );
+}
+
+/// "Read and edit" (LandingPlannerArticle): the title and the whole article,
+/// editable in place, with Copy text and Save changes. Pops true once saved.
+class ArticleEditSheet extends ConsumerStatefulWidget {
+  const ArticleEditSheet({
+    required this.title,
+    required this.body,
+    required this.onSave,
+    super.key,
+  });
+
+  final String title;
+  final String body;
+
+  /// Saves the changed fields (null = unchanged); answers an error sentence
+  /// or null.
+  final Future<String?> Function(String? title, String? body) onSave;
+
+  @override
+  ConsumerState<ArticleEditSheet> createState() => _ArticleEditSheetState();
+}
+
+class _ArticleEditSheetState extends ConsumerState<ArticleEditSheet> {
+  late final TextEditingController _title = TextEditingController(
+    text: widget.title,
+  );
+  late final TextEditingController _body = TextEditingController(
+    text: widget.body,
+  );
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    super.dispose();
+  }
+
+  bool get _changed =>
+      _title.text.trim() != widget.title.trim() ||
+      _body.text.trim() != widget.body.trim();
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: _body.text));
+    if (mounted) showLandingToast(context, 'Article copied.');
+  }
+
+  Future<void> _save() async {
+    final String title = _title.text.trim();
+    final String body = _body.text.trim();
+    final bool saved = await ref
+        .read(articleEditSaveProvider.notifier)
+        .run(
+          () => widget.onSave(
+            title == widget.title.trim() ? null : title,
+            body == widget.body.trim() ? null : body,
+          ),
+        );
+    if (saved && mounted) Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ({bool saving, String? error}) save = ref.watch(
+      articleEditSaveProvider,
+    );
+    return _frame(save.saving, save.error);
+  }
+
+  Widget _frame(bool saving, String? failure) => PlannerSheetFrame(
+    title: 'Read and edit',
+    closeLabel: 'Close and go back to the article',
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Semantics(
+            header: true,
+            child: Text(
+              'Read and edit',
+              style: LandingType.display(28, em: -0.04, height: 1.06),
+            ),
+          ),
+          const SizedBox(height: 16),
+          LandingField(
+            label: 'Title',
+            controller: _title,
+            multiline: true,
+            minLines: 1,
+            maxLines: 3,
+            maxLength: 200,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 16),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _body,
+            builder: (BuildContext context, TextEditingValue v, _) =>
+                LandingField(
+                  label: 'The article · ${thousands(wordCount(v.text))} words',
+                  controller: _body,
+                  multiline: true,
+                  minLines: 10,
+                  maxLines: 24,
+                  onChanged: (_) => setState(() {}),
+                ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'What you copy is what you see here. LinkedIn’s editor can still '
+            'change it after you paste.',
+            style: LandingType.body(
+              13,
+              height: 1.45,
+              color: LandingColors.ink55,
+            ),
+          ),
+          if (failure case final String e) ...<Widget>[
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                e,
+                style: LandingType.body(
+                  14,
+                  height: 1.45,
+                  color: LandingColors.error,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 18),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: GhostButton(
+                  label: 'Copy text',
+                  icon: MonthGlyphs.copy,
+                  expand: true,
+                  onPressed: _copy,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: PrimaryButton(
+                  label: 'Save changes',
+                  expand: true,
+                  busy: saving,
+                  onPressed: saving || !_changed ? null : _save,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     ),
   );
 }

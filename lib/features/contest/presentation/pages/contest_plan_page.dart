@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/week/week_shape.dart';
+import '../../../planner/presentation/widgets/planner_extras_panels.dart'
+    show ChatGptPanel;
 import '../../application/plan_week_controllers.dart';
 import '../../domain/contest_repository.dart';
 import '../widgets/level_sheet/level_sheet.dart';
@@ -27,14 +29,12 @@ import '../widgets/skip_level.dart';
 /// yet. A week planned before then keeps its own shape, so a legacy video
 /// day still reads as one ("Video"); no link is asked for it.
 ///
-/// ## What the web has that this does not
+/// ## Set up step by step, and ChatGPT
 ///
-/// The web puts the Planner's ChatGPT connector panel under the list, and
-/// walks a planned week's set-up steps one at a time (`setup`). The app's
-/// read carries no steps and the app has no connector UI, so the page keeps
-/// the list, "Open the Planner" and "I've planned this week" — and the
-/// not-planned line drops its mention of the connector rather than pointing
-/// at a panel that is not there.
+/// As the web's `WeekPlanGuide`: a planned week offers "Set it up step by
+/// step" — the Planner's set-up stepper on this week, from the first step
+/// not done — and every week offers the optional ChatGPT panel ("Fill this
+/// week with ChatGPT"), the Planner's own connector sheet.
 class ContestPlanPage extends ConsumerWidget {
   const ContestPlanPage({super.key});
 
@@ -53,23 +53,63 @@ class ContestPlanPage extends ConsumerWidget {
       },
       children: <Widget>[
         const LevelBack(),
-        const LevelHeader(
-          kicker: 'Sunday · plan this week',
-          title: 'Plan this week',
-          // No counts or weekdays here: the week's shape is the server's, and
-          // the day-by-day list below is read off it.
-          lead:
-              'Get this week ready in the Planner, day by day below — today’s '
-              'levels then write each post and add its image. Nothing to '
-              'share today: the article’s link is asked for on the day it '
-              'goes out.',
-        ),
+        // A playbook week (post days planned with a format) is set up step
+        // by step — the web's WeekPlanGuide `stepwise`.
+        if (plan.value?.setup.isNotEmpty ?? false)
+          const LevelHeader(
+            kicker: 'This week · set up',
+            title: 'Set up this week',
+            lead:
+                'Write each post and add its image in the Planner, one step '
+                'at a time — each step below opens the Planner on its day. '
+                'Nothing to share here: the article’s link is asked for on '
+                'the day it goes out.',
+          )
+        else
+          const LevelHeader(
+            kicker: 'Sunday · plan this week',
+            title: 'Plan this week',
+            // No counts or weekdays here: the week's shape is the server's,
+            // and the day-by-day list below is read off it.
+            lead:
+                'Get this week ready in the Planner, day by day below — '
+                'today’s levels then write each post and add its image. '
+                'Nothing to share today: the article’s link is asked for on '
+                'the day it goes out.',
+          ),
         plan.when(
           data: (PlanWeekView view) => _ThisWeek(view: view),
           error: (Object error, StackTrace _) =>
               Text(contestMessage(error), style: LevelType.meta),
           loading: () =>
               const LevelSheetSkeleton(shape: LevelSkeletonShape.plan),
+        ),
+        // The Planner's ChatGPT connector panel, under the list as on the
+        // web — optional, on every state of the page.
+        const SizedBox(height: 28),
+        LandingPanel(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Semantics(
+                header: true,
+                child: Text(
+                  'Fill this week with ChatGPT (optional)',
+                  style: LevelType.sectionTitle,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Connect Plexaverse to ChatGPT and it writes straight into '
+                'your planner in your voice and your week’s shape. Generate '
+                'in the planner does the same without it.',
+                style: LevelType.meta,
+              ),
+              const SizedBox(height: 14),
+              const ChatGptPanel(),
+            ],
+          ),
         ),
       ],
     );
@@ -101,6 +141,7 @@ class _ThisWeek extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? topic = view.topic;
+    final bool stepwise = view.setup.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -135,18 +176,145 @@ class _ThisWeek extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'This week is not in the Planner yet. Open the Planner to '
-            'generate it.',
+            'generate it, or ask ChatGPT to plan it through the connector '
+            'below.',
             style: LevelType.body,
           ),
+        ],
+        if (stepwise) ...<Widget>[
+          const SizedBox(height: 20),
+          _SetupSteps(view: view),
         ],
         const SizedBox(height: 16),
         for (final PlanWeekDay day in view.days) ...<Widget>[
           _DayRow(day: day),
           const SizedBox(height: 12),
         ],
-        const SizedBox(height: 20),
-        _Completion(view: view),
+        const SizedBox(height: 8),
+        if (!stepwise)
+          _Completion(view: view)
+        else if (view.status == PlanWeekStatus.done)
+          const LevelNext(from: PathNodeKind.planWeek),
       ],
+    );
+  }
+}
+
+/// "Set up the week": each step opens the Planner's stepper on its day and
+/// step. The web's `SetupSteps`.
+class _SetupSteps extends StatelessWidget {
+  const _SetupSteps({required this.view});
+
+  final PlanWeekView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<PlanWeekSetupStep> steps = view.setup;
+    final int done = steps.where((PlanWeekSetupStep s) => s.done).length;
+    final bool all = steps.every((PlanWeekSetupStep s) => s.done || s.missed);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text('Set up the week', style: LevelType.sectionTitle),
+              ),
+            ),
+            Text('$done of ${steps.length} done', style: LevelType.meta),
+          ],
+        ),
+        const SizedBox(height: 12),
+        for (final PlanWeekSetupStep st in steps) ...<Widget>[
+          _SetupStepRow(weekNumber: view.weekNumber, step: st),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 4),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            all
+                ? 'This week is set up. Approve each post in the Planner: it '
+                      'goes out at your posting time on its day — if that '
+                      'time has already passed, publish it from the Planner.'
+                : 'Each step opens the Planner on that day. Write the post, '
+                      'then add its image, then approve it: it goes out at '
+                      'your posting time on its day — if that time has '
+                      'already passed, publish it from the Planner.',
+            style: LevelType.body,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SetupStepRow extends StatelessWidget {
+  const _SetupStepRow({required this.weekNumber, required this.step});
+
+  final int weekNumber;
+  final PlanWeekSetupStep step;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool open = !step.missed;
+    final String state = step.done
+        ? 'Done'
+        : step.missed
+        ? 'Missed'
+        : 'To do';
+    return LandingPressable(
+      enabled: open,
+      onTap: open
+          ? () => context.push(
+              ZaveRoutes.plannerSetupFor(
+                week: weekNumber,
+                day: step.dayIndex,
+                step: step.step,
+                fromLevels: true,
+              ),
+            )
+          : null,
+      semanticLabel: '${step.title}. $state',
+      builder: (BuildContext context, bool pressed) => Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: BoxDecoration(
+          color: LandingColors.glass,
+          border: Border.all(color: LandingColors.glassLine),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: ExcludeSemantics(
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  step.title,
+                  style: LandingType.body(
+                    16,
+                    weight: FontWeight.w600,
+                    color: open ? LandingColors.white : LandingColors.ink55,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: step.done ? LandingColors.live : LandingColors.ink45,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(state, style: LevelType.meta),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

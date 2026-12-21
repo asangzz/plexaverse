@@ -194,6 +194,51 @@ abstract class PostReach with _$PostReach {
       _$PostReachFromJson(json);
 }
 
+/// A LinkedIn poll a post carries (`Post.pollData`, `PollData` on the web):
+/// the question, two to four options and how many days it runs. Detail
+/// payload only. The column is free JSON, so [tryParse] reads it the way the
+/// web's preview does — a question and at least two options, else no poll.
+class PostPoll {
+  const PostPoll({
+    required this.question,
+    required this.options,
+    required this.duration,
+  });
+
+  final String question;
+  final List<String> options;
+
+  /// Days the poll runs; 0 when the stored row does not say.
+  final int duration;
+
+  static PostPoll? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final Object? q = raw['question'];
+    final Object? opts = raw['options'];
+    if (q is! String || q.trim().isEmpty || opts is! List) return null;
+    final List<String> options = <String>[
+      for (final Object? o in opts)
+        if (o is String && o.trim().isNotEmpty) o,
+    ];
+    if (options.length < 2) return null;
+    final Object? d = raw['duration'];
+    return PostPoll(
+      question: q,
+      options: options,
+      duration: d is num ? d.toInt() : int.tryParse('$d') ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'question': question,
+    'options': options,
+    'duration': duration,
+  };
+}
+
+PostPoll? _pollOf(Object? raw) => PostPoll.tryParse(raw);
+Object? _pollToJson(PostPoll? poll) => poll?.toJson();
+
 /// A post as the mobile API serves it — `ListedPost` / `DetailedPost` in
 /// `lib/services/post.service.ts`.
 ///
@@ -251,6 +296,10 @@ abstract class LibraryPost with _$LibraryPost {
     /// true (null when none were typed).
     PostReach? reach,
     DateTime? reachMeasuredAt,
+
+    /// Detail payload only: the LinkedIn poll a poll-format post carries.
+    @JsonKey(name: 'pollData', fromJson: _pollOf, toJson: _pollToJson)
+    PostPoll? poll,
   }) = _LibraryPost;
 
   factory LibraryPost.fromJson(Map<String, dynamic> json) =>

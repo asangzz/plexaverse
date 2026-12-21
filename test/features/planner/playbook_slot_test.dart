@@ -122,7 +122,10 @@ void main() {
     });
 
     test('a review without a boolean ok is no review', () {
-      expect(SlotReview.tryParse(<String, dynamic>{'errors': <String>[]}), isNull);
+      expect(
+        SlotReview.tryParse(<String, dynamic>{'errors': <String>[]}),
+        isNull,
+      );
     });
 
     test('a legacy video_script day still parses and is a hand-off', () {
@@ -163,7 +166,10 @@ void main() {
 
     test('reads the candidates and defaults the pick to the first', () {
       final SlotNews n = SlotNews.tryParse(news())!;
-      expect(n.candidates.map((NewsCandidate c) => c.title), <String>['A', 'B']);
+      expect(n.candidates.map((NewsCandidate c) => c.title), <String>[
+        'A',
+        'B',
+      ]);
       expect(n.pickedIndex, isNull);
       expect(n.chosenIndex, 0);
       expect(n.chosen?.title, 'A');
@@ -176,10 +182,7 @@ void main() {
 
     test('an unknown news format or a missing fetchedAt is no news', () {
       expect(
-        SlotNews.tryParse(<String, dynamic>{
-          ...news(),
-          'formatId': 'timeline',
-        }),
+        SlotNews.tryParse(<String, dynamic>{...news(), 'formatId': 'timeline'}),
         isNull,
       );
       expect(
@@ -234,7 +237,9 @@ void main() {
   group('the photo ask', () {
     test('"a …" guides read as they are; others as "a photo of …"', () {
       expect(
-        photoAsk('a candid photo of you at your desk with your laptop and coffee'),
+        photoAsk(
+          'a candid photo of you at your desk with your laptop and coffee',
+        ),
         'Give us a candid photo of you at your desk with your laptop and coffee.',
       );
       expect(
@@ -254,7 +259,10 @@ void main() {
       }
       final String src = web.readAsStringSync();
       final String defs = src.substring(src.indexOf('const DEFS'));
-      final List<String> blocks = defs.split(RegExp(r"\n\s*id: '")).skip(1).toList();
+      final List<String> blocks = defs
+          .split(RegExp(r"\n\s*id: '"))
+          .skip(1)
+          .toList();
       expect(blocks, hasLength(postFormats.length));
 
       String? field(String block, String name) {

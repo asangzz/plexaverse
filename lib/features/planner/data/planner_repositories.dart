@@ -112,9 +112,11 @@ class ApiPlannerRepository implements PlannerRepository {
         refusal: refusal,
       );
     }
+    final Object? failure = e.error;
     return PlannerGenerateFailure(
       kind: _generateKind(e),
       message: _serverMessage(e),
+      code: failure is Failure ? failure.errorCode : null,
     );
   }
 
@@ -458,6 +460,67 @@ class ApiPlannerRepository implements PlannerRepository {
     final Map<String, dynamic>? article =
         response.data?['article'] as Map<String, dynamic>?;
     return article == null ? null : WeeklyArticle.fromJson(article);
+  }
+
+  @override
+  Future<WeeklyArticle?> editArticle({
+    required int weekNumber,
+    required int season,
+    String? title,
+    String? body,
+  }) async {
+    try {
+      final response = await _client.patch<Map<String, dynamic>>(
+        ApiPaths.plannerArticle,
+        data: <String, dynamic>{
+          'weekNumber': weekNumber,
+          'season': season,
+          'title': ?title,
+          'body': ?body,
+        },
+      );
+      final Object? article = response.data?['article'];
+      return article is Map<String, dynamic>
+          ? WeeklyArticle.fromJson(article)
+          : null;
+    } on DioException catch (e) {
+      final int? status = e.response?.statusCode;
+      if (status == 400 || status == 404 || status == 409) {
+        throw ArticleEditRefused(
+          _serverMessage(e) ?? 'Those changes could not be saved.',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<WeeklyArticle?> skipArticle({
+    required int weekNumber,
+    required int season,
+  }) async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        ApiPaths.plannerArticle,
+        data: <String, dynamic>{
+          'weekNumber': weekNumber,
+          'season': season,
+          'action': 'skip',
+        },
+      );
+      final Object? article = response.data?['article'];
+      return article is Map<String, dynamic>
+          ? WeeklyArticle.fromJson(article)
+          : null;
+    } on DioException catch (e) {
+      final int? status = e.response?.statusCode;
+      if (status == 400 || status == 404 || status == 409) {
+        throw ArticleEditRefused(
+          _serverMessage(e) ?? 'That could not be saved.',
+        );
+      }
+      rethrow;
+    }
   }
 
   // ── The playbook week: review, image step, news ─────────────────────────
@@ -968,6 +1031,15 @@ class FakePlannerRepository implements PlannerRepository {
     if (!force && slot.postId != null) {
       return GeneratedSlot(postId: slot.postId, alreadyGenerated: true);
     }
+    // A SLAY day with no story: the server writes nothing and asks its one
+    // question (NO_IDEA), answered in the chat Write.
+    if (slot.isSlay && slot.ideaSource == null) {
+      throw const PlannerGenerateFailure(
+        kind: PlannerGenerateFailureKind.failed,
+        code: 'NO_IDEA',
+        message: 'Sample: what happened at work this week that surprised you?',
+      );
+    }
     final String id = 'mock-post-$slotIndex';
     _plan = _plan.copyWith(
       posts: <PlanSlot>[
@@ -1220,6 +1292,9 @@ class FakePlannerRepository implements PlannerRepository {
         // stored, so both flows are walkable end to end against the fake.
         scheduledFor: _articleScheduledFor,
         publishedAt: _articlePublishedAt,
+        title: _articleTitle ?? _articleFixture.title,
+        body: _articleBody ?? _articleFixture.body,
+        status: _articleStatus,
         sourcePostId: _articleSourcePostId,
       ),
       source: _sampleSources
@@ -1310,6 +1385,53 @@ class FakePlannerRepository implements PlannerRepository {
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     _articlePublishedAt = DateTime.now().toUtc().toIso8601String();
+    _articleStatus = 'published';
+    return _articleNow();
+  }
+
+  /// The user's edits and "Not this week", held so fetchArticle reads them
+  /// back — the same refusals as the server's.
+  String? _articleTitle;
+  String? _articleBody;
+  String _articleStatus = 'ready';
+
+  @override
+  Future<WeeklyArticle?> editArticle({
+    required int weekNumber,
+    required int season,
+    String? title,
+    String? body,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (_articlePublishedAt != null) {
+      throw const ArticleEditRefused(
+        'This article is published, so it can no longer be changed here.',
+      );
+    }
+    if (title != null && title.trim().isEmpty) {
+      throw const ArticleEditRefused('The title cannot be empty.');
+    }
+    if (body != null && body.trim().isEmpty) {
+      throw const ArticleEditRefused('The article cannot be empty.');
+    }
+    if (title != null) _articleTitle = title.trim();
+    if (body != null) _articleBody = body.trim();
+    return _articleNow();
+  }
+
+  @override
+  Future<WeeklyArticle?> skipArticle({
+    required int weekNumber,
+    required int season,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (_articlePublishedAt != null) {
+      throw const ArticleEditRefused(
+        'You already marked this one as published.',
+      );
+    }
+    _articleStatus = 'skipped';
+    _articleScheduledFor = null;
     return _articleNow();
   }
 
@@ -1553,6 +1675,8 @@ class FakePlannerRepository implements PlannerRepository {
   /// reads back, so the three can never drift apart.
   WeeklyArticle _articleNow() => _articleFixture.copyWith(
     body: '',
+    title: _articleTitle ?? _articleFixture.title,
+    status: _articleStatus,
     scheduledFor: _articleScheduledFor,
     publishedAt: _articlePublishedAt,
   );

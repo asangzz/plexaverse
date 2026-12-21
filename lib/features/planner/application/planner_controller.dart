@@ -1057,6 +1057,49 @@ class VideoScriptsController extends _$VideoScriptsController {
   }
 }
 
+/// "Read and edit"'s Save: whether it is in flight and what the last one
+/// refused — owned here, not by the sheet (ARCHITECTURE.md: no widget holds
+/// an async outcome). Disposed with the sheet; a save still running when it
+/// closes finishes on the server and writes nothing here.
+@riverpod
+class ArticleEditSave extends _$ArticleEditSave {
+  @override
+  ({bool saving, String? error}) build() => (saving: false, error: null);
+
+  /// Runs [save] (which answers an error sentence or null). True once saved.
+  Future<bool> run(Future<String?> Function() save) async {
+    if (state.saving) return false;
+    state = (saving: true, error: null);
+    String? failure;
+    try {
+      failure = await save();
+    } on Object {
+      failure = 'Couldn’t save the article. Try again.';
+    }
+    if (!ref.mounted) return failure == null;
+    state = (saving: false, error: failure);
+    return failure == null;
+  }
+}
+
+/// "Not this week" in flight — owned here, not by the sheet.
+@riverpod
+class ArticleSkip extends _$ArticleSkip {
+  @override
+  bool build() => false;
+
+  /// Marks the article "Not this week". Answers an error sentence, or null.
+  Future<String?> run() async {
+    if (state) return null;
+    state = true;
+    final String? failure = await ref
+        .read(articleControllerProvider.notifier)
+        .skipThisWeek();
+    if (ref.mounted) state = false;
+    return failure;
+  }
+}
+
 /// The week's long-form article — Thursday's newsletter.
 ///
 /// Separate from [PlannerController] because the article is not one of the
@@ -1199,6 +1242,53 @@ class ArticleController extends _$ArticleController {
         );
     ref.invalidateSelf();
   }
+
+  /// Saves the user's own edits to the article ("Read and edit").
+  ///
+  /// Returns an error sentence — the server's own on a refusal — or null on
+  /// success. The body is re-read by whoever shows it (the caller invalidates
+  /// the body read); this re-reads the summary for the new title.
+  Future<String?> saveEdits({String? title, String? body}) async {
+    final ArticleState? current = state.value;
+    if (current?.article == null) return 'There is no article to save.';
+    try {
+      await ref
+          .read(plannerRepositoryProvider)
+          .editArticle(
+            weekNumber: current!.weekNumber,
+            season: current.season,
+            title: title,
+            body: body,
+          );
+      ref.invalidateSelf();
+      return null;
+    } on ArticleEditRefused catch (e) {
+      return e.message;
+    } on Failure catch (f) {
+      return f.message;
+    } on Object {
+      return 'Those changes did not save. Try again.';
+    }
+  }
+
+  /// "Not this week". Returns an error sentence, or null on success.
+  Future<String?> skipThisWeek() async {
+    final ArticleState? current = state.value;
+    if (current?.article == null) return 'There is no article this week.';
+    try {
+      await ref
+          .read(plannerRepositoryProvider)
+          .skipArticle(weekNumber: current!.weekNumber, season: current.season);
+      ref.invalidateSelf();
+      return null;
+    } on ArticleEditRefused catch (e) {
+      return e.message;
+    } on Failure catch (f) {
+      return f.message;
+    } on Object {
+      return 'That did not save. Try again.';
+    }
+  }
 }
 
 /// Whether the week's news search is switched on, and whether the system
@@ -1242,6 +1332,26 @@ class PlannerNotes extends _$PlannerNotes {
     final String k = keyOf(slotIndex, work);
     if (!state.containsKey(k)) return;
     state = <String, PlannerNote>{...state}..remove(k);
+  }
+}
+
+/// Plexa's one question per day, when "Write it for me" found no real story
+/// for a SLAY day (409/400 `NO_IDEA`) — "Set up your week" then answers it in
+/// the chat Write. Cleared with the week.
+@riverpod
+class PlannerSetupQuestions extends _$PlannerSetupQuestions {
+  @override
+  Map<int, String> build() {
+    ref.watch(plannerWeekProvider);
+    return const <int, String>{};
+  }
+
+  void ask(int slotIndex, String question) =>
+      state = <int, String>{...state, slotIndex: question};
+
+  void clear(int slotIndex) {
+    if (!state.containsKey(slotIndex)) return;
+    state = <int, String>{...state}..remove(slotIndex);
   }
 }
 
