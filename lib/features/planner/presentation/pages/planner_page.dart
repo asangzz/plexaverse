@@ -27,6 +27,23 @@ import '../sheets/article_sheet.dart';
 import '../sheets/day_sheet.dart';
 import '../sheets/planner_sheet_frame.dart';
 
+/// The toast for a Publish now's [outcome] (the web's publishDay copy).
+String publishToastFor(PublishOutcome outcome) => switch (outcome) {
+  PublishDone() => 'Published to LinkedIn.',
+  PublishHeld(:final String reason) => reason,
+  PublishReconnect() =>
+    'Publish failed — your LinkedIn connection has expired. '
+        'Reconnect it under Accounts, then try again.',
+  PublishNetworkError() => 'Publish failed — network error. Please try again.',
+  PublishTimedOut() =>
+    'Publishing is taking longer than expected. Check Posts before trying '
+        'again.',
+  PublishFailed(:final String? reason) =>
+    reason == null
+        ? 'Publish failed. Please try again.'
+        : 'Publish failed — $reason',
+};
+
 /// **Planner** — the month at once (LandingPlanner; the web's
 /// `PlannerClient.tsx` month view). A dock page: the shell draws the header
 /// and the dock, so this draws neither and does not pad for the system bars.
@@ -456,28 +473,20 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     final String? postId = day.slot?.postId;
     if (plan == null || postId == null || _publishing != null) return;
     setState(() => _publishing = day.key);
-    String message;
-    try {
-      await ref
-          .read(plannerMonthActionsProvider)
-          .publish(plan, day.slotIndex, postId);
-      _held.remove(postId);
-      message = 'Published to LinkedIn.';
-    } on Object catch (e) {
-      final String reason = _reasonOf(e);
-      message = reason.isEmpty
-          ? 'Publish failed — network error. Please try again.'
-          : RegExp(
-              'token|reconnect|expired',
-              caseSensitive: false,
-            ).hasMatch(reason)
-          ? 'Publish failed — your LinkedIn connection has expired. '
-                'Reconnect it under Accounts, then try again.'
-          : 'Publish failed — $reason';
-    }
+    final PublishOutcome outcome = await ref
+        .read(plannerMonthActionsProvider)
+        .publish(plan, day.slotIndex, postId);
     if (!mounted) return;
+    switch (outcome) {
+      case PublishDone():
+        _held.remove(postId);
+      case PublishHeld(:final String reason):
+        _held[postId] = reason;
+      default:
+        break;
+    }
     setState(() => _publishing = null);
-    showLandingToast(context, message);
+    showLandingToast(context, publishToastFor(outcome));
     _reread();
   }
 
@@ -525,12 +534,6 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     } on Object {
       return false;
     }
-  }
-
-  static String _reasonOf(Object e) {
-    final String s = e.toString();
-    final RegExpMatch? m = RegExp(r'message:\s*([^,)]+)').firstMatch(s);
-    return (m?.group(1) ?? '').trim();
   }
 
   /// "today at 09:00" / "Mon at 09:00" / "12 Oct at 09:00".

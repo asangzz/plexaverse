@@ -1,4 +1,7 @@
+import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../core/network/failure.dart';
 
 import '../../posts/data/post_library_repositories.dart'
     show postLibraryRepositoryProvider;
@@ -115,6 +118,79 @@ Future<String> plannerArticleBody(Ref ref, int week, int season) => ref
     .watch(plannerRepositoryProvider)
     .fetchArticleBody(week: week, season: season);
 
+/// How the server begins Publish now's refusal when the publish gate holds a
+/// post (`publishUserPostNow`): "This post still breaks a LinkedIn writing
+/// rule: … Edit it, then publish." The web's `REVIEW_HOLD_MESSAGE_PREFIX`.
+const String kReviewHoldMessagePrefix =
+    'This post still breaks a LinkedIn writing rule';
+
+/// True for Publish now's "held by the review" refusal — shown as it is,
+/// never read as a lost connection (the web's `isReviewHoldMessage`).
+bool isReviewHoldMessage(String? message) =>
+    message != null && message.startsWith(kReviewHoldMessagePrefix);
+
+/// What a Publish now came to. The page only shows it.
+sealed class PublishOutcome {
+  const PublishOutcome();
+}
+
+/// LinkedIn took the post.
+final class PublishDone extends PublishOutcome {
+  const PublishDone();
+}
+
+/// The review held the post; [reason] names the fixes, shown as it is.
+final class PublishHeld extends PublishOutcome {
+  const PublishHeld(this.reason);
+  final String reason;
+}
+
+/// The LinkedIn connection has expired — reconnect under Accounts.
+final class PublishReconnect extends PublishOutcome {
+  const PublishReconnect();
+}
+
+/// No answer came back (offline, or the request never reached us).
+final class PublishNetworkError extends PublishOutcome {
+  const PublishNetworkError();
+}
+
+/// The request reached us and the answer did not come in time: the post may
+/// still go out, so the user checks before trying again.
+final class PublishTimedOut extends PublishOutcome {
+  const PublishTimedOut();
+}
+
+/// The server refused, with its own [reason] when it gave one.
+final class PublishFailed extends PublishOutcome {
+  const PublishFailed(this.reason);
+  final String? reason;
+}
+
+/// Reads a failed publish: the server's reason is the [Failure]'s message
+/// that the error interceptor puts on `DioException.error`.
+PublishOutcome publishOutcomeOf(Object error) {
+  final Object? inner = error is DioException ? error.error : error;
+  if (inner is! Failure) return const PublishFailed(null);
+  final String? reason = inner.message?.trim().isEmpty ?? true
+      ? null
+      : inner.message!.trim();
+  if (isReviewHoldMessage(reason)) return PublishHeld(reason!);
+  if (inner.errorCode == 'LINKEDIN_TOKEN_EXPIRED' ||
+      (reason != null &&
+          RegExp(
+            'token|reconnect|expired',
+            caseSensitive: false,
+          ).hasMatch(reason))) {
+    return const PublishReconnect();
+  }
+  return switch (inner) {
+    TimeoutFailure() => const PublishTimedOut(),
+    NetworkFailure() when reason == null => const PublishNetworkError(),
+    _ => PublishFailed(reason),
+  };
+}
+
 /// The month's card actions — approve, publish now, back to draft — on any
 /// week of the month, not only the week the planner controller holds.
 class PlannerMonthActions {
@@ -126,10 +202,19 @@ class PlannerMonthActions {
   Future<ApproveResult> approve(WeekPlan plan, int slotIndex) =>
       _planner.approveSlot(planId: plan.id, slotIndex: slotIndex);
 
-  /// Publishes the post, then marks its day published. A failed slot write
-  /// after LinkedIn took the post is left for the next read to show.
-  Future<void> publish(WeekPlan plan, int slotIndex, String postId) async {
-    await _posts.publish(postId);
+  /// Publishes the post, then marks its day published. Never throws: a
+  /// refusal comes back as a [PublishOutcome]. A failed slot write after
+  /// LinkedIn took the post is left for the next read to show.
+  Future<PublishOutcome> publish(
+    WeekPlan plan,
+    int slotIndex,
+    String postId,
+  ) async {
+    try {
+      await _posts.publish(postId);
+    } on Object catch (e) {
+      return publishOutcomeOf(e);
+    }
     try {
       await _planner.updateSlot(
         planId: plan.id,
@@ -139,6 +224,7 @@ class PlannerMonthActions {
     } on Object {
       // The post went out; the slot catches up on the next read.
     }
+    return const PublishDone();
   }
 
   /// The post back to `draft` with no time, then the slot to `generated` —
