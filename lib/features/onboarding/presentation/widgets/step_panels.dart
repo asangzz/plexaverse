@@ -221,8 +221,7 @@ class _PrepRow extends StatelessWidget {
 /// where the answers are, then "Try again" across and the way out under it.
 ///
 /// Plexa's line above names the reason; the card says what is kept. The way
-/// out keeps the app's words ("Skip to dashboard"), because they are echoed
-/// as the user's message.
+/// out is the web's "Leave setup for now", echoed as the user's message too.
 class FinaliseErrorCard extends StatelessWidget {
   const FinaliseErrorCard({
     required this.onRetry,
@@ -296,7 +295,10 @@ class FinaliseErrorCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Center(
-              child: GhostButton(label: 'Skip to dashboard', onPressed: onSkip),
+              child: GhostButton(
+                label: 'Leave setup for now',
+                onPressed: onSkip,
+              ),
             ),
           ],
         ),

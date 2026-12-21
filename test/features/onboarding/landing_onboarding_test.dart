@@ -268,7 +268,7 @@ void main() {
     expect(find.text('I couldn’t save your setup.'), findsOneWidget);
     expect(find.text('Not saved yet'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
-    await tester.tap(find.text('Skip to dashboard'));
+    await tester.tap(find.text('Leave setup for now'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(container.read(onboardingChatControllerProvider).completed, isTrue);
     await tester.pump(const Duration(seconds: 1));

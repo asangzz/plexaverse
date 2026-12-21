@@ -33,9 +33,11 @@ const String kNoticeAiProviders =
 const String kNoticeLabel =
     '$kNoticeLead$kNoticeLink$kNoticeTail$kNoticeAiProviders';
 
-/// The line under the boxes, word for word.
+/// The line under the boxes, word for word (web `LoginClient.tsx`): the
+/// deletion clause is part of the DPDP notice, not decoration.
 const String kConsentSettingsLine =
-    'You can change or withdraw any of these at any time in Settings.';
+    'You can change or withdraw any of these at any time in Settings, and '
+    'delete your account and data there too.';
 
 /// The DPDP notice + consent boxes on create account (LandingSignUp) and on
 /// the Google sign-up step (LandingAuthStates' "One last thing").

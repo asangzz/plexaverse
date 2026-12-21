@@ -1113,13 +1113,13 @@ class OnboardingChatController extends _$OnboardingChatController {
     await _finalise();
   }
 
-  /// "Skip to dashboard" after a failed finalise.
+  /// "Leave setup for now" after a failed finalise (the web's words).
   ///
   /// The server-side `onboardingCompleted` stays false, so the setup is still
   /// outstanding and will be asked for again — this only stops the user being
   /// trapped on a screen whose one exit is a call that keeps failing.
   void skipToDashboard() {
-    _echoUser('Skip to dashboard', badge: 'Skipped');
+    _echoUser('Leave setup for now', badge: 'Skipped');
     state = state.copyWith(completed: true);
   }
 }
