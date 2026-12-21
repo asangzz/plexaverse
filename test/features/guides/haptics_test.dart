@@ -8,6 +8,7 @@ import 'package:plexaverse/core/ui/motion/app_haptics.dart';
 import 'package:plexaverse/features/guides/data/seen_guides_repositories.dart';
 import 'package:plexaverse/features/guides/presentation/widgets/app_settings_rows.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:plexaverse/core/router/auth_gate.dart';
 
 /// The web's lib/haptics.ts rules: a tick on main buttons and tabs, Plexa's
 /// reply only within 10 s of the user's tap and once per 1.2 s, and a
@@ -109,7 +110,12 @@ void main() {
     });
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [seenGuidesRepositoryProvider.overrideWithValue(repo)],
+        overrides: [
+          seenGuidesRepositoryProvider.overrideWithValue(repo),
+          authGateProvider.overrideWith(
+            (Ref ref) async => const AuthGate(signedIn: true),
+          ),
+        ],
         child: const MaterialApp(
           home: Scaffold(
             body: Column(

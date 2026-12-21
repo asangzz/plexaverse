@@ -6,6 +6,7 @@ import 'package:plexaverse/features/guides/application/page_tour_controller.dart
 import 'package:plexaverse/features/guides/data/seen_guides_repositories.dart';
 import 'package:plexaverse/features/guides/domain/page_tours.dart';
 import 'package:plexaverse/features/guides/presentation/widgets/page_tour_host.dart';
+import 'package:plexaverse/core/router/auth_gate.dart';
 
 /// Page tours (the web's `GuideProvider` + `SpotlightTour`): the first visit
 /// plays the tour once, 700 ms after the page settles; Skip tour and Done
@@ -23,7 +24,12 @@ void main() {
     addTearDown(tester.view.reset);
     repo = FakeSeenGuidesRepository(seen);
     final ProviderContainer container = ProviderContainer(
-      overrides: [seenGuidesRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        seenGuidesRepositoryProvider.overrideWithValue(repo),
+        authGateProvider.overrideWith(
+          (Ref ref) async => const AuthGate(signedIn: true),
+        ),
+      ],
     );
     addTearDown(container.dispose);
     await tester.pumpWidget(
