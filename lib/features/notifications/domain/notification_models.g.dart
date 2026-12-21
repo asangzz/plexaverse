@@ -20,6 +20,11 @@ _AppNotification _$AppNotificationFromJson(Map<String, dynamic> json) =>
       read: _readRead(json, 'read') as bool,
       route: _readRoute(json, 'route') as String?,
       type: json['type'] as String?,
+      timePassed: json['timePassed'] as bool? ?? false,
+      outcomeKind: _readOutcomeKind(json, 'outcomeKind') as String?,
+      outcomeAt: _readOutcomeAt(json, 'outcomeAt') == null
+          ? null
+          : DateTime.parse(_readOutcomeAt(json, 'outcomeAt') as String),
     );
 
 Map<String, dynamic> _$AppNotificationToJson(_AppNotification instance) =>
@@ -32,6 +37,9 @@ Map<String, dynamic> _$AppNotificationToJson(_AppNotification instance) =>
       'read': instance.read,
       'route': ?instance.route,
       'type': ?instance.type,
+      'timePassed': instance.timePassed,
+      'outcomeKind': ?instance.outcomeKind,
+      'outcomeAt': ?instance.outcomeAt?.toIso8601String(),
     };
 
 const _$NotificationCategoryEnumMap = {

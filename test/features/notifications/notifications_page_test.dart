@@ -8,6 +8,7 @@ import 'package:plexaverse/core/platform/link_opening.dart';
 import 'package:plexaverse/core/storage/app_database.dart';
 import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/notifications/application/notification_controllers.dart';
+import 'package:plexaverse/features/notifications/domain/notification_models.dart';
 import 'package:plexaverse/features/notifications/presentation/notification_drawer.dart';
 import 'package:plexaverse/features/notifications/presentation/notification_visuals.dart';
 import 'package:plexaverse/features/notifications/presentation/pages/notifications_page.dart';
@@ -65,6 +66,7 @@ void main() {
     WidgetTester tester,
     Stream<List<NotificationsTableData>> Function() stream, {
     Size size = const Size(402, 874),
+    Map<String, NoticeStatus> statuses = const <String, NoticeStatus>{},
   }) async {
     tester.view.physicalSize = size * 3;
     tester.view.devicePixelRatio = 3;
@@ -100,6 +102,7 @@ void main() {
           notificationInboxProvider.overrideWith((Ref ref) => stream()),
           notificationReadsProvider.overrideWith(() => _FakeReads(reads)),
           linkOpeningProvider.overrideWithValue(opened),
+          noticeStatusesProvider.overrideWith(() => _Statuses(statuses)),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
@@ -146,6 +149,78 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('page /accounts'), findsOneWidget);
     expect(reads.markedRead, <int>[1]);
+  });
+
+  testWidgets('a done notice says so in place of its button', (
+    WidgetTester tester,
+  ) async {
+    await pumpPage(
+      tester,
+      () => Stream.value(inbox),
+      statuses: const <String, NoticeStatus>{
+        'r1': NoticeStatus(outcomeKind: 'reconnected'),
+      },
+    );
+    expect(find.text('Reconnect LinkedIn'), findsNothing);
+    expect(
+      find.textContaining(': LinkedIn is connected again.', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a notice whose time passed is not new and files under '
+      'Activity', (WidgetTester tester) async {
+    await pumpPage(
+      tester,
+      () => Stream.value(inbox),
+      statuses: const <String, NoticeStatus>{
+        'r1': NoticeStatus(timePassed: true),
+      },
+    );
+    expect(find.text('Updates · 1 new'), findsOneWidget);
+    expect(find.text('Your post didn’t go out'), findsNothing);
+    await tester.tap(find.text('Activity'));
+    await tester.pump();
+    expect(find.text('Your post didn’t go out'), findsOneWidget);
+    expect(find.text('Time passed'), findsOneWidget);
+  });
+
+  test('the outcome line follows the web', () {
+    final DateTime today = DateTime(2026, 12, 21, 15);
+    expect(
+      noticeOutcomeRest(
+        NoticeStatus(
+          outcomeKind: 'published',
+          outcomeAt: DateTime(2026, 12, 21, 14, 5),
+        ),
+        today,
+      ),
+      ': LinkedIn published it at 2:05 pm.',
+    );
+    expect(
+      noticeOutcomeRest(const NoticeStatus(outcomeKind: 'published'), today),
+      ': LinkedIn published it.',
+    );
+  });
+
+  test('the feed’s outcome and time passed parse off the server row', () {
+    final AppNotification n = AppNotification.fromJson(<String, dynamic>{
+      'id': 'x',
+      'title': 'Approve your post',
+      'message': '',
+      'link': '/posts/p1',
+      'isRead': true,
+      'type': 'task',
+      'createdAt': '2026-12-20T08:00:00.000Z',
+      'timePassed': true,
+      'outcome': <String, dynamic>{
+        'kind': 'published',
+        'at': '2026-12-20T09:01:00.000Z',
+      },
+    });
+    expect(n.timePassed, isTrue);
+    expect(n.outcomeKind, 'published');
+    expect(n.outcomeAt, DateTime.utc(2026, 12, 20, 9, 1));
   });
 
   testWidgets('tapping a notice reads it and opens where it points', (
@@ -467,4 +542,13 @@ class _FakeReads extends NotificationReads {
   Future<void> markAllRead() async {
     log.markedAll++;
   }
+}
+
+class _Statuses extends NoticeStatuses {
+  _Statuses(this.initial);
+
+  final Map<String, NoticeStatus> initial;
+
+  @override
+  Map<String, NoticeStatus> build() => initial;
 }
