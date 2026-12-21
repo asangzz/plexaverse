@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:plexaverse/core/config/env.dart';
 import 'package:plexaverse/features/auth/application/google_link_controller.dart';
 import 'package:plexaverse/features/auth/domain/auth_repository.dart';
+import 'package:plexaverse/features/pricing/domain/autopay.dart';
 import 'package:plexaverse/features/settings/application/privacy_controller.dart';
 import 'package:plexaverse/features/settings/data/settings_repositories.dart';
 import 'package:plexaverse/features/settings/domain/settings_repository.dart';
@@ -104,25 +105,63 @@ void main() {
     });
   });
 
-  group('accountPlanLabel', () {
-    test('names the plan the account is on', () {
-      const SubscriptionState on = SubscriptionState(entitled: true);
-      expect(accountPlanLabel(on, isCompany: false), 'Personal plan');
-      expect(accountPlanLabel(on, isCompany: true), 'Company plan');
+  group('planShortLine (the web\'s, on the account card and the Plan row)', () {
+    test('says the UPI AutoPay row in a few words', () {
+      expect(
+        planShortLine(
+          AutopayStatus(
+            rail: 'token',
+            canStop: true,
+            inTrial: true,
+            trialEndsAt: DateTime.utc(2026, 12, 8, 6),
+          ),
+        ),
+        'Free until 8 Dec',
+      );
+      expect(
+        planShortLine(
+          AutopayStatus(
+            rail: 'token',
+            canStop: true,
+            accessUntil: DateTime.utc(2027, 1, 9, 6),
+          ),
+        ),
+        'Paid until 9 Jan',
+      );
+      expect(
+        planShortLine(const AutopayStatus(rail: 'token', canStop: true)),
+        'UPI AutoPay on',
+      );
+      expect(planShortLine(const AutopayStatus(rail: 'token')), 'AutoPay off');
     });
 
-    test('shows nothing without the server saying there is a plan', () {
+    test('shows nothing without a UPI AutoPay row', () {
+      expect(planShortLine(null), isNull);
+      expect(planShortLine(const AutopayStatus()), isNull);
+    });
+  });
+
+  group('linkedinValue', () {
+    test('the brand\'s account: LinkedIn, Reconnect or Connect', () {
+      const LinkedinAccount ok = LinkedinAccount(
+        id: 'a',
+        needsReconnect: false,
+      );
+      const LinkedinAccount dead = LinkedinAccount(
+        id: 'b',
+        needsReconnect: true,
+      );
+      expect(linkedinValue(null, isCompany: false), isNull);
+      expect(linkedinValue(<LinkedinAccount>[], isCompany: false), 'Connect');
       expect(
-        accountPlanLabel(const SubscriptionState(), isCompany: true),
-        isNull,
+        linkedinValue(<LinkedinAccount>[ok], isCompany: false),
+        'LinkedIn',
       );
       expect(
-        accountPlanLabel(
-          const SubscriptionState(entitled: false),
-          isCompany: false,
-        ),
-        isNull,
+        linkedinValue(<LinkedinAccount>[dead], isCompany: false),
+        'Reconnect',
       );
+      expect(linkedinValue(<LinkedinAccount>[ok], isCompany: true), 'Connect');
     });
   });
 

@@ -26,6 +26,7 @@ abstract final class SettingsWrite {
   static const String profile = 'profile';
   static const String brandType = 'brand_type';
   static const String missionTime = 'mission_time';
+  static const String timezone = 'timezone';
   static const String approvalChannel = 'approval_channel';
   static const String companyBrand = 'company_brand';
   static const String companyLogo = 'company_logo';
@@ -110,6 +111,14 @@ class SettingsWriteController extends _$SettingsWriteController {
         .read(preferencesControllerProvider.notifier)
         .saveMissionTime(preferredTime),
     'Failed to update profile.',
+  );
+
+  /// The account's time zone (Settings → App → Time zone).
+  Future<String?> saveTimezone(String timezone) => _write(
+    SettingsWrite.timezone,
+    () =>
+        ref.read(preferencesControllerProvider.notifier).saveTimezone(timezone),
+    'Could not save. Try again.',
   );
 
   /// Where approval requests are delivered.

@@ -135,7 +135,7 @@ final class SettingsWriteControllerProvider
 }
 
 String _$settingsWriteControllerHash() =>
-    r'e6b8c6ce00083573337745738efc640ec8effd22';
+    r'846ff2923f8fbeb7fd9dbea6ff35bf317d63e03f';
 
 /// Every write the Settings screen can start, and which of them are open.
 ///

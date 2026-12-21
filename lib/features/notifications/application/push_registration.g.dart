@@ -92,7 +92,7 @@ final class PushRegistrationProvider
   }
 }
 
-String _$pushRegistrationHash() => r'1236cbc7b84dd873e91b1ec53ab31464b95a6b45';
+String _$pushRegistrationHash() => r'e7284adbc9c9a9400673694a67d8b5d3d433c120';
 
 /// Owns the FCM device-token lifecycle and notification-tap routing.
 ///
@@ -159,7 +159,7 @@ final class PushSettingControllerProvider
 }
 
 String _$pushSettingControllerHash() =>
-    r'c7d422422fbb390e66ec907fdb104c75c3970727';
+    r'fc8295badd1885b83f9154d7d6f98ac73baf2d65';
 
 /// The switch's state, read from the device (never the server).
 

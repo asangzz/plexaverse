@@ -5,11 +5,13 @@ import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../preferences/application/preferences_controller.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../application/settings_write_controller.dart';
+import '../../domain/time_zones.dart';
 import 'settings_page_kit.dart';
 import 'settings_section.dart';
 
-/// **Time zone** and **Daily mission time** — the App board's time zone, and
-/// when the daily mission arrives.
+/// **Time zone** and **Daily mission time** — the App board's time zone
+/// (chosen from every zone, as the web's `TimezoneField`), and when the daily
+/// mission arrives.
 ///
 /// ## Why there is no cadence here any more
 ///
@@ -99,47 +101,7 @@ class _CadenceSectionState extends ConsumerState<CadenceSection> {
         SettingsSection(
           title: 'Time zone',
           boxed: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                'Your time zone',
-                style: LandingType.body(
-                  14,
-                  weight: FontWeight.w700,
-                  lineHeight: 18,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                constraints: const BoxConstraints(minHeight: 52),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                alignment: Alignment.centerLeft,
-                decoration: BoxDecoration(
-                  color: LandingColors.glass,
-                  border: Border.all(color: LandingColors.glassLine),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Text(
-                  widget.preferences.timezone,
-                  style: LandingType.body(16, lineHeight: 22),
-                ),
-              ),
-              const SizedBox(height: 8),
-              // The web re-detects this with `Intl.DateTimeFormat()
-              // .resolvedOptions().timeZone`, which hands back an IANA name.
-              // Flutter has no IANA zone without a package —
-              // `DateTime.now().timeZoneName` is an abbreviation ("IST"), and
-              // writing that into the column would break the scheduler it
-              // feeds. So the app shows the stored zone and does not offer
-              // re-detection.
-              const SettingsNote(
-                'Detected from your device during setup. Change it from the '
-                'web app if you have moved. Your lesson reminder comes between '
-                '7 and 10 pm in this time zone.',
-              ),
-            ],
-          ),
+          child: _TimeZoneField(saved: widget.preferences.timezone),
         ),
         SizedBox(height: SettingsSection.gap),
         SettingsSection(
@@ -203,6 +165,215 @@ class AutoPostSection extends ConsumerWidget {
               .read(preferencesControllerProvider.notifier)
               .setAutoPost(next),
         ),
+      ),
+    );
+  }
+}
+
+/// The web's `TimezoneField`: the saved zone, tapped to choose another from
+/// every zone the app knows; saved at once ("Saved — India (IST)").
+///
+/// The web also offers "Use this device's time zone". Flutter reads the
+/// phone's zone only as an abbreviation ("IST"), never an IANA name, so the
+/// app cannot offer it without a plugin; the list is the way to change it.
+class _TimeZoneField extends ConsumerWidget {
+  const _TimeZoneField({required this.saved});
+
+  final String saved;
+
+  Future<void> _choose(BuildContext context, WidgetRef ref) async {
+    final String? picked = await LandingSheet.show<String>(
+      context,
+      builder: (BuildContext _) => _TimeZoneSheet(saved: saved),
+    );
+    if (picked == null || picked == saved || !context.mounted) return;
+    final String? failure = await ref
+        .read(settingsWriteControllerProvider.notifier)
+        .saveTimezone(picked);
+    if (!context.mounted) return;
+    showSettingsMessage(context, failure ?? 'Saved — ${timeZoneLabel(picked)}');
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool saving = ref.watch(
+      settingsWriteControllerProvider.select(
+        (Set<String> open) => open.contains(SettingsWrite.timezone),
+      ),
+    );
+    final String shown = saved.trim().isEmpty
+        ? 'Choose your time zone'
+        : timeZoneOption(saved);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          'Your time zone',
+          style: LandingType.body(14, weight: FontWeight.w700, lineHeight: 18),
+        ),
+        const SizedBox(height: 8),
+        LandingPressable(
+          onTap: saving ? null : () => _choose(context, ref),
+          semanticLabel: 'Your time zone, $shown. Change',
+          builder: (BuildContext context, bool pressed) => ExcludeSemantics(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+                border: Border.all(color: LandingColors.glassLine),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      shown,
+                      style: LandingType.body(
+                        16,
+                        lineHeight: 22,
+                        color: saved.trim().isEmpty
+                            ? LandingColors.ink62
+                            : LandingColors.white,
+                      ),
+                    ),
+                  ),
+                  if (saving)
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: LandingColors.white,
+                      ),
+                    )
+                  else
+                    const LandingIcon(
+                      LandingIcons.chevronDown,
+                      size: 18,
+                      color: LandingColors.ink62,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        const SettingsNote(
+          'Your lesson reminder comes between 7 and 10 pm in this time zone.',
+        ),
+      ],
+    );
+  }
+}
+
+/// Every zone, with a search box; pops with the one tapped.
+class _TimeZoneSheet extends StatefulWidget {
+  const _TimeZoneSheet({required this.saved});
+
+  final String saved;
+
+  @override
+  State<_TimeZoneSheet> createState() => _TimeZoneSheetState();
+}
+
+class _TimeZoneSheetState extends State<_TimeZoneSheet> {
+  late final List<String> _zones = timeZoneChoices(widget.saved);
+  final TextEditingController _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<String> words = _query.text
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((String w) => w.isNotEmpty)
+        .toList();
+    final List<String> shown = <String>[
+      for (final String z in _zones)
+        if (words.every(
+          (String w) => timeZoneOption(z).toLowerCase().contains(w),
+        ))
+          z,
+    ];
+    return LandingSheet(
+      title: 'Your time zone',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          LandingField(
+            label: 'Search time zones',
+            hideLabel: true,
+            placeholder: 'Search, e.g. Kolkata or London',
+            controller: _query,
+            textInputAction: TextInputAction.search,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 360,
+            child: shown.isEmpty
+                ? const Align(
+                    alignment: Alignment.topLeft,
+                    child: SettingsNote('No time zone matches that.'),
+                  )
+                : ListView.builder(
+                    itemCount: shown.length,
+                    itemBuilder: (BuildContext context, int i) {
+                      final String z = shown[i];
+                      final bool selected = z == widget.saved;
+                      return LandingPressable(
+                        onTap: () => Navigator.of(context).pop(z),
+                        selected: selected,
+                        semanticLabel: timeZoneOption(z),
+                        builder: (BuildContext context, bool pressed) =>
+                            ExcludeSemantics(
+                              child: Container(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: pressed
+                                      ? LandingColors.ghostHover
+                                      : null,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: Text(
+                                        timeZoneOption(z),
+                                        style: LandingType.body(
+                                          15,
+                                          weight: selected
+                                              ? FontWeight.w700
+                                              : FontWeight.w400,
+                                          lineHeight: 20,
+                                        ),
+                                      ),
+                                    ),
+                                    if (selected)
+                                      const LandingIcon(
+                                        LandingIcons.check,
+                                        size: 18,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                      );
+                    },
+                  ),
+          ),
+        ],
       ),
     );
   }
