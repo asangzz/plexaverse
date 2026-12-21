@@ -164,6 +164,7 @@ _LibraryPost _$LibraryPostFromJson(Map<String, dynamic> json) => _LibraryPost(
   reachMeasuredAt: json['reachMeasuredAt'] == null
       ? null
       : DateTime.parse(json['reachMeasuredAt'] as String),
+  poll: _pollOf(json['pollData']),
 );
 
 Map<String, dynamic> _$LibraryPostToJson(_LibraryPost instance) =>
@@ -189,6 +190,7 @@ Map<String, dynamic> _$LibraryPostToJson(_LibraryPost instance) =>
       'plannedSlot': instance.plannedSlot?.toJson(),
       'reach': instance.reach?.toJson(),
       'reachMeasuredAt': instance.reachMeasuredAt?.toIso8601String(),
+      'pollData': _pollToJson(instance.poll),
     };
 
 const _$PostLibraryStatusEnumMap = {
