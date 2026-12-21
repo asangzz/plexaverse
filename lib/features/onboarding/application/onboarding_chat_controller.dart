@@ -1009,6 +1009,23 @@ class OnboardingChatController extends _$OnboardingChatController {
       "Perfect — I've picked up your tone, vocabulary and post structure. "
       "I'll write in your voice from here.",
     );
+    await _enter(_afterVoice);
+  }
+
+  /// After the voice: Discover's optional box for a personal brand, then
+  /// the save; a company brand goes straight to the save (the web's
+  /// `stepAfterAudience`).
+  OnboardingStep get _afterVoice =>
+      state.answers.isCompany ? OnboardingStep.finish : OnboardingStep.discover;
+
+  /// The Discover step is answered: [shown] when "Show me in Discover" was
+  /// ticked and the join went through. Either way, on to the save.
+  Future<void> discoverDone({required bool shown}) async {
+    if (state.step != OnboardingStep.discover) return;
+    _echoUser(
+      shown ? 'Show me in Discover' : 'Not now',
+      badge: shown ? 'Joined' : 'Skipped',
+    );
     await _enter(OnboardingStep.finish);
   }
 
@@ -1048,7 +1065,7 @@ class OnboardingChatController extends _$OnboardingChatController {
         'first few posts instead.',
       );
     }
-    await _enter(OnboardingStep.finish);
+    await _enter(_afterVoice);
   }
 
   // ── Finish ────────────────────────────────────────────────────────────────

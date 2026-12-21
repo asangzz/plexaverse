@@ -343,6 +343,9 @@ void main() {
         'Short sentences. One idea per line. No throat-clearing.',
       ),
     );
+    // Discover's optional box, left off (owner, 15 Dec 2026).
+    expect(state().step, OnboardingStep.discover);
+    await act(tester, () => chat().discoverDone(shown: false));
 
     expect(visited, <OnboardingStep>[
       OnboardingStep.welcome,
@@ -353,6 +356,7 @@ void main() {
       OnboardingStep.currentRole,
       OnboardingStep.styleChoice,
       OnboardingStep.styleWrite,
+      OnboardingStep.discover,
       OnboardingStep.finish,
       // Owner, 24 Nov 2026: after the save, how the levels work.
       OnboardingStep.levelsIntro,
@@ -388,6 +392,7 @@ void main() {
     await act(tester, () => chat().uploadCv());
     await act(tester, () => chat().chooseScreenshots());
     await act(tester, () => chat().uploadScreenshots());
+    await act(tester, () => chat().discoverDone(shown: true));
 
     expect(visited, <OnboardingStep>[
       OnboardingStep.welcome,
@@ -397,6 +402,7 @@ void main() {
       OnboardingStep.cvUpload,
       OnboardingStep.styleChoice,
       OnboardingStep.styleScreenshots,
+      OnboardingStep.discover,
       OnboardingStep.finish,
       OnboardingStep.levelsIntro,
     ]);

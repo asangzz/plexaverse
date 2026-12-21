@@ -43,6 +43,7 @@ OnboardingProgressPart onboardingProgress(
   OnboardingStep.styleChoice ||
   OnboardingStep.styleScreenshots ||
   OnboardingStep.styleWrite => const OnboardingProgressPart(6, 'Writing voice'),
+  OnboardingStep.discover => const OnboardingProgressPart(6, 'Discover'),
   OnboardingStep.finish ||
   OnboardingStep.levelsIntro => const OnboardingProgressPart(7, 'Finishing up'),
 };
