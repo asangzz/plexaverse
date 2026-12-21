@@ -699,7 +699,7 @@ void main() {
         const SubscriptionState(),
         repo: repo,
       );
-      expect(text, contains('YOUR STATE'));
+      expect(text, contains('GST State'));
       expect(text, contains('Not set yet'));
       expect(
         text,
@@ -743,7 +743,7 @@ void main() {
         const SubscriptionState(),
         repo: _Abroad(),
       );
-      expect(text, isNot(contains('YOUR STATE')));
+      expect(text, isNot(contains('GST State')));
       expect(text, isNot(contains('Add your State')));
     });
 

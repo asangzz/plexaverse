@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../../core/ui/zave/zave_kit.dart' show ZaveButtonKind;
 import '../../application/billing_state_controller.dart';
 import '../../domain/pricing_repository.dart';
 
@@ -54,8 +54,8 @@ class BillingStatePicker extends StatefulWidget {
   /// before a payment.
   final String submitLabel;
 
-  /// Brand (blue) where the button carries on into a payment — the one
-  /// thing blue is for.
+  /// Kept for callers (onboarding, the way back). In the Landing kit every
+  /// submit is the white primary button, so it no longer changes the look.
   final ZaveButtonKind submitKind;
 
   /// Print the question as a heading. Onboarding leaves it to Plexa's line
@@ -70,10 +70,6 @@ class BillingStatePicker extends StatefulWidget {
 
   /// What the field says before anything is chosen.
   static const String placeholder = 'Choose your State or UT';
-
-  /// The web's `#e5484d` — the one red this product uses for "this did not
-  /// work", as the plan step's errors do.
-  static const Color _alert = Color(0xFFE5484D);
 
   @override
   State<BillingStatePicker> createState() => _BillingStatePickerState();
@@ -102,86 +98,108 @@ class _BillingStatePickerState extends State<BillingStatePicker> {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         if (widget.showQuestion) ...<Widget>[
-          Text(kBillingStateQuestion, style: ZaveType.label),
-          SizedBox(height: ZaveSpace.xs),
+          Semantics(
+            header: true,
+            child: Text(
+              kBillingStateQuestion,
+              style: LandingType.display(20, em: -0.035, lineHeight: 24),
+            ),
+          ),
+          const SizedBox(height: 6),
         ],
-        Text(kBillingStateReason, style: ZaveType.caption),
-        SizedBox(height: ZaveSpace.md),
         Text(
-          BillingStatePicker.fieldLabel.toUpperCase(),
-          style: ZaveType.kicker,
+          kBillingStateReason,
+          style: LandingType.body(
+            15,
+            lineHeight: 23,
+            color: LandingColors.ink62,
+          ),
         ),
-        SizedBox(height: ZaveSpace.sm),
-        Semantics(
-          button: true,
-          enabled: !widget.busy,
-          label:
+        const SizedBox(height: 14),
+        ExcludeSemantics(
+          child: Text(
+            BillingStatePicker.fieldLabel,
+            style: LandingType.body(
+              14,
+              weight: FontWeight.w700,
+              lineHeight: 18,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        LandingPressable(
+          key: const ValueKey<String>('billing-state-field'),
+          onTap: widget.busy ? null : _choose,
+          semanticLabel:
               '${BillingStatePicker.fieldLabel}: '
               '${name ?? BillingStatePicker.placeholder}',
-          excludeSemantics: true,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: const ValueKey<String>('billing-state-field'),
-              onTap: widget.busy ? null : _choose,
-              borderRadius: BorderRadius.circular(ZaveRadius.cardSm),
-              child: Container(
-                padding: ZaveSpace.inputPad,
-                decoration: BoxDecoration(
-                  color: ZaveGlass.controlFill,
-                  border: Border.all(color: ZaveColors.rule),
-                  borderRadius: BorderRadius.circular(ZaveRadius.cardSm),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        name ?? BillingStatePicker.placeholder,
-                        style: ZaveType.body.copyWith(
-                          color: name == null
-                              ? ZaveColors.ink35
-                              : ZaveColors.white,
-                        ),
+          builder: (BuildContext context, bool pressed) => ExcludeSemantics(
+            child: Container(
+              height: LandingSize.fieldHeight,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              decoration: BoxDecoration(
+                color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+                border: Border.all(color: LandingColors.fieldLine),
+                borderRadius: BorderRadius.circular(LandingSize.fieldRadius),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      name ?? BillingStatePicker.placeholder,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LandingType.body(
+                        16,
+                        lineHeight: 22,
+                        color: name == null
+                            ? LandingColors.ink45
+                            : LandingColors.white,
                       ),
                     ),
-                    SizedBox(width: ZaveSpace.md),
-                    const Icon(
-                      AppIcons.chevronDown,
-                      color: ZaveColors.ink45,
-                      size: 20,
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 12),
+                  const LandingIcon(
+                    _chevronDown,
+                    size: 18,
+                    color: LandingColors.ink55,
+                  ),
+                ],
               ),
             ),
           ),
         ),
         if (widget.error != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 8),
           Semantics(
             liveRegion: true,
             child: Text(
               widget.error!,
-              style: ZaveType.label.copyWith(color: BillingStatePicker._alert),
+              style: LandingType.body(
+                14,
+                weight: FontWeight.w600,
+                lineHeight: 20,
+                color: LandingColors.error,
+              ),
             ),
           ),
         ],
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 18),
         // Full width and stacked: "Save and continue" beside a Cancel does
         // not fit a phone's card.
-        ZaveButton(
-          kind: widget.submitKind,
+        PrimaryButton(
           expand: true,
+          size: LandingButtonSize.lg,
           label: widget.busy ? 'Saving…' : widget.submitLabel,
           busy: widget.busy,
           // Disabled while nothing is chosen: the record must be the
           // buyer's own choice, never an empty one. While busy the button
-          // takes no tap but is not dimmed — its spinner is the news.
+          // takes no tap — its spinner is the news.
           onPressed: chosen ? () => widget.onSubmit(value!) : null,
         ),
         if (widget.onCancel != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          ZaveButton(
+          const SizedBox(height: 10),
+          GhostButton(
             label: 'Cancel',
             expand: true,
             onPressed: widget.busy ? null : widget.onCancel,
@@ -192,118 +210,152 @@ class _BillingStatePickerState extends State<BillingStatePicker> {
   }
 }
 
+const LandingGlyph _chevronDown = LandingGlyph('<path d="M6 9l6 6 6-6"/>');
+
 /// The States, as a sheet. Returns the chosen code, or null when dismissed.
 Future<String?> showBillingStateSheet(
   BuildContext context, {
   String? selected,
 }) {
-  return showModalBottomSheet<String>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
+  return LandingSheet.show<String>(
+    context,
     builder: (BuildContext sheetContext) => _StateSheet(selected: selected),
   );
 }
 
-class _StateSheet extends StatelessWidget {
+/// The boards' GST sheet: "Find your State", then one row per State or UT
+/// (52 high, 20 corners; the chosen one lavender).
+class _StateSheet extends StatefulWidget {
   const _StateSheet({this.selected});
 
   final String? selected;
 
   @override
+  State<_StateSheet> createState() => _StateSheetState();
+}
+
+class _StateSheetState extends State<_StateSheet> {
+  final TextEditingController _find = TextEditingController();
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
-      ),
-      decoration: BoxDecoration(
-        gradient: ZaveGround.base,
-        border: const Border(
-          top: BorderSide(color: ZaveGlass.headerBorder, width: 1),
-        ),
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(ZaveRadius.cardLg),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                ZaveSpace.gutter,
-                ZaveSpace.md,
-                ZaveSpace.gutter,
-                ZaveSpace.md,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Center(
-                    child: Container(
-                      height: 4,
-                      width: 40,
-                      decoration: BoxDecoration(
-                        color: ZaveColors.rule,
-                        borderRadius: ZaveRadius.pillBr,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: ZaveSpace.lg),
-                  Text(
-                    BillingStatePicker.fieldLabel.toUpperCase(),
-                    style: ZaveType.kicker,
-                  ),
-                  SizedBox(height: ZaveSpace.sm),
-                  Text(kBillingStateQuestion, style: ZaveType.h3),
-                ],
-              ),
+    final String q = _find.text.trim().toLowerCase();
+    final List<BillingStateOption> options = <BillingStateOption>[
+      for (final BillingStateOption o in kBillingStateOptions)
+        if (q.isEmpty || o.name.toLowerCase().contains(q)) o,
+    ];
+    return LandingSheet(
+      title: kBillingStateQuestion,
+      description: kBillingStateReason,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          LandingField(
+            label: 'Find your State',
+            hideLabel: true,
+            placeholder: 'Find your State',
+            controller: _find,
+            textInputAction: TextInputAction.search,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 12),
+          for (final BillingStateOption o in options) ...<Widget>[
+            _StateRow(
+              option: o,
+              selected: o.code == widget.selected,
+              onTap: () => Navigator.of(context).pop(o.code),
             ),
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                padding: EdgeInsets.only(bottom: ZaveSpace.lg),
-                itemCount: kBillingStateOptions.length,
-                itemBuilder: (BuildContext context, int i) {
-                  final BillingStateOption o = kBillingStateOptions[i];
-                  final bool isSelected = o.code == selected;
-                  return Semantics(
-                    selected: isSelected,
-                    button: true,
-                    child: InkWell(
-                      onTap: () => Navigator.of(context).pop(o.code),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: ZaveSpace.gutter,
-                          vertical: ZaveSpace.md,
-                        ),
-                        child: Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                o.name,
-                                style: ZaveType.body.copyWith(
-                                  color: ZaveColors.white,
-                                ),
-                              ),
-                            ),
-                            if (isSelected)
-                              const Icon(
-                                AppIcons.check,
-                                color: ZaveColors.white,
-                                size: 20,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
+            const SizedBox(height: 6),
           ],
+          if (options.isEmpty)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'No State or UT matches that.',
+                style: LandingType.body(
+                  14,
+                  lineHeight: 20,
+                  color: LandingColors.ink62,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StateRow extends StatelessWidget {
+  const _StateRow({
+    required this.option,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final BillingStateOption option;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LandingPressable(
+      onTap: onTap,
+      selected: selected,
+      semanticLabel: option.name,
+      builder: (BuildContext context, bool pressed) => ExcludeSemantics(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            gradient: selected
+                ? const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[
+                      LandingColors.lavenderTabTop,
+                      LandingColors.lavenderTabBottom,
+                    ],
+                  )
+                : null,
+            color: selected
+                ? null
+                : (pressed ? LandingColors.ghostHover : LandingColors.glass),
+            border: Border.all(
+              color: selected
+                  ? const Color(0x00000000)
+                  : LandingColors.glassLine,
+            ),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  option.name,
+                  style: LandingType.body(
+                    16,
+                    weight: selected ? FontWeight.w700 : FontWeight.w500,
+                    lineHeight: 22,
+                    color: selected
+                        ? LandingColors.lavenderInk
+                        : LandingColors.white,
+                  ),
+                ),
+              ),
+              if (selected)
+                const LandingIcon(
+                  LandingIcons.check,
+                  size: 18,
+                  color: LandingColors.lavenderInk,
+                ),
+            ],
+          ),
         ),
       ),
     );

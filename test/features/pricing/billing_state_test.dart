@@ -320,10 +320,8 @@ void main() {
     ) async {
       await pump(tester, preset: '27', busy: true);
       expect(find.text('Saving…'), findsOneWidget);
-      // The label is held invisibly under the spinner; press the button.
-      await tester.tap(
-        find.ancestor(of: find.text('Saving…'), matching: find.byType(InkWell)),
-      );
+      // The label shows beside the spinner; press the button.
+      await tester.tap(find.text('Saving…'), warnIfMissed: false);
       await tester.pump();
       expect(submitted, isEmpty);
 
