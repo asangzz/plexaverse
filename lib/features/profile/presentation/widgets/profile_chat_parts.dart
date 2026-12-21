@@ -21,22 +21,37 @@ class StepChatLine {
   final String text;
 }
 
-/// The four steps as one bar: a done step white, the step on screen
-/// lavender, the rest dim. Read as "Profile as a landing page, 4 steps".
+/// The four steps as one bar (the web's StepProgress): a done step white,
+/// the step on screen filling lavender as far as its questions have gone
+/// ([progress], 0–1), the rest dim. Read as "Profile as a landing page, 4
+/// steps".
 class StepProgressBar extends StatelessWidget {
-  const StepProgressBar({required this.view, required this.step, super.key});
+  const StepProgressBar({
+    required this.view,
+    required this.step,
+    this.progress = 0,
+    super.key,
+  });
 
   final ProfileLevelsView? view;
   final String step;
+  final double progress;
 
   @override
   Widget build(BuildContext context) {
+    final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final double fill = progress.clamp(0.0, 1.0);
     final List<String> spoken = <String>[];
     final List<Widget> bars = <Widget>[];
     for (int i = 0; i < profileStepOrder.length; i++) {
       final String s = profileStepOrder[i];
       final bool current = s == step;
       final bool done = view?.isDone(s) ?? false;
+      final double width = current
+          ? (done ? 1 : (fill < 0.08 ? 0.08 : fill))
+          : done
+          ? 1
+          : 0;
       spoken.add(
         '${i + 1} ${profileStepWord(s)}'
         '${current && (view?.isToday(s) ?? false) ? ' · today' : ''}'
@@ -47,13 +62,28 @@ class StepProgressBar extends StatelessWidget {
         Expanded(
           child: Container(
             height: 6,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: done
-                  ? LandingColors.white
-                  : current
-                  ? LandingColors.lavender
-                  : LandingColors.dockTile,
-              borderRadius: BorderRadius.circular(3),
+              color: LandingColors.dockTile,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: AnimatedFractionallySizedBox(
+                duration: still
+                    ? Duration.zero
+                    : const Duration(milliseconds: 300),
+                widthFactor: width,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: current && !done
+                        ? LandingColors.lavender
+                        : LandingColors.white,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

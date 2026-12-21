@@ -12,6 +12,9 @@ import '../../application/free_guide_controllers.dart';
 import '../../application/profile_level_controllers.dart';
 import '../../domain/free_guide.dart';
 import '../../domain/profile_steps.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
+import '../widgets/profile_aside.dart';
 import '../widgets/profile_chat_parts.dart';
 import '../widgets/profile_kit.dart';
 
@@ -31,14 +34,38 @@ enum ProfileStepOrigin { levels, profile }
 ///
 /// Plexa never adds a credential or a figure the learner did not give: the
 /// rewrites and drafts come from their own material (the server's rule).
-class ProfileStepChatPage extends ConsumerWidget {
+class ProfileStepChatPage extends ConsumerStatefulWidget {
   const ProfileStepChatPage({required this.origin, this.step, super.key});
 
   final ProfileStepOrigin origin;
   final String? step;
 
-  void _leave(BuildContext context) {
-    if (origin == ProfileStepOrigin.levels) {
+  @override
+  ConsumerState<ProfileStepChatPage> createState() =>
+      _ProfileStepChatPageState();
+}
+
+/// Each profile step's "Watch how" guide (the web's STEP_GUIDE).
+const Map<String, GuideId> _stepGuide = <String, GuideId>{
+  'headline': GuideId.headline,
+  'about': GuideId.about,
+  'banner': GuideId.banner,
+  'guide': GuideId.featuredGuide,
+};
+
+class _ProfileStepChatPageState extends ConsumerState<ProfileStepChatPage> {
+  /// What the chat on screen has now: the bar's fill and the preview's words.
+  final ValueNotifier<ProfileStepPreview> _preview =
+      ValueNotifier<ProfileStepPreview>(const ProfileStepPreview());
+
+  @override
+  void dispose() {
+    _preview.dispose();
+    super.dispose();
+  }
+
+  void _leave() {
+    if (widget.origin == ProfileStepOrigin.levels) {
       context.go(ZaveRoutes.contest);
       return;
     }
@@ -51,13 +78,13 @@ class ProfileStepChatPage extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final AsyncValue<ProfileLevelsView> read = ref.watch(profileLevelsProvider);
     final ProfileLevelsView? view = read.value;
-    final String s = profileStepOrder.contains(step)
-        ? step!
+    final String s = profileStepOrder.contains(widget.step)
+        ? widget.step!
         : (view?.firstStep() ?? 'headline');
-    final bool levels = origin == ProfileStepOrigin.levels;
+    final ProfileStepOrigin origin = widget.origin;
 
     ref.listen<ProfileStepWork>(profileStepActionsProvider(s), (
       ProfileStepWork? _,
@@ -69,80 +96,167 @@ class ProfileStepChatPage extends ConsumerWidget {
       PlanLimitSheet.show(context, no);
     });
 
-    return LandingScaffold(
-      header: LandingBackHeader(
-        close: levels,
-        backLabel: levels ? 'Back to levels' : 'Back to profile',
-        onBack: () => _leave(context),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          LandingSize.gutter,
-          12,
-          LandingSize.gutter,
-          40,
-        ),
+    // The web's phone header: Plexa, the step's title, "<step> · n of 4",
+    // Watch how, Close — and the bar of the four steps under it.
+    final Widget header = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            levels ? 'Levels · update your profile' : 'Your profile',
-            style: LandingType.mono(12, em: 0.04, color: LandingColors.ink62),
+          Row(
+            children: <Widget>[
+              const SizedBox(
+                width: 42,
+                child: PlexaArt(PlexaArt.shoutout, width: 42),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        profileStepTitle(s),
+                        style: LandingType.display(18, em: -0.03, height: 1.15),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${profileStepWord(s)} · '
+                      '${profileStepOrder.indexOf(s) + 1}\u00a0of\u00a0'
+                      '${profileStepOrder.length}',
+                      style: LandingType.mono(
+                        12,
+                        height: 18 / 12,
+                        color: LandingColors.ink62,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_stepGuide[s] != null) ...<Widget>[
+                const SizedBox(width: 12),
+                WatchHow(guide: _stepGuide[s]!, variant: WatchHowVariant.icon),
+              ],
+              const SizedBox(width: 12),
+              LandingIconButton(
+                glyph: LandingIcons.close,
+                label: 'Close',
+                onPressed: _leave,
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Semantics(
-            header: true,
-            child: Text(
-              profileStepTitle(s),
-              style: LandingType.display(30, em: -0.04, height: 1.05),
-            ),
+          const SizedBox(height: 12),
+          ValueListenableBuilder<ProfileStepPreview>(
+            valueListenable: _preview,
+            builder: (BuildContext context, ProfileStepPreview p, Widget? _) =>
+                StepProgressBar(view: view, step: s, progress: p.progress),
           ),
-          const SizedBox(height: 14),
-          StepProgressBar(view: view, step: s),
-          const SizedBox(height: 8),
-          ExcludeSemantics(
-            child: Text(
-              '${profileStepWord(s)} · '
-              '${profileStepOrder.indexOf(s) + 1} of ${profileStepOrder.length}',
-              style: LandingType.mono(12, color: LandingColors.ink55),
-            ),
-          ),
-          const SizedBox(height: 24),
-          if (view != null)
-            switch (s) {
-              'about' => _AboutChat(
-                key: ValueKey<String>('about-${origin.name}'),
-                view: view,
-                origin: origin,
-              ),
-              'banner' => _BannerChat(
-                key: ValueKey<String>('banner-${origin.name}'),
-                view: view,
-                origin: origin,
-              ),
-              'guide' => _GuideChat(view: view, origin: origin),
-              _ => _HeadlineChat(
-                key: ValueKey<String>('headline-${origin.name}'),
-                view: view,
-                origin: origin,
-              ),
-            }
-          else if (read.hasError)
-            ProfileAlert(
-              title: 'Couldn’t load your profile steps',
-              detail: 'Check your connection and try again.',
-            )
-          else
-            const StepLoading('Loading your profile steps'),
-          if (view == null && read.hasError) ...<Widget>[
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: GhostButton(
-                label: 'Try again',
-                onPressed: () => ref.invalidate(profileLevelsProvider),
-              ),
-            ),
-          ],
         ],
+      ),
+    );
+
+    final Widget chat = ListView(
+      padding: const EdgeInsets.fromLTRB(
+        LandingSize.gutter,
+        24,
+        LandingSize.gutter,
+        40,
+      ),
+      children: <Widget>[
+        if (view != null)
+          switch (s) {
+            'about' => _AboutChat(
+              key: ValueKey<String>('about-${origin.name}'),
+              view: view,
+              origin: origin,
+              preview: _preview,
+            ),
+            'banner' => _BannerChat(
+              key: ValueKey<String>('banner-${origin.name}'),
+              view: view,
+              origin: origin,
+              preview: _preview,
+            ),
+            'guide' => _GuideChat(
+              view: view,
+              origin: origin,
+              preview: _preview,
+            ),
+            _ => _HeadlineChat(
+              key: ValueKey<String>('headline-${origin.name}'),
+              view: view,
+              origin: origin,
+              preview: _preview,
+            ),
+          }
+        else if (read.hasError)
+          ProfileAlert(
+            title: 'Couldn’t load your profile steps',
+            detail: 'Check your connection and try again.',
+          )
+        else
+          const StepLoading('Loading your profile steps'),
+        if (view == null && read.hasError) ...<Widget>[
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: GhostButton(
+              label: 'Try again',
+              onPressed: () => ref.invalidate(profileLevelsProvider),
+            ),
+          ),
+        ],
+      ],
+    );
+
+    return LandingScaffold(
+      header: header,
+      body: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints c) {
+          if (view == null || c.maxWidth < profileAsideMinWidth) {
+            return Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: chat,
+              ),
+            );
+          }
+          // From a tablet held sideways: the LinkedIn preview beside the
+          // chat, as the web draws it from xl.
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 40),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 620),
+                      child: chat,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 32),
+                SizedBox(
+                  width: 420,
+                  child: ValueListenableBuilder<ProfileStepPreview>(
+                    valueListenable: _preview,
+                    builder:
+                        (
+                          BuildContext context,
+                          ProfileStepPreview p,
+                          Widget? _,
+                        ) => ProfileAside(step: s, view: view, preview: p),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -263,10 +377,18 @@ const List<String> _headlinePaste = <String>[
 ];
 
 class _HeadlineChat extends ConsumerStatefulWidget {
-  const _HeadlineChat({required this.view, required this.origin, super.key});
+  const _HeadlineChat({
+    required this.view,
+    required this.origin,
+    this.preview,
+    super.key,
+  });
 
   final ProfileLevelsView view;
   final ProfileStepOrigin origin;
+
+  /// Told what is on screen: the header's bar and the LinkedIn preview.
+  final ValueNotifier<ProfileStepPreview>? preview;
 
   @override
   ConsumerState<_HeadlineChat> createState() => _HeadlineChatState();
@@ -396,6 +518,24 @@ class _HeadlineChatState extends ConsumerState<_HeadlineChat> {
     final bool grading = w.busy == 'grade';
     final String? now = widget.view.headline;
     final List<({String text, String meta})> options = _options(g);
+    final String? shownNow = now ?? g?.headline;
+    String? orNow(String t) => t.isNotEmpty ? t : shownNow;
+    reportStepPreview(
+      widget.preview,
+      ProfileStepPreview(
+        progress: switch (_stage) {
+          _HeadlineStage.now => 0.25,
+          _HeadlineStage.pick => 0.5,
+          _HeadlineStage.paste => 0.75,
+          _HeadlineStage.done => 1,
+        },
+        headline: switch (_stage) {
+          _HeadlineStage.done => now ?? shownNow,
+          _HeadlineStage.now => shownNow,
+          _ => orNow(_chosen),
+        },
+      ),
+    );
 
     switch (_stage) {
       case _HeadlineStage.now:
@@ -823,10 +963,18 @@ const List<String> _aboutPaste = <String>[
 ];
 
 class _AboutChat extends ConsumerStatefulWidget {
-  const _AboutChat({required this.view, required this.origin, super.key});
+  const _AboutChat({
+    required this.view,
+    required this.origin,
+    this.preview,
+    super.key,
+  });
 
   final ProfileLevelsView view;
   final ProfileStepOrigin origin;
+
+  /// Told what is on screen: the header's bar and the LinkedIn preview.
+  final ValueNotifier<ProfileStepPreview>? preview;
 
   @override
   ConsumerState<_AboutChat> createState() => _AboutChatState();
@@ -846,13 +994,38 @@ class _AboutChatState extends ConsumerState<_AboutChat> {
   @override
   void initState() {
     super.initState();
+    // What was on screen earlier today comes back (the web's step memo):
+    // the About in the box and the question it was at. A done step opened
+    // from the levels still opens on its done screen.
+    final ProfileStepWork w = ref.read(profileStepActionsProvider('about'));
+    final bool today = w.memoToday;
+    final String? keptText = today ? w.aboutText : null;
+    final AboutDraft? keptDraft = today ? w.about : null;
+    final _AboutStage? keptStage = today
+        ? _AboutStage.values
+              .where(
+                (_AboutStage v) =>
+                    v.name == w.aboutStage && v != _AboutStage.done,
+              )
+              .firstOrNull
+        : null;
     _stage = _done && widget.origin == ProfileStepOrigin.levels
         ? _AboutStage.done
-        : _AboutStage.ask;
+        : keptStage ??
+              (keptDraft != null || keptText != null
+                  ? _AboutStage.check
+                  : _AboutStage.ask);
+    if (_stage != _AboutStage.ask && _stage != _AboutStage.done) {
+      _text.text = keptText ?? widget.view.about ?? keptDraft?.text ?? '';
+    }
+    _text.addListener(_keepText);
   }
+
+  void _keepText() => _actions.keepAbout(text: _text.text);
 
   @override
   void dispose() {
+    _text.removeListener(_keepText);
     _text.dispose();
     _ask.dispose();
     super.dispose();
@@ -922,6 +1095,30 @@ class _AboutChatState extends ConsumerState<_AboutChat> {
     final ProfileStepWork w = ref.watch(profileStepActionsProvider('about'));
     final bool drafting = w.busy == 'draft';
     final String? saved = widget.view.about;
+    // The question it is at, kept for the day (never read back as done).
+    if (w.aboutStage != _stage.name || !w.memoToday) {
+      final String stage = _stage.name;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _actions.keepAbout(stage: stage);
+      });
+    }
+    final String trimmed = _text.text.trim();
+    reportStepPreview(
+      widget.preview,
+      ProfileStepPreview(
+        progress: switch (_stage) {
+          _AboutStage.ask => 0.25,
+          _AboutStage.check => 0.5,
+          _AboutStage.paste => 0.75,
+          _AboutStage.done => 1,
+        },
+        about: _stage == _AboutStage.ask || _stage == _AboutStage.done
+            ? saved
+            : trimmed.isNotEmpty
+            ? trimmed
+            : null,
+      ),
+    );
     final Widget storyLink = UnderlinedAction(
       label: 'Add a story',
       onPressed: () => context.push(ZaveRoutes.persona),
@@ -1220,10 +1417,18 @@ const List<String> _bannerSteps = <String>[
 ];
 
 class _BannerChat extends ConsumerStatefulWidget {
-  const _BannerChat({required this.view, required this.origin, super.key});
+  const _BannerChat({
+    required this.view,
+    required this.origin,
+    this.preview,
+    super.key,
+  });
 
   final ProfileLevelsView view;
   final ProfileStepOrigin origin;
+
+  /// Told what is on screen: the header's bar and the LinkedIn preview.
+  final ValueNotifier<ProfileStepPreview>? preview;
 
   @override
   ConsumerState<_BannerChat> createState() => _BannerChatState();
@@ -1334,6 +1539,18 @@ class _BannerChatState extends ConsumerState<_BannerChat> {
     final ProfileStepWork w = ref.watch(profileStepActionsProvider('banner'));
     final bool drafting = w.busy == 'draft';
     final String line = _picked ?? bannerFallbackLine(widget.view.headline);
+    reportStepPreview(
+      widget.preview,
+      ProfileStepPreview(
+        progress: switch (_stage) {
+          _BannerStage.line => 0.34,
+          _BannerStage.upload => 0.67,
+          _BannerStage.done => 1,
+        },
+        bannerLine: line,
+        bannerLoading: drafting && _options.isEmpty,
+      ),
+    );
 
     switch (_stage) {
       case _BannerStage.line:
@@ -1361,7 +1578,7 @@ class _BannerChatState extends ConsumerState<_BannerChat> {
                     )
                   : 'Your promise, in words a stranger reads in a second.',
               children: <Widget>[
-                _BannerPreview(line: line),
+                BannerArt(line: line, loading: drafting && _options.isEmpty),
                 if (drafting && _options.isEmpty)
                   StepLoading('Plexa is writing lines for your banner')
                 else if (_writingOwn || _options.isEmpty)
@@ -1456,7 +1673,7 @@ class _BannerChatState extends ConsumerState<_BannerChat> {
               title: 'Now put it on your banner and upload it.',
               sub: 'Keep the left side clear — your photo covers it.',
               children: <Widget>[
-                _BannerPreview(line: line),
+                BannerArt(line: line, loading: drafting && _options.isEmpty),
                 CopyPanel(
                   caption: 'Your banner line',
                   text: line,
@@ -1538,68 +1755,17 @@ class _BannerChatState extends ConsumerState<_BannerChat> {
   }
 }
 
-/// The banner as LinkedIn draws it: the line on the right, the photo's
-/// place on the left kept clear.
-class _BannerPreview extends StatelessWidget {
-  const _BannerPreview({required this.line});
-
-  final String line;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Banner preview: $line',
-      child: ExcludeSemantics(
-        child: AspectRatio(
-          aspectRatio: 4,
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LandingSurfaces.ink,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: LandingColors.glassLine),
-            ),
-            padding: const EdgeInsets.fromLTRB(0, 8, 14, 8),
-            child: Row(
-              children: <Widget>[
-                const SizedBox(width: 12),
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: LandingColors.dockTile,
-                    border: Border.all(color: LandingColors.ghostLine),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    line,
-                    textAlign: TextAlign.right,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: LandingType.display(15, em: -0.02, height: 1.15),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ─── Free guide ────────────────────────────────────────────────────────────
 
 /// "Feature your free guide": making the guide is what finishes the level
 /// (the server records it once one exists); adding it to Featured on
 /// LinkedIn is the learner's to do.
 class _GuideChat extends ConsumerWidget {
-  const _GuideChat({required this.view, required this.origin});
+  const _GuideChat({required this.view, required this.origin, this.preview});
 
   final ProfileLevelsView view;
   final ProfileStepOrigin origin;
+  final ValueNotifier<ProfileStepPreview>? preview;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1607,6 +1773,25 @@ class _GuideChat extends ConsumerWidget {
     final bool made = view.hasGuide || (g?.ready ?? false);
     final ProfileStepWork w = ref.watch(profileStepActionsProvider('guide'));
     final bool done = view.isDone('guide');
+    final String? shownUrl = (g?.showOnPage ?? false) ? g?.publicUrl : null;
+    final String? host = shownUrl == null
+        ? null
+        : Uri.tryParse(shownUrl)?.host.replaceFirst(RegExp(r'^www\.'), '');
+    final String? previewTitle = (g?.title?.trim().isNotEmpty ?? false)
+        ? g!.title!.trim()
+        : (view.guideTitle?.trim().isNotEmpty ?? false)
+        ? view.guideTitle!.trim()
+        : null;
+    reportStepPreview(
+      preview,
+      ProfileStepPreview(
+        progress: made ? 1 : 0.5,
+        guideTitle: previewTitle,
+        guideHost: (host?.isEmpty ?? true) ? null : host,
+        guideMade: made,
+        guideKnown: g != null,
+      ),
+    );
 
     // A guide made, the level not yet recorded: record it (the web's
     // "made is done").

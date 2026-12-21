@@ -58,16 +58,44 @@ void main() {
       await pumpProfile(tester, ProfileWorld());
       expect(find.text('Public profile'), findsOneWidget);
       expect(find.text('Off'), findsOneWidget);
-      expect(find.text('GST details'), findsOneWidget);
-      expect(find.text('Maharashtra (27)'), findsOneWidget);
+      // The row, and the card further down that it opens.
+      expect(find.text('GST details'), findsWidgets);
+      expect(find.text('Maharashtra (27)'), findsWidgets);
       // Business English practice, with today's calls left (the mock
       // overview has used one of three).
-      expect(find.text('Business English practice'), findsOneWidget);
+      // The row, and the web's EnglishCard further down that it opens.
+      expect(
+        find.text('Business English practice', skipOffstage: false),
+        findsNWidgets(2),
+      );
       expect(find.text('2 calls left today'), findsOneWidget);
+      await tester.tap(find.text('Business English practice').first);
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('Practise with Plexa'), findsOneWidget);
+      expect(find.text('We never record or store the audio.'), findsOneWidget);
+      // The four LinkedIn steps, each one tap from its chat.
+      expect(
+        find.text('Your LinkedIn profile', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(find.text('Edit headline', skipOffstage: false), findsOneWidget);
+      expect(
+        find.text('Make my free guide', skipOffstage: false),
+        findsOneWidget,
+      );
       // The GST card: the State, the invoices (none yet), Change State.
+      await tester.tap(find.text('GST details').first);
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(find.text('GST invoices'), findsOneWidget);
       expect(find.text('None yet.'), findsOneWidget);
       expect(find.text('Change State'), findsOneWidget);
+      // Back up to the rows.
+      await tester.ensureVisible(find.text('Settings', skipOffstage: false));
+      await tester.pump();
       await tapText(tester, 'Settings');
       expect(find.text('Settings page'), findsOneWidget);
     });

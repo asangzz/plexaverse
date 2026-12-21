@@ -25,8 +25,13 @@ class RoadmapPath extends StatelessWidget {
     this.figures = const <int, LevelsFinishedDay>{},
     this.figuresKnown = false,
     this.onOpenPlanet,
+    this.todayKey,
     super.key,
   });
+
+  /// Put on today's row, so the page can tell whether it is in view and
+  /// bring it back ("Today", the web's JumpToTodayButton).
+  final GlobalKey? todayKey;
 
   /// Opens the planet's days sheet; null keeps the head a heading.
   final ValueChanged<RoadmapPlanet>? onOpenPlanet;
@@ -107,7 +112,7 @@ class RoadmapPath extends StatelessWidget {
       LevelStatus.locked => RoadmapDayStatus.ahead,
     };
     final ctx = planetContextForDay(level.id);
-    return RoadmapDayRow(
+    final Widget row = RoadmapDayRow(
       day: level.id,
       label: 'Day ${ctx.dayInPlanet} of ${ctx.totalDays} — ${level.subtitle}',
       status: status,
@@ -121,6 +126,9 @@ class RoadmapPath extends StatelessWidget {
       dashedJoint: firstShown,
       lastOnPath: level.id == roadmapTotalDays,
     );
+    return status == RoadmapDayStatus.today && todayKey != null
+        ? KeyedSubtree(key: todayKey, child: row)
+        : row;
   }
 
   static RoadmapDayStatus _planetStatus(RoadmapPlanet planet, int today) {
