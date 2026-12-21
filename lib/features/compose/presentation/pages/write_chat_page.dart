@@ -8,7 +8,6 @@ import '../../../../core/plan/plan_refusal.dart';
 import '../../../../core/platform/image_picking.dart';
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
-import '../../../onboarding/presentation/widgets/chat_lane.dart';
 import '../../application/compose_controller.dart';
 import '../../application/write_chat_controller.dart';
 import '../../domain/compose_context.dart';
@@ -183,13 +182,17 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
         : null;
 
     return LandingScaffold(
-      bottomSafe: s.composerMode == null,
+      bottomSafe: s.composerMode == null && !_shapeBarShown(s),
       header: _Header(
-        line: planned != null
-            ? '${planned.weekday}’s post'
-            : 'Topic, shape, then your post',
+        line: planned != null ? '${planned.weekday}’s post' : null,
       ),
-      bottom: s.composerMode == null || s.step == ChatStep.writing
+      bottom: _shapeBarShown(s)
+          ? StructureWriteBar(
+              shapeName: _selectedShapeName(s),
+              onWrite: _chat.writeSelected,
+              disabled: s.step == ChatStep.writing || s.stealing,
+            )
+          : s.composerMode == null || s.step == ChatStep.writing
           ? null
           : _Composer(
               controller: _composer,
@@ -221,6 +224,24 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
         ],
       ),
     );
+  }
+
+  /// The shape step's "Write my post" bar shows while its cards do.
+  bool _shapeBarShown(WriteChatState s) =>
+      s.hasTopic &&
+      widget.week == null &&
+      s.step == ChatStep.structure &&
+      !s.structureChosen &&
+      !s.recommending &&
+      !s.structuresLoading &&
+      s.structures != null;
+
+  String? _selectedShapeName(WriteChatState s) {
+    for (final WriteStructure x
+        in s.structures?.all ?? const <WriteStructure>[]) {
+      if (x.id == s.selectedId) return x.name;
+    }
+    return null;
   }
 
   List<Widget> _transcript(
@@ -354,7 +375,6 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
                       recommendedId: picked?.id,
                       reason: s.pick?.reason,
                       onSelect: _chat.selectStructure,
-                      onWrite: _chat.writeSelected,
                       stealController: _steal,
                       onStealText: () => _chat.stealText(_steal.text.trim()),
                       onStealScreenshot: _stealScreenshot,
@@ -697,49 +717,64 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
 }
 
 /// Close, Plexa, "Write a post", and the day it is for.
+/// The phone header of the web's Write chat (and the Write tour board): the
+/// mono "Plexa" over "Write a post", Close at the right, a hairline under.
+/// A planner day's line ("Wednesday’s post") is kept under the title.
 class _Header extends StatelessWidget {
-  const _Header({required this.line});
+  const _Header({this.line});
 
-  final String line;
+  final String? line;
 
   @override
   Widget build(BuildContext context) {
     final NavigatorState nav = Navigator.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Row(
-        children: <Widget>[
-          if (nav.canPop()) ...<Widget>[
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: LandingColors.hairline)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Plexa',
+                    style: LandingType.mono(13, color: LandingColors.ink50),
+                  ),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Write a post',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LandingType.display(24, em: -0.04),
+                    ),
+                  ),
+                  if (line != null)
+                    Text(
+                      line!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LandingType.mono(12, color: LandingColors.ink50),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            // Always there, as on the web: back where the user came from,
+            // else the Planner (the web's closeTarget).
             LandingIconButton(
               glyph: LandingIcons.close,
               label: 'Close',
-              onPressed: () => nav.maybePop(),
+              onPressed: () => nav.canPop()
+                  ? nav.maybePop()
+                  : context.go(ZaveRoutes.planner),
             ),
-            const SizedBox(width: 12),
           ],
-          const PlexaAvatar(),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'Write a post',
-                    style: LandingType.display(22, em: -0.04),
-                  ),
-                ),
-                Text(
-                  line,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: LandingType.mono(12, color: LandingColors.ink50),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

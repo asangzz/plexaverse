@@ -226,7 +226,9 @@ class TopicList extends StatelessWidget {
   );
 }
 
-/// A planner day's first answer: write the plan, or another topic.
+/// A planner day's first answer: write the plan, or another topic — two
+/// rows, as the web's `PlanChoice` and the board draw them (an icon tile,
+/// the title, a line under it).
 class PlanChoiceCard extends StatelessWidget {
   const PlanChoiceCard({
     required this.onPlan,
@@ -242,49 +244,115 @@ class PlanChoiceCard extends StatelessWidget {
   final bool disabled;
 
   @override
-  Widget build(BuildContext context) => LandingPanel(
-    tone: PanelTone.glass,
-    radius: 24,
-    padding: const EdgeInsets.all(16),
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: 'The planned topic, or another',
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (idea != null) ...<Widget>[
-          Text(
-            idea!.source.label,
-            style: LandingType.mono(11, color: LandingColors.ink50),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            idea!.label,
-            style: LandingType.body(
-              16,
-              weight: FontWeight.w700,
-              lineHeight: 23,
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
-        ChatActions(
-          children: <Widget>[
-            PrimaryButton(
-              label: 'Go with the plan',
-              onPressed: disabled ? null : onPlan,
-            ),
-            QuietButton(
-              label: 'Pick another topic',
-              onPressed: disabled ? null : onOther,
-            ),
-          ],
+        _PlanRow(
+          glyph: idea != null ? LandingIcons.pencil : LandingIcons.article,
+          title: idea?.label ?? 'Go with the plan',
+          sub: idea != null
+              ? 'The planned topic'
+              : 'Written from your field and experience',
+          onTap: disabled ? null : onPlan,
+        ),
+        const SizedBox(height: 10),
+        _PlanRow(
+          glyph: LandingIcons.search,
+          title: 'Pick another topic',
+          sub: 'From your stories, or tell Plexa something new',
+          onTap: disabled ? null : onOther,
         ),
       ],
     ),
   );
 }
 
+class _PlanRow extends StatelessWidget {
+  const _PlanRow({
+    required this.glyph,
+    required this.title,
+    required this.sub,
+    required this.onTap,
+  });
+
+  final LandingGlyph glyph;
+  final String title;
+  final String sub;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+    opacity: onTap == null ? 0.5 : 1,
+    child: LandingPressable(
+      enabled: onTap != null,
+      semanticLabel: '$title. $sub',
+      onTap: onTap ?? () {},
+      builder: (BuildContext context, bool pressed) => Container(
+        constraints: const BoxConstraints(minHeight: 72),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        decoration: BoxDecoration(
+          color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: LandingColors.glassLine),
+        ),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0x0FFFFFFF),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: LandingIcon(glyph, size: 18, color: LandingColors.ink88),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: LandingType.body(16, weight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    sub,
+                    style: LandingType.body(
+                      13,
+                      lineHeight: 18,
+                      color: LandingColors.ink62,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const LandingIcon(
+              LandingIcons.chevronRight,
+              size: 18,
+              color: LandingColors.ink50,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 // ─── The shape ─────────────────────────────────────────────────────────────
 
-/// Plexa's pick on top, then every structure by category, then the steal.
+/// The shape step, as the web's `StructureCard`: the shape the post will be
+/// written in on top ("Recommended for this post" while it is Plexa's pick,
+/// else "Your pick"), every structure by category (Plexa's pick tagged
+/// "Recommended"), then the steal, folded behind "Steal one". "Write my post"
+/// is [StructureWriteBar], pinned at the foot by the page.
 class StructurePicker extends StatelessWidget {
   const StructurePicker({
     required this.structures,
@@ -292,7 +360,6 @@ class StructurePicker extends StatelessWidget {
     required this.recommendedId,
     required this.reason,
     required this.onSelect,
-    required this.onWrite,
     required this.stealController,
     required this.onStealText,
     required this.onStealScreenshot,
@@ -307,7 +374,6 @@ class StructurePicker extends StatelessWidget {
   final String? recommendedId;
   final String? reason;
   final ValueChanged<String> onSelect;
-  final VoidCallback onWrite;
   final TextEditingController stealController;
   final VoidCallback onStealText;
   final VoidCallback onStealScreenshot;
@@ -318,35 +384,42 @@ class StructurePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<WriteStructure> all = structures.all;
-    WriteStructure? recommended;
     WriteStructure? selected;
     for (final WriteStructure s in all) {
-      if (s.id == recommendedId) recommended = s;
       if (s.id == selectedId) selected = s;
     }
-    final List<WriteStructure> rest = all
-        .where((WriteStructure s) => s.id != recommendedId)
-        .toList();
+    final bool isRecommended = selected != null && selected.id == recommendedId;
+    final String kicker = selected != null
+        ? 'Or pick another shape'
+        : structures.familyLabel.isNotEmpty
+        ? 'Shapes proven in ${structures.familyLabel}'
+        : 'Proven shapes';
+    final List<({StructureRole? role, List<WriteStructure> items})> rows =
+        structuresByRole(all);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (recommended != null) ...<Widget>[
+        if (selected != null) ...<Widget>[
           Text(
-            'Recommended for this post',
+            isRecommended ? 'Recommended for this post' : 'Your pick',
             style: LandingType.mono(12, color: LandingColors.ink62),
           ),
           const SizedBox(height: 8),
           _StructureTile(
-            structure: recommended,
-            selected: selectedId == recommended.id,
-            recommended: true,
-            reason: reason,
-            onTap: disabled ? null : () => onSelect(recommended!.id),
+            structure: selected,
+            selected: true,
+            recommended: isRecommended,
+            reason: isRecommended ? reason : null,
+            onTap: null,
           ),
           const SizedBox(height: 16),
         ],
+        if (rows.isNotEmpty) ...<Widget>[
+          Text(kicker, style: LandingType.mono(12, color: LandingColors.ink62)),
+          const SizedBox(height: 12),
+        ],
         for (final ({StructureRole? role, List<WriteStructure> items}) row
-            in structuresByRole(rest)) ...<Widget>[
+            in rows) ...<Widget>[
           Semantics(
             header: true,
             child: Text(
@@ -368,10 +441,13 @@ class StructurePicker extends StatelessWidget {
                   for (int i = 0; i < row.items.length; i++) ...<Widget>[
                     if (i > 0) const SizedBox(width: 10),
                     SizedBox(
-                      width: 236,
+                      width: 240,
                       child: _StructureTile(
                         structure: row.items[i],
                         selected: selectedId == row.items[i].id,
+                        tag: row.items[i].id == recommendedId
+                            ? 'Recommended'
+                            : null,
                         onTap: disabled
                             ? null
                             : () => onSelect(row.items[i].id),
@@ -384,21 +460,6 @@ class StructurePicker extends StatelessWidget {
           ),
           const SizedBox(height: 16),
         ],
-        Text(
-          selected != null
-              ? 'Shape: ${selected.name}'
-              : 'Plexa chooses the shape as it writes',
-          style: LandingType.body(14, color: LandingColors.ink62),
-        ),
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: PrimaryButton(
-            label: 'Write my post',
-            onPressed: disabled || stealing ? null : onWrite,
-          ),
-        ),
-        const SizedBox(height: 20),
         _StealPanel(
           controller: stealController,
           onText: onStealText,
@@ -412,6 +473,55 @@ class StructurePicker extends StatelessWidget {
   }
 }
 
+/// "Write my post" pinned at the foot of the shape step (the board's bar
+/// and the web's sticky one), with the shape it will be written in.
+class StructureWriteBar extends StatelessWidget {
+  const StructureWriteBar({
+    required this.shapeName,
+    required this.onWrite,
+    this.disabled = false,
+    super.key,
+  });
+
+  /// The selected shape's name; null when Plexa chooses as it writes.
+  final String? shapeName;
+  final VoidCallback onWrite;
+  final bool disabled;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: LandingColors.black,
+      border: Border(top: BorderSide(color: LandingColors.hairline)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          PrimaryButton(
+            label: 'Write my post',
+            size: LandingButtonSize.lg,
+            expand: true,
+            onPressed: disabled ? null : onWrite,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            shapeName != null
+                ? 'Shape: $shapeName'
+                : 'Plexa chooses the shape as it writes',
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: LandingType.mono(12, color: LandingColors.ink62),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _StructureTile extends StatelessWidget {
   const _StructureTile({
     required this.structure,
@@ -419,11 +529,15 @@ class _StructureTile extends StatelessWidget {
     required this.onTap,
     this.recommended = false,
     this.reason,
+    this.tag,
   });
 
   final WriteStructure structure;
   final bool selected;
   final bool recommended;
+
+  /// A lavender pill above the card's lines ("Recommended").
+  final String? tag;
   final String? reason;
   final VoidCallback? onTap;
 
@@ -436,17 +550,35 @@ class _StructureTile extends StatelessWidget {
               .map((String s) => s.trim())
               .where((String s) => s.isNotEmpty)
               .toList();
+    // The board's card (LandingChatWriteShape): the top pick 18×20 / 24,
+    // a row card 16 / 22; chosen, a 2px white edge on white 8%.
+    final bool top = onTap == null;
+    final List<String> kicker = <String>[
+      if (structure.own)
+        'Yours'
+      else if (structure.badge.isNotEmpty)
+        structure.badge,
+      if (structure.hookLabel.isNotEmpty) structure.hookLabel,
+    ];
+    final String meta = <String>[
+      structure.savedLine ?? structure.sourceLine,
+      structure.lengthLine,
+    ].where((String s) => s.isNotEmpty).join(' \u00b7 ');
     return LandingPressable(
       enabled: onTap != null,
       selected: selected,
       semanticLabel:
-          '${structure.name}${structure.own ? ', yours' : ''}. ${structure.sequence}${recommended ? '. Recommended' : ''}',
+          '${structure.name}${structure.own ? ', yours' : ''}. ${structure.sequence}${recommended || tag != null ? '. Recommended' : ''}',
       onTap: onTap ?? () {},
       builder: (BuildContext context, bool pressed) => Container(
-        padding: const EdgeInsets.all(14),
+        padding: top
+            ? const EdgeInsets.symmetric(horizontal: 20, vertical: 18)
+            : const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: pressed ? LandingColors.ghostHover : LandingColors.glass,
-          borderRadius: BorderRadius.circular(20),
+          color: selected
+              ? const Color(0x14FFFFFF)
+              : (pressed ? LandingColors.ghostHover : LandingColors.glass),
+          borderRadius: BorderRadius.circular(top ? 24 : 22),
           border: Border.all(
             color: selected ? LandingColors.white : LandingColors.glassLine,
             width: selected ? 2 : 1,
@@ -456,54 +588,99 @@ class _StructureTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    structure.own
-                        ? 'Yours'
-                        : (structure.hookLabel.isNotEmpty
-                              ? structure.hookLabel
-                              : structure.badge),
-                    style: LandingType.mono(11, color: LandingColors.ink50),
+            if (tag != null) ...<Widget>[
+              Container(
+                constraints: const BoxConstraints(minHeight: 24),
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: LandingSurfaces.lavender,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  tag!,
+                  style: LandingType.mono(
+                    11,
+                    weight: FontWeight.w700,
+                    color: LandingColors.lavenderInk,
                   ),
                 ),
-                if (selected) const LandingIcon(LandingIcons.check, size: 16),
-              ],
-            ),
-            const SizedBox(height: 6),
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (kicker.isNotEmpty) ...<Widget>[
+              Text(
+                kicker.join(' \u00b7 '),
+                style: LandingType.mono(
+                  12,
+                  lineHeight: 18,
+                  color: LandingColors.ink50,
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             Text(
               structure.name,
-              maxLines: 2,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: LandingType.body(
-                15,
-                weight: FontWeight.w700,
-                lineHeight: 21,
+              style: LandingType.display(
+                top ? 19 : 18,
+                em: -0.03,
+                height: top ? 1.15 : 1.2,
               ),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 4,
-              runSpacing: 4,
-              children: <Widget>[
-                for (int i = 0; i < steps.length && i < 6; i++)
-                  Text(
-                    i < steps.length - 1 && i < 5 ? '${steps[i]} →' : steps[i],
-                    style: LandingType.body(12, color: LandingColors.ink62),
-                  ),
-              ],
-            ),
+            if (steps.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 5,
+                runSpacing: 5,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  for (int i = 0; i < steps.length && i < 6; i++) ...<Widget>[
+                    if (i > 0)
+                      ExcludeSemantics(
+                        child: Text(
+                          '\u2192',
+                          style: LandingType.body(
+                            12,
+                            color: LandingColors.ink50,
+                          ),
+                        ),
+                      ),
+                    _StepPill(steps[i]),
+                  ],
+                ],
+              ),
+            ],
+            if (meta.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 10),
+              Text(
+                meta,
+                style: LandingType.body(
+                  13,
+                  height: 1.5,
+                  color: LandingColors.ink55,
+                ),
+              ),
+            ],
             if (recommended &&
                 reason != null &&
                 reason!.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 8),
-              Text(
-                'Why: $reason',
+              const SizedBox(height: 10),
+              Text.rich(
+                TextSpan(
+                  children: <InlineSpan>[
+                    const TextSpan(
+                      text: 'Why: ',
+                      style: TextStyle(color: LandingColors.ink55),
+                    ),
+                    TextSpan(text: reason),
+                  ],
+                ),
                 style: LandingType.body(
-                  13,
-                  lineHeight: 19,
-                  color: LandingColors.ink62,
+                  14,
+                  height: 1.55,
+                  color: LandingColors.ink88,
                 ),
               ),
             ],
@@ -514,7 +691,35 @@ class _StructureTile extends StatelessWidget {
   }
 }
 
-class _StealPanel extends StatelessWidget {
+/// One step of a shape: the board's glass pill (26 high, 12px, 600).
+class _StepPill extends StatelessWidget {
+  const _StepPill(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 26),
+    padding: const EdgeInsets.symmetric(horizontal: 9),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: LandingColors.glass,
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: LandingColors.glassLine),
+    ),
+    child: Text(
+      label,
+      maxLines: 1,
+      style: LandingType.body(
+        12,
+        weight: FontWeight.w600,
+        color: LandingColors.ink88,
+      ),
+    ),
+  );
+}
+
+class _StealPanel extends StatefulWidget {
   const _StealPanel({
     required this.controller,
     required this.onText,
@@ -532,80 +737,119 @@ class _StealPanel extends StatelessWidget {
   final bool disabled;
 
   @override
-  Widget build(BuildContext context) => LandingPanel(
-    tone: PanelTone.glass,
-    radius: 24,
-    padding: const EdgeInsets.all(16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Text(
-          'Steal a post’s structure',
-          style: LandingType.body(15, weight: FontWeight.w700),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Paste a post you liked or add a screenshot. Plexa keeps its shape, never its words.',
-          style: LandingType.body(
-            13,
-            lineHeight: 19,
-            color: LandingColors.ink55,
-          ),
-        ),
-        const SizedBox(height: 12),
-        LandingField(
-          label: 'The post you liked',
-          controller: controller,
-          multiline: true,
-          minLines: 3,
-          maxLength: 6000,
-          enabled: !busy && !disabled,
-        ),
-        if (error != null) ...<Widget>[
-          const SizedBox(height: 8),
-          AlertLine(error!),
-        ],
-        const SizedBox(height: 10),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (BuildContext context, TextEditingValue v, _) {
-            final String t = v.text.trim();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  'The text and the screenshot are read once and not kept.'
-                  '${t.isNotEmpty && t.length < 80 ? ' Paste at least 80 characters.' : ''}',
-                  style: LandingType.body(
-                    13,
-                    lineHeight: 19,
-                    color: LandingColors.ink55,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ChatActions(
+  State<_StealPanel> createState() => _StealPanelState();
+}
+
+/// Folded behind "Steal one", as on the web (only the fold is held here — a
+/// UI flag; the steal itself lives in the controller).
+class _StealPanelState extends State<_StealPanel> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool open = _open || widget.busy || widget.error != null;
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 24,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    PrimaryButton(
-                      label: 'Read its structure',
-                      busy: busy,
-                      onPressed: busy || disabled || t.length < 80
-                          ? null
-                          : onText,
+                    Text(
+                      'Steal a post’s structure',
+                      style: LandingType.body(15, weight: FontWeight.w700),
                     ),
-                    GhostButton(
-                      label: 'Add a screenshot',
-                      icon: LandingIcons.image,
-                      onPressed: busy || disabled ? null : onScreenshot,
+                    const SizedBox(height: 2),
+                    Text(
+                      'Paste a post you liked or add a screenshot. Plexa keeps its shape, never its words.',
+                      style: LandingType.body(
+                        13,
+                        lineHeight: 19,
+                        color: LandingColors.ink55,
+                      ),
                     ),
                   ],
                 ),
+              ),
+              if (!open) ...<Widget>[
+                const SizedBox(width: 10),
+                GhostButton(
+                  label: 'Steal one',
+                  onPressed: widget.disabled
+                      ? null
+                      : () => setState(() => _open = true),
+                ),
               ],
-            );
-          },
-        ),
-      ],
-    ),
-  );
+            ],
+          ),
+          if (open) ...<Widget>[
+            const SizedBox(height: 12),
+            LandingField(
+              label: 'The post you liked',
+              placeholder: 'Paste the post here…',
+              controller: widget.controller,
+              multiline: true,
+              minLines: 5,
+              maxLength: 6000,
+              enabled: !widget.busy && !widget.disabled,
+            ),
+            const SizedBox(height: 8),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: widget.controller,
+              builder: (BuildContext context, TextEditingValue v, _) {
+                final String t = v.text.trim();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      'The text and the screenshot are read once and not kept.'
+                      '${t.isNotEmpty && t.length < 80 ? ' Paste at least 80 characters.' : ''}',
+                      style: LandingType.body(
+                        13,
+                        lineHeight: 19,
+                        color: LandingColors.ink55,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ChatActions(
+                      children: <Widget>[
+                        PrimaryButton(
+                          label: 'Read its structure',
+                          busy: widget.busy,
+                          onPressed:
+                              widget.busy || widget.disabled || t.length < 80
+                              ? null
+                              : widget.onText,
+                        ),
+                        GhostButton(
+                          label: 'Add a screenshot',
+                          icon: LandingIcons.image,
+                          onPressed: widget.busy || widget.disabled
+                              ? null
+                              : widget.onScreenshot,
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+            if (widget.error != null) ...<Widget>[
+              const SizedBox(height: 8),
+              AlertLine(widget.error!),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 // ─── The draft ─────────────────────────────────────────────────────────────
@@ -843,7 +1087,19 @@ class ImageStepCard extends StatelessWidget {
           AlertLine(photoError!),
         ],
         const SizedBox(height: 12),
-        if (makingCard && img is! ChatPhotoImage && img is! ChatNoImage)
+        // Another design for the card shown: the card stays, dimmed, under
+        // the web's "Designing another card…".
+        if (makingCard && img is ChatCardImage) ...<Widget>[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'Designing another card…',
+              style: LandingType.body(14, color: LandingColors.ink62),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (makingCard && img == null)
           Semantics(
             liveRegion: true,
             label: 'Designing your card…',
@@ -859,11 +1115,12 @@ class ImageStepCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             child: Semantics(
               image: true,
-              label: img is ChatCardImage
-                  ? 'The card from your post'
-                  : 'Your photo',
-              child: ComposeImageView(
-                image: ComposeImage(dataUri: uri, aiGenerated: false),
+              label: img is ChatCardImage ? 'Your card' : 'Your photo',
+              child: Opacity(
+                opacity: makingCard ? 0.5 : 1,
+                child: ComposeImageView(
+                  image: ComposeImage(dataUri: uri, aiGenerated: false),
+                ),
               ),
             ),
           ),

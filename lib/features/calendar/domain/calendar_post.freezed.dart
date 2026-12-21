@@ -22,7 +22,10 @@ mixin _$CalendarPost {
  String? get imageThumbUrl;@JsonKey(unknownEnumValue: CalendarPostStatus.draft) CalendarPostStatus get status; DateTime? get scheduledFor; DateTime? get publishedAt; String? get linkedinUrl;/// Why the publish failed. **Always null on mobile** — `ListedPost` does
 /// not select it. The row still renders; it simply cannot explain itself.
  String? get failureReason;/// When it failed. Always null on mobile, same reason as [failureReason].
- DateTime? get failedAt; DateTime? get createdAt;
+ DateTime? get failedAt; DateTime? get createdAt;/// The LinkedIn account it goes out on — `account.profileName` on the
+/// wire (`getCalendarBuckets`), the web's "Publishing as". Null when the
+/// post has no account or an older server sent none.
+@JsonKey(readValue: _accountName) String? get accountName;
 /// Create a copy of CalendarPost
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -35,16 +38,16 @@ $CalendarPostCopyWith<CalendarPost> get copyWith => _$CalendarPostCopyWithImpl<C
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CalendarPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&(identical(other.status, status) || other.status == status)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.failureReason, failureReason) || other.failureReason == failureReason)&&(identical(other.failedAt, failedAt) || other.failedAt == failedAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CalendarPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&(identical(other.status, status) || other.status == status)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.failureReason, failureReason) || other.failureReason == failureReason)&&(identical(other.failedAt, failedAt) || other.failedAt == failedAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.accountName, accountName) || other.accountName == accountName));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,title,content,imageThumbUrl,status,scheduledFor,publishedAt,linkedinUrl,failureReason,failedAt,createdAt);
+int get hashCode => Object.hash(runtimeType,id,title,content,imageThumbUrl,status,scheduledFor,publishedAt,linkedinUrl,failureReason,failedAt,createdAt,accountName);
 
 @override
 String toString() {
-  return 'CalendarPost(id: $id, title: $title, content: $content, imageThumbUrl: $imageThumbUrl, status: $status, scheduledFor: $scheduledFor, publishedAt: $publishedAt, linkedinUrl: $linkedinUrl, failureReason: $failureReason, failedAt: $failedAt, createdAt: $createdAt)';
+  return 'CalendarPost(id: $id, title: $title, content: $content, imageThumbUrl: $imageThumbUrl, status: $status, scheduledFor: $scheduledFor, publishedAt: $publishedAt, linkedinUrl: $linkedinUrl, failureReason: $failureReason, failedAt: $failedAt, createdAt: $createdAt, accountName: $accountName)';
 }
 
 
@@ -55,7 +58,7 @@ abstract mixin class $CalendarPostCopyWith<$Res>  {
   factory $CalendarPostCopyWith(CalendarPost value, $Res Function(CalendarPost) _then) = _$CalendarPostCopyWithImpl;
 @useResult
 $Res call({
- String id, String? title, String content, String? imageThumbUrl,@JsonKey(unknownEnumValue: CalendarPostStatus.draft) CalendarPostStatus status, DateTime? scheduledFor, DateTime? publishedAt, String? linkedinUrl, String? failureReason, DateTime? failedAt, DateTime? createdAt
+ String id, String? title, String content, String? imageThumbUrl,@JsonKey(unknownEnumValue: CalendarPostStatus.draft) CalendarPostStatus status, DateTime? scheduledFor, DateTime? publishedAt, String? linkedinUrl, String? failureReason, DateTime? failedAt, DateTime? createdAt,@JsonKey(readValue: _accountName) String? accountName
 });
 
 
@@ -72,7 +75,7 @@ class _$CalendarPostCopyWithImpl<$Res>
 
 /// Create a copy of CalendarPost
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageThumbUrl = freezed,Object? status = null,Object? scheduledFor = freezed,Object? publishedAt = freezed,Object? linkedinUrl = freezed,Object? failureReason = freezed,Object? failedAt = freezed,Object? createdAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageThumbUrl = freezed,Object? status = null,Object? scheduledFor = freezed,Object? publishedAt = freezed,Object? linkedinUrl = freezed,Object? failureReason = freezed,Object? failedAt = freezed,Object? createdAt = freezed,Object? accountName = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -85,7 +88,8 @@ as DateTime?,linkedinUrl: freezed == linkedinUrl ? _self.linkedinUrl : linkedinU
 as String?,failureReason: freezed == failureReason ? _self.failureReason : failureReason // ignore: cast_nullable_to_non_nullable
 as String?,failedAt: freezed == failedAt ? _self.failedAt : failedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,accountName: freezed == accountName ? _self.accountName : accountName // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -170,10 +174,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageThumbUrl, @JsonKey(unknownEnumValue: CalendarPostStatus.draft)  CalendarPostStatus status,  DateTime? scheduledFor,  DateTime? publishedAt,  String? linkedinUrl,  String? failureReason,  DateTime? failedAt,  DateTime? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageThumbUrl, @JsonKey(unknownEnumValue: CalendarPostStatus.draft)  CalendarPostStatus status,  DateTime? scheduledFor,  DateTime? publishedAt,  String? linkedinUrl,  String? failureReason,  DateTime? failedAt,  DateTime? createdAt, @JsonKey(readValue: _accountName)  String? accountName)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CalendarPost() when $default != null:
-return $default(_that.id,_that.title,_that.content,_that.imageThumbUrl,_that.status,_that.scheduledFor,_that.publishedAt,_that.linkedinUrl,_that.failureReason,_that.failedAt,_that.createdAt);case _:
+return $default(_that.id,_that.title,_that.content,_that.imageThumbUrl,_that.status,_that.scheduledFor,_that.publishedAt,_that.linkedinUrl,_that.failureReason,_that.failedAt,_that.createdAt,_that.accountName);case _:
   return orElse();
 
 }
@@ -191,10 +195,10 @@ return $default(_that.id,_that.title,_that.content,_that.imageThumbUrl,_that.sta
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageThumbUrl, @JsonKey(unknownEnumValue: CalendarPostStatus.draft)  CalendarPostStatus status,  DateTime? scheduledFor,  DateTime? publishedAt,  String? linkedinUrl,  String? failureReason,  DateTime? failedAt,  DateTime? createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageThumbUrl, @JsonKey(unknownEnumValue: CalendarPostStatus.draft)  CalendarPostStatus status,  DateTime? scheduledFor,  DateTime? publishedAt,  String? linkedinUrl,  String? failureReason,  DateTime? failedAt,  DateTime? createdAt, @JsonKey(readValue: _accountName)  String? accountName)  $default,) {final _that = this;
 switch (_that) {
 case _CalendarPost():
-return $default(_that.id,_that.title,_that.content,_that.imageThumbUrl,_that.status,_that.scheduledFor,_that.publishedAt,_that.linkedinUrl,_that.failureReason,_that.failedAt,_that.createdAt);case _:
+return $default(_that.id,_that.title,_that.content,_that.imageThumbUrl,_that.status,_that.scheduledFor,_that.publishedAt,_that.linkedinUrl,_that.failureReason,_that.failedAt,_that.createdAt,_that.accountName);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -211,10 +215,10 @@ return $default(_that.id,_that.title,_that.content,_that.imageThumbUrl,_that.sta
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? title,  String content,  String? imageThumbUrl, @JsonKey(unknownEnumValue: CalendarPostStatus.draft)  CalendarPostStatus status,  DateTime? scheduledFor,  DateTime? publishedAt,  String? linkedinUrl,  String? failureReason,  DateTime? failedAt,  DateTime? createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? title,  String content,  String? imageThumbUrl, @JsonKey(unknownEnumValue: CalendarPostStatus.draft)  CalendarPostStatus status,  DateTime? scheduledFor,  DateTime? publishedAt,  String? linkedinUrl,  String? failureReason,  DateTime? failedAt,  DateTime? createdAt, @JsonKey(readValue: _accountName)  String? accountName)?  $default,) {final _that = this;
 switch (_that) {
 case _CalendarPost() when $default != null:
-return $default(_that.id,_that.title,_that.content,_that.imageThumbUrl,_that.status,_that.scheduledFor,_that.publishedAt,_that.linkedinUrl,_that.failureReason,_that.failedAt,_that.createdAt);case _:
+return $default(_that.id,_that.title,_that.content,_that.imageThumbUrl,_that.status,_that.scheduledFor,_that.publishedAt,_that.linkedinUrl,_that.failureReason,_that.failedAt,_that.createdAt,_that.accountName);case _:
   return null;
 
 }
@@ -226,7 +230,7 @@ return $default(_that.id,_that.title,_that.content,_that.imageThumbUrl,_that.sta
 @JsonSerializable()
 
 class _CalendarPost extends CalendarPost {
-  const _CalendarPost({required this.id, this.title, this.content = '', this.imageThumbUrl, @JsonKey(unknownEnumValue: CalendarPostStatus.draft) this.status = CalendarPostStatus.draft, this.scheduledFor, this.publishedAt, this.linkedinUrl, this.failureReason, this.failedAt, this.createdAt}): super._();
+  const _CalendarPost({required this.id, this.title, this.content = '', this.imageThumbUrl, @JsonKey(unknownEnumValue: CalendarPostStatus.draft) this.status = CalendarPostStatus.draft, this.scheduledFor, this.publishedAt, this.linkedinUrl, this.failureReason, this.failedAt, this.createdAt, @JsonKey(readValue: _accountName) this.accountName}): super._();
   factory _CalendarPost.fromJson(Map<String, dynamic> json) => _$CalendarPostFromJson(json);
 
 @override final  String id;
@@ -247,6 +251,10 @@ class _CalendarPost extends CalendarPost {
 /// When it failed. Always null on mobile, same reason as [failureReason].
 @override final  DateTime? failedAt;
 @override final  DateTime? createdAt;
+/// The LinkedIn account it goes out on — `account.profileName` on the
+/// wire (`getCalendarBuckets`), the web's "Publishing as". Null when the
+/// post has no account or an older server sent none.
+@override@JsonKey(readValue: _accountName) final  String? accountName;
 
 /// Create a copy of CalendarPost
 /// with the given fields replaced by the non-null parameter values.
@@ -261,16 +269,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CalendarPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&(identical(other.status, status) || other.status == status)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.failureReason, failureReason) || other.failureReason == failureReason)&&(identical(other.failedAt, failedAt) || other.failedAt == failedAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CalendarPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&(identical(other.status, status) || other.status == status)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.failureReason, failureReason) || other.failureReason == failureReason)&&(identical(other.failedAt, failedAt) || other.failedAt == failedAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.accountName, accountName) || other.accountName == accountName));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,title,content,imageThumbUrl,status,scheduledFor,publishedAt,linkedinUrl,failureReason,failedAt,createdAt);
+int get hashCode => Object.hash(runtimeType,id,title,content,imageThumbUrl,status,scheduledFor,publishedAt,linkedinUrl,failureReason,failedAt,createdAt,accountName);
 
 @override
 String toString() {
-  return 'CalendarPost(id: $id, title: $title, content: $content, imageThumbUrl: $imageThumbUrl, status: $status, scheduledFor: $scheduledFor, publishedAt: $publishedAt, linkedinUrl: $linkedinUrl, failureReason: $failureReason, failedAt: $failedAt, createdAt: $createdAt)';
+  return 'CalendarPost(id: $id, title: $title, content: $content, imageThumbUrl: $imageThumbUrl, status: $status, scheduledFor: $scheduledFor, publishedAt: $publishedAt, linkedinUrl: $linkedinUrl, failureReason: $failureReason, failedAt: $failedAt, createdAt: $createdAt, accountName: $accountName)';
 }
 
 
@@ -281,7 +289,7 @@ abstract mixin class _$CalendarPostCopyWith<$Res> implements $CalendarPostCopyWi
   factory _$CalendarPostCopyWith(_CalendarPost value, $Res Function(_CalendarPost) _then) = __$CalendarPostCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String? title, String content, String? imageThumbUrl,@JsonKey(unknownEnumValue: CalendarPostStatus.draft) CalendarPostStatus status, DateTime? scheduledFor, DateTime? publishedAt, String? linkedinUrl, String? failureReason, DateTime? failedAt, DateTime? createdAt
+ String id, String? title, String content, String? imageThumbUrl,@JsonKey(unknownEnumValue: CalendarPostStatus.draft) CalendarPostStatus status, DateTime? scheduledFor, DateTime? publishedAt, String? linkedinUrl, String? failureReason, DateTime? failedAt, DateTime? createdAt,@JsonKey(readValue: _accountName) String? accountName
 });
 
 
@@ -298,7 +306,7 @@ class __$CalendarPostCopyWithImpl<$Res>
 
 /// Create a copy of CalendarPost
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageThumbUrl = freezed,Object? status = null,Object? scheduledFor = freezed,Object? publishedAt = freezed,Object? linkedinUrl = freezed,Object? failureReason = freezed,Object? failedAt = freezed,Object? createdAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageThumbUrl = freezed,Object? status = null,Object? scheduledFor = freezed,Object? publishedAt = freezed,Object? linkedinUrl = freezed,Object? failureReason = freezed,Object? failedAt = freezed,Object? createdAt = freezed,Object? accountName = freezed,}) {
   return _then(_CalendarPost(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -311,7 +319,8 @@ as DateTime?,linkedinUrl: freezed == linkedinUrl ? _self.linkedinUrl : linkedinU
 as String?,failureReason: freezed == failureReason ? _self.failureReason : failureReason // ignore: cast_nullable_to_non_nullable
 as String?,failedAt: freezed == failedAt ? _self.failedAt : failedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,accountName: freezed == accountName ? _self.accountName : accountName // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

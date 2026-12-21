@@ -280,6 +280,10 @@ abstract class LibraryPost with _$LibraryPost {
     /// not a hold — and "Fix with AI" would rewrite the user's own words.
     @JsonKey(fromJson: _trueOnly) @Default(false) bool contentEdited,
 
+    /// Detail payload only: Plexa wrote it (the meta line's "Written by
+    /// Plexa on …", as the web's post page says).
+    @JsonKey(fromJson: _trueOnly) @Default(false) bool aiWritten,
+
     /// Detail payload only: why a `failed` post did not go out.
     PostFailure? failure,
 

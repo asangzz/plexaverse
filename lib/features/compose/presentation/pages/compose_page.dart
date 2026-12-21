@@ -93,6 +93,10 @@ class _ComposePageState extends ConsumerState<ComposePage> {
   String? _posterStyle;
   bool _showReference = false;
 
+  /// The template applied last — marked in the gallery (the web's
+  /// `selectedTemplateId`, set only once a template was applied).
+  String? _templateId;
+
   /// The text as Plexa last wrote it. The draft's chip reads "AI draft"
   /// while the text is still this, and a rewrite over anything else asks
   /// first — it would replace the user's own words.
@@ -329,10 +333,11 @@ class _ComposePageState extends ConsumerState<ComposePage> {
       case ImagePick.none:
         _drafts.removeImage();
       case ImagePick.template:
-        final String? id = await pickTemplate(context);
+        final String? id = await pickTemplate(context, selectedId: _templateId);
         if (id == null || !mounted) return;
         // A failure shows on the problem card, as every composer error does.
-        await _actions.applyTemplate(id);
+        final bool applied = await _actions.applyTemplate(id);
+        if (applied && mounted) setState(() => _templateId = id);
       case ImagePick.photo || ImagePick.camera:
         final ImageSourceKind source = sourceFor(pick)!;
         final String? error = await _drafts.pickImage(source);

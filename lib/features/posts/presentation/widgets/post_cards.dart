@@ -135,6 +135,7 @@ class _FailedCardState extends ConsumerState<FailedCard> {
       description:
           '${day.isEmpty ? 'This' : '$day\u2019s'} post didn\u2019t go out. When should it go out?',
       confirmLabel: 'Approve for this time',
+      confirmLabelFor: (DateTime at) => approveForChoice(at),
     );
     final DateTime? at = choice?.when;
     if (at == null || !mounted) return;

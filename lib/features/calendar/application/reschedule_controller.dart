@@ -40,10 +40,7 @@ class RescheduleController extends _$RescheduleController {
   ///
   /// Returns true when the move landed. The outcome is also left on this
   /// controller, so a caller that has gone away does not take it with them.
-  Future<bool> run({
-    required String postId,
-    required DateTime when,
-  }) async {
+  Future<bool> run({required String postId, required DateTime when}) async {
     // Held for the length of the operation. This provider is autoDispose and
     // the calendar page is normally its only listener, so backing out during
     // the round-trip would otherwise let Riverpod tear the notifier down

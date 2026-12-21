@@ -33,6 +33,7 @@ _CalendarPost _$CalendarPostFromJson(Map<String, dynamic> json) =>
       createdAt: json['createdAt'] == null
           ? null
           : DateTime.parse(json['createdAt'] as String),
+      accountName: _accountName(json, 'accountName') as String?,
     );
 
 Map<String, dynamic> _$CalendarPostToJson(_CalendarPost instance) =>
@@ -48,6 +49,7 @@ Map<String, dynamic> _$CalendarPostToJson(_CalendarPost instance) =>
       'failureReason': instance.failureReason,
       'failedAt': instance.failedAt?.toIso8601String(),
       'createdAt': instance.createdAt?.toIso8601String(),
+      'accountName': instance.accountName,
     };
 
 const _$CalendarPostStatusEnumMap = {

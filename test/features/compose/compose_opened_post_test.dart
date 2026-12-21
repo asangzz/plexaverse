@@ -203,8 +203,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Use this image'));
     await tester.pumpAndSettle();
-    expect(find.text('Sample template'), findsOneWidget);
-    await tester.tap(find.text('Sample template'));
+    // No thumbnail: the web prints the name in the frame and under it.
+    expect(find.text('Sample template'), findsNWidgets(2));
+    await tester.tap(find.text('Sample template').last);
     await tester.pumpAndSettle();
 
     expect(find.text('A template'), findsOneWidget);

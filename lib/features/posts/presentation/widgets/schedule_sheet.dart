@@ -6,11 +6,24 @@ import '../../../../core/ui/landing/landing_kit.dart';
 
 /// What the schedule sheet returned: a time, or "remove the schedule".
 class ScheduleChoice {
-  const ScheduleChoice.at(DateTime at) : when = at, cleared = false;
-  const ScheduleChoice.clear() : when = null, cleared = true;
+  const ScheduleChoice.at(DateTime at)
+    : when = at,
+      cleared = false,
+      publishNow = false;
+  const ScheduleChoice.clear()
+    : when = null,
+      cleared = true,
+      publishNow = false;
+
+  /// "Publish now", offered first when the time went by unapproved.
+  const ScheduleChoice.publishNow()
+    : when = null,
+      cleared = false,
+      publishNow = true;
 
   final DateTime? when;
   final bool cleared;
+  final bool publishNow;
 }
 
 /// "When should this go out?" — a day in the next week and an hour from
@@ -29,6 +42,9 @@ Future<ScheduleChoice?> pickSchedule(
   String heading = 'When should this go out?',
   String? description,
   String confirmLabel = 'Schedule post',
+  String Function(DateTime at)? confirmLabelFor,
+  bool offerPublishNow = false,
+  bool offerRemove = true,
 }) => LandingSheet.show<ScheduleChoice>(
   context,
   builder: (BuildContext sheetContext) => _ScheduleSheet(
@@ -36,6 +52,9 @@ Future<ScheduleChoice?> pickSchedule(
     heading: heading,
     description: description,
     confirmLabel: confirmLabel,
+    confirmLabelFor: confirmLabelFor,
+    offerPublishNow: offerPublishNow,
+    offerRemove: offerRemove,
   ),
 );
 
@@ -43,14 +62,28 @@ class _ScheduleSheet extends StatefulWidget {
   const _ScheduleSheet({
     required this.heading,
     required this.confirmLabel,
+    this.confirmLabelFor,
     this.initial,
     this.description,
+    this.offerPublishNow = false,
+    this.offerRemove = true,
   });
 
   final DateTime? initial;
   final String heading;
   final String? description;
   final String confirmLabel;
+
+  /// The confirm button naming the chosen time, as the web's TimeSheet does
+  /// ("Approve for today, 8:00 pm"). Wins over [confirmLabel].
+  final String Function(DateTime at)? confirmLabelFor;
+
+  /// The web's TimeSheet for a post whose time went by: "Publish now" first,
+  /// then "Or pick a time".
+  final bool offerPublishNow;
+
+  /// "Remove schedule" for a post that has a time.
+  final bool offerRemove;
 
   @override
   State<_ScheduleSheet> createState() => _ScheduleSheetState();
@@ -121,21 +154,25 @@ class _ScheduleSheetState extends State<_ScheduleSheet> {
   @override
   Widget build(BuildContext context) {
     final List<DateTime> days = _days;
-    final bool past = !_chosen.isAfter(DateTime.now());
+    // At least 15 minutes ahead, as the web's timeChoices: a task booked for
+    // a moment already gone would publish at once — that is "Publish now".
+    final bool past = !_chosen.isAfter(
+      DateTime.now().add(const Duration(minutes: 15)),
+    );
 
     return LandingSheet(
       title: widget.heading,
       description: widget.description,
       footer: <Widget>[
         PrimaryButton(
-          label: widget.confirmLabel,
+          label: widget.confirmLabelFor?.call(_chosen) ?? widget.confirmLabel,
           size: LandingButtonSize.lg,
           expand: true,
           onPressed: past
               ? null
               : () => Navigator.of(context).pop(ScheduleChoice.at(_chosen)),
         ),
-        if (widget.initial != null)
+        if (widget.initial != null && widget.offerRemove)
           GhostButton(
             label: 'Remove schedule',
             size: LandingButtonSize.lg,
@@ -148,6 +185,21 @@ class _ScheduleSheetState extends State<_ScheduleSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
+          if (widget.offerPublishNow) ...<Widget>[
+            PrimaryButton(
+              label: 'Publish now',
+              size: LandingButtonSize.lg,
+              expand: true,
+              onPressed: () =>
+                  Navigator.of(context).pop(const ScheduleChoice.publishNow()),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Or pick a time',
+              style: LandingType.mono(14, color: LandingColors.ink62),
+            ),
+            const SizedBox(height: 12),
+          ],
           Text('Day', style: LandingType.mono(14, color: LandingColors.ink62)),
           const SizedBox(height: 8),
           SingleChildScrollView(

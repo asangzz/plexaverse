@@ -164,6 +164,31 @@ String whenPhrase(DateTime? at, {DateTime? now}) {
   return '${_shortDayOf(d, n)}, ${_clockOf(d)}';
 }
 
+/// A time choice's label: "Today, 8:00 pm", "Tomorrow, 9:00 am", "Thu 26,
+/// 9:00 am" — the web's `choiceLabel`.
+String choiceLabel(DateTime at, {DateTime? now}) {
+  final DateTime d = AccountClock.wall(at);
+  final DateTime n = AccountClock.nowWall(now);
+  if (_sameDay(d, n)) return 'Today, ${_clockOf(d)}';
+  if (_sameDay(d, DateTime(n.year, n.month, n.day + 1))) {
+    return 'Tomorrow, ${_clockOf(d)}';
+  }
+  return '${_shortDayOf(d, n)}, ${_clockOf(d)}';
+}
+
+String _lowerDayWord(String label) => label.replaceFirstMapped(
+  RegExp(r'^(Today|Tomorrow)'),
+  (Match m) => m.group(0)!.toLowerCase(),
+);
+
+/// "Approve for today, 8:00 pm" — the web's `approveForChoice`.
+String approveForChoice(DateTime at, {DateTime? now}) =>
+    'Approve for ${_lowerDayWord(choiceLabel(at, now: now))}';
+
+/// "Move it to tomorrow, 9:00 am" — the web's TimeSheet move label.
+String moveToChoice(DateTime at, {DateTime? now}) =>
+    'Move it to ${_lowerDayWord(choiceLabel(at, now: now))}';
+
 /// Monday, Wednesday … for "Wednesday’s post".
 String weekdayLong(DateTime? at) =>
     at == null ? '' : _weekdaysLong[AccountClock.wall(at).weekday - 1];
@@ -246,6 +271,110 @@ String postKicker(LibraryPost post) {
       : (post.scheduledFor ?? post.createdAt);
   final String d = shortDay(day);
   return d.isEmpty ? postKind(post) : '$d · ${postKind(post)}';
+}
+
+/// Which state a post is in — the web's `postState` (components/posts/
+/// post-state.ts).
+enum PostState {
+  /// Waiting for the user's OK, its time still ahead (or none set).
+  needs,
+
+  /// Waiting for the user's OK, and its time has gone.
+  passed,
+
+  /// Approved, going out on its own at a time still ahead.
+  scheduled,
+
+  /// Approved, its time reached — the publish task runs it.
+  going,
+
+  /// Approved, but nothing will publish it: no time, or one older than the
+  /// publish sweep looks back (45 days).
+  unscheduled,
+  published,
+  failed,
+  rejected,
+}
+
+PostState postStateOf(LibraryPost post, {DateTime? now}) {
+  final DateTime n = now ?? DateTime.now();
+  final DateTime? at = post.scheduledFor;
+  switch (post.status) {
+    case PostLibraryStatus.pendingApproval:
+    case PostLibraryStatus.draft:
+      return at != null && !at.isAfter(n) ? PostState.passed : PostState.needs;
+    case PostLibraryStatus.approved:
+    case PostLibraryStatus.scheduled:
+      if (at == null || at.isBefore(n.subtract(const Duration(days: 45)))) {
+        return PostState.unscheduled;
+      }
+      return at.isAfter(n) ? PostState.scheduled : PostState.going;
+    case PostLibraryStatus.published:
+      return PostState.published;
+    case PostLibraryStatus.failed:
+      return PostState.failed;
+    case PostLibraryStatus.rejected:
+      return PostState.rejected;
+  }
+}
+
+/// "Goes out at 6:00 pm." today, "… at 6:00 pm tomorrow.", "Goes out Thu 26
+/// at 6:00 pm." — the web post page's `goesOut`.
+String goesOut(DateTime at, {DateTime? now}) {
+  final String w = whenPhrase(at, now: now);
+  if (w.endsWith(' today')) return 'Goes out at ${clock(at)}.';
+  if (w.endsWith(' tomorrow')) return 'Goes out at ${clock(at)} tomorrow.';
+  return 'Goes out ${shortDay(at, now: now)} at ${clock(at)}.';
+}
+
+/// The line under the post page's title — the web's `metaLine`: when it was
+/// written (and by whom, and for which planned day), then what it waits for.
+String postMetaLine(LibraryPost post, {DateTime? now}) {
+  final DateTime n = now ?? DateTime.now();
+  final List<String> parts = <String>[];
+  final String written = shortDay(post.createdAt, now: n);
+  final String planned = post.plannedSlot != null && post.scheduledFor != null
+      ? ' for your planned ${weekdayLong(post.scheduledFor)}'
+      : '';
+  if (written.isNotEmpty) {
+    parts.add(
+      '${post.aiWritten ? 'Written by Plexa' : 'Written'} on $written$planned.',
+    );
+  }
+  final DateTime? at = post.scheduledFor;
+  switch (postStateOf(post, now: n)) {
+    case PostState.needs:
+      parts.add(
+        at != null
+            ? 'Planned for ${whenPhrase(at, now: n)}. It won\u2019t go out until you approve.'
+            : 'It has no time yet. It won\u2019t go out until you approve it for one.',
+      );
+    case PostState.passed:
+      parts.add(
+        'It was planned for ${whenPhrase(at, now: n)} and wasn\u2019t approved in time.',
+      );
+    case PostState.scheduled:
+      parts.add('Approved. It goes out at ${whenPhrase(at, now: n)}.');
+    case PostState.going:
+      parts.add('Approved. It goes out shortly.');
+    case PostState.unscheduled:
+      parts.add(
+        at != null
+            ? 'Approved for ${whenPhrase(at, now: n)}, which is long past, so it won\u2019t go out. Pick a time for it.'
+            : 'Approved, but it has no time, so it won\u2019t go out. Pick a time for it.',
+      );
+    case PostState.published:
+      if (post.publishedAt != null) {
+        parts.add(
+          'Published ${shortDay(post.publishedAt, now: n)} at ${clock(post.publishedAt)}.',
+        );
+      }
+    case PostState.rejected:
+      parts.add('It was turned down. Edit it, or approve it for a time.');
+    case PostState.failed:
+      break;
+  }
+  return parts.join(' ');
 }
 
 /// The status chip's words and dot.

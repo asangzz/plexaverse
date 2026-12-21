@@ -220,6 +220,66 @@ void main() {
     );
   });
 
+  testWidgets('the meta line says what the post waits for', (
+    WidgetTester tester,
+  ) async {
+    final DateTime at = now.add(const Duration(days: 1));
+    await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          'a1',
+          PostLibraryStatus.pendingApproval,
+          title: 'Wait for me',
+          scheduledFor: at,
+        ).copyWith(aiWritten: true),
+      ]),
+      home: const PostDetailPage(postId: 'a1'),
+    );
+    expect(
+      find.textContaining(
+        'Planned for ${whenPhrase(at)}. It won\u2019t go out until you approve.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Written by Plexa on '), findsOneWidget);
+  });
+
+  testWidgets('a scheduled post: Change time and Take back my OK', (
+    WidgetTester tester,
+  ) async {
+    final DateTime at = now.add(const Duration(days: 2));
+    await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          's1',
+          PostLibraryStatus.approved,
+          title: 'Booked',
+          scheduledFor: at,
+        ),
+      ]),
+      home: const PostDetailPage(postId: 's1'),
+    );
+    expect(find.text('Take back my OK'), findsOneWidget);
+    expect(find.text('Change time'), findsWidgets);
+    expect(
+      find.text('${goesOut(at)} You can change this until then.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a post that is not there says so', (WidgetTester tester) async {
+    await pump(
+      tester,
+      _Repo(<LibraryPost>[]),
+      home: const PostDetailPage(postId: 'gone'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('This post isn\u2019t here'), findsOneWidget);
+    expect(find.text('Back to your posts'), findsWidgets);
+  });
+
   testWidgets('one failed post: Try again reaches the server with no list '
       'loaded', (WidgetTester tester) async {
     final _Repo repo = await pump(
@@ -460,8 +520,10 @@ class _Repo implements PostLibraryRepository {
   );
 
   @override
-  Future<LibraryPost> fetchOne(String id) async =>
-      posts.firstWhere((LibraryPost p) => p.id == id);
+  Future<LibraryPost> fetchOne(String id) async => posts.firstWhere(
+    (LibraryPost p) => p.id == id,
+    orElse: () => throw const PostNotFound(),
+  );
 
   @override
   Future<LibraryPost> create({

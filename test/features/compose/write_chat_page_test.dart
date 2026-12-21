@@ -83,6 +83,17 @@ void main() {
       expect(find.text('Recommended for this post'), findsOneWidget);
       expect(find.textContaining('Why: Sample reason'), findsOneWidget);
       expect(find.text('Steal a post’s structure'), findsOneWidget);
+      // Folded behind "Steal one", as on the web.
+      expect(find.text('Read its structure'), findsNothing);
+      await tester.ensureVisible(find.text('Steal one'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Steal one'));
+      await tester.tap(find.text('Steal one'));
+      await tester.pump();
+      expect(find.text('Read its structure'), findsOneWidget);
+      expect(find.text('Steal one'), findsNothing);
+      // The pinned bar names the shape it will write in.
+      expect(find.textContaining('Shape: '), findsOneWidget);
 
       await tester.ensureVisible(find.text('Write my post'));
       await tester.tap(find.text('Write my post'));
@@ -140,7 +151,9 @@ void main() {
     );
     expect(find.text('Wednesday’s post'), findsOneWidget);
     expect(find.textContaining('Your plan for Wednesday is'), findsOneWidget);
-    await tester.tap(find.text('Go with the plan'));
+    // The web's PlanChoice: the planned idea's own row, then another topic.
+    expect(find.text('Pick another topic'), findsOneWidget);
+    await tester.tap(find.text('The planned topic'));
     await _settle(tester, 1200);
     expect(find.text('Go with the plan.'), findsNothing);
     expect(find.text('Recommended for this post'), findsNothing);
