@@ -430,10 +430,28 @@ abstract class WeekReward with _$WeekReward {
 
     /// A day the week asked for went unfinished: it can no longer be earned.
     @Default(false) bool missedDay,
+
+    /// The week's lesson days finished of required, as the server counts
+    /// them (the levels page's trophy card: "4/7"). Null from a server
+    /// before it was sent.
+    WeekRewardDays? days,
   }) = _WeekReward;
 
   factory WeekReward.fromJson(Map<String, dynamic> json) =>
       _$WeekRewardFromJson(json);
+}
+
+/// The week trophy's count: days whose lesson is finished, of the days the
+/// week asks for. Mirrors `WeekReward.days`.
+@freezed
+abstract class WeekRewardDays with _$WeekRewardDays {
+  const factory WeekRewardDays({
+    @Default(0) int done,
+    @Default(0) int required,
+  }) = _WeekRewardDays;
+
+  factory WeekRewardDays.fromJson(Map<String, dynamic> json) =>
+      _$WeekRewardDaysFromJson(json);
 }
 
 /// Why the path has no week to draw, or that it has one. Mirrors
@@ -488,6 +506,10 @@ abstract class ContestPath with _$ContestPath {
     @Default(<PostClaim>[]) List<PostClaim> claims,
     FeedCommentsRule? feedComments,
     WeekReward? weekReward,
+
+    /// The day the learner was entered in the round, in its timezone. A day
+    /// before it was never theirs to play: no "you missed it" for it.
+    String? joinDayKey,
   }) = _ContestPath;
 
   factory ContestPath.fromJson(Map<String, dynamic> json) =>

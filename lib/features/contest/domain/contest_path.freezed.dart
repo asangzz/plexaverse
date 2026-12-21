@@ -2431,7 +2431,10 @@ mixin _$WeekReward {
  bool get earned;/// What the ledger paid; null when not earned, or earned while scoring
 /// was paused.
  int? get paid;/// A day the week asked for went unfinished: it can no longer be earned.
- bool get missedDay;
+ bool get missedDay;/// The week's lesson days finished of required, as the server counts
+/// them (the levels page's trophy card: "4/7"). Null from a server
+/// before it was sent.
+ WeekRewardDays? get days;
 /// Create a copy of WeekReward
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2444,16 +2447,16 @@ $WeekRewardCopyWith<WeekReward> get copyWith => _$WeekRewardCopyWithImpl<WeekRew
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is WeekReward&&(identical(other.points, points) || other.points == points)&&(identical(other.earned, earned) || other.earned == earned)&&(identical(other.paid, paid) || other.paid == paid)&&(identical(other.missedDay, missedDay) || other.missedDay == missedDay));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WeekReward&&(identical(other.points, points) || other.points == points)&&(identical(other.earned, earned) || other.earned == earned)&&(identical(other.paid, paid) || other.paid == paid)&&(identical(other.missedDay, missedDay) || other.missedDay == missedDay)&&(identical(other.days, days) || other.days == days));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,points,earned,paid,missedDay);
+int get hashCode => Object.hash(runtimeType,points,earned,paid,missedDay,days);
 
 @override
 String toString() {
-  return 'WeekReward(points: $points, earned: $earned, paid: $paid, missedDay: $missedDay)';
+  return 'WeekReward(points: $points, earned: $earned, paid: $paid, missedDay: $missedDay, days: $days)';
 }
 
 
@@ -2464,11 +2467,11 @@ abstract mixin class $WeekRewardCopyWith<$Res>  {
   factory $WeekRewardCopyWith(WeekReward value, $Res Function(WeekReward) _then) = _$WeekRewardCopyWithImpl;
 @useResult
 $Res call({
- int points, bool earned, int? paid, bool missedDay
+ int points, bool earned, int? paid, bool missedDay, WeekRewardDays? days
 });
 
 
-
+$WeekRewardDaysCopyWith<$Res>? get days;
 
 }
 /// @nodoc
@@ -2481,16 +2484,29 @@ class _$WeekRewardCopyWithImpl<$Res>
 
 /// Create a copy of WeekReward
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? points = null,Object? earned = null,Object? paid = freezed,Object? missedDay = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? points = null,Object? earned = null,Object? paid = freezed,Object? missedDay = null,Object? days = freezed,}) {
   return _then(_self.copyWith(
 points: null == points ? _self.points : points // ignore: cast_nullable_to_non_nullable
 as int,earned: null == earned ? _self.earned : earned // ignore: cast_nullable_to_non_nullable
 as bool,paid: freezed == paid ? _self.paid : paid // ignore: cast_nullable_to_non_nullable
 as int?,missedDay: null == missedDay ? _self.missedDay : missedDay // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,days: freezed == days ? _self.days : days // ignore: cast_nullable_to_non_nullable
+as WeekRewardDays?,
   ));
 }
+/// Create a copy of WeekReward
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$WeekRewardDaysCopyWith<$Res>? get days {
+    if (_self.days == null) {
+    return null;
+  }
 
+  return $WeekRewardDaysCopyWith<$Res>(_self.days!, (value) {
+    return _then(_self.copyWith(days: value));
+  });
+}
 }
 
 
@@ -2572,10 +2588,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int points,  bool earned,  int? paid,  bool missedDay)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int points,  bool earned,  int? paid,  bool missedDay,  WeekRewardDays? days)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _WeekReward() when $default != null:
-return $default(_that.points,_that.earned,_that.paid,_that.missedDay);case _:
+return $default(_that.points,_that.earned,_that.paid,_that.missedDay,_that.days);case _:
   return orElse();
 
 }
@@ -2593,10 +2609,10 @@ return $default(_that.points,_that.earned,_that.paid,_that.missedDay);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int points,  bool earned,  int? paid,  bool missedDay)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int points,  bool earned,  int? paid,  bool missedDay,  WeekRewardDays? days)  $default,) {final _that = this;
 switch (_that) {
 case _WeekReward():
-return $default(_that.points,_that.earned,_that.paid,_that.missedDay);case _:
+return $default(_that.points,_that.earned,_that.paid,_that.missedDay,_that.days);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2613,10 +2629,10 @@ return $default(_that.points,_that.earned,_that.paid,_that.missedDay);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int points,  bool earned,  int? paid,  bool missedDay)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int points,  bool earned,  int? paid,  bool missedDay,  WeekRewardDays? days)?  $default,) {final _that = this;
 switch (_that) {
 case _WeekReward() when $default != null:
-return $default(_that.points,_that.earned,_that.paid,_that.missedDay);case _:
+return $default(_that.points,_that.earned,_that.paid,_that.missedDay,_that.days);case _:
   return null;
 
 }
@@ -2628,7 +2644,7 @@ return $default(_that.points,_that.earned,_that.paid,_that.missedDay);case _:
 @JsonSerializable()
 
 class _WeekReward implements WeekReward {
-  const _WeekReward({this.points = 0, this.earned = false, this.paid, this.missedDay = false});
+  const _WeekReward({this.points = 0, this.earned = false, this.paid, this.missedDay = false, this.days});
   factory _WeekReward.fromJson(Map<String, dynamic> json) => _$WeekRewardFromJson(json);
 
 /// What the week pays (the contest's rule).
@@ -2640,6 +2656,10 @@ class _WeekReward implements WeekReward {
 @override final  int? paid;
 /// A day the week asked for went unfinished: it can no longer be earned.
 @override@JsonKey() final  bool missedDay;
+/// The week's lesson days finished of required, as the server counts
+/// them (the levels page's trophy card: "4/7"). Null from a server
+/// before it was sent.
+@override final  WeekRewardDays? days;
 
 /// Create a copy of WeekReward
 /// with the given fields replaced by the non-null parameter values.
@@ -2654,16 +2674,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _WeekReward&&(identical(other.points, points) || other.points == points)&&(identical(other.earned, earned) || other.earned == earned)&&(identical(other.paid, paid) || other.paid == paid)&&(identical(other.missedDay, missedDay) || other.missedDay == missedDay));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _WeekReward&&(identical(other.points, points) || other.points == points)&&(identical(other.earned, earned) || other.earned == earned)&&(identical(other.paid, paid) || other.paid == paid)&&(identical(other.missedDay, missedDay) || other.missedDay == missedDay)&&(identical(other.days, days) || other.days == days));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,points,earned,paid,missedDay);
+int get hashCode => Object.hash(runtimeType,points,earned,paid,missedDay,days);
 
 @override
 String toString() {
-  return 'WeekReward(points: $points, earned: $earned, paid: $paid, missedDay: $missedDay)';
+  return 'WeekReward(points: $points, earned: $earned, paid: $paid, missedDay: $missedDay, days: $days)';
 }
 
 
@@ -2674,11 +2694,11 @@ abstract mixin class _$WeekRewardCopyWith<$Res> implements $WeekRewardCopyWith<$
   factory _$WeekRewardCopyWith(_WeekReward value, $Res Function(_WeekReward) _then) = __$WeekRewardCopyWithImpl;
 @override @useResult
 $Res call({
- int points, bool earned, int? paid, bool missedDay
+ int points, bool earned, int? paid, bool missedDay, WeekRewardDays? days
 });
 
 
-
+@override $WeekRewardDaysCopyWith<$Res>? get days;
 
 }
 /// @nodoc
@@ -2691,13 +2711,292 @@ class __$WeekRewardCopyWithImpl<$Res>
 
 /// Create a copy of WeekReward
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? points = null,Object? earned = null,Object? paid = freezed,Object? missedDay = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? points = null,Object? earned = null,Object? paid = freezed,Object? missedDay = null,Object? days = freezed,}) {
   return _then(_WeekReward(
 points: null == points ? _self.points : points // ignore: cast_nullable_to_non_nullable
 as int,earned: null == earned ? _self.earned : earned // ignore: cast_nullable_to_non_nullable
 as bool,paid: freezed == paid ? _self.paid : paid // ignore: cast_nullable_to_non_nullable
 as int?,missedDay: null == missedDay ? _self.missedDay : missedDay // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,days: freezed == days ? _self.days : days // ignore: cast_nullable_to_non_nullable
+as WeekRewardDays?,
+  ));
+}
+
+/// Create a copy of WeekReward
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$WeekRewardDaysCopyWith<$Res>? get days {
+    if (_self.days == null) {
+    return null;
+  }
+
+  return $WeekRewardDaysCopyWith<$Res>(_self.days!, (value) {
+    return _then(_self.copyWith(days: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$WeekRewardDays {
+
+ int get done; int get required;
+/// Create a copy of WeekRewardDays
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$WeekRewardDaysCopyWith<WeekRewardDays> get copyWith => _$WeekRewardDaysCopyWithImpl<WeekRewardDays>(this as WeekRewardDays, _$identity);
+
+  /// Serializes this WeekRewardDays to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WeekRewardDays&&(identical(other.done, done) || other.done == done)&&(identical(other.required, required) || other.required == required));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,done,required);
+
+@override
+String toString() {
+  return 'WeekRewardDays(done: $done, required: $required)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $WeekRewardDaysCopyWith<$Res>  {
+  factory $WeekRewardDaysCopyWith(WeekRewardDays value, $Res Function(WeekRewardDays) _then) = _$WeekRewardDaysCopyWithImpl;
+@useResult
+$Res call({
+ int done, int required
+});
+
+
+
+
+}
+/// @nodoc
+class _$WeekRewardDaysCopyWithImpl<$Res>
+    implements $WeekRewardDaysCopyWith<$Res> {
+  _$WeekRewardDaysCopyWithImpl(this._self, this._then);
+
+  final WeekRewardDays _self;
+  final $Res Function(WeekRewardDays) _then;
+
+/// Create a copy of WeekRewardDays
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? done = null,Object? required = null,}) {
+  return _then(_self.copyWith(
+done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
+as int,required: null == required ? _self.required : required // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [WeekRewardDays].
+extension WeekRewardDaysPatterns on WeekRewardDays {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _WeekRewardDays value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _WeekRewardDays() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _WeekRewardDays value)  $default,){
+final _that = this;
+switch (_that) {
+case _WeekRewardDays():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _WeekRewardDays value)?  $default,){
+final _that = this;
+switch (_that) {
+case _WeekRewardDays() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int done,  int required)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _WeekRewardDays() when $default != null:
+return $default(_that.done,_that.required);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int done,  int required)  $default,) {final _that = this;
+switch (_that) {
+case _WeekRewardDays():
+return $default(_that.done,_that.required);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int done,  int required)?  $default,) {final _that = this;
+switch (_that) {
+case _WeekRewardDays() when $default != null:
+return $default(_that.done,_that.required);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _WeekRewardDays implements WeekRewardDays {
+  const _WeekRewardDays({this.done = 0, this.required = 0});
+  factory _WeekRewardDays.fromJson(Map<String, dynamic> json) => _$WeekRewardDaysFromJson(json);
+
+@override@JsonKey() final  int done;
+@override@JsonKey() final  int required;
+
+/// Create a copy of WeekRewardDays
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$WeekRewardDaysCopyWith<_WeekRewardDays> get copyWith => __$WeekRewardDaysCopyWithImpl<_WeekRewardDays>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$WeekRewardDaysToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _WeekRewardDays&&(identical(other.done, done) || other.done == done)&&(identical(other.required, required) || other.required == required));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,done,required);
+
+@override
+String toString() {
+  return 'WeekRewardDays(done: $done, required: $required)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$WeekRewardDaysCopyWith<$Res> implements $WeekRewardDaysCopyWith<$Res> {
+  factory _$WeekRewardDaysCopyWith(_WeekRewardDays value, $Res Function(_WeekRewardDays) _then) = __$WeekRewardDaysCopyWithImpl;
+@override @useResult
+$Res call({
+ int done, int required
+});
+
+
+
+
+}
+/// @nodoc
+class __$WeekRewardDaysCopyWithImpl<$Res>
+    implements _$WeekRewardDaysCopyWith<$Res> {
+  __$WeekRewardDaysCopyWithImpl(this._self, this._then);
+
+  final _WeekRewardDays _self;
+  final $Res Function(_WeekRewardDays) _then;
+
+/// Create a copy of WeekRewardDays
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? done = null,Object? required = null,}) {
+  return _then(_WeekRewardDays(
+done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
+as int,required: null == required ? _self.required : required // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
@@ -2718,7 +3017,9 @@ mixin _$ContestPath {
  List<PathDay> get days;/// This planner week's article (and a video claim already sent before
 /// the video levels were retired), plus last week's still unpaid ones.
 /// The week card lists claims from here, not from nodes.
- List<PostClaim> get claims; FeedCommentsRule? get feedComments; WeekReward? get weekReward;
+ List<PostClaim> get claims; FeedCommentsRule? get feedComments; WeekReward? get weekReward;/// The day the learner was entered in the round, in its timezone. A day
+/// before it was never theirs to play: no "you missed it" for it.
+ String? get joinDayKey;
 /// Create a copy of ContestPath
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2731,16 +3032,16 @@ $ContestPathCopyWith<ContestPath> get copyWith => _$ContestPathCopyWithImpl<Cont
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ContestPath&&(identical(other.status, status) || other.status == status)&&(identical(other.contestId, contestId) || other.contestId == contestId)&&(identical(other.dayNumber, dayNumber) || other.dayNumber == dayNumber)&&(identical(other.finalDay, finalDay) || other.finalDay == finalDay)&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&const DeepCollectionEquality().equals(other.days, days)&&const DeepCollectionEquality().equals(other.claims, claims)&&(identical(other.feedComments, feedComments) || other.feedComments == feedComments)&&(identical(other.weekReward, weekReward) || other.weekReward == weekReward));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ContestPath&&(identical(other.status, status) || other.status == status)&&(identical(other.contestId, contestId) || other.contestId == contestId)&&(identical(other.dayNumber, dayNumber) || other.dayNumber == dayNumber)&&(identical(other.finalDay, finalDay) || other.finalDay == finalDay)&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&const DeepCollectionEquality().equals(other.days, days)&&const DeepCollectionEquality().equals(other.claims, claims)&&(identical(other.feedComments, feedComments) || other.feedComments == feedComments)&&(identical(other.weekReward, weekReward) || other.weekReward == weekReward)&&(identical(other.joinDayKey, joinDayKey) || other.joinDayKey == joinDayKey));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,status,contestId,dayNumber,finalDay,weekNumber,const DeepCollectionEquality().hash(days),const DeepCollectionEquality().hash(claims),feedComments,weekReward);
+int get hashCode => Object.hash(runtimeType,status,contestId,dayNumber,finalDay,weekNumber,const DeepCollectionEquality().hash(days),const DeepCollectionEquality().hash(claims),feedComments,weekReward,joinDayKey);
 
 @override
 String toString() {
-  return 'ContestPath(status: $status, contestId: $contestId, dayNumber: $dayNumber, finalDay: $finalDay, weekNumber: $weekNumber, days: $days, claims: $claims, feedComments: $feedComments, weekReward: $weekReward)';
+  return 'ContestPath(status: $status, contestId: $contestId, dayNumber: $dayNumber, finalDay: $finalDay, weekNumber: $weekNumber, days: $days, claims: $claims, feedComments: $feedComments, weekReward: $weekReward, joinDayKey: $joinDayKey)';
 }
 
 
@@ -2751,7 +3052,7 @@ abstract mixin class $ContestPathCopyWith<$Res>  {
   factory $ContestPathCopyWith(ContestPath value, $Res Function(ContestPath) _then) = _$ContestPathCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(unknownEnumValue: ContestPathStatus.noContest) ContestPathStatus status, String? contestId, int? dayNumber, int? finalDay, int? weekNumber, List<PathDay> days, List<PostClaim> claims, FeedCommentsRule? feedComments, WeekReward? weekReward
+@JsonKey(unknownEnumValue: ContestPathStatus.noContest) ContestPathStatus status, String? contestId, int? dayNumber, int? finalDay, int? weekNumber, List<PathDay> days, List<PostClaim> claims, FeedCommentsRule? feedComments, WeekReward? weekReward, String? joinDayKey
 });
 
 
@@ -2768,7 +3069,7 @@ class _$ContestPathCopyWithImpl<$Res>
 
 /// Create a copy of ContestPath
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? contestId = freezed,Object? dayNumber = freezed,Object? finalDay = freezed,Object? weekNumber = freezed,Object? days = null,Object? claims = null,Object? feedComments = freezed,Object? weekReward = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? contestId = freezed,Object? dayNumber = freezed,Object? finalDay = freezed,Object? weekNumber = freezed,Object? days = null,Object? claims = null,Object? feedComments = freezed,Object? weekReward = freezed,Object? joinDayKey = freezed,}) {
   return _then(_self.copyWith(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as ContestPathStatus,contestId: freezed == contestId ? _self.contestId : contestId // ignore: cast_nullable_to_non_nullable
@@ -2779,7 +3080,8 @@ as int?,days: null == days ? _self.days : days // ignore: cast_nullable_to_non_n
 as List<PathDay>,claims: null == claims ? _self.claims : claims // ignore: cast_nullable_to_non_nullable
 as List<PostClaim>,feedComments: freezed == feedComments ? _self.feedComments : feedComments // ignore: cast_nullable_to_non_nullable
 as FeedCommentsRule?,weekReward: freezed == weekReward ? _self.weekReward : weekReward // ignore: cast_nullable_to_non_nullable
-as WeekReward?,
+as WeekReward?,joinDayKey: freezed == joinDayKey ? _self.joinDayKey : joinDayKey // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 /// Create a copy of ContestPath
@@ -2888,10 +3190,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: ContestPathStatus.noContest)  ContestPathStatus status,  String? contestId,  int? dayNumber,  int? finalDay,  int? weekNumber,  List<PathDay> days,  List<PostClaim> claims,  FeedCommentsRule? feedComments,  WeekReward? weekReward)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: ContestPathStatus.noContest)  ContestPathStatus status,  String? contestId,  int? dayNumber,  int? finalDay,  int? weekNumber,  List<PathDay> days,  List<PostClaim> claims,  FeedCommentsRule? feedComments,  WeekReward? weekReward,  String? joinDayKey)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ContestPath() when $default != null:
-return $default(_that.status,_that.contestId,_that.dayNumber,_that.finalDay,_that.weekNumber,_that.days,_that.claims,_that.feedComments,_that.weekReward);case _:
+return $default(_that.status,_that.contestId,_that.dayNumber,_that.finalDay,_that.weekNumber,_that.days,_that.claims,_that.feedComments,_that.weekReward,_that.joinDayKey);case _:
   return orElse();
 
 }
@@ -2909,10 +3211,10 @@ return $default(_that.status,_that.contestId,_that.dayNumber,_that.finalDay,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: ContestPathStatus.noContest)  ContestPathStatus status,  String? contestId,  int? dayNumber,  int? finalDay,  int? weekNumber,  List<PathDay> days,  List<PostClaim> claims,  FeedCommentsRule? feedComments,  WeekReward? weekReward)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: ContestPathStatus.noContest)  ContestPathStatus status,  String? contestId,  int? dayNumber,  int? finalDay,  int? weekNumber,  List<PathDay> days,  List<PostClaim> claims,  FeedCommentsRule? feedComments,  WeekReward? weekReward,  String? joinDayKey)  $default,) {final _that = this;
 switch (_that) {
 case _ContestPath():
-return $default(_that.status,_that.contestId,_that.dayNumber,_that.finalDay,_that.weekNumber,_that.days,_that.claims,_that.feedComments,_that.weekReward);case _:
+return $default(_that.status,_that.contestId,_that.dayNumber,_that.finalDay,_that.weekNumber,_that.days,_that.claims,_that.feedComments,_that.weekReward,_that.joinDayKey);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2929,10 +3231,10 @@ return $default(_that.status,_that.contestId,_that.dayNumber,_that.finalDay,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: ContestPathStatus.noContest)  ContestPathStatus status,  String? contestId,  int? dayNumber,  int? finalDay,  int? weekNumber,  List<PathDay> days,  List<PostClaim> claims,  FeedCommentsRule? feedComments,  WeekReward? weekReward)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: ContestPathStatus.noContest)  ContestPathStatus status,  String? contestId,  int? dayNumber,  int? finalDay,  int? weekNumber,  List<PathDay> days,  List<PostClaim> claims,  FeedCommentsRule? feedComments,  WeekReward? weekReward,  String? joinDayKey)?  $default,) {final _that = this;
 switch (_that) {
 case _ContestPath() when $default != null:
-return $default(_that.status,_that.contestId,_that.dayNumber,_that.finalDay,_that.weekNumber,_that.days,_that.claims,_that.feedComments,_that.weekReward);case _:
+return $default(_that.status,_that.contestId,_that.dayNumber,_that.finalDay,_that.weekNumber,_that.days,_that.claims,_that.feedComments,_that.weekReward,_that.joinDayKey);case _:
   return null;
 
 }
@@ -2944,7 +3246,7 @@ return $default(_that.status,_that.contestId,_that.dayNumber,_that.finalDay,_tha
 @JsonSerializable()
 
 class _ContestPath extends ContestPath {
-  const _ContestPath({@JsonKey(unknownEnumValue: ContestPathStatus.noContest) this.status = ContestPathStatus.noContest, this.contestId, this.dayNumber, this.finalDay, this.weekNumber, final  List<PathDay> days = const <PathDay>[], final  List<PostClaim> claims = const <PostClaim>[], this.feedComments, this.weekReward}): _days = days,_claims = claims,super._();
+  const _ContestPath({@JsonKey(unknownEnumValue: ContestPathStatus.noContest) this.status = ContestPathStatus.noContest, this.contestId, this.dayNumber, this.finalDay, this.weekNumber, final  List<PathDay> days = const <PathDay>[], final  List<PostClaim> claims = const <PostClaim>[], this.feedComments, this.weekReward, this.joinDayKey}): _days = days,_claims = claims,super._();
   factory _ContestPath.fromJson(Map<String, dynamic> json) => _$ContestPathFromJson(json);
 
 @override@JsonKey(unknownEnumValue: ContestPathStatus.noContest) final  ContestPathStatus status;
@@ -2983,6 +3285,9 @@ class _ContestPath extends ContestPath {
 
 @override final  FeedCommentsRule? feedComments;
 @override final  WeekReward? weekReward;
+/// The day the learner was entered in the round, in its timezone. A day
+/// before it was never theirs to play: no "you missed it" for it.
+@override final  String? joinDayKey;
 
 /// Create a copy of ContestPath
 /// with the given fields replaced by the non-null parameter values.
@@ -2997,16 +3302,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ContestPath&&(identical(other.status, status) || other.status == status)&&(identical(other.contestId, contestId) || other.contestId == contestId)&&(identical(other.dayNumber, dayNumber) || other.dayNumber == dayNumber)&&(identical(other.finalDay, finalDay) || other.finalDay == finalDay)&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&const DeepCollectionEquality().equals(other._days, _days)&&const DeepCollectionEquality().equals(other._claims, _claims)&&(identical(other.feedComments, feedComments) || other.feedComments == feedComments)&&(identical(other.weekReward, weekReward) || other.weekReward == weekReward));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ContestPath&&(identical(other.status, status) || other.status == status)&&(identical(other.contestId, contestId) || other.contestId == contestId)&&(identical(other.dayNumber, dayNumber) || other.dayNumber == dayNumber)&&(identical(other.finalDay, finalDay) || other.finalDay == finalDay)&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&const DeepCollectionEquality().equals(other._days, _days)&&const DeepCollectionEquality().equals(other._claims, _claims)&&(identical(other.feedComments, feedComments) || other.feedComments == feedComments)&&(identical(other.weekReward, weekReward) || other.weekReward == weekReward)&&(identical(other.joinDayKey, joinDayKey) || other.joinDayKey == joinDayKey));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,status,contestId,dayNumber,finalDay,weekNumber,const DeepCollectionEquality().hash(_days),const DeepCollectionEquality().hash(_claims),feedComments,weekReward);
+int get hashCode => Object.hash(runtimeType,status,contestId,dayNumber,finalDay,weekNumber,const DeepCollectionEquality().hash(_days),const DeepCollectionEquality().hash(_claims),feedComments,weekReward,joinDayKey);
 
 @override
 String toString() {
-  return 'ContestPath(status: $status, contestId: $contestId, dayNumber: $dayNumber, finalDay: $finalDay, weekNumber: $weekNumber, days: $days, claims: $claims, feedComments: $feedComments, weekReward: $weekReward)';
+  return 'ContestPath(status: $status, contestId: $contestId, dayNumber: $dayNumber, finalDay: $finalDay, weekNumber: $weekNumber, days: $days, claims: $claims, feedComments: $feedComments, weekReward: $weekReward, joinDayKey: $joinDayKey)';
 }
 
 
@@ -3017,7 +3322,7 @@ abstract mixin class _$ContestPathCopyWith<$Res> implements $ContestPathCopyWith
   factory _$ContestPathCopyWith(_ContestPath value, $Res Function(_ContestPath) _then) = __$ContestPathCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(unknownEnumValue: ContestPathStatus.noContest) ContestPathStatus status, String? contestId, int? dayNumber, int? finalDay, int? weekNumber, List<PathDay> days, List<PostClaim> claims, FeedCommentsRule? feedComments, WeekReward? weekReward
+@JsonKey(unknownEnumValue: ContestPathStatus.noContest) ContestPathStatus status, String? contestId, int? dayNumber, int? finalDay, int? weekNumber, List<PathDay> days, List<PostClaim> claims, FeedCommentsRule? feedComments, WeekReward? weekReward, String? joinDayKey
 });
 
 
@@ -3034,7 +3339,7 @@ class __$ContestPathCopyWithImpl<$Res>
 
 /// Create a copy of ContestPath
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? contestId = freezed,Object? dayNumber = freezed,Object? finalDay = freezed,Object? weekNumber = freezed,Object? days = null,Object? claims = null,Object? feedComments = freezed,Object? weekReward = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? contestId = freezed,Object? dayNumber = freezed,Object? finalDay = freezed,Object? weekNumber = freezed,Object? days = null,Object? claims = null,Object? feedComments = freezed,Object? weekReward = freezed,Object? joinDayKey = freezed,}) {
   return _then(_ContestPath(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as ContestPathStatus,contestId: freezed == contestId ? _self.contestId : contestId // ignore: cast_nullable_to_non_nullable
@@ -3045,7 +3350,8 @@ as int?,days: null == days ? _self._days : days // ignore: cast_nullable_to_non_
 as List<PathDay>,claims: null == claims ? _self._claims : claims // ignore: cast_nullable_to_non_nullable
 as List<PostClaim>,feedComments: freezed == feedComments ? _self.feedComments : feedComments // ignore: cast_nullable_to_non_nullable
 as FeedCommentsRule?,weekReward: freezed == weekReward ? _self.weekReward : weekReward // ignore: cast_nullable_to_non_nullable
-as WeekReward?,
+as WeekReward?,joinDayKey: freezed == joinDayKey ? _self.joinDayKey : joinDayKey // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

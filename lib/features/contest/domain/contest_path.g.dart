@@ -243,6 +243,9 @@ _WeekReward _$WeekRewardFromJson(Map<String, dynamic> json) => _WeekReward(
   earned: json['earned'] as bool? ?? false,
   paid: (json['paid'] as num?)?.toInt(),
   missedDay: json['missedDay'] as bool? ?? false,
+  days: json['days'] == null
+      ? null
+      : WeekRewardDays.fromJson(json['days'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$WeekRewardToJson(_WeekReward instance) =>
@@ -251,7 +254,17 @@ Map<String, dynamic> _$WeekRewardToJson(_WeekReward instance) =>
       'earned': instance.earned,
       'paid': instance.paid,
       'missedDay': instance.missedDay,
+      'days': instance.days?.toJson(),
     };
+
+_WeekRewardDays _$WeekRewardDaysFromJson(Map<String, dynamic> json) =>
+    _WeekRewardDays(
+      done: (json['done'] as num?)?.toInt() ?? 0,
+      required: (json['required'] as num?)?.toInt() ?? 0,
+    );
+
+Map<String, dynamic> _$WeekRewardDaysToJson(_WeekRewardDays instance) =>
+    <String, dynamic>{'done': instance.done, 'required': instance.required};
 
 _ContestPath _$ContestPathFromJson(Map<String, dynamic> json) => _ContestPath(
   status:
@@ -281,6 +294,7 @@ _ContestPath _$ContestPathFromJson(Map<String, dynamic> json) => _ContestPath(
   weekReward: json['weekReward'] == null
       ? null
       : WeekReward.fromJson(json['weekReward'] as Map<String, dynamic>),
+  joinDayKey: json['joinDayKey'] as String?,
 );
 
 Map<String, dynamic> _$ContestPathToJson(_ContestPath instance) =>
@@ -294,6 +308,7 @@ Map<String, dynamic> _$ContestPathToJson(_ContestPath instance) =>
       'claims': instance.claims.map((e) => e.toJson()).toList(),
       'feedComments': instance.feedComments?.toJson(),
       'weekReward': instance.weekReward?.toJson(),
+      'joinDayKey': instance.joinDayKey,
     };
 
 const _$ContestPathStatusEnumMap = {
