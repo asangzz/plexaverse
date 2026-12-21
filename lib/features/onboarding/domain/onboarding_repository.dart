@@ -2,10 +2,12 @@ import '../../../core/platform/file_picking.dart';
 import '../../../core/platform/image_picking.dart';
 import 'onboarding_answers.dart';
 import 'onboarding_inputs.dart';
+import 'onboarding_resume.dart';
 
 export 'chat_message.dart';
 export 'onboarding_answers.dart';
 export 'onboarding_inputs.dart';
+export 'onboarding_resume.dart';
 export 'onboarding_step.dart';
 export 'profession_analysis.dart';
 
@@ -16,9 +18,13 @@ export 'profession_analysis.dart';
 /// shows it to the user — the web's copy is `I hit a snag saving your setup
 /// ({reason}).`, and a snag with no reason is a snag nobody can act on.
 class OnboardingUnavailable implements Exception {
-  const OnboardingUnavailable([this.reason]);
+  const OnboardingUnavailable([this.reason, this.kind]);
 
   final String? reason;
+
+  /// Why the finish did not save, for the "Setup could not be saved" card —
+  /// set by [OnboardingRepository.completeOnboarding] only.
+  final FinishFailureKind? kind;
 
   @override
   String toString() => reason == null
@@ -41,6 +47,11 @@ abstract class OnboardingRepository {
   /// `GET /auth/me` — the signed-in user's display name, for the greeting.
   /// Null falls back to "there", as the web does with no session name.
   Future<String?> fetchDisplayName();
+
+  /// `GET /auth/me` — the signed-in account's id, which keys the answers
+  /// kept on this phone by "Finish later". Null when it cannot be read: then
+  /// nothing is kept or resumed.
+  Future<String?> fetchAccountId();
 
   /// `GET /auth/me`, read again at the plan step: does this account already
   /// have a plan, and the email to prefill the payment sheet with.

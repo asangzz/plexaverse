@@ -14,6 +14,7 @@ import '../../pricing/domain/pricing_repository.dart';
 import '../../settings/data/settings_repositories.dart';
 import '../../settings/domain/settings_repository.dart';
 import '../data/adult_declaration_repository.dart';
+import '../data/finish_draft_store.dart';
 import '../data/onboarding_repositories.dart';
 import '../domain/cv_read_failure.dart';
 import '../domain/onboarding_repository.dart';
@@ -96,12 +97,144 @@ class OnboardingChatController extends _$OnboardingChatController {
   bool _current(int generation) => !_disposed && generation == _generation;
 
   Future<void> _open() async {
-    final String? name = await _repo.fetchDisplayName();
+    final (String? name, String? accountId) = await (
+      _repo.fetchDisplayName(),
+      _repo.fetchAccountId(),
+    ).wait;
     if (_disposed) return;
+    _accountId = accountId;
     if (name != null && name.trim().isNotEmpty) {
       state = state.copyWith(firstName: name.trim().split(' ').first);
     }
+    if (await _resume()) return;
+    if (_disposed) return;
     await _enter(OnboardingStep.welcome);
+  }
+
+  /// The signed-in account, which keys the answers kept on this phone.
+  String? _accountId;
+
+  FinishDraftStore get _drafts => ref.read(finishDraftStoreProvider);
+
+  /// The two ways back in (`onboarding_resume.dart`, the web's resume
+  /// effect). True when one was taken; everyone else gets the hello.
+  ///
+  /// 1. A finish that failed and was kept on this phone opens at Finishing
+  ///    up and saves the same answers again.
+  /// 2. An account whose declaration, personal LinkedIn and plan are all
+  ///    behind it opens at the profile import with "Done so far" — after the
+  ///    GST State, when an India buyer has none on record.
+  ///
+  /// Any read that fails is the ordinary hello: nothing is asked twice that
+  /// matters, since a plan already held is skipped anyway.
+  Future<bool> _resume() async {
+    final String first = state.firstName ?? 'there';
+    final String? id = _accountId;
+    final FinishDraft? draft = id == null ? null : await _drafts.read(id);
+    if (_disposed) return true;
+    if (draft != null) {
+      state = state.copyWith(
+        answers: draft.answers,
+        resumeDone: const <String>[],
+      );
+      _push(
+        ChatMessage(
+          id: _newId(),
+          role: ChatRole.bot,
+          text:
+              'Welcome back, $first. Your answers were kept on this device, '
+              'so I’m finishing your setup now.',
+        ),
+      );
+      await _enter(OnboardingStep.finish);
+      return true;
+    }
+
+    final PlanHolder holder = await _repo.fetchPlanHolder();
+    if (_disposed || !holder.hasPlan) return _disposed;
+    bool adult = false;
+    String? linkedinName;
+    try {
+      final (bool declared, List<LinkedinAccount> accounts) = await (
+        ref.read(adultDeclarationRepositoryProvider).declared(),
+        _settings.fetchLinkedinAccounts(),
+      ).wait;
+      adult = declared;
+      linkedinName = accounts
+          .where((LinkedinAccount a) => a.appType != 'company')
+          .firstOrNull
+          ?.profileName;
+    } on Object {
+      return false;
+    }
+    if (_disposed) return true;
+    if (!canResumeAtProfile(
+      adultDeclared: adult,
+      linkedinName: linkedinName,
+      hasPlan: true,
+    )) {
+      return false;
+    }
+    final (BillingState? onRecord, AutopayStatus? status) = await (
+      _readBillingState(),
+      _readAutopayStatus(),
+    ).wait;
+    if (_disposed) return true;
+    final String? code = onRecord?.stateCode;
+    final bool owesState =
+        onRecord != null && onRecord.isIndia && !onRecord.declared;
+    _planEmail = holder.email;
+    state = state.copyWith(
+      answers: state.answers.copyWith(brand: BrandChoice.personal),
+      linkedinName: linkedinName,
+      resumeDone: doneSoFar(
+        ResumeFacts(
+          adultDeclared: true,
+          linkedinName: linkedinName,
+          hasPlan: true,
+          stateLabel: onRecord != null && onRecord.declared && code != null
+              ? '${onRecord.stateName ?? code} ($code)'
+              : null,
+          planLine: planLineFrom(status),
+        ),
+      ),
+    );
+    _push(
+      ChatMessage(
+        id: _newId(),
+        role: ChatRole.bot,
+        text: owesState
+            ? 'Welcome back, $first. Your plan is saved. One thing first, '
+                  'your State for your GST invoices, then we carry on with '
+                  'your LinkedIn PDF (or your CV) and your current role.'
+            : 'Welcome back, $first. Everything up to your plan is saved, so '
+                  'we carry on with your LinkedIn PDF (or your CV) and your '
+                  'current role.',
+      ),
+    );
+    if (!owesState) {
+      await _enter(OnboardingStep.cvUpload);
+      return true;
+    }
+    // The State step, asked directly: [_askBillingState] steps past it for
+    // an account with a plan. Its save goes on to the plan, which this
+    // account has, and so on to the profile.
+    _generation += 1;
+    state = state.copyWith(
+      step: OnboardingStep.billingState,
+      isBotTyping: false,
+      billingStatePreset: onRecord.preset,
+    );
+    await _sendBot(billingStateAsk);
+    return true;
+  }
+
+  Future<AutopayStatus?> _readAutopayStatus() async {
+    try {
+      return await _pricing.fetchAutopayStatus();
+    } on Object {
+      return null;
+    }
   }
 
   // ── Thread primitives ─────────────────────────────────────────────────────
@@ -1168,20 +1301,43 @@ class OnboardingChatController extends _$OnboardingChatController {
   /// beside it.
   Future<void> _finalise() async {
     if (state.isFinalising) return;
-    state = state.copyWith(isFinalising: true, finaliseError: false);
+    state = state.copyWith(
+      isFinalising: true,
+      finaliseError: false,
+      finaliseFailureKind: null,
+      finishLater: false,
+    );
 
     try {
       await _repo.completeOnboarding(state.answers.toPreferencesPatch());
     } on OnboardingUnavailable catch (e) {
       if (_disposed) return;
-      state = state.copyWith(isFinalising: false, finaliseError: true);
-      final String reason = e.reason == null ? '' : ' (${e.reason})';
-      await _sendBot(
-        'I hit a snag saving your setup$reason. Try again, or head to your '
-        'dashboard and finish later.',
+      // Keep every answer on this phone, so "Finish later" is true
+      // (`onboarding_resume.dart`). A phone that cannot store them is told
+      // only what is true there: the answers are here while the screen
+      // stays open.
+      final String? id = _accountId;
+      final bool kept =
+          id != null &&
+          await _drafts.save(
+            FinishDraft(
+              userId: id,
+              savedAt: DateTime.now(),
+              answers: state.answers,
+            ),
+          );
+      if (_disposed) return;
+      state = state.copyWith(
+        isFinalising: false,
+        finaliseError: true,
+        finaliseFailureKind: e.kind ?? FinishFailureKind.server,
+        finaliseKept: kept,
       );
       return;
     }
+    if (_disposed) return;
+    // Saved: answers kept on this phone for a retry are not needed now.
+    await _drafts.clear();
     if (_disposed) return;
     state = state.copyWith(isFinalising: false);
 
@@ -1217,9 +1373,20 @@ class OnboardingChatController extends _$OnboardingChatController {
   Future<void> retryFinalise() async {
     if (state.isFinalising) return;
     _echoUser('Try again');
-    state = state.copyWith(finaliseError: false);
+    state = state.copyWith(finaliseError: false, finishLater: false);
     await _finalise();
   }
+
+  /// "Finish later" after a failed finish, offered only when the answers
+  /// are kept on this phone: the next sign-in here opens at Finishing up.
+  void finishLater() {
+    if (!state.finaliseError || !state.finaliseKept) return;
+    state = state.copyWith(finishLater: true);
+  }
+
+  /// Forgets the answers kept on this phone — the under-18 path's way out,
+  /// and anyone who would rather start again.
+  Future<void> forgetKeptAnswers() => _drafts.clear();
 
   /// "Leave setup for now" after a failed finalise (the web's words).
   ///

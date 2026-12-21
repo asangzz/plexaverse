@@ -275,6 +275,58 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('a failed save kept on this phone offers Finish later', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = await pump(
+      tester,
+      const OnboardingChatState(
+        step: OnboardingStep.finish,
+        hasUserSent: true,
+        finaliseError: true,
+        finaliseKept: true,
+        finaliseFailureKind: FinishFailureKind.noAnswer,
+      ),
+    );
+    expect(
+      find.text(
+        'Our server did not answer. Every answer you gave is kept on this '
+        'device.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Leave setup for now'), findsNothing);
+    await tester.tap(find.text('Finish later'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      container.read(onboardingChatControllerProvider).finishLater,
+      isTrue,
+    );
+    expect(find.text('Saved for later.'), findsOneWidget);
+    expect(find.text('Log out'), findsOneWidget);
+    expect(find.text('Try again now'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a way back in draws Done so far and the divider', (
+    WidgetTester tester,
+  ) async {
+    await pump(
+      tester,
+      const OnboardingChatState(
+        step: OnboardingStep.cvUpload,
+        resumeDone: <String>[
+          '18 or older · confirmed',
+          'LinkedIn · connected as Riya Kapoor',
+        ],
+      ),
+    );
+    expect(find.text('Done so far'), findsOneWidget);
+    expect(find.text('LinkedIn · connected as Riya Kapoor'), findsOneWidget);
+    expect(find.text('Welcome back · signed in again'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('finishing up says what is being prepared', (
     WidgetTester tester,
   ) async {

@@ -105,6 +105,23 @@ abstract class OnboardingChatState with _$OnboardingChatState {
     @Default(false) bool planSheetUnfinished,
     @Default(false) bool finaliseError,
 
+    /// Why the last finish did not save — the card's first sentence.
+    FinishFailureKind? finaliseFailureKind,
+
+    /// The answers of the failed finish are kept on this phone, so the card
+    /// offers "Finish later" (the web's `finaliseFailure.kept`).
+    @Default(false) bool finaliseKept,
+
+    /// "Finish later" was chosen after a failed finish: the screen says the
+    /// answers are kept and offers Log out / "Try again now".
+    @Default(false) bool finishLater,
+
+    /// A way back in (the web's `resume`): the "Done so far" lines read from
+    /// what the server holds, drawn above the "Welcome back" divider. Empty
+    /// for a finish kept on this phone (the divider alone); null on an
+    /// ordinary run.
+    List<String>? resumeDone,
+
     /// The preferences write succeeded. The page watches this and hands over to
     /// the router; nothing else is allowed to navigate.
     @Default(false) bool completed,
