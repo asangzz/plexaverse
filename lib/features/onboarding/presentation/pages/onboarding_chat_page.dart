@@ -1,45 +1,52 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/access/company_brand.dart';
 import '../../../../core/links/plexaverse.dart';
-import '../../../../core/ui/app_icons.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
 import '../../../auth/application/sign_out_controller.dart';
 import '../../../contest/domain/levels_words.dart';
-import '../../../pricing/presentation/widgets/billing_state_picker.dart';
+import '../../../settings/application/settings_controllers.dart';
+import '../../../settings/domain/settings_entities.dart';
 import '../../application/onboarding_chat_controller.dart';
 import '../../application/onboarding_controller.dart';
 import '../../domain/onboarding_repository.dart';
 import '../widgets/billing_state_panel.dart';
 import '../widgets/chat_lane.dart';
 import '../widgets/onboarding_chrome.dart';
+import '../widgets/onboarding_glyphs.dart';
+import '../widgets/onboarding_progress.dart';
 import '../widgets/plan_panel.dart';
 import '../widgets/reply_lane.dart';
 import '../widgets/role_picker.dart';
+import '../widgets/step_panels.dart';
 import '../widgets/tone_panel.dart';
 import '../widgets/upload_panels.dart';
 
-/// The onboarding chat — progress row, thread and dock — the conversational
-/// setup every new account goes through. The web counterpart is
+/// The onboarding chat — header, thread and band — the conversational setup
+/// every new account goes through, in the landing look of the phone boards
+/// (LandingOnb*). The web counterpart is
 /// `components/onboarding/OnboardingChat.tsx`.
 ///
 /// It has no page of its own: `PlexaJourneyPage` runs it under the mascot, at
 /// `/onboarding` and at `/plexa`, as the web's `PlexaJourney` does. `lead` and
 /// [showBotAvatar] are that page's hooks — the web's props of the same names.
 ///
+/// ## The question is the page's heading
+///
+/// The current step's question — Plexa's line that opened it — is drawn as
+/// the page's heading with the rest of the line under it; every earlier line
+/// is a bubble. Which line that is comes from the same words the controller
+/// says ([_askLines]), so nothing in the conversation is stored twice.
+///
 /// ## The two lanes
 ///
 /// A step is answered either with a tap, or with a picker or a form, and the
-/// control lives in a different place for each — see [OnboardingStep.lane]. A
-/// tap-answer is rendered in the USER's lane as the message it is about to
+/// control lives in a different place for each. A tap-answer is drawn in the
+/// USER's lane at the foot of the thread, as the message it is about to
 /// become; a panel is pinned in the bottom band. Panels never go inline: a
 /// tall form at the end of a scrolling thread gets its submit button
 /// auto-scrolled into view and its first field pushed off the top.
-///
-/// Clears whatever is above it with [ZaveScaffold.contentTop]: a scaffold's
-/// header when there is one, otherwise the status bar.
 class OnboardingChatBody extends ConsumerStatefulWidget {
   const OnboardingChatBody({
     this.lead,
@@ -48,8 +55,8 @@ class OnboardingChatBody extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// Placed at the start of the progress row. `/plexa` puts an empty, measured
-  /// box here and flies the mascot into it.
+  /// Placed at the start of the header. `/plexa` puts an empty, measured box
+  /// here and flies the mascot into it.
   final Widget? lead;
 
   /// Plexa's avatar beside her messages. Off when the mascot is on screen.
@@ -68,6 +75,10 @@ class OnboardingChatBody extends ConsumerStatefulWidget {
 class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
   final ScrollController _thread = ScrollController();
 
+  /// Where the current step's lines start: its question is looked for from
+  /// here on, so a question said on an earlier visit is never promoted.
+  int _stepStart = 0;
+
   @override
   void dispose() {
     _thread.dispose();
@@ -80,12 +91,17 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
   /// so `maxScrollExtent` is still the old one.
   void _pinToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_thread.hasClients) return;
-      _thread.animateTo(
-        _thread.position.maxScrollExtent,
-        duration: ZaveMotion.fast,
-        curve: ZaveMotion.curve,
-      );
+      if (!mounted || !_thread.hasClients) return;
+      final double end = _thread.position.maxScrollExtent;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _thread.jumpTo(end);
+      } else {
+        _thread.animateTo(
+          end,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+        );
+      }
     });
   }
 
@@ -93,30 +109,15 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
     // The web's escape hatch — `window.confirm('Log out of Plexaverse?')`. It
     // is the only practical way to switch accounts on a phone, where clearing
     // a session by hand is not an option.
-    final bool confirmed =
-        await showDialog<bool>(
-          context: context,
-          builder: (BuildContext context) => AlertDialog(
-            title: const Text('Log out of Plexaverse?'),
-            content: const Text(
-              "Your answers so far aren't saved yet — you'll start setup again "
-              'next time you sign in.',
-            ),
-            actions: <Widget>[
-              ZaveButton(
-                label: 'Stay',
-                onPressed: () => Navigator.of(context).pop(false),
-              ),
-              ZaveButton(
-                kind: ZaveButtonKind.primarySmall,
-                label: 'Log out',
-                onPressed: () => Navigator.of(context).pop(true),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-
+    final bool confirmed = await showLandingConfirm(
+      context,
+      title: 'Log out of Plexaverse?',
+      description:
+          "Your answers so far aren't saved yet — you'll start setup again "
+          'next time you sign in.',
+      cancelLabel: 'Stay',
+      confirmLabel: 'Log out',
+    );
     if (!confirmed || !mounted) return;
     await ref.read(signOutControllerProvider.notifier).signOut();
   }
@@ -126,11 +127,20 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
     final OnboardingChatState chat = ref.watch(
       onboardingChatControllerProvider,
     );
+    // The user's face beside their lines: the account's photo, else its
+    // initials, else the person glyph while it is read.
+    final AccountIdentity? me = ref
+        .watch(accountSnapshotProvider)
+        .whenOrNull(data: (AccountSnapshot a) => a.user);
+    final Widget face = OnboardingUserFace(url: me?.avatarUrl, name: me?.name);
 
     ref.listen<OnboardingChatState>(onboardingChatControllerProvider, (
       OnboardingChatState? previous,
       OnboardingChatState next,
     ) {
+      if (previous != null && previous.step != next.step) {
+        _stepStart = previous.messages.length;
+      }
       if (previous?.messages.length != next.messages.length ||
           previous?.isBotTyping != next.isBotTyping ||
           previous?.step != next.step) {
@@ -145,285 +155,125 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
       }
     });
 
-    return Column(
-      children: <Widget>[
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            ZaveSpace.gutter,
-            ZaveScaffold.contentTop(context) + ZaveSpace.md,
-            ZaveSpace.gutter,
-            ZaveSpace.md,
-          ),
-          child: Row(
-            children: <Widget>[
-              if (widget.lead != null) ...<Widget>[
-                widget.lead!,
-                SizedBox(width: ZaveSpace.md),
-              ],
-              Expanded(
-                child: OnboardingProgress(
-                  percent: chat.step.progressPercent(
-                    company: chat.answers.brand == BrandChoice.company,
-                    brandStep: ref.watch(companyBrandOpenProvider),
-                  ),
-                ),
+    final bool panel = _isPanel(chat);
+    final Widget? reply = panel ? null : _replyControl(chat, face);
+
+    return ColoredBox(
+      color: LandingColors.black,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) => Column(
+          children: <Widget>[
+            OnboardingHeader(
+              lead: widget.lead,
+              progress: onboardingProgress(chat.step),
+              onLogout: _confirmLogout,
+            ),
+            Expanded(
+              child: _Thread(
+                controller: _thread,
+                chat: chat,
+                stepStart: _stepStart,
+                showBotAvatar: widget.showBotAvatar,
+                face: face,
+                reply: reply,
               ),
-              SizedBox(width: ZaveSpace.md),
-              ZaveIconButton(
-                icon: const Icon(AppIcons.logout),
-                tooltip: 'Log out',
-                onPressed: _confirmLogout,
+            ),
+            if (panel)
+              OnboardingBand(
+                screenHeight: constraints.maxHeight,
+                tall: chat.step == OnboardingStep.plan,
+                child: _panelControl(chat),
               ),
-            ],
-          ),
+          ],
         ),
-        Expanded(
-          child: _Thread(
-            controller: _thread,
-            chat: chat,
-            showBotAvatar: widget.showBotAvatar,
-          ),
-        ),
-        OnboardingDock(child: _DockControl(chat: chat)),
-      ],
-    );
-  }
-}
-
-/// The conversation.
-class _Thread extends StatelessWidget {
-  const _Thread({
-    required this.controller,
-    required this.chat,
-    required this.showBotAvatar,
-  });
-
-  final ScrollController controller;
-  final OnboardingChatState chat;
-  final bool showBotAvatar;
-
-  @override
-  Widget build(BuildContext context) {
-    final List<ChatMessage> messages = chat.messages;
-    // One extra row for the typing bubble. It is part of the thread, not the
-    // dock, because it is Plexa's turn and Plexa's turns live in the thread.
-    final int count = messages.length + (chat.isBotTyping ? 1 : 0);
-
-    return ListView.builder(
-      controller: controller,
-      padding: EdgeInsets.fromLTRB(
-        ZaveSpace.gutter,
-        ZaveSpace.md,
-        ZaveSpace.gutter,
-        ZaveSpace.xl,
       ),
-      itemCount: count,
-      itemBuilder: (BuildContext context, int index) {
-        if (index >= messages.length) {
-          return TypingRow(
-            grouped: messages.isNotEmpty && messages.last.role == ChatRole.bot,
-            showBotAvatar: showBotAvatar,
-          );
-        }
-        final ChatMessage message = messages[index];
-        // Consecutive lines from one speaker drop the avatar and the eyebrow,
-        // so a two-line answer reads as one turn.
-        final bool grouped =
-            index > 0 && messages[index - 1].role == message.role;
-        return ChatMessageRow(
-          message: message,
-          grouped: grouped,
-          showBotAvatar: showBotAvatar,
-        );
-      },
     );
   }
-}
 
-/// Whichever control this step is answered with — the web's `StepInputArea`,
-/// step for step.
-class _DockControl extends ConsumerWidget {
-  const _DockControl({required this.chat});
+  OnboardingChatController get _controller =>
+      ref.read(onboardingChatControllerProvider.notifier);
 
-  final OnboardingChatState chat;
+  /// Finishing up is a panel even when the save failed (its card); every
+  /// other step keeps its own lane.
+  static bool _isPanel(OnboardingChatState chat) =>
+      chat.step == OnboardingStep.finish || chat.lane == OnboardingLane.panel;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    OnboardingChatController controller() =>
-        ref.read(onboardingChatControllerProvider.notifier);
-
-    // A panel step waits for Plexa to finish. A reply step does NOT: the
-    // typing bubble directly above the chips already says everything a second
-    // spinner would, and a chip row that disappears mid-sentence reads as the
-    // question being withdrawn.
-    if (chat.isBotTyping && chat.lane == OnboardingLane.panel) {
-      return const DockHint(text: 'Plexa is typing…');
-    }
-
-    // Only until the user has sent something — after that the gesture has been
-    // learned and the hint is noise.
+  /// A reply step's answers, in the user's lane at the foot of the thread.
+  ///
+  /// A reply step does NOT wait for Plexa: the typing bubble directly above
+  /// already says everything a spinner would, and replies that disappear
+  /// mid-sentence read as the question being withdrawn.
+  Widget? _replyControl(OnboardingChatState chat, Widget face) {
+    final OnboardingChatController controller = _controller;
+    // Only until the user has sent something — after that the gesture has
+    // been learned and the hint is noise.
     final String? hint = chat.hasUserSent ? null : 'Tap to send';
+    // The face beside the replies only when the line above is not already
+    // the user's.
+    final bool lastIsUser =
+        chat.messages.isNotEmpty && chat.messages.last.role == ChatRole.user;
+    final Widget? laneFace = lastIsUser ? null : face;
 
     return switch (chat.step) {
       OnboardingStep.welcome => ReplyLane(
         hint: hint,
+        face: laneFace,
         chips: <Widget>[
           // First person, because it answers the greeting's "Ready?" — and
           // because it is echoed verbatim as the user's own bubble.
-          ReplyChip(label: "I'm ready", onTap: controller().acknowledgeWelcome),
+          ReplyChip(
+            label: "I'm ready",
+            icon: OnboardingGlyphs.rocket,
+            onTap: controller.acknowledgeWelcome,
+          ),
         ],
       ),
       OnboardingStep.brand => ReplyLane(
         hint: hint,
+        face: laneFace,
         chips: <Widget>[
           for (final BrandChoice brand in BrandChoice.values)
             ReplyChip(
               label: brand.label,
-              onTap: () => controller().pickBrand(brand),
+              icon: brand == BrandChoice.company
+                  ? OnboardingGlyphs.building
+                  : OnboardingGlyphs.user,
+              onTap: () => controller.pickBrand(brand),
             ),
         ],
       ),
-      OnboardingStep.connect => ReplyLane(
-        hint: hint,
-        chips: <Widget>[
-          ReplyChip(
-            label: 'Connect LinkedIn',
-            onTap: () => controller().connectLinkedin(),
-          ),
-          // Only after an attempt has actually failed — see
-          // OnboardingChatState.connectFailed.
-          if (chat.connectFailed)
-            ReplySkipChip(
-              label: "I'll connect later",
-              onTap: () => controller().skipConnect(),
-            ),
-        ],
-      ),
-      OnboardingStep.billingState => BillingStatePanel(
-        preset: chat.billingStatePreset,
-        busy: chat.billingStateSaving,
-        error: chat.billingStateError,
-        onSubmit: (String code) => controller().saveBillingState(code),
-      ),
-      OnboardingStep.plan => PlanPanel(
-        offer: chat.planOffer,
-        failed: chat.planOfferFailed,
-        busy: chat.planBusy,
-        error: chat.planError,
-        sheetUnfinished: chat.planSheetUnfinished,
-        onStart: () => controller().startPlan(),
-        onRetry: () => controller().retryPlanOffer(),
-        // The State, asked in place of the button before the checkout opens
-        // — only when the State step could not ask it.
-        stateAsk: chat.planAskingState
-            ? BillingStatePicker(
-                showQuestion: true,
-                submitLabel: 'Save and continue',
-                submitKind: ZaveButtonKind.brand,
-                preset: chat.billingStatePreset,
-                busy: chat.billingStateSaving,
-                error: chat.billingStateError,
-                onSubmit: (String code) => controller().saveCheckoutState(code),
-                onCancel: controller().cancelCheckoutState,
-              )
-            : null,
-      ),
-      OnboardingStep.companyPage => CompanyPagePanel(
-        load: controller().companyPages,
-        onPick: (String id, String name) =>
-            controller().pickCompanyPage(id, name),
-        onReconnect: () => controller().reconnectCompany(),
-        onSwitchToPersonal: () => controller().switchToPersonal(),
-      ),
-      OnboardingStep.companyLogo => UploadPanel(
-        icon: AppIcons.upload,
-        title: 'Choose your logo',
-        hint: 'Transparent PNG works best · PNG / JPG · required',
-        onPick: () => controller().uploadLogo(),
-      ),
-      OnboardingStep.posterStyle => UploadPanel(
-        icon: AppIcons.image,
-        title: 'Choose an existing poster to match',
-        hint: "PNG / JPG · I'll match its theme & colors",
-        onPick: () => controller().uploadPosterStyle(),
-        skipLabel: 'Skip — use a default style',
-        onSkip: () => controller().skipPosterStyle(),
-      ),
-      OnboardingStep.cvUpload => UploadPanel(
-        icon: AppIcons.attach,
-        title: 'Choose your LinkedIn PDF',
-        hint: 'PDF only · max 5 MB',
-        onPick: () => controller().uploadCv(),
-        skipLabel: 'Skip for now',
-        onSkip: () => controller().skipCv(),
-      ),
+      OnboardingStep.connect => _connect(chat, hint, laneFace),
       OnboardingStep.currentRole => RolePicker(
         hint: hint,
-        onPick: (String role) => controller().pickRole(role),
-      ),
-      OnboardingStep.companyDoc => UploadPanel(
-        icon: AppIcons.attach,
-        title: 'Choose your company document',
-        hint: 'Deck · one-pager · About page · PDF only · max 5 MB',
-        onPick: () => controller().uploadCompanyDoc(),
-        skipLabel: "Skip — I'll tell you directly",
-        onSkip: () => controller().skipCompanyDoc(),
-      ),
-      OnboardingStep.companyDetails => CompanyDetailsPanel(
-        doc: chat.answers.companyDoc,
-        onSubmit: controller().submitCompanyDetails,
+        face: laneFace,
+        onPick: (String role) => controller.pickRole(role),
       ),
       OnboardingStep.styleChoice => ReplyLane(
         hint: hint,
+        face: laneFace,
         chips: <Widget>[
           ReplyChip(
             label: 'Upload screenshots',
-            onTap: () => controller().chooseScreenshots(),
+            icon: OnboardingGlyphs.image,
+            onTap: () => controller.chooseScreenshots(),
           ),
           ReplyChip(
             label: 'Write a sample',
-            onTap: () => controller().chooseWrite(),
+            icon: OnboardingGlyphs.pen,
+            onTap: () => controller.chooseWrite(),
           ),
           ReplySkipChip(
             label: 'No screenshots handy',
-            onTap: () => controller().skipScreenshots(),
+            icon: OnboardingGlyphs.skip,
+            onTap: () => controller.skipScreenshots(),
           ),
         ],
       ),
-      OnboardingStep.styleScreenshots => UploadPanel(
-        icon: AppIcons.image,
-        title: 'Choose screenshots',
-        hint: 'PNG / JPG · up to 5 images',
-        onPick: () => controller().uploadScreenshots(),
-        skipLabel: 'Skip',
-        onSkip: () => controller().skipScreenshots(),
-      ),
-      // Still no skip — deliberate. This is the last place the user's own
-      // voice can be captured.
-      OnboardingStep.styleWrite => TonePanel(
-        value: chat.voiceDraft,
-        onChanged: controller().setVoiceDraft,
-        onSubmit: (String text) => controller().submitVoiceSample(text),
-      ),
-      OnboardingStep.finish =>
-        chat.finaliseError
-            ? ReplyLane(
-                chips: <Widget>[
-                  ReplyChip(
-                    label: 'Try again',
-                    onTap: () => controller().retryFinalise(),
-                  ),
-                  ReplySkipChip(
-                    label: 'Skip to dashboard',
-                    onTap: controller().skipToDashboard,
-                  ),
-                ],
-              )
-            : const DockHint(text: 'Setting things up…'),
       // How the levels work has been said (the web's LEVELS_INTRO, word for
-      // word); the one chip goes to Level 1, and the published rules open
+      // word); the one reply goes to Level 1, and the published rules open
       // beside it in the browser, so the chat stays where it is.
       OnboardingStep.levelsIntro => ReplyLane(
+        face: laneFace,
         chips: <Widget>[
           ReplySkipChip(
             label: kLevelsIntroRules,
@@ -432,10 +282,330 @@ class _DockControl extends ConsumerWidget {
           ),
           ReplyChip(
             label: kLevelsIntroStart,
-            onTap: () => controller().startLevels(),
+            onTap: () => controller.startLevels(),
           ),
         ],
       ),
+      _ => null,
     };
+  }
+
+  /// The LinkedIn step. A personal brand gets what LinkedIn will ask and
+  /// why, then the Connect pill across; a company brand the Connect reply
+  /// (the web draws no asks for it). "I'll connect later" only after an
+  /// attempt has actually failed — see OnboardingChatState.connectFailed.
+  Widget _connect(OnboardingChatState chat, String? hint, Widget? face) {
+    final OnboardingChatController controller = _controller;
+    final bool opening =
+        chat.isBotTyping &&
+        chat.messages.isNotEmpty &&
+        chat.messages.last.role == ChatRole.user &&
+        chat.messages.last.text == 'Opening LinkedIn…';
+    if (!chat.answers.isCompany) {
+      return LinkedInConnectPanel(
+        busy: opening,
+        onConnect: () => controller.connectLinkedin(),
+        onLater: chat.connectFailed ? () => controller.skipConnect() : null,
+      );
+    }
+    return ReplyLane(
+      hint: hint,
+      face: face,
+      chips: <Widget>[
+        ReplyChip(
+          label: 'Connect LinkedIn',
+          icon: OnboardingGlyphs.linkedin,
+          onTap: opening ? null : () => controller.connectLinkedin(),
+        ),
+        if (chat.connectFailed)
+          ReplySkipChip(
+            label: "I'll connect later",
+            onTap: () => controller.skipConnect(),
+          ),
+      ],
+    );
+  }
+
+  /// A panel step's control, in the bottom band — the web's
+  /// `StepInputArea`, step for step.
+  Widget _panelControl(OnboardingChatState chat) {
+    final OnboardingChatController controller = _controller;
+
+    if (chat.step == OnboardingStep.finish) {
+      return chat.finaliseError
+          ? FinaliseErrorCard(
+              onRetry: () => controller.retryFinalise(),
+              onSkip: controller.skipToDashboard,
+            )
+          : const FinishPanel();
+    }
+
+    // A panel step waits for Plexa to finish: the hint holds the band's
+    // height and stops anyone answering a half-asked question.
+    if (chat.isBotTyping) return const DockHint(text: 'Plexa is typing…');
+
+    return switch (chat.step) {
+      OnboardingStep.billingState => BillingStatePanel(
+        preset: chat.billingStatePreset,
+        busy: chat.billingStateSaving,
+        error: chat.billingStateError,
+        onSubmit: (String code) => controller.saveBillingState(code),
+      ),
+      OnboardingStep.plan => PlanPanel(
+        offer: chat.planOffer,
+        failed: chat.planOfferFailed,
+        busy: chat.planBusy,
+        error: chat.planError,
+        sheetUnfinished: chat.planSheetUnfinished,
+        onStart: () => controller.startPlan(),
+        onRetry: () => controller.retryPlanOffer(),
+        // The State, asked in place of the button before the checkout opens
+        // — only when the State step could not ask it.
+        stateAsk: chat.planAskingState
+            ? OnboardingStatePicker(
+                showQuestion: true,
+                submitLabel: 'Save and continue',
+                preset: chat.billingStatePreset,
+                busy: chat.billingStateSaving,
+                error: chat.billingStateError,
+                onSubmit: (String code) => controller.saveCheckoutState(code),
+                onCancel: controller.cancelCheckoutState,
+              )
+            : null,
+      ),
+      OnboardingStep.companyPage => CompanyPagePanel(
+        load: controller.companyPages,
+        onPick: (String id, String name) =>
+            controller.pickCompanyPage(id, name),
+        onReconnect: () => controller.reconnectCompany(),
+        onSwitchToPersonal: () => controller.switchToPersonal(),
+      ),
+      OnboardingStep.companyLogo => UploadPanel(
+        icon: OnboardingGlyphs.image,
+        title: 'Choose your logo',
+        hint: 'Transparent PNG works best · PNG / JPG · required',
+        onPick: () => controller.uploadLogo(),
+      ),
+      OnboardingStep.posterStyle => UploadPanel(
+        icon: OnboardingGlyphs.image,
+        title: 'Choose an existing poster to match',
+        hint: "PNG / JPG · I'll match its theme & colors",
+        onPick: () => controller.uploadPosterStyle(),
+        skipLabel: 'Skip — use a default style',
+        onSkip: () => controller.skipPosterStyle(),
+      ),
+      OnboardingStep.cvUpload => CvPhonePicker(
+        onPick: () => controller.uploadCv(),
+        onSkip: () => controller.skipCv(),
+      ),
+      OnboardingStep.companyDoc => UploadPanel(
+        icon: OnboardingGlyphs.doc,
+        title: 'Choose your company document',
+        hint: 'Deck · one-pager · About page · PDF only · max 5 MB',
+        onPick: () => controller.uploadCompanyDoc(),
+        skipLabel: "Skip — I'll tell you directly",
+        onSkip: () => controller.skipCompanyDoc(),
+      ),
+      OnboardingStep.companyDetails => CompanyDetailsPanel(
+        doc: chat.answers.companyDoc,
+        onSubmit: controller.submitCompanyDetails,
+      ),
+      OnboardingStep.styleScreenshots => UploadPanel(
+        icon: OnboardingGlyphs.image,
+        title: 'Choose screenshots',
+        hint: 'PNG / JPG · up to 5 images',
+        onPick: () => controller.uploadScreenshots(),
+        skipLabel: 'Skip',
+        onSkip: () => controller.skipScreenshots(),
+      ),
+      // Still no skip — deliberate. This is the last place the user's own
+      // voice can be captured.
+      OnboardingStep.styleWrite => TonePanel(
+        value: chat.voiceDraft,
+        onChanged: controller.setVoiceDraft,
+        onSubmit: (String text) => controller.submitVoiceSample(text),
+      ),
+      _ => const SizedBox.shrink(),
+    };
+  }
+}
+
+/// The current question: which line it is, and how it is drawn.
+typedef _Ask = ({int index, int? detailIndex, String title, String? detail});
+
+/// The words the controller opens [chat]'s step with — the same calls it
+/// makes, so the heading is found by its own text.
+List<String> _askLines(OnboardingChatState chat) => switch (chat.step) {
+  OnboardingStep.billingState => const <String>[
+    OnboardingChatController.billingStateAsk,
+  ],
+  OnboardingStep.plan => <String>[
+    OnboardingChatController.planAsk(chat.planOffer),
+  ],
+  OnboardingStep.companyDetails => <String>[
+    OnboardingChatController.companyDetailsAsk(chat.answers.companyDoc),
+  ],
+  // Four lines of how the levels work: bubbles, as the web draws them.
+  OnboardingStep.levelsIntro => const <String>[],
+  _ => chat.step.botLines(
+    firstName: chat.firstName ?? 'there',
+    company: chat.answers.isCompany,
+  ),
+};
+
+/// The newest line of this step that opened it. A two-line opening (the
+/// profile import) is the question and its paragraph; a one-line opening is
+/// split at its first sentence, as the web's `splitAsk` does.
+_Ask? _currentAsk(OnboardingChatState chat, int stepStart) {
+  final List<String> lines = _askLines(chat);
+  if (lines.isEmpty) return null;
+  final List<ChatMessage> messages = chat.messages;
+  final int from = stepStart.clamp(0, messages.length);
+  for (int i = messages.length - 1; i >= from; i--) {
+    final ChatMessage m = messages[i];
+    if (m.role != ChatRole.bot || m.text != lines.first) continue;
+    if (lines.length > 1) {
+      final bool hasDetail =
+          i + 1 < messages.length &&
+          messages[i + 1].role == ChatRole.bot &&
+          messages[i + 1].text == lines[1];
+      return (
+        index: i,
+        detailIndex: hasDetail ? i + 1 : null,
+        title: lines.first,
+        detail: hasDetail ? lines[1] : null,
+      );
+    }
+    final ({String title, String? detail}) split = splitAsk(m.text);
+    return (
+      index: i,
+      detailIndex: null,
+      title: split.title,
+      detail: split.detail,
+    );
+  }
+  return null;
+}
+
+/// The conversation, pulled down to the foot while it is short — so the last
+/// line meets the control under it — and an ordinary top-down scroller once
+/// it is longer than the screen. A reply step's answers are its last row.
+class _Thread extends StatelessWidget {
+  const _Thread({
+    required this.controller,
+    required this.chat,
+    required this.stepStart,
+    required this.showBotAvatar,
+    required this.face,
+    required this.reply,
+  });
+
+  final ScrollController controller;
+  final OnboardingChatState chat;
+  final int stepStart;
+  final bool showBotAvatar;
+  final Widget face;
+  final Widget? reply;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<ChatMessage> messages = chat.messages;
+    final _Ask? ask = _currentAsk(chat, stepStart);
+
+    final List<Widget> rows = <Widget>[];
+    for (int i = 0; i < messages.length; i++) {
+      if (ask != null && i == ask.detailIndex) continue;
+      final ChatMessage message = messages[i];
+      // Consecutive lines from one speaker drop the face and the label, so a
+      // two-line answer reads as one turn.
+      final bool grouped = i > 0 && messages[i - 1].role == message.role;
+      if (ask != null && i == ask.index) {
+        rows.add(
+          OnboardingAsk(
+            key: ValueKey<String>('ask-${message.id}'),
+            title: ask.title,
+            detail: ask.detail,
+            // Finishing up draws its line bare.
+            label: !grouped && chat.step != OnboardingStep.finish,
+            size: switch (chat.step) {
+              OnboardingStep.plan => 24,
+              OnboardingStep.styleWrite => 26,
+              _ => null,
+            },
+          ),
+        );
+        continue;
+      }
+      rows.add(
+        ChatMessageRow(
+          key: ValueKey<String>(message.id),
+          message: message,
+          grouped: grouped,
+          showBotAvatar: showBotAvatar,
+          userFace: face,
+        ),
+      );
+    }
+    if (chat.isBotTyping) {
+      // Part of the thread, not the band: it is Plexa's turn.
+      rows.add(
+        TypingRow(
+          grouped: messages.isNotEmpty && messages.last.role == ChatRole.bot,
+          showBotAvatar: showBotAvatar,
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // 16px under a reply; none over a band (its own 16px top).
+        final EdgeInsets padding = EdgeInsets.fromLTRB(
+          LandingSize.gutter,
+          LandingSize.gutter,
+          LandingSize.gutter,
+          reply != null ? LandingSize.gutter : 0,
+        );
+        return SingleChildScrollView(
+          controller: controller,
+          padding: padding,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - padding.vertical).clamp(
+                0,
+                double.infinity,
+              ),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  label: 'Conversation with Plexa',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      for (int i = 0; i < rows.length; i++) ...<Widget>[
+                        if (i > 0) const SizedBox(height: 14),
+                        // The newest line is said as it arrives.
+                        if (i == rows.length - 1)
+                          Semantics(liveRegion: true, child: rows[i])
+                        else
+                          rows[i],
+                      ],
+                    ],
+                  ),
+                ),
+                if (reply != null) ...<Widget>[
+                  SizedBox(height: rows.isEmpty ? 0 : 18),
+                  reply!,
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }

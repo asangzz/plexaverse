@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/onboarding_repository.dart';
 import 'reply_lane.dart';
 
@@ -17,12 +17,15 @@ import 'reply_lane.dart';
 /// a small phone with the keyboard up. Only the RESULT is right-aligned, as the
 /// echoed bubble.
 class RolePicker extends StatefulWidget {
-  const RolePicker({required this.onPick, this.hint, super.key});
+  const RolePicker({required this.onPick, this.hint, this.face, super.key});
 
   final ValueChanged<String> onPick;
 
   /// Passed through to [ReplyLane] — see its `hint`.
   final String? hint;
+
+  /// Passed through to [ReplyLane] — see its `face`.
+  final Widget? face;
 
   @override
   State<RolePicker> createState() => _RolePickerState();
@@ -51,6 +54,7 @@ class _RolePickerState extends State<RolePicker> {
     if (!_otherMode) {
       return ReplyLane(
         hint: widget.hint,
+        face: widget.face,
         chips: <Widget>[
           for (final String role in kCommonRoles)
             ReplyChip(label: role, onTap: () => widget.onPick(role)),
@@ -63,28 +67,33 @@ class _RolePickerState extends State<RolePicker> {
     }
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        ZaveField(
+        LandingField(
+          label: 'Your current role',
+          hideLabel: true,
           controller: _controller,
-          hint: 'Type your current role…',
+          placeholder: 'Type your current role…',
           autofocus: true,
           textInputAction: TextInputAction.done,
+          textCapitalization: TextCapitalization.words,
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _submit(),
         ),
-        SizedBox(height: ZaveSpace.md),
-        Row(
+        const SizedBox(height: 12),
+        Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 12,
           children: <Widget>[
-            ZaveButton(
+            GhostButton(
               label: 'Back to the list',
               onPressed: () => setState(() => _otherMode = false),
             ),
-            const Spacer(),
-            ZaveButton(
-              // The step's only forward action, so it is the one solid-white
-              // control on screen while this panel is up.
-              kind: ZaveButtonKind.primarySmall,
+            PrimaryButton(
+              // The step's only forward action.
               label: 'Set',
               onPressed: _canSubmit ? _submit : null,
             ),

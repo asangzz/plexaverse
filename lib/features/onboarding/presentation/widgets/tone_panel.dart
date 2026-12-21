@@ -1,29 +1,24 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/onboarding_repository.dart';
+import 'onboarding_chrome.dart';
+import 'onboarding_glyphs.dart';
 
-/// The voice composer — the web's `ToneInput`.
+/// The voice step — the web's `ToneInput`, stacked, as LandingOnbVoice
+/// draws it: a night panel with the mono "Your sentences" over the box, the
+/// examples AFTER it as a way to start, then the white "Save and continue".
 ///
-/// Three tone presets above a two-line composer with an inline send. Tapping a
-/// preset **fills the composer with its sample**: it is a starting draft the
-/// user edits, not a mode they select, which is why the samples are real
-/// sentences rather than adjectives.
+/// Tapping an example **fills the box with its sample**: a starting draft
+/// the user edits, not a mode they select — so the example whose sample is
+/// in the box shows as picked, and editing a word unpicks it.
 ///
-/// ## Two deliberate departures
-///
-/// **The presets are chips, not cards.** The web renders a three-up grid of
-/// icon tiles that tint to the preset's own colour when active. Zave has no
-/// selected state for a card, and every pressable in it is a full pill — so the
-/// presets are [ZaveChip]s and "active" is the system's own inversion to solid
-/// white. It also removes three decorative colours the palette has no room for.
-///
-/// **The draft is owned by the caller.** The composer is swapped for the typing
+/// **The draft is owned by the caller.** The panel is swapped for the typing
 /// hint whenever Plexa replies, which throws away local state — and the way a
-/// too-short sample is rejected IS a bot line. The web hit exactly this and
-/// hoisted the draft into the parent; the controller holds it here for the same
-/// reason.
+/// too-short sample is rejected IS a bot line. The controller holds it.
+///
+/// There is still no SKIP: this is the last place the user's own voice can
+/// be captured.
 class TonePanel extends StatefulWidget {
   const TonePanel({
     required this.value,
@@ -37,8 +32,7 @@ class TonePanel extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onSubmit;
 
-  /// Offered alongside typing, not instead of it. Some people have a post
-  /// they like to hand over; some would rather write two sentences.
+  /// The web's quiet "Upload screenshots instead", under the button.
   final VoidCallback? onUseScreenshot;
 
   @override
@@ -58,8 +52,8 @@ class _TonePanelState extends State<TonePanel> {
   @override
   void didUpdateWidget(TonePanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // The caller owns the text, so an external change (a preset tap, or the
-    // clear-on-success) has to reach the field.
+    // The caller owns the text, so an external change (an example tap, or
+    // the clear-on-success) has to reach the field.
     if (widget.value != _controller.text) {
       _controller.value = TextEditingValue(
         text: widget.value,
@@ -79,58 +73,139 @@ class _TonePanelState extends State<TonePanel> {
   @override
   Widget build(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Wrap(
-          spacing: ZaveSpace.sm,
-          runSpacing: ZaveSpace.sm,
+        OnboardingPanel(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 26),
+          gap: 10,
           children: <Widget>[
-            for (final TonePreset preset in TonePreset.values)
-              ZaveChip(
-                label: preset.title,
-                selected: widget.value == preset.sample,
-                onTap: () => widget.onChanged(preset.sample),
+            ExcludeSemantics(
+              child: Text(
+                'Your sentences',
+                style: LandingType.mono(
+                  14,
+                  lineHeight: 20,
+                  color: LandingColors.ink62,
+                ),
               ),
-          ],
-        ),
-        SizedBox(height: ZaveSpace.md),
-        ZaveField(
-          controller: _controller,
-          hint: 'Or type your own 2–3 sentence sample…',
-          minLines: 2,
-          maxLines: 4,
-          onChanged: (String v) {
-            widget.onChanged(v);
-            setState(() {});
-          },
-        ),
-        SizedBox(height: ZaveSpace.md),
-        Row(
-          children: <Widget>[
-            // The web's other branch, not a skip. Both paths end in a real
-            // sample — one typed, one read out of a screenshot — which is
-            // why this sits beside Send rather than under it.
-            if (widget.onUseScreenshot != null)
-              ZaveButton(
-                label: 'Use a screenshot',
-                icon: const Icon(AppIcons.image),
-                onPressed: widget.onUseScreenshot,
+            ),
+            LandingField(
+              label: 'Your sentences',
+              hideLabel: true,
+              controller: _controller,
+              multiline: true,
+              minLines: 4,
+              maxLines: 8,
+              placeholder:
+                  'For example: what you worked on this week, and why it '
+                  'mattered.',
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (String v) {
+                widget.onChanged(v);
+                setState(() {});
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Not sure what to write? Start from an example, then make it '
+                'yours:',
+                style: LandingType.body(
+                  13,
+                  height: 1.5,
+                  color: LandingColors.ink62,
+                ),
               ),
-            const Spacer(),
-            ZaveButton(
-              // There is still no SKIP, and that is the point: this is the
-              // last place the user's own voice can be captured, and
-              // "skip — learn from my posts" was a promise the product
-              // cannot keep without the r_member_social scope.
-              kind: ZaveButtonKind.primarySmall,
-              label: 'Send',
-              onPressed: _canSend
-                  ? () => widget.onSubmit(_controller.text)
-                  : null,
+            ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (final TonePreset preset in TonePreset.values)
+                  _ExamplePill(
+                    title: preset.title,
+                    picked: widget.value == preset.sample,
+                    onTap: () => widget.onChanged(preset.sample),
+                  ),
+              ],
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        OnboardingWidePill(
+          label: 'Save and continue',
+          onPressed: _canSend ? () => widget.onSubmit(_controller.text) : null,
+        ),
+        if (widget.onUseScreenshot != null) ...<Widget>[
+          const SizedBox(height: 12),
+          Center(
+            child: QuietButton(
+              label: 'Upload screenshots instead',
+              icon: OnboardingGlyphs.image,
+              onPressed: widget.onUseScreenshot,
+            ),
+          ),
+        ],
       ],
+    );
+  }
+}
+
+/// An example: a 44px glass pill with its words; picked, the lavender line
+/// and tint and a check.
+class _ExamplePill extends StatelessWidget {
+  const _ExamplePill({
+    required this.title,
+    required this.picked,
+    required this.onTap,
+  });
+
+  final String title;
+  final bool picked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LandingPressable(
+      onTap: onTap,
+      selected: picked,
+      builder: (BuildContext context, bool pressed) => Container(
+        constraints: const BoxConstraints(minHeight: LandingSize.hit),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: picked
+              ? const Color(0x24B8B0FF)
+              : pressed
+              ? LandingColors.ghostHover
+              : LandingColors.glass,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: picked ? LandingColors.lavender : LandingColors.glassLine,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              title,
+              style: LandingType.body(
+                14,
+                weight: FontWeight.w600,
+                color: LandingColors.ink88,
+              ),
+            ),
+            if (picked) ...<Widget>[
+              const SizedBox(width: 8),
+              const LandingIcon(
+                LandingIcons.check,
+                size: 14,
+                color: LandingColors.lavender,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

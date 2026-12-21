@@ -1,18 +1,22 @@
+import 'dart:math' as math;
+import 'dart:ui' show PathMetric;
+
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../settings/domain/settings_repository.dart';
 import '../../domain/onboarding_inputs.dart';
 import 'onboarding_chrome.dart';
-import 'reply_lane.dart';
+import 'onboarding_glyphs.dart';
 
-/// The web's dropzones (`CVDropzone`, `SingleImageDropzone`, `ImageDropzone`),
-/// for a phone: one tile that opens the picker, and a skip under it when the
-/// step is optional.
+/// The web's drop areas (`DropArea` in `SingleImageDropzone`, `CVDropzone`,
+/// `ImageDropzone`), in the landing look: a night panel holding one dashed
+/// glass area — 120px, round 24, the lavender icon on its tile, the title in
+/// 16px and the hint in 13px — that opens the picker, and a ghost skip
+/// centred under it when the step is optional.
 ///
 /// The titles say "Choose" where the web says "Drop": nothing is dragged on a
-/// phone, and a tile that invites a gesture the device cannot make reads as
+/// phone, and an area that invites a gesture the device cannot make reads as
 /// broken. The hints — format, size, required — are the web's.
 class UploadPanel extends StatelessWidget {
   const UploadPanel({
@@ -25,7 +29,7 @@ class UploadPanel extends StatelessWidget {
     super.key,
   });
 
-  final IconData icon;
+  final LandingGlyph icon;
   final String title;
   final String hint;
 
@@ -38,60 +42,233 @@ class UploadPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+    return OnboardingPanel(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+      gap: 16,
       children: <Widget>[
-        Semantics(
-          button: true,
-          enabled: onPick != null,
-          child: ZavePress(
-            enabled: onPick != null,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onPick,
-              child: Container(
-                padding: EdgeInsets.all(ZaveSpace.lg),
-                decoration: BoxDecoration(
-                  color: ZaveGlass.controlFill,
-                  border: Border.all(color: ZaveGlass.controlBorder),
-                  borderRadius: ZaveRadius.inputBr,
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Icon(icon, color: ZaveColors.ink85, size: 22),
-                    SizedBox(width: ZaveSpace.lg),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            title,
-                            style: ZaveType.label.copyWith(
-                              color: ZaveColors.white,
-                            ),
-                          ),
-                          SizedBox(height: ZaveSpace.xs),
-                          Text(hint, style: ZaveType.caption),
-                        ],
-                      ),
+        DropArea(icon: icon, title: title, hint: hint, onTap: onPick),
+        if (onSkip != null && skipLabel != null)
+          Center(
+            child: GhostButton(
+              label: skipLabel!,
+              icon: OnboardingGlyphs.skip,
+              onPressed: onSkip,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The dashed area that opens the picker. A real button: its name is the
+/// title and the hint.
+class DropArea extends StatelessWidget {
+  const DropArea({
+    required this.icon,
+    required this.title,
+    required this.hint,
+    required this.onTap,
+    super.key,
+  });
+
+  final LandingGlyph icon;
+  final String title;
+  final String hint;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LandingPressable(
+      onTap: onTap,
+      enabled: onTap != null,
+      semanticLabel: '$title. $hint',
+      builder: (BuildContext context, bool pressed) => Opacity(
+        opacity: onTap == null ? 0.5 : 1,
+        child: CustomPaint(
+          painter: _DashedEdge(
+            color: pressed ? LandingColors.lavender : const Color(0x80FFFFFF),
+          ),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 120),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: pressed ? const Color(0x14B8B0FF) : LandingColors.glass,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: ExcludeSemantics(
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0x17FFFFFF),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  ],
-                ),
+                    child: LandingIcon(
+                      icon,
+                      size: 20,
+                      color: LandingColors.lavender,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          title,
+                          style: LandingType.body(
+                            16,
+                            weight: FontWeight.w700,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          hint,
+                          style: LandingType.body(
+                            13,
+                            height: 1.5,
+                            color: LandingColors.ink62,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-        if (onSkip != null && skipLabel != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
-          Align(
-            alignment: Alignment.centerRight,
-            child: ReplySkipChip(label: skipLabel!, onTap: onSkip),
-          ),
-        ],
+      ),
+    );
+  }
+}
+
+/// The web's `border-2 border-dashed`: Flutter has no dashed border, so the
+/// rounded edge is drawn in dashes.
+class _DashedEdge extends CustomPainter {
+  const _DashedEdge({required this.color});
+
+  final Color color;
+
+  static const double _dash = 6;
+  static const double _gap = 5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    final RRect r = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(1),
+      const Radius.circular(23),
+    );
+    for (final PathMetric edge in (Path()..addRRect(r)).computeMetrics()) {
+      double d = 0;
+      while (d < edge.length) {
+        canvas.drawPath(
+          edge.extractPath(d, math.min(d + _dash, edge.length)),
+          paint,
+        );
+        d += _dash + _gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedEdge old) => old.color != color;
+}
+
+/// The profile step on a phone — the web's `CVPhonePicker`, as
+/// LandingOnbProfile draws it: why a phone has no PDF to hand and what to do
+/// instead, then the white "Choose your LinkedIn PDF (or your CV)", then the
+/// limits and the ghost "Skip for now".
+class CvPhonePicker extends StatelessWidget {
+  const CvPhonePicker({required this.onPick, required this.onSkip, super.key});
+
+  /// Null while the previous upload is still being read.
+  final VoidCallback? onPick;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const OnboardingPanel(
+          children: <Widget>[
+            OnboardingNoteRow(
+              glyph: OnboardingGlyphs.phone,
+              title: 'LinkedIn’s phone app can’t save a PDF.',
+              why:
+                  'Save it on linkedin.com from a computer, then send it to '
+                  'this phone.',
+            ),
+            _NoteDivider(
+              child: OnboardingNoteRow(
+                glyph: OnboardingGlyphs.briefcase,
+                title: 'No computer to hand?',
+                why:
+                    'Skip the PDF and pick your role instead. Your role sets '
+                    'the plan I build for you.',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        OnboardingWidePill(
+          label: 'Choose your LinkedIn PDF (or your CV)',
+          icon: OnboardingGlyphs.doc,
+          onPressed: onPick,
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Text(
+                  'PDF only · max 5 MB',
+                  style: LandingType.body(
+                    13,
+                    height: 1.5,
+                    color: LandingColors.ink55,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            GhostButton(
+              label: 'Skip for now',
+              icon: OnboardingGlyphs.skip,
+              onPressed: onSkip,
+            ),
+          ],
+        ),
       ],
     );
   }
+}
+
+/// A panel row under a hairline (the second note of the profile board).
+class _NoteDivider extends StatelessWidget {
+  const _NoteDivider({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.only(top: 14),
+    decoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: LandingColors.hairline)),
+    ),
+    child: child,
+  );
 }
 
 /// The web's `CompanyPagePicker`: the pages the connected account manages.
@@ -121,22 +298,41 @@ class _CompanyPagePanelState extends State<CompanyPagePanel> {
   late final Future<CompanyPageOptions> _pages = widget.load();
 
   Widget _options() => Wrap(
-    spacing: ZaveSpace.sm,
-    runSpacing: ZaveSpace.sm,
+    alignment: WrapAlignment.center,
+    spacing: 12,
+    runSpacing: 12,
     children: <Widget>[
-      ReplyChip(label: 'Another company profile', onTap: widget.onReconnect),
-      ReplyChip(
+      GhostButton(
+        label: 'Another company profile',
+        icon: OnboardingGlyphs.building,
+        onPressed: widget.onReconnect,
+      ),
+      GhostButton(
         label: 'Switch to personal brand',
-        onTap: widget.onSwitchToPersonal,
+        icon: OnboardingGlyphs.user,
+        onPressed: widget.onSwitchToPersonal,
       ),
     ],
   );
 
-  Widget _note(String text, {bool warn = false}) => Text(
-    text,
-    style: ZaveType.caption.copyWith(
-      color: warn ? ZaveColors.amber : ZaveColors.ink62,
-    ),
+  Widget _note(String text, {bool alert = false, double size = 14}) {
+    final Widget line = Text(
+      text,
+      textAlign: TextAlign.center,
+      style: LandingType.body(
+        size,
+        weight: alert ? FontWeight.w600 : FontWeight.w400,
+        height: 1.6,
+        color: alert ? LandingColors.error : LandingColors.ink62,
+      ),
+    );
+    return alert ? Semantics(liveRegion: true, child: line) : line;
+  }
+
+  Widget _panel(List<Widget> children) => OnboardingPanel(
+    padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+    gap: 16,
+    children: children,
   );
 
   @override
@@ -157,54 +353,54 @@ class _CompanyPagePanelState extends State<CompanyPagePanel> {
                   'LinkedIn needs reconnecting with company permissions.')
             : null;
         if (error != null) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              _note(error, warn: true),
-              SizedBox(height: ZaveSpace.md),
-              _options(),
-            ],
-          );
+          return _panel(<Widget>[_note(error, alert: true), _options()]);
         }
         final List<CompanyPage> pages = options?.pages ?? const <CompanyPage>[];
         if (pages.isEmpty) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          return _panel(<Widget>[
+            _note(
+              "This LinkedIn account doesn't manage any Company Pages. "
+              'Connect a different account that admins a Company Page, or '
+              'switch to a Personal brand.',
+            ),
+            _options(),
+          ]);
+        }
+        return _panel(<Widget>[
+          Semantics(
+            label: 'Your company pages',
+            container: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (final (int i, CompanyPage page)
+                    in pages.indexed) ...<Widget>[
+                  if (i > 0) const SizedBox(height: 8),
+                  _PageRow(
+                    page: page,
+                    onTap: () => widget.onPick(page.id, page.name),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              _note(
-                "This LinkedIn account doesn't manage any Company Pages. "
-                'Connect a different account that admins a Company Page, or '
-                'switch to a Personal brand.',
-              ),
-              SizedBox(height: ZaveSpace.md),
+              _note('Not the page you wanted?', size: 13),
+              const SizedBox(height: 12),
               _options(),
             ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            for (final CompanyPage page in pages) ...<Widget>[
-              _PageRow(
-                page: page,
-                onTap: () => widget.onPick(page.id, page.name),
-              ),
-              SizedBox(height: ZaveSpace.sm),
-            ],
-            SizedBox(height: ZaveSpace.sm),
-            _note('Not the page you wanted?'),
-            SizedBox(height: ZaveSpace.sm),
-            _options(),
-          ],
-        );
+          ),
+        ]);
       },
     );
   }
 }
 
+/// A page the user can pick: a glass row of at least 56px with the page's
+/// initial on a lavender tile, its name, "Company Page", and the arrow.
 class _PageRow extends StatelessWidget {
   const _PageRow({required this.page, required this.onTap});
 
@@ -213,45 +409,61 @@ class _PageRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      child: ZavePress(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: ZaveSpace.lg,
-              vertical: ZaveSpace.md,
-            ),
-            decoration: BoxDecoration(
-              color: ZaveGlass.controlFill,
-              border: Border.all(color: ZaveGlass.controlBorder),
-              borderRadius: ZaveRadius.inputBr,
-            ),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        page.name,
-                        style: ZaveType.label.copyWith(color: ZaveColors.white),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      SizedBox(height: ZaveSpace.xs),
-                      Text('COMPANY PAGE', style: ZaveType.kicker),
-                    ],
-                  ),
+    final String initial = page.name.isEmpty
+        ? ''
+        : page.name.characters.first.toUpperCase();
+    return LandingPressable(
+      onTap: onTap,
+      semanticLabel: '${page.name}, Company Page',
+      builder: (BuildContext context, bool pressed) => Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: pressed ? const Color(0x14FFFFFF) : const Color(0x0AFFFFFF),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: LandingColors.ghostLine),
+        ),
+        child: ExcludeSemantics(
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0x29B8B0FF),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const Icon(
-                  AppIcons.chevronRight,
-                  color: ZaveColors.ink50,
-                  size: 16,
+                child: Text(
+                  initial,
+                  style: LandingType.body(15, weight: FontWeight.w700),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      page.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LandingType.body(15, weight: FontWeight.w600),
+                    ),
+                    Text(
+                      'Company Page',
+                      style: LandingType.body(13, color: LandingColors.ink55),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              const LandingIcon(
+                LandingIcons.arrowRight,
+                size: 14,
+                color: LandingColors.ink62,
+              ),
+            ],
           ),
         ),
       ),
@@ -331,80 +543,65 @@ class _CompanyDetailsPanelState extends State<CompanyDetailsPanel> {
       _featureList.isNotEmpty &&
       _website.text.trim().length >= 3;
 
-  Widget _label(String text) => Padding(
-    padding: EdgeInsets.only(bottom: ZaveSpace.xs),
-    child: Text(text.toUpperCase(), style: ZaveType.kicker),
-  );
-
   @override
   Widget build(BuildContext context) {
     void changed(String _) => setState(() {});
     final int description = _description.text.trim().length;
     final int features = _featureList.length;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+    return OnboardingPanel(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+      gap: 16,
       children: <Widget>[
-        _label('What your company does'),
-        ZaveField(
+        LandingField(
+          label: 'What your company does',
           controller: _description,
-          hint:
+          multiline: true,
+          minLines: 3,
+          maxLines: 6,
+          placeholder:
               "What you build, who it's for, and what makes you different "
               '(1-2 sentences)…',
-          minLines: 2,
-          maxLines: 4,
+          textCapitalization: TextCapitalization.sentences,
           onChanged: changed,
+          hint: description > 0 && description < 40
+              ? 'A little more detail helps — aim for a full sentence.'
+              : null,
         ),
-        if (description > 0 && description < 40) ...<Widget>[
-          SizedBox(height: ZaveSpace.xs),
-          Text(
-            'A little more detail helps — aim for a full sentence.',
-            style: ZaveType.caption.copyWith(color: ZaveColors.amber),
-          ),
-        ],
-        SizedBox(height: ZaveSpace.md),
-        _label('Industry'),
-        ZaveField(
+        LandingField(
+          label: 'Industry',
           controller: _industry,
-          hint: 'e.g. AI software, B2B SaaS, FinTech, Healthcare',
+          placeholder: 'e.g. AI software, B2B SaaS, FinTech, Healthcare',
           onChanged: changed,
         ),
-        SizedBox(height: ZaveSpace.md),
-        _label('Products & services (one per line)'),
-        ZaveField(
+        LandingField(
+          label: 'Products & services (one per line)',
           controller: _features,
-          hint: 'The specific things you offer, one per line',
-          minLines: 2,
-          maxLines: 5,
+          multiline: true,
+          minLines: 4,
+          maxLines: 8,
+          placeholder: 'The specific things you offer, one per line',
           onChanged: changed,
-        ),
-        SizedBox(height: ZaveSpace.xs),
-        Text(
-          features > 0
+          hint: features > 0
               ? '$features feature${features > 1 ? 's' : ''} — these anchor '
                     'your posts & poster callouts.'
               : 'Add at least one product or service.',
-          style: ZaveType.caption,
         ),
-        SizedBox(height: ZaveSpace.md),
-        _label('Website'),
-        ZaveField(
+        LandingField(
+          label: 'Website',
           controller: _website,
-          hint: 'e.g. www.yourcompany.com',
+          keyboardType: TextInputType.url,
+          placeholder: 'e.g. www.yourcompany.com',
           onChanged: changed,
         ),
-        SizedBox(height: ZaveSpace.md),
-        _label('Tagline (optional)'),
-        ZaveField(
+        LandingField(
+          label: 'Tagline (optional)',
           controller: _tagline,
-          hint: 'Short positioning line (optional)',
+          placeholder: 'Short positioning line (optional)',
           onChanged: changed,
         ),
-        SizedBox(height: ZaveSpace.lg),
-        ZaveButton.primary(
+        OnboardingWidePill(
           label: 'Save & continue',
-          expand: true,
           onPressed: _canSubmit
               ? () => widget.onSubmit(
                   description: _description.text,
