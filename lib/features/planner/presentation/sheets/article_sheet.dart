@@ -1030,7 +1030,9 @@ class MarkArticlePublishedSheet extends StatefulWidget {
 
 class _MarkArticlePublishedSheetState extends State<MarkArticlePublishedSheet> {
   final TextEditingController _link = TextEditingController();
-  String? _error;
+
+  /// The link's format problem, checked here before the sheet closes.
+  String? _linkProblem;
 
   @override
   void dispose() {
@@ -1042,7 +1044,7 @@ class _MarkArticlePublishedSheetState extends State<MarkArticlePublishedSheet> {
     final String text = _link.text.trim();
     if (text.isNotEmpty && articleLinkOf(text) == null) {
       setState(
-        () => _error =
+        () => _linkProblem =
             'That isn’t a LinkedIn link. Paste the address from LinkedIn, '
             'or leave it empty.',
       );
@@ -1065,12 +1067,12 @@ class _MarkArticlePublishedSheetState extends State<MarkArticlePublishedSheet> {
       label: 'Link to the article on LinkedIn (optional)',
       controller: _link,
       hint: 'It’s in your browser’s address bar on LinkedIn.',
-      error: _error,
+      error: _linkProblem,
       placeholder: 'https://www.linkedin.com/pulse/…',
       keyboardType: TextInputType.url,
       textInputAction: TextInputAction.done,
       onChanged: (_) {
-        if (_error != null) setState(() => _error = null);
+        if (_linkProblem != null) setState(() => _linkProblem = null);
       },
       onSubmitted: (_) => _mark(),
     ),
@@ -1079,7 +1081,7 @@ class _MarkArticlePublishedSheetState extends State<MarkArticlePublishedSheet> {
 
 /// "Read and edit" (LandingPlannerArticle): the title and the whole article,
 /// editable in place, with Copy text and Save changes. Pops true once saved.
-class ArticleEditSheet extends StatefulWidget {
+class ArticleEditSheet extends ConsumerStatefulWidget {
   const ArticleEditSheet({
     required this.title,
     required this.body,
@@ -1095,18 +1097,16 @@ class ArticleEditSheet extends StatefulWidget {
   final Future<String?> Function(String? title, String? body) onSave;
 
   @override
-  State<ArticleEditSheet> createState() => _ArticleEditSheetState();
+  ConsumerState<ArticleEditSheet> createState() => _ArticleEditSheetState();
 }
 
-class _ArticleEditSheetState extends State<ArticleEditSheet> {
+class _ArticleEditSheetState extends ConsumerState<ArticleEditSheet> {
   late final TextEditingController _title = TextEditingController(
     text: widget.title,
   );
   late final TextEditingController _body = TextEditingController(
     text: widget.body,
   );
-  bool _saving = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -1127,27 +1127,26 @@ class _ArticleEditSheetState extends State<ArticleEditSheet> {
   Future<void> _save() async {
     final String title = _title.text.trim();
     final String body = _body.text.trim();
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    final String? failure = await widget.onSave(
-      title == widget.title.trim() ? null : title,
-      body == widget.body.trim() ? null : body,
-    );
-    if (!mounted) return;
-    if (failure == null) {
-      Navigator.of(context).pop(true);
-      return;
-    }
-    setState(() {
-      _saving = false;
-      _error = failure;
-    });
+    final bool saved = await ref
+        .read(articleEditSaveProvider.notifier)
+        .run(
+          () => widget.onSave(
+            title == widget.title.trim() ? null : title,
+            body == widget.body.trim() ? null : body,
+          ),
+        );
+    if (saved && mounted) Navigator.of(context).pop(true);
   }
 
   @override
-  Widget build(BuildContext context) => PlannerSheetFrame(
+  Widget build(BuildContext context) {
+    final ({bool saving, String? error}) save = ref.watch(
+      articleEditSaveProvider,
+    );
+    return _frame(save.saving, save.error);
+  }
+
+  Widget _frame(bool saving, String? failure) => PlannerSheetFrame(
     title: 'Read and edit',
     closeLabel: 'Close and go back to the article',
     child: SingleChildScrollView(
@@ -1195,7 +1194,7 @@ class _ArticleEditSheetState extends State<ArticleEditSheet> {
               color: LandingColors.ink55,
             ),
           ),
-          if (_error case final String e) ...<Widget>[
+          if (failure case final String e) ...<Widget>[
             const SizedBox(height: 12),
             Semantics(
               liveRegion: true,
@@ -1225,8 +1224,8 @@ class _ArticleEditSheetState extends State<ArticleEditSheet> {
                 child: PrimaryButton(
                   label: 'Save changes',
                   expand: true,
-                  busy: _saving,
-                  onPressed: _saving || !_changed ? null : _save,
+                  busy: saving,
+                  onPressed: saving || !_changed ? null : _save,
                 ),
               ),
             ],

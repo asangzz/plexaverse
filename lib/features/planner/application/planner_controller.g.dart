@@ -417,6 +417,87 @@ abstract class _$VideoScriptsController
   }
 }
 
+/// "Read and edit"'s Save: whether it is in flight and what the last one
+/// refused — owned here, not by the sheet (ARCHITECTURE.md: no widget holds
+/// an async outcome). Disposed with the sheet; a save still running when it
+/// closes finishes on the server and writes nothing here.
+
+@ProviderFor(ArticleEditSave)
+final articleEditSaveProvider = ArticleEditSaveProvider._();
+
+/// "Read and edit"'s Save: whether it is in flight and what the last one
+/// refused — owned here, not by the sheet (ARCHITECTURE.md: no widget holds
+/// an async outcome). Disposed with the sheet; a save still running when it
+/// closes finishes on the server and writes nothing here.
+final class ArticleEditSaveProvider
+    extends $NotifierProvider<ArticleEditSave, ({String? error, bool saving})> {
+  /// "Read and edit"'s Save: whether it is in flight and what the last one
+  /// refused — owned here, not by the sheet (ARCHITECTURE.md: no widget holds
+  /// an async outcome). Disposed with the sheet; a save still running when it
+  /// closes finishes on the server and writes nothing here.
+  ArticleEditSaveProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'articleEditSaveProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$articleEditSaveHash();
+
+  @$internal
+  @override
+  ArticleEditSave create() => ArticleEditSave();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(({String? error, bool saving}) value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<({String? error, bool saving})>(
+        value,
+      ),
+    );
+  }
+}
+
+String _$articleEditSaveHash() => r'd7777e455b34b276089f974983f6a6357c6ad87f';
+
+/// "Read and edit"'s Save: whether it is in flight and what the last one
+/// refused — owned here, not by the sheet (ARCHITECTURE.md: no widget holds
+/// an async outcome). Disposed with the sheet; a save still running when it
+/// closes finishes on the server and writes nothing here.
+
+abstract class _$ArticleEditSave
+    extends $Notifier<({String? error, bool saving})> {
+  ({String? error, bool saving}) build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref =
+        this.ref
+            as $Ref<
+              ({String? error, bool saving}),
+              ({String? error, bool saving})
+            >;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                ({String? error, bool saving}),
+                ({String? error, bool saving})
+              >,
+              ({String? error, bool saving}),
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
 /// The week's long-form article — Thursday's newsletter.
 ///
 /// Separate from [PlannerController] because the article is not one of the
@@ -457,7 +538,7 @@ final class ArticleControllerProvider
   ArticleController create() => ArticleController();
 }
 
-String _$articleControllerHash() => r'028d1da4bb897bdde852be5078ec73cdac5f32bb';
+String _$articleControllerHash() => r'842bf02c6e28fcfcd784b6ea984e029337f1f42d';
 
 /// The week's long-form article — Thursday's newsletter.
 ///

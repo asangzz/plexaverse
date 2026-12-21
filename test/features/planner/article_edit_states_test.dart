@@ -162,15 +162,17 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ArticleEditSheet(
-            title: 'Old title',
-            body: 'One two three.',
-            onSave: (String? t, String? b) async {
-              saved = (title: t, body: b);
-              return null;
-            },
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: ArticleEditSheet(
+              title: 'Old title',
+              body: 'One two three.',
+              onSave: (String? t, String? b) async {
+                saved = (title: t, body: b);
+                return null;
+              },
+            ),
           ),
         ),
       ),

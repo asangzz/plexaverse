@@ -1057,6 +1057,31 @@ class VideoScriptsController extends _$VideoScriptsController {
   }
 }
 
+/// "Read and edit"'s Save: whether it is in flight and what the last one
+/// refused — owned here, not by the sheet (ARCHITECTURE.md: no widget holds
+/// an async outcome). Disposed with the sheet; a save still running when it
+/// closes finishes on the server and writes nothing here.
+@riverpod
+class ArticleEditSave extends _$ArticleEditSave {
+  @override
+  ({bool saving, String? error}) build() => (saving: false, error: null);
+
+  /// Runs [save] (which answers an error sentence or null). True once saved.
+  Future<bool> run(Future<String?> Function() save) async {
+    if (state.saving) return false;
+    state = (saving: true, error: null);
+    String? failure;
+    try {
+      failure = await save();
+    } on Object {
+      failure = 'Couldn’t save the article. Try again.';
+    }
+    if (!ref.mounted) return failure == null;
+    state = (saving: false, error: failure);
+    return failure == null;
+  }
+}
+
 /// The week's long-form article — Thursday's newsletter.
 ///
 /// Separate from [PlannerController] because the article is not one of the
