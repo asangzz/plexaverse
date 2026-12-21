@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plexaverse/core/config/env.dart';
 import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/persona/application/persona_write_controller.dart';
+import 'package:plexaverse/features/persona/data/persona_repositories.dart';
 import 'package:plexaverse/features/persona/data/persona_writes_repository.dart';
 import 'package:plexaverse/features/persona/domain/reach_reading.dart';
 import 'package:plexaverse/features/persona/presentation/pages/persona_page.dart';
@@ -17,6 +18,27 @@ void main() {
     expect(parseCount('1,240'), 1240);
     expect(parseCount('12k'), invalidCount);
   });
+
+  test(
+    'the mock flavor: added material shows in the bank, removed goes',
+    () async {
+      final FakePersonaRepository persona = FakePersonaRepository();
+      final FakePersonaWritesRepository writes = FakePersonaWritesRepository(
+        persona,
+      );
+      final int before = (await persona.fetchPersona()).bank.availableCount;
+      final item = await writes.addMaterial(
+        text: 'Shipped the billing rewrite in two weeks.',
+        kind: 'project',
+      );
+      final bank = (await persona.fetchPersona()).bank;
+      expect(bank.availableCount, before + 1);
+      expect(bank.available.first.id, item.id);
+
+      await writes.removeMaterial(item.id);
+      expect((await persona.fetchPersona()).bank.availableCount, before);
+    },
+  );
 
   group('the controller', () {
     late FakePersonaWritesRepository writes;

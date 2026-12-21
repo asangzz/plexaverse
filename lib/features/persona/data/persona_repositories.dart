@@ -334,6 +334,29 @@ class FakePersonaRepository implements PersonaRepository {
     return _snapshot;
   }
 
+  /// The mock bank's add, so material added on the persona page shows in
+  /// its list (the writes fake calls it).
+  void addMaterial(SubstanceItem item) {
+    final SubstanceBank bank = _snapshot.bank;
+    _snapshot = _snapshot.copyWith(
+      bank: bank.copyWith(
+        available: <SubstanceItem>[item, ...bank.available],
+        availableCount: bank.availableCount + 1,
+      ),
+    );
+  }
+
+  /// The mock bank's remove — material not yet used only, as on the server.
+  void removeMaterial(String id) {
+    final SubstanceBank bank = _snapshot.bank;
+    final List<SubstanceItem> left = bank.available
+        .where((SubstanceItem i) => i.id != id)
+        .toList(growable: false);
+    _snapshot = _snapshot.copyWith(
+      bank: bank.copyWith(available: left, availableCount: left.length),
+    );
+  }
+
   /// Null to begin with — see fetchPersona.
   FollowerReading? _recorded;
 

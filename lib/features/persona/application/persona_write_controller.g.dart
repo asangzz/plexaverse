@@ -129,7 +129,7 @@ final class PersonaWriteControllerProvider
 }
 
 String _$personaWriteControllerHash() =>
-    r'794333ceedcbc7dd7086960e767dee1dde559b5d';
+    r'4bc6cc7c3815b63edf6c67d6f50cf3acdd9b0b35';
 
 /// Every write the persona can start, and which of them are open.
 ///

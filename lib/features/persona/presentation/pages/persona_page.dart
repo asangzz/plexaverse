@@ -587,8 +587,9 @@ class _AddMaterialState extends ConsumerState<_AddMaterial> {
         if (_kind == 'milestone') ...<Widget>[
           const SizedBox(height: 8),
           Text(
-            'A milestone with its date lets Plexa write about it in the week '
-            'it happened.',
+            'A milestone from the last 30 days, with its date, unlocks the '
+            'career highlight reel — a post celebrating it with the moments '
+            'that got you there.',
             style: LandingType.body(
               13,
               height: 1.6,
@@ -602,6 +603,15 @@ class _AddMaterialState extends ConsumerState<_AddMaterial> {
           busy: saving,
           expand: true,
           onPressed: !ready || saving ? null : _add,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Free — adding material never counts against your plan’s limits.',
+          style: LandingType.body(
+            12.5,
+            height: 1.6,
+            color: LandingColors.ink50,
+          ),
         ),
       ],
     );

@@ -8,6 +8,7 @@ import '../../../core/network/dio_client.dart';
 import '../../../core/platform/image_picking.dart' show PickedImage;
 import '../domain/persona_entities.dart';
 import '../domain/reach_reading.dart';
+import 'persona_repositories.dart';
 
 /// The writes the web's persona page makes beyond [PersonaRepository]'s:
 /// the Substance Bank's add and remove, the reach screenshot read and the
@@ -100,7 +101,11 @@ class ApiPersonaWritesRepository implements PersonaWritesRepository {
 /// The mock flavor's writes: obviously-sample answers, nothing kept beyond
 /// the material list itself.
 class FakePersonaWritesRepository implements PersonaWritesRepository {
-  FakePersonaWritesRepository();
+  FakePersonaWritesRepository([this._bank]);
+
+  /// The mock persona the page reads, so an add or a remove shows in its
+  /// list. Null in tests that only look at what was sent.
+  final FakePersonaRepository? _bank;
 
   final List<SubstanceItem> added = <SubstanceItem>[];
   final List<ReachReadingInput> readings = <ReachReadingInput>[];
@@ -121,6 +126,7 @@ class FakePersonaWritesRepository implements PersonaWritesRepository {
       hasNumber: RegExp(r'\d').hasMatch(text),
     );
     added.add(item);
+    _bank?.addMaterial(item);
     return item;
   }
 
@@ -128,6 +134,7 @@ class FakePersonaWritesRepository implements PersonaWritesRepository {
   Future<void> removeMaterial(String id) async {
     await Future<void>.delayed(const Duration(milliseconds: 200));
     added.removeWhere((SubstanceItem i) => i.id == id);
+    _bank?.removeMaterial(id);
   }
 
   @override
@@ -146,6 +153,11 @@ class FakePersonaWritesRepository implements PersonaWritesRepository {
 final Provider<PersonaWritesRepository> personaWritesRepositoryProvider =
     Provider<PersonaWritesRepository>((Ref ref) {
       final bool useFake = ref.watch(useFakeBackendProvider);
-      if (useFake && !kReleaseMode) return FakePersonaWritesRepository();
+      if (useFake && !kReleaseMode) {
+        final Object persona = ref.watch(personaRepositoryProvider);
+        return FakePersonaWritesRepository(
+          persona is FakePersonaRepository ? persona : null,
+        );
+      }
       return ApiPersonaWritesRepository(ref.watch(dioClientProvider));
     });
