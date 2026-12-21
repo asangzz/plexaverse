@@ -260,7 +260,7 @@ class OnboardingChatController extends _$OnboardingChatController {
     }
     if (_disposed) return;
     state = state.copyWith(adultSaving: false);
-    _echoUser('I am 18 or older.');
+    _echoUser('I am 18 or older', badge: 'Confirmed');
     await _enter(_afterAdult);
   }
 
@@ -280,6 +280,7 @@ class OnboardingChatController extends _$OnboardingChatController {
   Future<void> under18Mistake() async {
     if (state.step != OnboardingStep.adult || !state.under18) return;
     _generation += 1;
+    _echoUser('I chose this by mistake');
     state = state.copyWith(under18: false, isBotTyping: false);
     await _sendBotSequence(
       OnboardingStep.adult.botLines(

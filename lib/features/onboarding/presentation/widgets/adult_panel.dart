@@ -36,29 +36,40 @@ class _AdultPanelState extends State<AdultPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        LandingCheckRow(
-          label: kAdultDeclarationLabel,
-          value: _ticked,
-          onChanged: widget.busy
-              ? null
-              : (bool v) => setState(() => _ticked = v),
-        ),
-        if (widget.error != null) ...<Widget>[
-          const SizedBox(height: 8),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              widget.error!,
-              style: LandingType.body(
-                14,
-                weight: FontWeight.w600,
-                height: 1.6,
-                color: LandingColors.error,
+        // The board's night panel holds the box alone: 18px in, 26px at
+        // the foot (LandingOnbAdult; the web's phone AdultStep).
+        LandingPanel(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 26),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              LandingCheckRow(
+                label: kAdultDeclarationLabel,
+                value: _ticked,
+                onChanged: widget.busy
+                    ? null
+                    : (bool v) => setState(() => _ticked = v),
               ),
-            ),
+              if (widget.error != null) ...<Widget>[
+                const SizedBox(height: 12),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    widget.error!,
+                    style: LandingType.body(
+                      14,
+                      weight: FontWeight.w600,
+                      height: 1.6,
+                      color: LandingColors.error,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
-        ],
-        const SizedBox(height: 14),
+        ),
+        const SizedBox(height: 12),
         OnboardingWidePill(
           label: widget.busy ? 'Saving…' : 'Continue',
           busy: widget.busy,
@@ -108,24 +119,39 @@ class Under18Panel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Text(
-          'You can delete your account now, with the data we hold about you. '
-          'Or you can log out.',
-          style: LandingType.body(15, height: 1.55, color: LandingColors.ink62),
+        // The night panel holds only what happens now (the web's phone
+        // Under18Panel): 18px in, 26px at the foot.
+        LandingPanel(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 26),
+          child: Text(
+            'You can delete your account now, with the data we hold about '
+            'you. Or you can log out.',
+            style: LandingType.body(
+              15,
+              height: 1.6,
+              color: LandingColors.ink88,
+            ),
+          ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         OnboardingWidePill(
           label: 'Delete my account and data',
           onPressed: onDelete,
         ),
-        const SizedBox(height: 10),
-        GhostButton(label: 'Log out', expand: true, onPressed: onLogout),
-        const SizedBox(height: 4),
-        Center(
-          child: QuietButton(
-            label: 'I chose this by mistake',
-            onPressed: onMistake,
-          ),
+        const SizedBox(height: 6),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 4,
+          children: <Widget>[
+            GhostButton(
+              label: 'Log out',
+              icon: LandingIcons.signOut,
+              onPressed: onLogout,
+            ),
+            QuietButton(label: 'I chose this by mistake', onPressed: onMistake),
+          ],
         ),
       ],
     );

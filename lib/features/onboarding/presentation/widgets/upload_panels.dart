@@ -636,78 +636,150 @@ class CvFailureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The file row (the web's CvFailureCard): a 20px glass box, a 36px
+    // lavender doc tile, the name, and "7.2 MB · Not read" in mono.
+    final Widget fileRow = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0x0FFFFFFF),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0x1AFFFFFF)),
+      ),
+      child: Row(
+        children: <Widget>[
+          ExcludeSemantics(
+            child: Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0x17FFFFFF),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const LandingIcon(
+                LandingIcons.document,
+                size: 18,
+                color: LandingColors.lavender,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  failure.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: LandingType.body(
+                    15,
+                    weight: FontWeight.w700,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text.rich(
+                  TextSpan(
+                    text: '${failure.sizeLabel} · ',
+                    children: const <InlineSpan>[
+                      TextSpan(
+                        text: 'Not read',
+                        style: TextStyle(color: LandingColors.red),
+                      ),
+                    ],
+                  ),
+                  style: LandingType.mono(
+                    12,
+                    lineHeight: 16,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         LandingPanel(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 30),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  const LandingIcon(LandingIcons.document, size: 18),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      failure.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: LandingType.body(15, weight: FontWeight.w700),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    failure.sizeLabel,
-                    style: LandingType.mono(13, color: LandingColors.ink62),
-                  ),
-                ],
-              ),
+              fileRow,
               const SizedBox(height: 14),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  const LandingIcon(LandingIcons.alert, size: 18),
-                  const SizedBox(width: 10),
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0x0FFFFFFF),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0x1AFFFFFF)),
+                      ),
+                      child: const LandingIcon(
+                        LandingIcons.alert,
+                        size: 18,
+                        color: LandingColors.ink88,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Semantics(
-                      header: true,
-                      liveRegion: true,
-                      child: Text(
-                        'I couldn’t read that file',
-                        style: LandingType.body(
-                          17,
-                          weight: FontWeight.w700,
-                          height: 1.35,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          'I couldn’t read that file',
+                          style: LandingType.display(
+                            20,
+                            em: -0.03,
+                            height: 1.2,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                failure.sentence,
-                style: LandingType.body(
-                  15,
-                  height: 1.55,
-                  color: LandingColors.ink62,
+              const SizedBox(height: 14),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  failure.sentence,
+                  style: LandingType.body(
+                    15,
+                    height: 1.6,
+                    color: LandingColors.ink62,
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         OnboardingWidePill(
           label: 'Choose another file',
           icon: OnboardingGlyphs.doc,
           onPressed: onPick,
         ),
-        const SizedBox(height: 10),
-        GhostButton(
-          label: 'Type my role instead',
-          expand: true,
-          onPressed: onTypeRole,
+        const SizedBox(height: 6),
+        Center(
+          child: GhostButton(
+            label: 'Type my role instead',
+            onPressed: onTypeRole,
+          ),
         ),
       ],
     );
