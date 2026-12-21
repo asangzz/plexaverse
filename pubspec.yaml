@@ -182,6 +182,12 @@ dependencies:
   razorpay_flutter: ^1.4.6
   file_picker: ^13.1.0
   flutter_svg: ^2.3.4
+  # Business English voice practice (CLAUDE.md §6c on the web): a live WebRTC
+  # call with OpenAI Realtime. The app sends its SDP offer to our server,
+  # which holds the OpenAI key and returns the answer; audio then flows
+  # phone <-> OpenAI directly. Needs RECORD_AUDIO + MODIFY_AUDIO_SETTINGS on
+  # Android and NSMicrophoneUsageDescription on iOS.
+  flutter_webrtc: ^1.8.0
 
 dev_dependencies:
   # Generates every platform icon size from one source, so the set cannot

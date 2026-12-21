@@ -69,6 +69,7 @@ void main() {
     ).map((ZaveDestination d) => d.route).toList();
     expect(routes, <String>[
       ZaveRoutes.posts,
+      ZaveRoutes.businessEnglish,
       ZaveRoutes.persona,
       ZaveRoutes.calendar,
       ZaveRoutes.settings,

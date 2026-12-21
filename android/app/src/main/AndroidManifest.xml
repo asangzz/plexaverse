@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Dictation: speaking a post instead of typing it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Business English voice practice: a live WebRTC call with Plexa
+         (flutter_webrtc). Routes the call's audio to the speaker / headset. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
 
     <application
         android:label="plexaverse"

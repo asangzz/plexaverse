@@ -630,6 +630,28 @@ class ApiPaths {
   static const String studioAiDesigner = '/studio/ai-designer';
   static const String studioCopy = '/studio/copy';
 
+  /// GET — one template with its design data, for Reimagine's customizer.
+  static String studioTemplate(String id) => '/studio/templates/$id';
+
+  /// POST `{templateId, customizations}` — fills a template's named layers
+  /// and renders a PNG (data URI). Nothing is stored.
+  static const String studioCustomize = '/studio/customize';
+
+  /// POST — the Template Creator (admin): reference poster (data URL) →
+  /// an editable Studio template, saved.
+  static const String aiTemplateCreator = '/ai/template-creator';
+
+  // ── Business English voice practice (web CLAUDE.md §6c) ───────────────────
+  /// GET — overview: configured, consented, entitled, today's calls, phrasebook.
+  static const String businessEnglish = '/business-english';
+
+  /// POST `{sdp, scenario}` → `{sessionId, sdp, endsAt, maxSeconds}`.
+  static const String businessEnglishSession = '/business-english/session';
+
+  /// POST `{upgrades, usage, connected}` — the call ended.
+  static String businessEnglishEnd(String sessionId) =>
+      '/business-english/session/$sessionId/end';
+
   // ── Festive ─────────────────────────────────────────────────────────────
   static const String festiveTemplates = '/festive/templates';
   static const String festiveGenerate = '/festive/generate';

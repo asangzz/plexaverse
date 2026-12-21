@@ -1,3 +1,5 @@
+import '../../../business_english/application/business_english_controllers.dart';
+import '../../../business_english/domain/practice.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -252,8 +254,8 @@ class _ProfileHero extends ConsumerWidget {
 }
 
 /// LandingProfile's rows: a name and its state, each opening Settings, where
-/// the section lives. Business English practice is left out: the app has no
-/// voice practice yet.
+/// the section lives — and Business English practice, opening the practice
+/// page, with today's calls left from its own overview.
 class _Rows extends ConsumerWidget {
   const _Rows();
 
@@ -263,6 +265,9 @@ class _Rows extends ConsumerWidget {
         .watch(publicProfileSettingsControllerProvider)
         .value;
     final BillingState? gst = ref.watch(billingStateProvider).value;
+    final PracticeOverview? english = ref
+        .watch(practiceOverviewControllerProvider)
+        .value;
     void settings() => context.push(ZaveRoutes.settings);
 
     final List<Widget> rows = <Widget>[
@@ -273,6 +278,15 @@ class _Rows extends ConsumerWidget {
           live: page.published,
           onTap: settings,
         ),
+      _ProfileRow(
+        label: 'Business English practice',
+        value: english == null || !english.configured
+            ? null
+            : '${english.callsLeft} '
+                  '${english.callsLeft == 1 ? 'call' : 'calls'} left today',
+        onTap: () => context.push(ZaveRoutes.businessEnglish),
+        chevron: english == null || !english.configured,
+      ),
       if (gst != null && (gst.isIndia || gst.stateCode != null))
         _ProfileRow(
           label: 'GST details',
