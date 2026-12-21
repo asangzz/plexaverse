@@ -183,7 +183,7 @@ class _ConsistencyRewardOptInState
                   ),
                   if (!on && consent.staleConsent) ...<Widget>[
                     const SizedBox(height: 8),
-                    Text(kStaleConsentLine, style: muted),
+                    Text(kPlanStepStaleConsentLine, style: muted),
                   ],
                   const SizedBox(height: 10),
                   _Box(

@@ -420,7 +420,7 @@ void main() {
       // The rule in full is one tap away, in the server's own words.
       expect(find.text('We look only at your own record.'), findsNothing);
       expect(_ticked(tester), isFalse);
-      expect(find.text(kStaleConsentLine), findsNothing);
+      expect(find.text(kPlanStepStaleConsentLine), findsNothing);
 
       final double box = tester
           .getTopLeft(find.byKey(const Key('plan-step-reward')))
@@ -472,7 +472,7 @@ void main() {
         ),
       );
       expect(_ticked(tester), isFalse);
-      expect(find.text(kStaleConsentLine), findsOneWidget);
+      expect(find.text(kPlanStepStaleConsentLine), findsOneWidget);
       semantics.dispose();
     });
 
@@ -838,7 +838,7 @@ void main() {
     );
     for (final String line in <String>[
       kRewardPlanStepNote,
-      kStaleConsentLine,
+      kPlanStepStaleConsentLine,
       kRewardSaveFailed,
     ]) {
       expect(game.hasMatch(line), isFalse, reason: line);

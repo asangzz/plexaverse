@@ -343,6 +343,12 @@ const String kStaleConsentLine =
     'We changed what this means, so your earlier yes no longer counts. Read it '
     'again below.';
 
+/// The same, on the plan step's card, whose rule is one tap away rather
+/// than below — the web's `PlanRewardCard`, word for word.
+const String kPlanStepStaleConsentLine =
+    'We changed what this means, so your earlier yes no longer counts. Read '
+    'how it works again before you switch it on.';
+
 /// "Switch it on before 22 Dec for your next debit." — before the price is
 /// fixed, when the switch is off.
 String switchOnBeforeLine(DateTime fixesAt) =>
