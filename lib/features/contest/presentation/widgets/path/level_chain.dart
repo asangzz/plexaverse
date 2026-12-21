@@ -40,6 +40,14 @@ import 'path_node.dart';
 /// A tap on a disc opens its card under it (`contestOpenNodeProvider` —
 /// one card at a time); a tap anywhere else closes it. A Sunday level whose
 /// day has passed opens no card, and pressing it closes any other.
+/// The levels page's pull to refresh: the page's own scroll (depth 0), and
+/// the level chain's lane scrolling inside it (depth 1), so a pull down
+/// with the lane at its top refreshes the page as it does anywhere else on
+/// it. A drag that starts with the page scrolled down moves the page first,
+/// and that move cancels the pull, as a pull on the page alone does.
+bool levelsRefreshPredicate(ScrollNotification n) =>
+    n.depth == 0 || (n.depth == 1 && n.metrics.axis == Axis.vertical);
+
 class LevelChain extends ConsumerStatefulWidget {
   const LevelChain({
     required this.days,
@@ -213,7 +221,9 @@ class _LevelChainState extends ConsumerState<LevelChain> {
   }
 
   /// A drag that runs past the lane's end carries on into the page, as a
-  /// scroll inside a web page does.
+  /// scroll inside a web page does. What the page cannot take — a pull down
+  /// with the lane and the page both at the top — goes on up, so the page's
+  /// pull to refresh ([levelsRefreshPredicate]) still starts from the lane.
   bool _chainOverscroll(OverscrollNotification n) {
     if (n.depth != 0) return false;
     final ScrollableState? outer = Scrollable.maybeOf(context);
@@ -223,7 +233,8 @@ class _LevelChainState extends ConsumerState<LevelChain> {
       p.minScrollExtent,
       p.maxScrollExtent,
     );
-    if (to != p.pixels) p.jumpTo(to);
+    if (to == p.pixels) return false;
+    p.jumpTo(to);
     return true;
   }
 

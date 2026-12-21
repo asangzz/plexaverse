@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:plexaverse/features/contest/domain/contest_repository.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/contest_kit.dart';
+import 'package:plexaverse/features/contest/presentation/widgets/path/level_chain.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/path/node_card.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/path/path_node.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/path/path_view.dart';
@@ -12,7 +13,7 @@ import 'contest_home_harness.dart';
 
 /// What a finger does on the level chain: every part of a level that is
 /// drawn takes the press (the web's label and bubble sit inside its
-/// button).
+/// button), and a pull down at the lane's top refreshes the page.
 void main() {
   PathNode level(int n, PathNodeState state) => PathNode(
     id: '2026-11-11:level:$n',
@@ -92,5 +93,35 @@ void main() {
     await tester.tap(bubble);
     await settle(tester);
     expect(find.byType(NodeCard), findsNothing);
+  });
+
+  testWidgets('a pull down at the top of the lane refreshes the page', (
+    WidgetTester tester,
+  ) async {
+    int refreshed = 0;
+    await pump(
+      tester,
+      RefreshIndicator(
+        notificationPredicate: levelsRefreshPredicate,
+        onRefresh: () async => refreshed++,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: SizedBox(height: 260, child: TodayLevels(path: today(8))),
+        ),
+      ),
+    );
+    // The lane scrolls on its own: it is taller than its 260px.
+    final ScrollableState lane = tester.state<ScrollableState>(
+      find.descendant(
+        of: find.byType(LevelChain),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(lane.position.maxScrollExtent, greaterThan(0));
+    expect(lane.position.pixels, 0);
+
+    await tester.drag(find.byType(PathNodeButton).at(1), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(refreshed, 1);
   });
 }

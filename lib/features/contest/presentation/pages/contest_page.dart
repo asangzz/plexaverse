@@ -22,6 +22,7 @@ import '../widgets/featured/learners_of_the_week.dart';
 import '../widgets/featured/shoutout_card.dart';
 import '../widgets/levels_page_words.dart';
 import '../widgets/name_on_board_card.dart';
+import '../widgets/path/level_chain.dart';
 import '../widgets/path/path_view.dart';
 import '../widgets/rail/consistency_card.dart';
 import '../widgets/rail/daily_quests.dart';
@@ -553,6 +554,7 @@ class _RunningState extends ConsumerState<_Running> {
     return RefreshIndicator(
       color: LandingColors.lavenderInk,
       backgroundColor: LandingColors.white,
+      notificationPredicate: levelsRefreshPredicate,
       onRefresh: () => _refresh(ref),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints box) {
