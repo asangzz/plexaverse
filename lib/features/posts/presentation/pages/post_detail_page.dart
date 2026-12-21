@@ -10,7 +10,7 @@ import '../../../../core/ui/widgets/open_link.dart';
 import '../../../../core/ui/zave/zave_image_sheet.dart';
 import '../../../persona/domain/reach_reading.dart';
 import '../../application/post_library_controllers.dart';
-import '../../domain/library_post.dart';
+import '../../domain/post_library_repository.dart';
 import '../post_words.dart';
 import '../widgets/post_card.dart';
 import '../widgets/post_cards.dart';
@@ -49,6 +49,9 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   bool _editing = false;
   bool _seeded = false;
 
+  /// The "has passed" sheet opens by itself, once (the web's openedPassed).
+  bool _openedPassed = false;
+
   @override
   void dispose() {
     _title.dispose();
@@ -85,13 +88,20 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     }
   }
 
-  Future<void> _approve() async {
+  Future<void> _approve(LibraryPost post) async {
+    // A post with no time ahead asks for one first: an OK with no time books
+    // nothing (the web's approve).
+    final DateTime? at = post.scheduledFor;
+    if (at == null || postStateOf(post) != PostState.needs) {
+      await _pickTime(post, _Sheet.pick);
+      return;
+    }
     final Object? problem = await _actions.approve();
     ref.invalidate(postCountsProvider);
     _toast(
       problem == null
-          ? 'Post approved. It will go out on schedule.'
-          : 'Could not approve that post.',
+          ? 'Approved. It goes out at ${whenPhrase(at)}.'
+          : 'Your OK didn\u2019t go through, so nothing is scheduled. Your edits are kept.',
     );
   }
 
@@ -105,7 +115,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     ref.invalidate(postCountsProvider);
     _toast(
       problem == null
-          ? 'It won\u2019t go out until you approve it again.'
+          ? 'Your OK is taken back. It won\u2019t go out until you approve it again.'
           : 'Could not change that post.',
     );
   }
@@ -170,18 +180,20 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   }
 
   Future<void> _delete() async {
+    final bool published =
+        ref.read(postDetailProvider(widget.postId)).value?.isPublished ?? false;
     final bool confirmed = await confirmDestructive(
       context,
       title: 'Delete this post?',
-      message:
-          'It is removed from your library and, if it was scheduled, it will '
-          'not go out.',
-      confirmLabel: 'Delete post',
+      message: published
+          ? 'Delete this post from Plexaverse? It stays on LinkedIn. This cannot be undone.'
+          : 'This cannot be undone.',
+      confirmLabel: 'Delete this post',
     );
     if (!confirmed) return;
     final Object? problem = await _actions.delete();
     if (problem != null) {
-      _toast('Could not delete that post.');
+      _toast('Couldn\u2019t delete this post. Try again.');
       return;
     }
     ref.invalidate(postCountsProvider);
@@ -210,6 +222,16 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
         ref.watch(postDetailActionProvider(widget.postId)) != null;
     final LibraryPost? post = detail.value;
     if (post != null) _seed(post);
+    // The time went by unapproved: the sheet opens by itself, once.
+    if (post != null &&
+        !_openedPassed &&
+        !_editing &&
+        postStateOf(post) == PostState.passed) {
+      _openedPassed = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pickTime(post, _Sheet.passed);
+      });
+    }
 
     final Widget kicker = post == null
         ? const SizedBox.shrink()
@@ -232,7 +254,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
           children: <Widget>[
             LandingIconButton(
               glyph: LandingIcons.back,
-              label: _editing ? 'Stop editing' : 'Back to posts',
+              label: _editing ? 'Stop editing' : 'Back to your posts',
               onPressed: _back,
             ),
             kicker,
@@ -245,18 +267,42 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
           : detail.hasError && !detail.isLoading
           ? ListView(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-              children: <Widget>[
-                PostBanner(
-                  text:
-                      'That post did not load. It may have been deleted, or '
-                      'the connection dropped on the way.',
-                  action: GhostButton(
-                    label: 'Try again',
-                    onPressed: () =>
-                        ref.invalidate(postDetailProvider(widget.postId)),
-                  ),
-                ),
-              ],
+              children: detail.error is PostNotFound
+                  ? <Widget>[
+                      const PostHeading(
+                        'This post isn\u2019t here',
+                        size: 30,
+                        height: 1.08,
+                        em: -0.04,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'It was deleted, or it belongs to another account.',
+                        style: LandingType.body(
+                          14,
+                          height: 1.6,
+                          color: LandingColors.ink62,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: PrimaryButton(
+                          label: 'Back to your posts',
+                          onPressed: () => context.go(ZaveRoutes.posts),
+                        ),
+                      ),
+                    ]
+                  : <Widget>[
+                      PostBanner(
+                        text: 'Couldn\u2019t load this post.',
+                        action: GhostButton(
+                          label: 'Try again',
+                          onPressed: () =>
+                              ref.invalidate(postDetailProvider(widget.postId)),
+                        ),
+                      ),
+                    ],
             )
           : const _DetailSkeleton(),
     );
@@ -264,36 +310,8 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
 
   // ── View ────────────────────────────────────────────────────────────────
 
-  String? _standing(LibraryPost post) {
-    switch (post.status) {
-      case PostLibraryStatus.pendingApproval:
-      case PostLibraryStatus.draft:
-        final DateTime? at = post.scheduledFor;
-        if (at != null && at.isAfter(DateTime.now())) {
-          return '${weekdayLong(at)}\u2019s post. Approve it and it goes out at ${whenPhrase(at)}.';
-        }
-        if (at != null) {
-          return '${whenPhrase(at)} has passed. Approve it and pick a new time.';
-        }
-        return 'Approve it and pick a time for it to go out.';
-      case PostLibraryStatus.approved:
-      case PostLibraryStatus.scheduled:
-        final DateTime? at = post.scheduledFor;
-        if (at != null && at.isAfter(DateTime.now())) {
-          return 'Goes out at ${whenPhrase(at)}. You can change this until then.';
-        }
-        return null;
-      case PostLibraryStatus.published:
-        final DateTime? at = post.publishedAt;
-        return at == null ? null : 'Went out ${tileDay(at)} at ${clock(at)}.';
-      case PostLibraryStatus.failed:
-      case PostLibraryStatus.rejected:
-        return null;
-    }
-  }
-
   Widget _viewBody(LibraryPost post, bool busy) {
-    final String? standing = _standing(post);
+    final String meta = postMetaLine(post);
     final List<String> paragraphs = post.content
         .split(RegExp(r'\n\s*\n'))
         .map((String p) => p.trim())
@@ -319,10 +337,10 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
           Align(alignment: Alignment.centerLeft, child: PostStateChip(post)),
           const SizedBox(height: 16),
           PostHeading(tileText(post).title, size: 30, height: 1.08, em: -0.04),
-          if (standing != null) ...<Widget>[
+          if (meta.isNotEmpty) ...<Widget>[
             const SizedBox(height: 10),
             Text(
-              standing,
+              meta,
               style: LandingType.body(
                 14,
                 height: 1.6,
@@ -463,7 +481,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                   onPressed: () => _openOnLinkedIn(post),
                 ),
               GhostButton(
-                label: 'Delete post',
+                label: 'Delete this post',
                 icon: postTrashGlyph,
                 onPressed: busy ? null : _delete,
               ),
@@ -474,86 +492,129 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     );
   }
 
-  /// The board's bottom bar: Edit and the one thing the post waits for.
+  /// The board's bottom bar — the web post page's: Edit and the one thing
+  /// the post waits for, by its state.
   Widget? _bottomBar(LibraryPost post, bool busy) {
+    final PostState state = postStateOf(post);
     final DateTime? at = post.scheduledFor;
-    final bool upcoming = at != null && at.isAfter(DateTime.now());
+    final TextStyle line = LandingType.body(
+      14,
+      height: 1.6,
+      color: LandingColors.ink62,
+    );
     final List<Widget> rows;
-    if (post.canApprove &&
-        post.status != PostLibraryStatus.failed &&
-        post.status != PostLibraryStatus.rejected) {
-      rows = <Widget>[
-        Row(
-          children: <Widget>[
-            GhostButton(
-              label: 'Edit',
-              size: LandingButtonSize.lg,
-              onPressed: busy ? null : () => setState(() => _editing = true),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: PrimaryButton(
-                label: upcoming
-                    ? 'Approve for ${whenPhrase(at)}'
-                    : 'Approve and pick a time',
+    switch (state) {
+      case PostState.needs:
+      case PostState.passed:
+      case PostState.rejected:
+        final bool timed = at != null && state == PostState.needs;
+        rows = <Widget>[
+          Row(
+            children: <Widget>[
+              GhostButton(
+                label: 'Edit',
                 size: LandingButtonSize.lg,
-                busy: busy,
-                expand: true,
-                onPressed: busy
-                    ? null
-                    : (upcoming ? _approve : () => _approveAt(post)),
+                onPressed: busy ? null : () => _openInWrite(post),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Text(
-            'It won\u2019t go out until you approve.',
-            style: LandingType.body(
-              13,
-              height: 1.6,
-              color: LandingColors.ink55,
+              const SizedBox(width: 10),
+              Expanded(
+                child: state == PostState.passed
+                    ? PrimaryButton(
+                        label: 'Choose when it goes out',
+                        size: LandingButtonSize.lg,
+                        expand: true,
+                        onPressed: busy
+                            ? null
+                            : () => _pickTime(post, _Sheet.passed),
+                      )
+                    : PrimaryButton(
+                        label: busy
+                            ? 'Approving\u2026'
+                            : timed
+                            ? 'Approve for ${whenPhrase(at)}'
+                            : 'Approve',
+                        size: LandingButtonSize.lg,
+                        busy: busy,
+                        expand: true,
+                        onPressed: busy ? null : () => _approve(post),
+                      ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              'It won\u2019t go out until you approve.',
+              style: LandingType.body(
+                13,
+                height: 1.6,
+                color: LandingColors.ink55,
+              ),
             ),
           ),
-        ),
-      ];
-    } else if (isScheduledStatus(post.status) && upcoming) {
-      rows = <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: GhostButton(
-                label: 'Change time',
-                size: LandingButtonSize.lg,
-                expand: true,
-                onPressed: busy ? null : () => _schedule(post),
-              ),
+        ];
+      case PostState.unscheduled:
+        rows = <Widget>[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Approved, but it has no time${at != null ? ' still ahead' : ''}, so it won\u2019t go out.',
+              style: line,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: GhostButton(
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: PrimaryButton(
+                  label: 'Pick a time',
+                  size: LandingButtonSize.lg,
+                  expand: true,
+                  onPressed: busy ? null : () => _pickTime(post, _Sheet.move),
+                ),
+              ),
+              const SizedBox(width: 12),
+              QuietButton(
                 label: 'Take back my OK',
-                size: LandingButtonSize.lg,
-                expand: true,
                 onPressed: busy ? null : () => _takeBack(post),
               ),
+            ],
+          ),
+        ];
+      case PostState.scheduled:
+      case PostState.going:
+        rows = <Widget>[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              state == PostState.scheduled
+                  ? '${goesOut(at!)} You can change this until then.'
+                  : 'It goes out shortly. You can still take your OK back.',
+              style: line,
             ),
-          ],
-        ),
-      ];
-    } else if (!post.isPublished) {
-      rows = <Widget>[
-        GhostButton(
-          label: 'Edit',
-          size: LandingButtonSize.lg,
-          expand: true,
-          onPressed: busy ? null : () => setState(() => _editing = true),
-        ),
-      ];
-    } else {
-      return null;
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              if (state == PostState.scheduled)
+                GhostButton(
+                  label: 'Change time',
+                  onPressed: busy ? null : () => _pickTime(post, _Sheet.move),
+                ),
+              QuietButton(
+                label: 'Take back my OK',
+                onPressed: busy ? null : () => _takeBack(post),
+              ),
+            ],
+          ),
+        ];
+      case PostState.published:
+      case PostState.failed:
+        return null;
     }
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
@@ -565,27 +626,67 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     );
   }
 
-  /// A post whose time has passed: approve it for a new time (the web's time
-  /// sheet, "<time> has passed").
-  Future<void> _approveAt(LibraryPost post) async {
+  /// "Edit": the post opens in Write (`/create?postId=`), as the web's link.
+  Future<void> _openInWrite(LibraryPost post) => _changeImage(post);
+
+  /// The web's TimeSheet: [_Sheet.passed] (Publish now first), [_Sheet.pick]
+  /// (approve for a time) or [_Sheet.move] (an approved post's new time).
+  Future<void> _pickTime(LibraryPost post, _Sheet kind) async {
     final DateTime? old = post.scheduledFor;
+    final bool unscheduled = postStateOf(post) == PostState.unscheduled;
+    final ({String heading, String description}) copy = switch (kind) {
+      _Sheet.passed => (
+        heading: old != null
+            ? '${whenPhrase(old)} has passed'
+            : 'Its time has passed',
+        description:
+            '${weekdayLong(old).isEmpty ? 'This' : weekdayLong(old)}\u2019s post wasn\u2019t approved in time. When should it go out?',
+      ),
+      _Sheet.move when unscheduled => (
+        heading: 'Pick a time',
+        description:
+            'It\u2019s approved but has no time ahead, so it won\u2019t go out. When should it go out?',
+      ),
+      _Sheet.move => (
+        heading: 'Change the time',
+        description: 'It goes out at ${whenPhrase(old)}. Pick another time.',
+      ),
+      _Sheet.pick => (
+        heading: 'When should it go out?',
+        description: 'Pick a time. It goes out then, on its own.',
+      ),
+    };
     final ScheduleChoice? choice = await pickSchedule(
       context,
-      heading: old == null ? 'Pick a time' : '${whenPhrase(old)} has passed',
-      description: 'Pick when it should go out. It goes out once you approve.',
-      confirmLabel: 'Approve for this time',
+      initial: kind == _Sheet.move && !unscheduled ? old : null,
+      heading: copy.heading,
+      description: copy.description,
+      confirmLabel: kind == _Sheet.move
+          ? 'Move it here'
+          : 'Approve for this time',
+      offerPublishNow: kind == _Sheet.passed,
+      offerRemove: false,
     );
-    final DateTime? at = choice?.when;
+    if (choice == null || !mounted) return;
+    if (choice.publishNow) {
+      await _publish();
+      return;
+    }
+    final DateTime? at = choice.when;
     if (at == null) return;
     // The post's own controller: it sends the write whether or not the
     // library list behind this page was ever loaded.
-    final Object? problem = await _actions.approveAt(at);
+    final Object? problem = kind == _Sheet.move
+        ? await _actions.setSchedule(at)
+        : await _actions.approveAt(at);
     if (!mounted) return;
     ref.invalidate(postCountsProvider);
     _toast(
       problem == null
-          ? 'Approved. It goes out at the time you picked.'
-          : 'Could not approve that post.',
+          ? '${kind == _Sheet.move ? 'Moved' : 'Approved'}. It goes out at ${whenPhrase(at)}.'
+          : kind == _Sheet.move
+          ? 'Could not change the schedule.'
+          : 'Your OK didn\u2019t go through, so nothing is scheduled. Your edits are kept.',
     );
   }
 
@@ -1046,3 +1147,5 @@ class _DetailSkeleton extends StatelessWidget {
     ),
   );
 }
+
+enum _Sheet { passed, pick, move }

@@ -37,6 +37,12 @@ const int kPostPageLimit = 5;
 /// controllers surface it through `AsyncValue.error` — wrapping it would throw
 /// away the distinction between "you are offline" and "LinkedIn rejected this",
 /// which the detail screen needs in order to say something true.
+/// The post is not there: deleted, or another account's (a 404 on the
+/// read). The web's "This post isn’t here".
+class PostNotFound implements Exception {
+  const PostNotFound();
+}
+
 abstract class PostLibraryRepository {
   /// One page of the library, newest first.
   ///

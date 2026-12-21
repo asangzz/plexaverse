@@ -1,9 +1,11 @@
+import 'package:dio/dio.dart' show DioException, Response;
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/network/api_paths.dart';
 import '../../../core/network/dio_client.dart';
+import '../../../core/network/failure.dart';
 // `post_library_repository.dart` re-exports `library_post.dart`, so the
 // entities come in with the interface.
 import '../domain/post_library_repository.dart';
@@ -111,7 +113,13 @@ class ApiPostLibraryRepository implements PostLibraryRepository {
 
   @override
   Future<LibraryPost> fetchOne(String id) async {
-    final response = await _client.get<Map<String, dynamic>>(ApiPaths.post(id));
+    final Response<Map<String, dynamic>> response;
+    try {
+      response = await _client.get<Map<String, dynamic>>(ApiPaths.post(id));
+    } on DioException catch (e) {
+      if (e.error is NotFoundFailure) throw const PostNotFound();
+      rethrow;
+    }
     final Map<String, dynamic>? data = response.data;
     if (data == null) throw StateError('posts/$id returned no body');
     return LibraryPost.fromJson(data);
@@ -307,7 +315,7 @@ class FakePostLibraryRepository implements PostLibraryRepository {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     return _posts.firstWhere(
       (LibraryPost p) => p.id == id,
-      orElse: () => throw StateError('mock post $id not found'),
+      orElse: () => throw const PostNotFound(),
     );
   }
 

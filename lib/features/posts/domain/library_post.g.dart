@@ -144,6 +144,7 @@ _LibraryPost _$LibraryPostFromJson(Map<String, dynamic> json) => _LibraryPost(
   contentEdited: json['contentEdited'] == null
       ? false
       : _trueOnly(json['contentEdited']),
+  aiWritten: json['aiWritten'] == null ? false : _trueOnly(json['aiWritten']),
   failure: json['failure'] == null
       ? null
       : PostFailure.fromJson(json['failure'] as Map<String, dynamic>),
@@ -184,6 +185,7 @@ Map<String, dynamic> _$LibraryPostToJson(_LibraryPost instance) =>
       'metrics': instance.metrics?.toJson(),
       'account': instance.account?.toJson(),
       'contentEdited': instance.contentEdited,
+      'aiWritten': instance.aiWritten,
       'failure': instance.failure?.toJson(),
       'writtenFrom': instance.writtenFrom.map((e) => e.toJson()).toList(),
       'review': instance.review?.toJson(),
