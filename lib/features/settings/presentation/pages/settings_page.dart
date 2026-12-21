@@ -20,6 +20,7 @@ import '../widgets/profile_section.dart';
 import '../widgets/settings_page_kit.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/subjects_section.dart';
+import '../../../guides/presentation/widgets/app_settings_rows.dart';
 
 /// **Settings** — the boards' LandingSettingsHome: the account card, a search
 /// field, then the settings as groups of rows, each opening its own screen
@@ -590,6 +591,7 @@ class SettingsAppPage extends StatelessWidget {
           builder: (UserPreferences prefs) =>
               CadenceSection(preferences: prefs),
         ),
+        const ProductGuidesSection(),
       ],
     );
   }

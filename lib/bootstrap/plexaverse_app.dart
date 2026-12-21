@@ -22,6 +22,7 @@ import '../l10n/gen/app_localizations.dart';
 // imports (staged migration).
 import '../features/auth/application/app_lock_controller.dart';
 import '../features/auth/data/biometric_prefs.dart';
+import '../core/ui/motion/app_haptics.dart';
 
 /// Root application widget.
 ///
@@ -173,7 +174,13 @@ class _PlexaverseAppState extends ConsumerState<PlexaverseApp>
             // than `Navigator.of`.
             child: InAppNotificationOverlay(
               onOpen: (route) => router.push(route),
-              child: child,
+              // Any touch opens the window Plexa's reply may tick in
+              // (AppHaptics.reply — the web's lastGestureAt).
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (_) => AppHaptics.noteGesture(),
+                child: child,
+              ),
             ),
           ),
         ),

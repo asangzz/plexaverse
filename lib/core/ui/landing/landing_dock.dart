@@ -5,6 +5,7 @@ import '../../theme/landing/landing_type.dart';
 import 'landing_buttons.dart';
 import 'landing_icon.dart';
 import 'landing_surfaces.dart';
+import '../motion/app_haptics.dart';
 
 /// The dock's five sections, in the order the boards draw them.
 enum DockSection { levels, planner, write, roadmap, profile }
@@ -72,7 +73,10 @@ class LandingDock extends StatelessWidget {
                           child: _DockButton(
                             item: item,
                             on: item.section == current,
-                            onTap: () => onSelect(item.section),
+                            onTap: () {
+                              AppHaptics.tap();
+                              onSelect(item.section);
+                            },
                           ),
                         ),
                       ),

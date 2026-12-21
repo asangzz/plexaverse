@@ -4,6 +4,7 @@ import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../plexa/presentation/widgets/chat_bubbles.dart';
 import '../../domain/onboarding_repository.dart';
 import 'onboarding_glyphs.dart';
+import '../../../../core/ui/motion/app_haptics.dart';
 
 /// The thread's geometry, as the phone boards draw it (LandingOnb*): Plexa's
 /// bubbles up to 88% of the column, the user's up to 78%, the user's face
@@ -159,13 +160,27 @@ class PlexaLabel extends StatelessWidget {
   );
 }
 
-class _BotBubble extends StatelessWidget {
+class _BotBubble extends StatefulWidget {
   const _BotBubble({required this.text});
 
   final String text;
 
   @override
+  State<_BotBubble> createState() => _BotBubbleState();
+}
+
+class _BotBubbleState extends State<_BotBubble> {
+  @override
+  void initState() {
+    super.initState();
+    // Plexa replied: one tick, only soon after the user's own tap and once
+    // per run of bubbles (the web's usePlexaReplyHaptic).
+    AppHaptics.reply();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final String text = widget.text;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
