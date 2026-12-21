@@ -1317,6 +1317,26 @@ class PlannerNotes extends _$PlannerNotes {
   }
 }
 
+/// Plexa's one question per day, when "Write it for me" found no real story
+/// for a SLAY day (409/400 `NO_IDEA`) — "Set up your week" then answers it in
+/// the chat Write. Cleared with the week.
+@riverpod
+class PlannerSetupQuestions extends _$PlannerSetupQuestions {
+  @override
+  Map<int, String> build() {
+    ref.watch(plannerWeekProvider);
+    return const <int, String>{};
+  }
+
+  void ask(int slotIndex, String question) =>
+      state = <int, String>{...state, slotIndex: question};
+
+  void clear(int slotIndex) {
+    if (!state.containsKey(slotIndex)) return;
+    state = <int, String>{...state}..remove(slotIndex);
+  }
+}
+
 /// The 10-minute signed preview of a photo uploaded this session, per day.
 /// Shown, never stored on the server or reused after the week changes.
 @Riverpod(keepAlive: true)

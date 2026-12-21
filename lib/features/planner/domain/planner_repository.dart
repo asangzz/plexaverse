@@ -403,9 +403,18 @@ class PlannerGenerateFailure implements Exception {
     required this.kind,
     this.message,
     this.refusal,
+    this.code,
   });
 
   final PlannerGenerateFailureKind kind;
+
+  /// The server's error code, when it sent one — `NO_IDEA` is a SLAY day
+  /// with no story: [message] is then Plexa's one question, answered in the
+  /// chat Write.
+  final String? code;
+
+  /// A SLAY day with no story yet: [message] is Plexa's question.
+  bool get isNoIdea => code == 'NO_IDEA';
 
   /// The server's own words where it sent them — a limit message names the
   /// feature and the period, which a generic string would lose.

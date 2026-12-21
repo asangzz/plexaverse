@@ -112,9 +112,11 @@ class ApiPlannerRepository implements PlannerRepository {
         refusal: refusal,
       );
     }
+    final Object? failure = e.error;
     return PlannerGenerateFailure(
       kind: _generateKind(e),
       message: _serverMessage(e),
+      code: failure is Failure ? failure.errorCode : null,
     );
   }
 
@@ -1028,6 +1030,15 @@ class FakePlannerRepository implements PlannerRepository {
 
     if (!force && slot.postId != null) {
       return GeneratedSlot(postId: slot.postId, alreadyGenerated: true);
+    }
+    // A SLAY day with no story: the server writes nothing and asks its one
+    // question (NO_IDEA), answered in the chat Write.
+    if (slot.isSlay && slot.ideaSource == null) {
+      throw const PlannerGenerateFailure(
+        kind: PlannerGenerateFailureKind.failed,
+        code: 'NO_IDEA',
+        message: 'Sample: what happened at work this week that surprised you?',
+      );
     }
     final String id = 'mock-post-$slotIndex';
     _plan = _plan.copyWith(

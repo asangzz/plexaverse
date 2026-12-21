@@ -116,3 +116,47 @@ int initialSetupIndex(
   final int open = done.indexOf(false);
   return open >= 0 ? open : steps.length - 1;
 }
+
+/// Which step of a day is on screen (the web's `SetupView`).
+enum SetupView { post, image, done }
+
+/// The post day the set-up lands on: the asked-for one, else the first with
+/// a step open, else the first (the web's `initialSetupDay`). Null with no
+/// steps.
+int? initialSetupDay(List<SetupStep> steps, List<bool> done, {int? day}) {
+  if (steps.isEmpty) return null;
+  if (day != null && steps.any((SetupStep s) => s.dayIndex == day)) {
+    return day;
+  }
+  final int open = done.indexOf(false);
+  return steps[open >= 0 ? open : 0].dayIndex;
+}
+
+/// Which step of a day to show (the web's `setupViewFor`): the image step
+/// only once the post is written — it is made from the post; a step asked
+/// for that is already done shows the day as set up, except an image step
+/// asked for on a text-only day (its way to add one).
+SetupView setupViewFor(
+  List<SetupStep> daySteps,
+  List<bool> done, {
+  SetupStepKind? ask,
+  bool textOnly = false,
+}) {
+  bool doneOf(SetupStepKind kind) {
+    for (int i = 0; i < daySteps.length; i++) {
+      if (daySteps[i].kind == kind && done[i]) return true;
+    }
+    return false;
+  }
+
+  if (!doneOf(SetupStepKind.post)) return SetupView.post;
+  final int image = daySteps.indexWhere(
+    (SetupStep s) => s.kind == SetupStepKind.image,
+  );
+  if (image < 0) return SetupView.done;
+  if (!done[image]) return SetupView.image;
+  if (ask == SetupStepKind.image && textOnly) return SetupView.image;
+  return ask == SetupStepKind.image && !done.every((bool d) => d)
+      ? SetupView.image
+      : SetupView.done;
+}

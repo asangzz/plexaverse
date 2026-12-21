@@ -684,6 +684,73 @@ abstract class _$PlannerNotes extends $Notifier<Map<String, PlannerNote>> {
   }
 }
 
+/// Plexa's one question per day, when "Write it for me" found no real story
+/// for a SLAY day (409/400 `NO_IDEA`) — "Set up your week" then answers it in
+/// the chat Write. Cleared with the week.
+
+@ProviderFor(PlannerSetupQuestions)
+final plannerSetupQuestionsProvider = PlannerSetupQuestionsProvider._();
+
+/// Plexa's one question per day, when "Write it for me" found no real story
+/// for a SLAY day (409/400 `NO_IDEA`) — "Set up your week" then answers it in
+/// the chat Write. Cleared with the week.
+final class PlannerSetupQuestionsProvider
+    extends $NotifierProvider<PlannerSetupQuestions, Map<int, String>> {
+  /// Plexa's one question per day, when "Write it for me" found no real story
+  /// for a SLAY day (409/400 `NO_IDEA`) — "Set up your week" then answers it in
+  /// the chat Write. Cleared with the week.
+  PlannerSetupQuestionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'plannerSetupQuestionsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$plannerSetupQuestionsHash();
+
+  @$internal
+  @override
+  PlannerSetupQuestions create() => PlannerSetupQuestions();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Map<int, String> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Map<int, String>>(value),
+    );
+  }
+}
+
+String _$plannerSetupQuestionsHash() =>
+    r'85c3c220ae20da4e5cc96fcd7412d36faf5365f9';
+
+/// Plexa's one question per day, when "Write it for me" found no real story
+/// for a SLAY day (409/400 `NO_IDEA`) — "Set up your week" then answers it in
+/// the chat Write. Cleared with the week.
+
+abstract class _$PlannerSetupQuestions extends $Notifier<Map<int, String>> {
+  Map<int, String> build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<Map<int, String>, Map<int, String>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<Map<int, String>, Map<int, String>>,
+              Map<int, String>,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
 /// The 10-minute signed preview of a photo uploaded this session, per day.
 /// Shown, never stored on the server or reused after the week changes.
 

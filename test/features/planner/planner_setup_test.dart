@@ -123,6 +123,36 @@ void main() {
       expect(initialSetupIndex(steps, <bool>[true, true, true, true]), 3);
     });
 
+    test('a day opens on its first open step; an asked-for done step shows '
+        'the day as set up', () {
+      final List<SetupStep> steps = setupSteps(<PlanSlot>[
+        _post('Mon'),
+        _rest,
+        _post('Wed'),
+      ]);
+      final List<SetupStep> mon = steps.sublist(0, 2);
+      expect(setupViewFor(mon, <bool>[false, false]), SetupView.post);
+      expect(setupViewFor(mon, <bool>[true, false]), SetupView.image);
+      expect(setupViewFor(mon, <bool>[true, true]), SetupView.done);
+      // A text-only day asked for its image: the way to add one.
+      expect(
+        setupViewFor(
+          mon,
+          <bool>[true, true],
+          ask: SetupStepKind.image,
+          textOnly: true,
+        ),
+        SetupView.image,
+      );
+      expect(initialSetupDay(steps, <bool>[true, true, false, false]), 2);
+      expect(initialSetupDay(steps, <bool>[true, true, true, true]), 0);
+      expect(
+        initialSetupDay(steps, <bool>[true, true, false, false], day: 0),
+        0,
+      );
+      expect(initialSetupDay(const <SetupStep>[], const <bool>[]), isNull);
+    });
+
     test('the route carries the week, day, step and where it came from', () {
       expect(
         ZaveRoutes.plannerSetupFor(
@@ -161,7 +191,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Set up · step 1 of'), findsOneWidget);
+    // The day's own steps: its post, then its image.
+    expect(find.text('Set up · step 1 of 2'), findsOneWidget);
     expect(find.text('Write Monday’s post'), findsWidgets);
     expect(find.text('Write it with Plexa'), findsOneWidget);
 
@@ -172,12 +203,75 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.written[0], 'new-0');
-    expect(find.text('Monday’s post is written.'), findsOneWidget);
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
+    // Written: straight on to the day's image, as on the web.
+    expect(find.text('Set up · step 2 of 2'), findsOneWidget);
     expect(find.text('Add Monday’s image'), findsWidgets);
     expect(find.text('Use this image'), findsOneWidget);
     expect(find.text('Not now'), findsOneWidget);
     expect(find.textContaining('Designed card'), findsWidgets);
   });
+
+  testWidgets('a SLAY day with no story: Plexa asks its question, answered '
+      'in Write', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 1400) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final _NoIdeaRepo repo = _NoIdeaRepo();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          plannerRepositoryProvider.overrideWithValue(repo),
+          planAllowancesProvider.overrideWith(
+            (Ref ref) async => AllowanceTable.fallback,
+          ),
+        ],
+        child: const MaterialApp(
+          home: PlannerSetupPage(day: 0, step: SetupStepKind.post),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No story this week'), findsOneWidget);
+    await tester.tap(find.text('Write it for me'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Plexa needs a story first'), findsOneWidget);
+    expect(find.text('What went wrong this week?'), findsOneWidget);
+    expect(find.text('Answer in Write'), findsOneWidget);
+    expect(find.text('Write it for me'), findsNothing);
+    // The failed write re-reads the week (the fake answers after 350 ms).
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  });
+}
+
+class _NoIdeaRepo extends _Repo {
+  @override
+  Future<PlannerState> fetchWeek({int? week, int? season}) async {
+    final PlannerState s = await super.fetchWeek(week: week, season: season);
+    final WeekPlan plan = s.plan!;
+    return s.copyWith(
+      plan: plan.copyWith(
+        posts: <PlanSlot>[
+          for (int i = 0; i < plan.posts.length; i++)
+            i == 0
+                ? plan.posts[i].copyWith(writtenAs: 'slay', rawIdea: null)
+                : plan.posts[i],
+        ],
+      ),
+    );
+  }
+
+  @override
+  Future<GeneratedSlot> generateSlotPost({
+    required String planId,
+    required int slotIndex,
+    bool force = false,
+  }) async => throw const PlannerGenerateFailure(
+    kind: PlannerGenerateFailureKind.failed,
+    code: 'NO_IDEA',
+    message: 'What went wrong this week?',
+  );
 }

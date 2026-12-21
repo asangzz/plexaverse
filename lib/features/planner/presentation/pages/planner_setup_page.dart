@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,7 @@ import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../posts/application/post_library_controllers.dart'
     show postDetailProvider;
 import '../../../posts/domain/library_post.dart';
+import '../../../preferences/application/preferences_controller.dart';
 import '../../../pricing/application/pricing_controller.dart'
     show planAllowancesProvider;
 import '../../../pricing/domain/allowance.dart';
@@ -19,6 +22,7 @@ import '../../application/planner_setup.dart';
 import '../../domain/plan_slot.dart';
 import '../../domain/planner_repository.dart';
 import '../../domain/post_formats.dart';
+import '../month/month_model.dart' show ideaSourceChip, timeLabel;
 import '../widgets/playbook_panels.dart' show TickBox;
 
 /// `/planner/setup?week=&day=&step=` — "Set up your week", one step at a
@@ -56,12 +60,17 @@ class PlannerSetupPage extends ConsumerStatefulWidget {
 enum SetupImageChoice { card, poster, photo, none }
 
 class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
-  /// The step on screen; null until the week has loaded (then the asked-for
-  /// step, else the first not done).
-  int? _at;
+  /// The post day on screen; null until the week has loaded (then the
+  /// asked-for day, else the first with a step open).
+  int? _day;
 
-  /// The day whose done card is showing, after its image step.
-  int? _doneDay;
+  /// The step of that day on screen — chosen once when the day opens and
+  /// moved on by the user's own actions, never by a refetch (the web's
+  /// `view`). Null = not chosen yet.
+  SetupView? _view;
+
+  /// The step the link asked for, read once (the web's `firstAsk`).
+  late SetupStepKind? _ask = widget.step;
 
   /// The image step's pick and the photo tick — never sent unasked.
   SetupImageChoice? _choice;
@@ -93,32 +102,36 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
     }
   }
 
-  void _goTo(int index) => setState(() {
-    _at = index;
-    _doneDay = null;
+  void _reset() {
     _choice = null;
     _consent = false;
     _designNo = 0;
+  }
+
+  /// Another post day, on the step its state says.
+  void _openDay(int day, {SetupView? view}) => setState(() {
+    _day = day;
+    _view = view;
+    _reset();
   });
 
-  /// The next step not done after [from], else the next step at all.
-  int? _nextOpen(List<SetupStep> steps, List<bool> done, int from) {
-    for (int i = from + 1; i < steps.length; i++) {
-      if (!done[i]) return i;
-    }
-    return null;
-  }
+  void _show(SetupView view) => setState(() {
+    _view = view;
+    _reset();
+  });
 
   @override
   Widget build(BuildContext context) {
     final AsyncValue<PlannerState> read = ref.watch(plannerControllerProvider);
     final PlannerState? data = read.value;
     final WeekPlan? plan = data?.plan;
+    // The asked-for week until it is the one loaded: the shared week moves
+    // to it after the first frame, and its read keeps the old week's data
+    // while it reloads.
     final bool wrongWeek =
         widget.week != null &&
-        data != null &&
-        (plan?.weekNumber ?? data.currentWeekNumber) != widget.week &&
-        ref.watch(plannerWeekProvider).week != widget.week;
+        (ref.watch(plannerWeekProvider).week != widget.week ||
+            (read.isReloading && plan?.weekNumber != widget.week));
 
     Widget body;
     if (read.isLoading && data == null || wrongWeek) {
@@ -148,7 +161,10 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
       bottomSafe: true,
       header: LandingBackHeader(
         onBack: _back,
-        backLabel: widget.fromLevels ? 'Back to Levels' : 'Back to the Planner',
+        close: true,
+        backLabel: widget.fromLevels
+            ? 'Close and go back to Levels'
+            : 'Close and go back to the Planner',
       ),
       body: body,
     );
@@ -157,73 +173,141 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
   Widget _steps(WeekPlan plan, PlannerState state) {
     final List<SetupStep> steps = setupSteps(plan.posts);
     if (steps.isEmpty) {
-      return const _Centered(text: 'This week has no post days to set up.');
+      return _Centered(
+        text: 'This week has no posts to set up.',
+        action: GhostButton(label: 'Back to the Planner', onPressed: _back),
+      );
     }
     final List<bool> done = <bool>[
       for (final SetupStep s in steps)
         isSetupStepDone(s, plan.posts.elementAtOrNull(s.dayIndex)),
     ];
-    final int at =
-        (_at ??
-                initialSetupIndex(
-                  steps,
-                  done,
-                  day: widget.day,
-                  kind: widget.step,
-                ))
-            .clamp(0, steps.length - 1);
-    final SetupStep step = steps[at];
-    final PlanSlot slot = plan.posts[step.dayIndex];
-    final int? next = _nextOpen(steps, done, at);
+    final int day =
+        _day ??
+        initialSetupDay(steps, done, day: widget.day) ??
+        steps.first.dayIndex;
+    final List<SetupStep> daySteps = <SetupStep>[
+      for (final SetupStep s in steps)
+        if (s.dayIndex == day) s,
+    ];
+    final List<bool> dayDone = <bool>[
+      for (int i = 0; i < steps.length; i++)
+        if (steps[i].dayIndex == day) done[i],
+    ];
+    final PlanSlot slot = plan.posts[day];
+    final SetupView view =
+        _view ??
+        setupViewFor(
+          daySteps,
+          dayDone,
+          ask: _ask,
+          textOnly: slot.textOnly && !_hasImage(slot),
+        );
+    // Chosen once: a refetch never moves the step on.
+    _view = view;
+    _ask = null;
+    _day = day;
 
-    final Widget content;
-    if (_doneDay == step.dayIndex) {
-      content = _DoneCard(
-        plan: plan,
+    final String weekday = setupWeekday(slot, day);
+    final String time = timeLabel(
+      ref.watch(preferencesControllerProvider).value?.preferredTime,
+    );
+    final String eyebrow =
+        '$weekday · ${slot.isSlay ? 'SLAY post' : 'Post'} · $time';
+    final bool hasImageStep = daySteps.any(
+      (SetupStep s) => s.kind == SetupStepKind.image,
+    );
+
+    final Widget content = switch (view) {
+      SetupView.post => _postStep(plan, day, weekday, eyebrow, hasImageStep),
+      SetupView.image => _imageStep(plan, state, day, weekday, eyebrow, slot),
+      SetupView.done => _DoneCard(
         slot: slot,
-        dayIndex: step.dayIndex,
-        weekday: step.weekday,
+        dayIndex: day,
+        weekday: weekday,
+        time: time,
+        hasImageStep: hasImageStep,
         fromLevels: widget.fromLevels,
-        next: next == null ? null : steps[next],
-        onNext: next == null ? null : () => _goTo(next),
+        next: _nextOpenDay(steps, done, day),
+        onNext: (SetupStep next) => _openDay(next.dayIndex),
+        onChangeImage: hasImageStep ? () => _show(SetupView.image) : null,
         onBack: _back,
-      );
-    } else if (step.kind == SetupStepKind.post) {
-      content = _postStep(plan, state, steps, done, at, step, slot);
-    } else {
-      content = _imageStep(plan, state, steps, at, step, slot, next);
-    }
+      ),
+    };
+    final int stepNumber = view == SetupView.post ? 1 : 2;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: <Widget>[
-        _Progress(at: at, count: steps.length),
-        const SizedBox(height: 16),
+        // One short line for screen readers when the step or day changes.
+        Semantics(
+          liveRegion: true,
+          child: SizedBox(
+            width: 0,
+            height: 0,
+            child: Text(
+              view == SetupView.done
+                  ? '$weekday is set up'
+                  : 'Step $stepNumber of ${daySteps.length}: '
+                        '${view == SetupView.post ? 'Write $weekday’s post' : 'Add $weekday’s image'}',
+              style: const TextStyle(fontSize: 0.1),
+            ),
+          ),
+        ),
+        if (view != SetupView.done) ...<Widget>[
+          _Progress(step: stepNumber, count: daySteps.length),
+          const SizedBox(height: 16),
+        ],
         content,
         const SizedBox(height: 24),
         _StepList(
           weekNumber: plan.weekNumber,
           steps: steps,
           done: done,
-          at: at,
-          onTap: _goTo,
+          day: day,
+          view: view,
+          onTap: (SetupStep s) {
+            final int i = steps.indexOf(s);
+            final bool postDone = steps.indexed.any(
+              ((int, SetupStep) e) =>
+                  e.$2.dayIndex == s.dayIndex &&
+                  e.$2.kind == SetupStepKind.post &&
+                  done[e.$1],
+            );
+            _openDay(
+              s.dayIndex,
+              view: s.kind == SetupStepKind.post
+                  ? (done[i] ? null : SetupView.post)
+                  : (postDone ? SetupView.image : SetupView.post),
+            );
+          },
         ),
       ],
     );
   }
 
+  /// The next post day after [day] with a step still open.
+  SetupStep? _nextOpenDay(List<SetupStep> steps, List<bool> done, int day) {
+    for (int i = 0; i < steps.length; i++) {
+      if (steps[i].dayIndex > day && !done[i]) return steps[i];
+    }
+    return null;
+  }
+
+  static bool _hasImage(PlanSlot slot) =>
+      (slot.fullImageUrl ?? '').isNotEmpty ||
+      (slot.previewImageUrl ?? '').isNotEmpty;
+
   // ─── Step 1: write the post ───────────────────────────────────────────────
 
   Widget _postStep(
     WeekPlan plan,
-    PlannerState state,
-    List<SetupStep> steps,
-    List<bool> done,
-    int at,
-    SetupStep step,
-    PlanSlot slot,
+    int day,
+    String weekday,
+    String eyebrow,
+    bool hasImageStep,
   ) {
-    final int day = step.dayIndex;
+    final PlanSlot slot = plan.posts[day];
     final Set<SlotWork> working =
         ref.watch(plannerBusyProvider)[day] ?? const <SlotWork>{};
     final bool writing =
@@ -232,56 +316,120 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
     final AllowanceTable? table = ref.watch(planAllowancesProvider).value;
     final Allowance? posts = _row(table, 'ai_generate_post');
     final Allowance? images = _row(table, 'ai_generate_image');
-    final bool noneLeft =
-        posts != null && posts.enabled && (posts.remaining ?? 1) <= 0;
-    final String? from = slot.ideaLabel;
+    final int? left = posts != null && posts.enabled
+        ? math.max(0, posts.remaining ?? posts.limit)
+        : null;
+    final bool noneLeft = left == 0 && posts!.period != AllowancePeriod.month;
+    final String? question = ref.watch(
+      plannerSetupQuestionsProvider.select((Map<int, String> m) => m[day]),
+    );
+    // A SLAY day with no story yet (the web's `needsStory`).
+    final bool noStory =
+        question == null &&
+        slot.isSlay &&
+        !slot.hasPost &&
+        slot.ideaSource == null;
+    final String? chip = ideaSourceChip[slot.ideaSource];
+    final String? shape = (slot.structureName ?? '').isEmpty
+        ? null
+        : slot.structureName;
+    final TextStyle label = LandingType.mono(13, color: LandingColors.ink62);
+    final TextStyle head = LandingType.body(
+      18,
+      weight: FontWeight.w700,
+      height: 1.35,
+    );
+    final TextStyle sub = LandingType.body(
+      13,
+      height: 1.45,
+      color: LandingColors.ink55,
+    );
+
+    final Widget source;
+    if (question != null) {
+      source = Semantics(
+        liveRegion: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('Plexa needs a story first', style: label),
+            const SizedBox(height: 6),
+            Text(question, style: head),
+            const SizedBox(height: 6),
+            Text(
+              'Answer it in Write and Plexa writes $weekday’s post from what '
+              'you say. Nothing is made up.',
+              style: sub,
+            ),
+          ],
+        ),
+      );
+    } else if (noStory) {
+      source = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('No story this week', style: label),
+          const SizedBox(height: 6),
+          Text(
+            'Plexa writes $weekday’s post from your field and experience',
+            style: head,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'In a proven structure${shape == null ? '' : ' ($shape)'}, from '
+            'what you know. Nothing is made up. Have something from this '
+            'week? Tell Plexa in Write for a stronger post.',
+            style: sub,
+          ),
+        ],
+      );
+    } else {
+      source = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            slot.hasPost ? 'Written from' : 'Will be written from',
+            style: label,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            slot.title.isNotEmpty
+                ? slot.title
+                : slot.ideaLabel ?? '$weekday’s plan',
+            style: head,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            slot.isSlay
+                ? '${chip ?? 'Your own material'}'
+                      '${shape == null ? '' : ' · shape: $shape'}'
+                      ' · written in SLAY: your story, its lesson, one step '
+                      'to take, a question for your readers'
+                : slot.isNewShape
+                ? 'This week’s plan · written in your voice from your own '
+                      'experience'
+                : slot.angle.isNotEmpty
+                ? slot.angle
+                : 'This week’s plan',
+            style: sub,
+          ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         _Heading(
-          eyebrow: '${step.weekday} · ${slot.isSlay ? 'SLAY post' : 'Post'}',
-          title: step.label,
+          eyebrow: eyebrow,
+          title: 'Write $weekday’s post',
           lead: 'It goes out on its day once you approve it.',
         ),
         const SizedBox(height: 14),
         LandingPanel(
+          radius: 32,
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                slot.hasPost ? 'Written from' : 'Will be written from',
-                style: LandingType.mono(13, color: LandingColors.ink62),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                slot.title.isNotEmpty ? slot.title : '${step.weekday}’s plan',
-                style: LandingType.body(
-                  18,
-                  weight: FontWeight.w700,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                slot.isSlay
-                    ? '${from ?? 'Your own material'}'
-                          '${(slot.structureName ?? '').isEmpty ? '' : ' · shape: ${slot.structureName}'}'
-                          ' · written in SLAY: your story, its lesson, one '
-                          'step to take, a question for your readers'
-                    : slot.angle.isNotEmpty
-                    ? slot.angle
-                    : 'This week’s plan · written in your voice from your '
-                          'own experience',
-                style: LandingType.body(
-                  13,
-                  height: 1.45,
-                  color: LandingColors.ink55,
-                ),
-              ),
-            ],
-          ),
+          child: source,
         ),
         const SizedBox(height: 12),
         Row(
@@ -295,18 +443,7 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
             ),
           ],
         ),
-        if (noneLeft) ...<Widget>[
-          const SizedBox(height: 10),
-          _Dashed(
-            'You’ve written ${posts.limit} of ${posts.limit} posts '
-            '${_periodPhrase(posts.period)}. Writing comes back '
-            '${_comesBack(posts.period)}.',
-          ),
-        ] else if (posts != null &&
-            posts.enabled &&
-            posts.remaining == 1 &&
-            posts.period != AllowancePeriod.month &&
-            !slot.hasPost) ...<Widget>[
+        if (left == 1 && posts!.period != AllowancePeriod.month) ...<Widget>[
           const SizedBox(height: 10),
           _Dashed(
             posts.period == AllowancePeriod.week
@@ -316,21 +453,36 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
                       'until 12:00 am IST.',
           ),
         ],
+        if (noneLeft) ...<Widget>[
+          const SizedBox(height: 10),
+          Semantics(
+            liveRegion: true,
+            child: _Dashed(
+              'You’ve written ${posts.limit} of ${posts.limit} posts '
+              '${_periodPhrase(posts.period)}. Writing comes back '
+              '${_comesBack(posts.period)}.',
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         _NoteLine(slotIndex: day, work: SlotWork.writing),
         if (slot.hasPost) ...<Widget>[
           Text(
-            '${step.weekday}’s post is written.',
+            '$weekday’s post is written.',
             style: LandingType.body(15, color: LandingColors.ink88),
           ),
           const SizedBox(height: 12),
           PrimaryButton(
-            label: 'Next',
+            label: hasImageStep ? 'Next: Add $weekday’s image' : 'Next',
             expand: true,
-            onPressed: () {
-              final int? next = _nextOpen(steps, done, at);
-              _goTo(next ?? (at + 1).clamp(0, steps.length - 1));
-            },
+            onPressed: () =>
+                _show(hasImageStep ? SetupView.image : SetupView.done),
+          ),
+        ] else if (question != null) ...<Widget>[
+          PrimaryButton(
+            label: 'Answer in Write',
+            expand: true,
+            onPressed: () => _writeInChat(plan, day),
           ),
         ] else ...<Widget>[
           PrimaryButton(
@@ -340,32 +492,51 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
           ),
           const SizedBox(height: 8),
           GhostButton(
-            label: writing
-                ? 'Writing ${step.weekday}’s post…'
-                : 'Write it for me',
+            label: writing ? 'Writing $weekday’s post…' : 'Write it for me',
             expand: true,
             busy: writing,
-            onPressed: writing || noneLeft ? null : () => _writeForMe(day),
+            onPressed: writing || noneLeft
+                ? null
+                : () => _writeForMe(day, hasImageStep),
           ),
         ],
       ],
     );
   }
 
+  /// The chat Write on this planner day; back here, the step the day's
+  /// state now says.
   Future<void> _writeInChat(WeekPlan plan, int day) async {
     await context.push<void>(
       ZaveRoutes.createForDay(plan.weekNumber, day, season: plan.season),
     );
-    if (mounted) ref.invalidate(plannerControllerProvider);
+    if (!mounted) return;
+    ref.invalidate(plannerControllerProvider);
+    try {
+      await ref.read(plannerControllerProvider.future);
+    } on Object {
+      // The page shows the failed read itself.
+    }
+    if (!mounted) return;
+    ref.read(plannerSetupQuestionsProvider.notifier).clear(day);
+    setState(() {
+      _view = null;
+      _reset();
+    });
   }
 
-  Future<void> _writeForMe(int day) async {
+  Future<void> _writeForMe(int day, bool hasImageStep) async {
     final PlannerNotes notes = ref.read(plannerNotesProvider.notifier);
+    final PlannerSetupQuestions questions = ref.read(
+      plannerSetupQuestionsProvider.notifier,
+    );
     notes.clear(day, SlotWork.writing);
+    questions.clear(day);
     try {
       final GeneratedSlot? r = await ref
           .read(plannerControllerProvider.notifier)
           .generate(day);
+      ref.invalidate(planAllowancesProvider);
       if (r == null) {
         notes.say(
           day,
@@ -373,12 +544,17 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
           'That didn’t go through. Try again.',
           isError: true,
         );
+        return;
       }
-      ref.invalidate(planAllowancesProvider);
+      if (mounted) _show(hasImageStep ? SetupView.image : SetupView.done);
     } on PlannerGenerateFailure catch (e) {
       final PlanRefusal? refusal = e.refusal;
       if (refusal != null) {
         if (mounted) await PlanLimitSheet.show(context, refusal);
+        return;
+      }
+      if (e.isNoIdea && (e.message ?? '').isNotEmpty) {
+        questions.ask(day, e.message!);
         return;
       }
       notes.say(day, SlotWork.writing, switch (e.kind) {
@@ -391,7 +567,7 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
         PlannerGenerateFailureKind.notAPostDay =>
           e.message ?? 'This day is not a post. There is nothing to write.',
         PlannerGenerateFailureKind.failed =>
-          e.message ?? 'That didn’t go through. Try again.',
+          e.message ?? 'Couldn’t write the post. Try again.',
       }, isError: true);
     }
   }
@@ -415,13 +591,11 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
   Widget _imageStep(
     WeekPlan plan,
     PlannerState state,
-    List<SetupStep> steps,
-    int at,
-    SetupStep step,
+    int day,
+    String weekday,
+    String eyebrow,
     PlanSlot slot,
-    int? next,
   ) {
-    final int day = step.dayIndex;
     final PlannerImageDefaults defaults = state.imageDefaults;
     final SetupImageChoice choice = _choice ?? _defaultChoice(slot, defaults);
     final Set<SlotWork> working =
@@ -440,7 +614,7 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
       'ai_generate_image',
     );
     final int? left = images != null && images.enabled
-        ? (images.remaining ?? images.limit).clamp(0, 1 << 30)
+        ? math.max(0, images.remaining ?? images.limit)
         : null;
     final String period = _periodPhrase(images?.period);
     final ImageKind? kind = slot.imageKind;
@@ -462,10 +636,7 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _Heading(
-          eyebrow: '${step.weekday} · ${slot.isSlay ? 'SLAY post' : 'Post'}',
-          title: step.label,
-        ),
+        _Heading(eyebrow: eyebrow, title: 'Add $weekday’s image'),
         const SizedBox(height: 14),
         LandingPanel(
           tone: PanelTone.glass,
@@ -492,7 +663,7 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
                 child: Text(
                   slot.hasPost
                       ? 'Post written${slot.title.isEmpty ? '' : ' from the plan “${slot.title}”'}'
-                      : 'Write ${step.weekday}’s post first. The image is made from it.',
+                      : 'Write $weekday’s post first. The image is made from it.',
                   style: LandingType.body(14, color: LandingColors.ink88),
                 ),
               ),
@@ -501,7 +672,7 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
         ),
         const SizedBox(height: 14),
         Semantics(
-          label: '${step.weekday}’s image',
+          label: '$weekday’s image',
           container: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -638,12 +809,8 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
               : () => _use(day, choice, hasPhoto),
         ),
         const SizedBox(height: 8),
-        GhostButton(
-          label: 'Not now',
-          expand: true,
-          onPressed: () =>
-              next == null ? setState(() => _doneDay = day) : _goTo(next),
-        ),
+        // As on the web: the image can wait; the set-up closes.
+        GhostButton(label: 'Not now', expand: true, onPressed: _back),
       ],
     );
   }
@@ -726,7 +893,7 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
     }
     if (!mounted) return;
     ref.invalidate(planAllowancesProvider);
-    if (ok) setState(() => _doneDay = day);
+    if (ok) _show(SetupView.done);
   }
 
   /// Runs a planner action; its note is the controller's. True on success.
@@ -765,23 +932,31 @@ String _comesBack(AllowancePeriod p) => switch (p) {
 
 class _DoneCard extends ConsumerWidget {
   const _DoneCard({
-    required this.plan,
     required this.slot,
     required this.dayIndex,
     required this.weekday,
+    required this.time,
+    required this.hasImageStep,
     required this.fromLevels,
     required this.next,
     required this.onNext,
+    required this.onChangeImage,
     required this.onBack,
   });
 
-  final WeekPlan plan;
   final PlanSlot slot;
   final int dayIndex;
   final String weekday;
+
+  /// "9:00" — the user's posting time.
+  final String time;
+  final bool hasImageStep;
   final bool fromLevels;
+
+  /// The next post day with a step still open, if any.
   final SetupStep? next;
-  final VoidCallback? onNext;
+  final ValueChanged<SetupStep> onNext;
+  final VoidCallback? onChangeImage;
   final VoidCallback onBack;
 
   Future<void> _approve(BuildContext context, WidgetRef ref) async {
@@ -798,8 +973,8 @@ class _DoneCard extends ConsumerWidget {
       r == null
           ? 'That didn’t go through. Try again.'
           : r.held
-          ? 'Not queued yet. Open the day in the Planner to see why.'
-          : 'Approved. It goes out on its day.',
+          ? 'It still breaks a writing rule. Fix it on its card first.'
+          : 'Approved. It goes out on $weekday at $time.',
     );
   }
 
@@ -820,18 +995,71 @@ class _DoneCard extends ConsumerWidget {
         .where((String l) => l.trim().isNotEmpty)
         .take(4)
         .join('\n');
+    final bool held = slot.review != null && !slot.review!.ok;
+    final bool canApprove = slot.needsApproval && !held;
+    final String steps = hasImageStep
+        ? '“Write $weekday’s post” and “Add $weekday’s image” are'
+        : '“Write $weekday’s post” is';
+    final String? status = switch (slot.status) {
+      SlotStatus.approved => 'Approved. It goes out on $weekday at $time.',
+      SlotStatus.published => 'Posted on LinkedIn.',
+      _ when held =>
+        'It still breaks a writing rule. Fix it on its card first.',
+      _ when canApprove =>
+        'Approve the post and it goes out on $weekday at $time.',
+      _ => null,
+    };
+    const Color ink = LandingColors.lavenderInk;
+    final bool textOnly = slot.textOnly && (image ?? '').isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _Heading(
-          eyebrow: '$weekday · set up',
-          title: '$weekday is set up',
-          lead: slot.wantsImage
-              ? '“Write $weekday’s post” and “Add $weekday’s image” are done '
-                    'on Levels. Approve the post and it goes out on its day.'
-              : '“Write $weekday’s post” is done on Levels. Approve the post '
-                    'and it goes out on its day.',
+        LandingPanel(
+          tone: PanelTone.lavender,
+          radius: 32,
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: ink,
+                  shape: BoxShape.circle,
+                ),
+                child: const LandingIcon(
+                  LandingIcons.check,
+                  size: 20,
+                  color: LandingColors.white,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Semantics(
+                header: true,
+                child: Text(
+                  '$weekday is set up',
+                  style: LandingType.display(
+                    28,
+                    em: -0.04,
+                    height: 1.1,
+                    color: ink,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '$steps done on Levels.${status == null ? '' : ' $status'}',
+                style: LandingType.body(
+                  15,
+                  height: 1.45,
+                  color: ink.withValues(alpha: 0.8),
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 14),
         if (lines.isNotEmpty || (image != null && image.isNotEmpty))
@@ -843,7 +1071,7 @@ class _DoneCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(
-                  '$weekday’s post',
+                  'As it reads on LinkedIn',
                   style: LandingType.mono(12, color: LandingColors.ink55),
                 ),
                 if (lines.isNotEmpty) ...<Widget>[
@@ -882,25 +1110,36 @@ class _DoneCard extends ConsumerWidget {
             ),
           ),
         const SizedBox(height: 16),
-        if (slot.needsApproval) ...<Widget>[
+        if (canApprove) ...<Widget>[
           PrimaryButton(
-            label: 'Approve it',
+            label: approving ? 'Approving…' : 'Approve for $time',
+            icon: LandingIcons.check,
             expand: true,
             busy: approving,
             onPressed: approving ? null : () => _approve(context, ref),
           ),
           const SizedBox(height: 8),
         ],
-        if (onNext != null && next != null) ...<Widget>[
+        if (onChangeImage != null &&
+            slot.status != SlotStatus.published) ...<Widget>[
           GhostButton(
-            label: 'Next: ${next!.label}',
+            label: textOnly ? 'Add an image' : 'Change image',
             expand: true,
-            onPressed: onNext,
+            onPressed: onChangeImage,
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (next case final SetupStep n) ...<Widget>[
+          GhostButton(
+            label: 'Next: ${n.label}',
+            expand: true,
+            onPressed: () => onNext(n),
           ),
           const SizedBox(height: 8),
         ],
         QuietButton(
           label: fromLevels ? 'Back to Levels' : 'Back to the Planner',
+          icon: _flag,
           onPressed: onBack,
         ),
       ],
@@ -910,40 +1149,50 @@ class _DoneCard extends ConsumerWidget {
 
 // ─── Pieces ─────────────────────────────────────────────────────────────────
 
-class _Progress extends StatelessWidget {
-  const _Progress({required this.at, required this.count});
+/// The boards' flag ("Back to Levels").
+const LandingGlyph _flag = LandingGlyph(
+  '<path d="M5 21V4h11l-2 3.5L16 11H5" />',
+);
 
-  final int at;
+/// "Set up · step 1 of 2" and its segmented bar: done white, this step
+/// lavender, the rest dark — the web's phone header.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.step, required this.count});
+
+  final int step;
   final int count;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Set up, step ${at + 1} of $count',
+    label: 'Set-up step $step of $count',
     child: ExcludeSemantics(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
           Text(
-            'Set up · step ${at + 1} of $count',
-            style: LandingType.mono(13, color: LandingColors.ink62),
+            'Set up · step $step of $count',
+            style: LandingType.mono(14, color: LandingColors.ink62),
           ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: SizedBox(
-              height: 4,
-              child: Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  const ColoredBox(color: LandingColors.glass),
-                  FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: count == 0 ? 0 : (at + 1) / count,
-                    child: const ColoredBox(color: LandingColors.white),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              for (int i = 1; i <= count; i++) ...<Widget>[
+                if (i > 1) const SizedBox(width: 6),
+                Expanded(
+                  child: Container(
+                    height: 6,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      color: i == step
+                          ? LandingColors.lavender
+                          : i < step
+                          ? LandingColors.white
+                          : LandingColors.dockTile,
+                    ),
                   ),
-                ],
-              ),
-            ),
+                ),
+              ],
+            ],
           ),
         ],
       ),
@@ -968,7 +1217,7 @@ class _Heading extends StatelessWidget {
         header: true,
         child: Text(
           title,
-          style: LandingType.body(26, weight: FontWeight.w800, height: 1.15),
+          style: LandingType.display(30, em: -0.04, height: 1.06),
         ),
       ),
       if (lead case final String l) ...<Widget>[
@@ -1194,15 +1443,24 @@ class _StepList extends StatelessWidget {
     required this.weekNumber,
     required this.steps,
     required this.done,
-    required this.at,
+    required this.day,
+    required this.view,
     required this.onTap,
   });
 
   final int weekNumber;
   final List<SetupStep> steps;
   final List<bool> done;
-  final int at;
-  final ValueChanged<int> onTap;
+
+  /// The day and step on screen.
+  final int day;
+  final SetupView view;
+  final ValueChanged<SetupStep> onTap;
+
+  bool _onScreen(SetupStep s) =>
+      s.dayIndex == day &&
+      ((s.kind == SetupStepKind.post && view == SetupView.post) ||
+          (s.kind == SetupStepKind.image && view == SetupView.image));
 
   @override
   Widget build(BuildContext context) => LandingPanel(
@@ -1219,12 +1477,12 @@ class _StepList extends StatelessWidget {
         const SizedBox(height: 6),
         for (int i = 0; i < steps.length; i++)
           LandingPressable(
-            onTap: i == at ? null : () => onTap(i),
-            enabled: i != at,
-            selected: i == at,
+            onTap: _onScreen(steps[i]) ? null : () => onTap(steps[i]),
+            enabled: !_onScreen(steps[i]),
+            selected: _onScreen(steps[i]),
             semanticLabel:
-                '${steps[i].label}. ${done[i] ? 'Done' : 'Not done'}'
-                '${i == at ? '. On screen' : ''}',
+                '${steps[i].label}. ${done[i] ? 'Done' : 'To do'}'
+                '${_onScreen(steps[i]) ? '. On screen' : ''}',
             builder: (BuildContext context, bool pressed) => Container(
               constraints: const BoxConstraints(minHeight: 44),
               decoration: const BoxDecoration(
@@ -1237,8 +1495,10 @@ class _StepList extends StatelessWidget {
                       steps[i].label,
                       style: LandingType.body(
                         14,
-                        weight: i == at ? FontWeight.w700 : FontWeight.w500,
-                        color: i == at
+                        weight: _onScreen(steps[i])
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: _onScreen(steps[i])
                             ? LandingColors.white
                             : LandingColors.ink88,
                       ),

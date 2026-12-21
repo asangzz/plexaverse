@@ -3626,8 +3626,8 @@ mixin _$PlanWeekView {
 /// journey number.
  int get weekNumber; int get season;/// The week exists in the Planner. "I've planned this week" waits on it.
  bool get planned; String? get topic;/// A WEB path (`/planner?week=N`). The app opens its own Planner.
- String get plannerHref; List<PlanWeekDay> get days;/// The week's planner set-up steps — each post day's "Write <day>'s
-/// post", then "Add <day>'s image" — in calendar order. Empty for a week
+ String get plannerHref; List<PlanWeekDay> get days;/// The week's planner set-up steps — each post day's "Write `<day>`'s
+/// post", then "Add `<day>`'s image" — in calendar order. Empty for a week
 /// not planned in the playbook shape, which keeps "I've planned this
 /// week" instead. Additive on the server; older servers send none.
  List<PlanWeekSetupStep> get setup;
@@ -3856,13 +3856,13 @@ class _PlanWeekView implements PlanWeekView {
   return EqualUnmodifiableListView(_days);
 }
 
-/// The week's planner set-up steps — each post day's "Write <day>'s
-/// post", then "Add <day>'s image" — in calendar order. Empty for a week
+/// The week's planner set-up steps — each post day's "Write `<day>`'s
+/// post", then "Add `<day>`'s image" — in calendar order. Empty for a week
 /// not planned in the playbook shape, which keeps "I've planned this
 /// week" instead. Additive on the server; older servers send none.
  final  List<PlanWeekSetupStep> _setup;
-/// The week's planner set-up steps — each post day's "Write <day>'s
-/// post", then "Add <day>'s image" — in calendar order. Empty for a week
+/// The week's planner set-up steps — each post day's "Write `<day>`'s
+/// post", then "Add `<day>`'s image" — in calendar order. Empty for a week
 /// not planned in the playbook shape, which keeps "I've planned this
 /// week" instead. Additive on the server; older servers send none.
 @override@JsonKey() List<PlanWeekSetupStep> get setup {
