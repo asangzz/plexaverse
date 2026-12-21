@@ -430,8 +430,30 @@ void main() {
         'Money',
       );
       expect(notificationCategory(route: '/settings', title: 'x'), 'Settings');
-      expect(notificationCategory(route: '/somewhere', title: 'x'), isNull);
+      // A public page (a new follower) is "Your page"; none of ours is.
+      expect(notificationCategory(route: '/ana-k', title: 'x'), 'Your page');
+      expect(notificationCategory(route: '/planner', title: 'x'), 'Posts');
+      expect(notificationCategory(route: '/journey/x', title: 'x'), isNull);
       expect(notificationCategory(route: null, title: 'x'), isNull);
+    });
+
+    test('the first day carries "Start Level 1" while it lasts', () {
+      final NotificationAction? start = notificationAction(
+        route: '/levels',
+        type: 'info',
+        title: kFirstDayTitle,
+      );
+      expect(start?.label, 'Start Level 1');
+      expect(start?.primary, isTrue);
+      expect(
+        notificationAction(
+          route: '/levels',
+          type: 'info',
+          title: kFirstDayTitle,
+          timePassed: true,
+        ),
+        isNull,
+      );
     });
 
     test('a button only on a notice that needs doing', () {

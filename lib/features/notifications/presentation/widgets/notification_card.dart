@@ -81,7 +81,12 @@ class NotificationCard extends StatelessWidget {
     );
     final NotificationAction? action = onAction == null || outcome != null
         ? null
-        : notificationAction(route: n.payload, type: n.type, title: n.title);
+        : notificationAction(
+            route: n.payload,
+            type: n.type,
+            title: n.title,
+            timePassed: timePassed,
+          );
     final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final List<String> said = <String>[
