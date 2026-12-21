@@ -15,8 +15,10 @@ void main() {
       const NoticeInApp('/contest/lesson?part=2'),
     );
     expect(r('/contest/comment'), const NoticeInApp('/contest/comment'));
+    // The guides are an app screen now (21 Dec 2026).
+    expect(r('/levels/guides'), const NoticeInApp('/contest/guides'));
     // A levels page the app does not have: the levels page itself.
-    expect(r('/levels/guides'), const NoticeInApp('/contest'));
+    expect(r('/levels/no-such-page'), const NoticeInApp('/contest'));
   });
 
   test('the appeals and the rules open on the web', () {
