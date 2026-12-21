@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/consistency_reward_controller.dart';
 import '../../domain/consistency_reward.dart';
 
@@ -123,7 +123,12 @@ class _ConsistencyRewardSectionState
         liveRegion: true,
         child: Text(
           lost,
-          style: ZaveType.caption.copyWith(color: ZaveColors.amber),
+          style: LandingType.body(
+            13,
+            weight: FontWeight.w600,
+            lineHeight: 20,
+            color: LandingColors.error,
+          ),
         ),
       );
     }
@@ -146,31 +151,43 @@ class _ConsistencyRewardSectionState
       estimateConsented: estimateConsented,
     );
 
-    final TextStyle strong = surface == RewardSurface.card
-        ? ZaveType.label.copyWith(color: ZaveColors.white)
-        : ZaveType.body.copyWith(color: ZaveColors.white);
-    final TextStyle muted = ZaveType.caption;
+    final TextStyle strong = LandingType.body(
+      surface == RewardSurface.card ? 15 : 16,
+      weight: FontWeight.w700,
+      lineHeight: surface == RewardSurface.card ? 21 : 23,
+    );
+    final TextStyle muted = LandingType.body(
+      13,
+      lineHeight: 21,
+      color: LandingColors.ink62,
+    );
 
     void flip(bool value) => ref
         .read(consistencyRewardSaveControllerProvider.notifier)
         .set(value, surface: surface);
 
-    return Container(
+    return LandingPanel(
       key: const Key('consistency-reward'),
-      width: double.infinity,
-      padding: EdgeInsets.all(ZaveSpace.lg),
-      decoration: BoxDecoration(
-        color: ZaveGlass.rest,
-        border: Border.all(color: ZaveGlass.restBorder),
-        borderRadius: ZaveRadius.cardSmBr,
-      ),
+      tone: PanelTone.glass,
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(words.headline, style: strong),
+          Semantics(
+            header: true,
+            child: Text(
+              words.headline,
+              style: LandingType.display(
+                surface == RewardSurface.card ? 18 : 20,
+                em: -0.03,
+                lineHeight: surface == RewardSurface.card ? 23 : 25,
+              ),
+            ),
+          ),
 
           if (debit != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
+            const SizedBox(height: 10),
             Semantics(
               liveRegion: true,
               container: true,
@@ -179,7 +196,7 @@ class _ConsistencyRewardSectionState
                 children: <Widget>[
                   Text(debit.line, style: strong),
                   if (debit.note case final String note) ...<Widget>[
-                    SizedBox(height: ZaveSpace.xs),
+                    const SizedBox(height: 4),
                     Text(note, style: muted),
                   ],
                 ],
@@ -187,10 +204,10 @@ class _ConsistencyRewardSectionState
             ),
           ],
 
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 14),
           if (!on && consent.staleConsent) ...<Widget>[
             Text(kStaleConsentLine, style: muted),
-            SizedBox(height: ZaveSpace.sm),
+            const SizedBox(height: 10),
           ],
           // The switch, never pre-ticked: drawn from the server's answer. One
           // node for a screen reader — the label read once, with the state.
@@ -199,21 +216,21 @@ class _ConsistencyRewardSectionState
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
                 Expanded(child: Text(words.label, style: strong)),
-                SizedBox(width: ZaveSpace.md),
-                ZaveSwitch(value: on, onChanged: busy ? null : flip),
+                const SizedBox(width: 14),
+                LandingSwitch(value: on, onChanged: busy ? null : flip),
               ],
             ),
           ),
 
           if (!on) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
+            const SizedBox(height: 10),
             Text(words.why, style: muted),
             // The rule the yes is given to, in full, beside the switch.
             if (words.conditions.isNotEmpty) ...<Widget>[
-              SizedBox(height: ZaveSpace.sm),
+              const SizedBox(height: 10),
               for (final String line in words.conditions)
                 Padding(
-                  padding: EdgeInsets.only(bottom: ZaveSpace.xs),
+                  padding: const EdgeInsets.only(bottom: 4),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
@@ -225,21 +242,24 @@ class _ConsistencyRewardSectionState
             ],
             if (fixed != null &&
                 words.appliesFromNextLine.isNotEmpty) ...<Widget>[
-              SizedBox(height: ZaveSpace.xs),
+              const SizedBox(height: 4),
               Text(words.appliesFromNextLine, style: muted),
             ] else if (fixed == null && !fixing && fixesAt != null) ...<Widget>[
-              SizedBox(height: ZaveSpace.xs),
+              const SizedBox(height: 4),
               Text(switchOnBeforeLine(fixesAt), style: muted),
             ],
           ],
 
           if (error != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
+            const SizedBox(height: 10),
             Semantics(
               liveRegion: true,
               child: Text(
                 error,
-                style: muted.copyWith(color: ZaveColors.amber),
+                style: muted.copyWith(
+                  color: LandingColors.error,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
