@@ -1,0 +1,360 @@
+/// The chat Write screen's rules — a port of the web's
+/// `components/create/chat/write-chat-model.ts`, `lib/slay.ts`'s SLAY check
+/// and `components/create/ai-written.ts`. Pure, so each is tested on its own.
+library;
+
+import 'write_chat_models.dart';
+
+/// The steps, in the order they come.
+enum ChatStep {
+  topic,
+  structure,
+  writing,
+  question,
+  draft,
+  image,
+  timing,
+  finalCheck,
+  saved,
+}
+
+bool isPast(ChatStep current, ChatStep step) => current.index > step.index;
+
+// ─── SLAY ──────────────────────────────────────────────────────────────────
+
+class SlayStep {
+  const SlayStep(this.key, this.letter, this.name, this.line);
+  final String key;
+  final String letter;
+  final String name;
+  final String line;
+}
+
+const List<SlayStep> slaySteps = <SlayStep>[
+  SlayStep(
+    'story',
+    'S',
+    'Story',
+    'A real moment, told specifically: when it happened and one concrete detail.',
+  ),
+  SlayStep('lesson', 'L', 'Lesson', 'What it taught you, in one or two lines.'),
+  SlayStep(
+    'actionable',
+    'A',
+    'Actionable',
+    'One step the reader can take today.',
+  ),
+  SlayStep(
+    'you',
+    'Y',
+    'You',
+    "A real question about the reader's own experience, as the last line.",
+  ),
+];
+
+final RegExp _timeFrame = RegExp(
+  r"\b(yesterday|today|tonight|this (?:morning|week|month|year|quarter)|last (?:night|week|month|year|quarter|monday|tuesday|wednesday|thursday|friday|saturday|sunday|sprint)|(?:a|one|two|three|four|five|six|\d+) (?:days?|weeks?|months?|years?) (?:ago|in|later|into)|(?:on|every|by|until) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|in (?:january|february|march|april|may|june|july|august|september|october|november|december)|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{4}|in (?:19|20)\d{2}|(?:19|20)\d{2}|my first (?:day|week|month|job|year)|when i (?:was|started|joined|left|moved)|(?:in|on|by|over) (?:one|an?|that|a single) (?:afternoon|morning|evening|night|weekend|day|week)|(?:day|week|month|year) (?:one|two|three|\d+))\b",
+  caseSensitive: false,
+);
+final RegExp _spelledFigure = RegExp(
+  r'\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|hundred|thousand)\s+(?!of\b|more\b|or\b|and\b)[a-z]{3,}',
+  caseSensitive: false,
+);
+final RegExp _concreteFigure = RegExp(
+  r'(?:\d[\d,.]*\s?(?:%|x\b|k\b|m\b|hours?|hrs?|minutes?|mins?|days?|weeks?|months?|people|users|clients|customers|rows|lines|tickets|calls|interviews|applications|followers|views)|[₹$€£]\s?\d|\b\d{2,}\b)',
+  caseSensitive: false,
+);
+final RegExp _lesson = RegExp(
+  r"\b(learn(?:ed|t)|lesson|taught me|teaches|realis(?:e|ed)|realiz(?:e|ed)|the point (?:is|was)|what i know now|now i (?:know|always|never)|turns out|that's when i|the takeaway|the truth is|it (?:showed|reminded) me|i (?:stopped|started) (?:\w+ing)|my rule|the rule)\b",
+  caseSensitive: false,
+);
+final RegExp _actionPhrase = RegExp(
+  r"\b(try (?:this|it|one|asking|writing|starting|adding)|next time|start (?:with|by)|before you|do this|here'?s (?:how|what to do)|your (?:move|step|turn)|this week,? (?:try|pick|write|ask|block)|tomorrow,? (?:try|pick|write|ask)|today,? (?:try|pick|write|ask|block))\b",
+  caseSensitive: false,
+);
+final RegExp _imperativeStart = RegExp(
+  r'^(?:[-→•]\s*|\d+[.)]\s*)?(?:try|start|stop|ask|write|pick|block|book|add|cut|keep|open|list|send|set|test|track|make|use|share|check|plan|swap|drop|note|map|run|read|talk|tell|say|spend|replace|turn|put|take|give|build|save|skip|choose)\b',
+  caseSensitive: false,
+);
+final RegExp _endsWithQuestion = RegExp(
+  r'\?(?:["”’'
+  "'"
+  r')\]»]|\s|[\uFE0E\uFE0F\u200B-\u200D\u2060\u20E3]|\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator})*$',
+  unicode: true,
+);
+
+/// The SLAY parts a text has now — the server's own rule (lib/slay.ts
+/// `slayParts`), so a hand edit updates the tags as it is typed.
+Map<String, bool> localSlay(String text) {
+  final List<String> lines = text
+      .replaceAll(RegExp(r'\r\n?'), '\n')
+      .split('\n')
+      .map((String l) => l.trim())
+      .where((String l) => l.isNotEmpty)
+      .toList();
+  final bool question =
+      lines.isNotEmpty && _endsWithQuestion.hasMatch(lines.last);
+  if (lines.isEmpty) {
+    return <String, bool>{
+      'story': true,
+      'lesson': true,
+      'actionable': true,
+      'you': false,
+    };
+  }
+  final List<String> body = lines.sublist(0, lines.length - 1);
+  final String joined = body.join('\n');
+  final bool story =
+      _timeFrame.hasMatch(joined) ||
+      _concreteFigure.hasMatch(joined) ||
+      _spelledFigure.hasMatch(joined);
+  final bool lesson = _lesson.hasMatch(joined);
+  final bool action =
+      _actionPhrase.hasMatch(joined) ||
+      body.any((String l) => _imperativeStart.hasMatch(l));
+  return <String, bool>{
+    'story': story,
+    'lesson': lesson,
+    'actionable': action,
+    'you': question,
+  };
+}
+
+// ─── Rewrites ──────────────────────────────────────────────────────────────
+
+class Segment {
+  const Segment(this.text, {required this.changed});
+  final String text;
+  final bool changed;
+}
+
+/// The text cut into runs, the ones Plexa changed marked. Spans out of range
+/// or overlapping are clipped, never thrown on.
+List<Segment> highlightSegments(String text, List<ChangedSpan> changes) {
+  int clamp(int v) => v < 0 ? 0 : (v > text.length ? text.length : v);
+  final List<ChangedSpan> spans =
+      changes
+          .map((ChangedSpan c) => ChangedSpan(clamp(c.start), clamp(c.end)))
+          .where((ChangedSpan c) => c.end > c.start)
+          .toList()
+        ..sort((ChangedSpan a, ChangedSpan b) => a.start.compareTo(b.start));
+  final List<Segment> out = <Segment>[];
+  int at = 0;
+  for (final ChangedSpan s in spans) {
+    final int start = s.start > at ? s.start : at;
+    if (s.end <= start) continue;
+    if (start > at) out.add(Segment(text.substring(at, start), changed: false));
+    out.add(Segment(text.substring(start, s.end), changed: true));
+    at = s.end;
+  }
+  if (at < text.length || out.isEmpty) {
+    out.add(Segment(text.substring(at), changed: false));
+  }
+  return out.where((Segment s) => s.text.isNotEmpty).toList(growable: false);
+}
+
+/// "Done. I changed 3 places — marked in your post above."
+String changedLine(int count) {
+  if (count <= 0) {
+    return 'I kept the words as they were. Tell me more about what to change.';
+  }
+  return 'Done. I changed ${count == 1 ? 'one place' : '$count places'} — marked in your post above.';
+}
+
+// ─── Times ─────────────────────────────────────────────────────────────────
+
+/// How close to now a time still counts as to come.
+const Duration timingSlack = Duration(minutes: 1);
+
+/// Has this option passed — judged NOW, not when the times were fetched.
+bool optionPassed(TimingOption o, DateTime now) {
+  if (o.past) return true;
+  final DateTime? t = DateTime.tryParse(o.at);
+  return t == null || !t.isAfter(now.add(timingSlack));
+}
+
+List<TimingOption> withLivePast(List<TimingOption> options, DateTime now) =>
+    <TimingOption>[
+      for (final TimingOption o in options)
+        optionPassed(o, now) == o.past ? o : o.withPast(optionPassed(o, now)),
+    ];
+
+/// The recommended option if it has not passed, else the first still to come.
+String? defaultTimingId(List<TimingOption> options) {
+  for (final TimingOption o in options) {
+    if (o.recommended && !o.past) return o.id;
+  }
+  for (final TimingOption o in options) {
+    if (!o.past) return o.id;
+  }
+  return null;
+}
+
+/// "5:30 pm" from "17:30".
+String clockLabel(String hm) {
+  final RegExpMatch? m = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(hm.trim());
+  if (m == null) return hm;
+  final int h = int.parse(m.group(1)!);
+  final String suffix = h >= 12 ? 'pm' : 'am';
+  final int h12 = h % 12 == 0 ? 12 : h % 12;
+  return '$h12:${m.group(2)} $suffix';
+}
+
+/// The option's mono kicker.
+String timingKicker(TimingOption o) {
+  final String base = switch (o.id) {
+    'planner' => 'Your planner slot',
+    'later' => 'Later today',
+    _ => 'This evening',
+  };
+  return o.recommended ? '$base · Recommended' : base;
+}
+
+// ─── Lines ─────────────────────────────────────────────────────────────────
+
+/// Plexa's first line on a planner day.
+String planLine(WritePlannedDay planned) {
+  final String shape = planned.structureName != null
+      ? ', in the shape “${planned.structureName}”'
+      : '';
+  return planned.idea != null
+      ? 'Your plan for ${planned.weekday} is “${planned.idea!.label}”$shape. Shall I write it, or would you like a different topic?'
+      : '${planned.weekday} has no story planned, so I’d write it from your field and experience$shape. Shall I, or would you like a different topic?';
+}
+
+const List<String> _weekdays = <String>[
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+const List<String> _months = <String>[
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// The saved post's line, in the timing answer's own words.
+/// `todayIso` is today's date in the user's preference zone.
+String savedLine({
+  required bool approved,
+  String? localTime,
+  String? dateIso,
+  String? todayIso,
+}) {
+  if (!approved || localTime == null) {
+    return 'Saved as a draft. It’s in Posts whenever you want it.';
+  }
+  final String time = clockLabel(localTime);
+  final RegExpMatch? m = RegExp(
+    r'^(\d{4})-(\d{2})-(\d{2})$',
+  ).firstMatch(dateIso ?? '');
+  if (m == null) return 'Approved. It goes out at $time.';
+  if (todayIso == dateIso) return 'Approved. It goes out at $time today.';
+  final DateTime d = DateTime.utc(
+    int.parse(m.group(1)!),
+    int.parse(m.group(2)!),
+    int.parse(m.group(3)!),
+  );
+  return 'Approved. It goes out at $time on ${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}.';
+}
+
+/// Where the chat returns after a write failed.
+ChatStep stepAfterFailedWrite({
+  required bool hasDraft,
+  required bool hasMaterial,
+}) {
+  if (hasDraft) return ChatStep.draft;
+  return hasMaterial ? ChatStep.structure : ChatStep.topic;
+}
+
+/// The one short line a screen reader hears for each step.
+String stepAnnouncement(ChatStep step, String? question) => switch (step) {
+  ChatStep.structure => 'Plexa is choosing a shape for it.',
+  ChatStep.writing => 'Writing your post…',
+  ChatStep.question => question ?? 'Plexa has a question.',
+  ChatStep.draft => 'Here’s your post.',
+  ChatStep.image => 'Add an image?',
+  ChatStep.timing => 'When should it go out?',
+  ChatStep.finalCheck => 'Here’s how it looks on LinkedIn.',
+  _ => '',
+};
+
+/// "Nothing this week" — the web's `NOTHING_THIS_WEEK` (lib/idea-pool.ts).
+const String nothingThisWeek = 'Nothing happened this week';
+
+// ─── The "Written by Plexa" marker ─────────────────────────────────────────
+
+const int keptRunWords = 5;
+
+List<String> _wordsOf(String text) => RegExp(
+  r"[\p{L}\p{N}']+",
+  unicode: true,
+).allMatches(text.toLowerCase()).map((RegExpMatch m) => m.group(0)!).toList();
+
+/// True while some of the AI's text survives in the draft.
+bool keepsAiText(String content, String aiText) {
+  final List<String> draft = _wordsOf(content);
+  final List<String> ai = _wordsOf(aiText);
+  if (draft.isEmpty || ai.isEmpty) return false;
+  if (ai.length < keptRunWords) {
+    return ' ${draft.join(' ')} '.contains(' ${ai.join(' ')} ');
+  }
+  final Set<String> runs = <String>{
+    for (int i = 0; i + keptRunWords <= draft.length; i++)
+      draft.sublist(i, i + keptRunWords).join(' '),
+  };
+  for (int i = 0; i + keptRunWords <= ai.length; i++) {
+    if (runs.contains(ai.sublist(i, i + keptRunWords).join(' '))) return true;
+  }
+  return false;
+}
+
+/// What a save sends as `aiWritten` / `aiEdited`.
+({bool aiWritten, bool aiEdited}) aiWrittenMarker(
+  String content,
+  String? aiBaseline,
+) {
+  if (content.trim().isEmpty || aiBaseline == null) {
+    return (aiWritten: false, aiEdited: false);
+  }
+  if (content == aiBaseline) return (aiWritten: true, aiEdited: false);
+  final bool kept = keepsAiText(content, aiBaseline);
+  return (aiWritten: kept, aiEdited: kept);
+}
+
+/// Structures by category, in the week's order; those with none last.
+List<({StructureRole? role, List<WriteStructure> items})> structuresByRole(
+  List<WriteStructure> all,
+) {
+  final List<({StructureRole? role, List<WriteStructure> items})> rows =
+      <({StructureRole? role, List<WriteStructure> items})>[
+        for (final StructureRole r in StructureRole.values)
+          (
+            role: r,
+            items: all.where((WriteStructure s) => s.role == r).toList(),
+          ),
+        (
+          role: null,
+          items: all.where((WriteStructure s) => s.role == null).toList(),
+        ),
+      ];
+  return rows
+      .where(
+        (({StructureRole? role, List<WriteStructure> items}) r) =>
+            r.items.isNotEmpty,
+      )
+      .toList();
+}
