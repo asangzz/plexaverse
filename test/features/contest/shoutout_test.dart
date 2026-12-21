@@ -938,10 +938,7 @@ void main() {
       );
       await tapVisible(
         tester,
-        find.bySemanticsLabel(
-          'How levels, XP and shoutouts work — how XP works, how the top '
-          'learners are chosen, and how claims are checked.',
-        ),
+        find.bySemanticsLabel('How levels, XP and shoutouts work'),
       );
       await tapVisible(tester, find.bySemanticsLabel('How featuring works'));
       expect(opener.opened, <String>[
@@ -964,10 +961,7 @@ void main() {
       );
       await tapVisible(
         tester,
-        find.bySemanticsLabel(
-          'How levels, XP and shoutouts work — how XP works, how the top '
-          'learners are chosen, and how claims are checked.',
-        ),
+        find.bySemanticsLabel('How levels, XP and shoutouts work'),
       );
       expect(opener.opened, <String>[plexaverseLevelsRulesUrl]);
       expect(find.byType(ShoutoutCard), findsOneWidget);

@@ -1,26 +1,31 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/contest_repository.dart';
 import '../../domain/contest_words.dart';
 import 'contest_kit.dart';
+import 'levels_page_words.dart';
 
-/// Streak, XP and rank — the three figures the design keeps above
-/// everything. The web's `StatsBar`.
+/// Streak, XP and rank — the figures the design keeps in sight. The web's
+/// `StatsBar`, in its two looks:
+///
+/// * [StatsBar.panel] — the running page's aside (LandingMain): a glass
+///   panel of large figures over their words — days in a row, XP this
+///   round, levels done today and your place.
+/// * [StatsBar] — the compact row before a round opens: a Day chip, then
+///   flame, bolt, gauge and trophy figures.
 ///
 /// ## The rank only once the board opens
 ///
-/// [rank] is null until the contest's last days, and then there is no
-/// trophy at all — not a dash, not "#–": the server has not ranked anyone,
-/// and a placeholder would read as a rank to come.
+/// [rank] is null until the round's last days, and then there is no figure
+/// at all — not a dash, not "#–": the server has not ranked anyone, and a
+/// placeholder would read as a rank to come.
 ///
 /// Plain values, no provider: the page reads the overview once and hands the
-/// figures down, so this bar and the board can never show two totals. XP is
-/// the amber bolt and the word "XP" — never a bare figure.
+/// figures down, so this bar and the board can never show two totals.
 ///
-/// ## The consistency figure
+/// ## The consistency figure (compact only)
 ///
 /// [consistency] is set only while the meter is measuring
 /// (`ConsistencyView.figure`): the gauge and the percent, which takes the
@@ -34,24 +39,116 @@ class StatsBar extends StatelessWidget {
     this.consistency,
     this.onConsistencyTap,
     super.key,
-  });
+  }) : panel = false,
+       levelsToday = null;
+
+  /// The running page's figures panel.
+  const StatsBar.panel({
+    required this.streak,
+    required this.total,
+    this.rank,
+    this.levelsToday,
+    super.key,
+  }) : panel = true,
+       dayNumber = null,
+       consistency = null,
+       onConsistencyTap = null;
 
   final int streak;
   final int total;
   final int? rank;
 
-  /// The "Day 11" chip, on the running page, where the banner is further
-  /// away. The day only — never "of N".
+  /// The round's day (compact): the Day chip.
   final int? dayNumber;
 
-  /// The consistency meter, only while it is measuring.
+  /// The meter's figure while it measures (compact).
   final ConsistencyFigure? consistency;
 
-  /// Brings the meter's card into view. Null draws the figure alone.
+  /// The figure's way to the meter's card.
   final VoidCallback? onConsistencyTap;
 
+  /// Today's levels finished of offered (panel); null leaves it out.
+  final ({int done, int offered})? levelsToday;
+
+  final bool panel;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => panel ? _panel() : _compact();
+
+  Widget _panel() {
+    final int? place = rank;
+    final ({int done, int offered})? today = levelsToday;
+    final int cells = 2 + (today != null ? 1 : 0) + (place != null ? 1 : 0);
+    final List<Widget> figures = <Widget>[
+      _Figure(
+        figure: formatCount(streak),
+        label: kStatStreak,
+        spoken: '${formatCount(streak)} $kStatStreak',
+      ),
+      _Figure(
+        figure: formatCount(total),
+        label: kStatXp,
+        colour: LandingColors.xp,
+        spoken: '${formatCount(total)} $kStatXp',
+      ),
+      if (today != null)
+        _Figure(
+          figure: '${today.done}/${today.offered}',
+          label: kStatLevelsToday,
+          spoken: '${today.done} of ${today.offered} $kStatLevelsToday',
+        ),
+      if (place != null)
+        _Figure(
+          figure: '#${formatCount(place)}',
+          label: kStatRank,
+          spoken: 'Rank ${formatCount(place)}, $kStatRank',
+        ),
+    ];
+    return Semantics(
+      container: true,
+      label: 'Your standing',
+      explicitChildNodes: true,
+      child: SizedBox(
+        width: double.infinity,
+        child: LandingPanel(
+          tone: PanelTone.glass,
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+          child: cells == 3
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    for (final (int i, Widget f)
+                        in figures.indexed) ...<Widget>[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(child: f),
+                    ],
+                  ],
+                )
+              : Column(
+                  children: <Widget>[
+                    for (int r = 0; r < figures.length; r += 2) ...<Widget>[
+                      if (r > 0) const SizedBox(height: 16),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(child: figures[r]),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: r + 1 < figures.length
+                                ? figures[r + 1]
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _compact() {
     final int? day = dayNumber;
     final int? place = rank;
     final ConsistencyFigure? meter = consistency;
@@ -59,10 +156,9 @@ class StatsBar extends StatelessWidget {
       container: true,
       label: 'Your standing',
       explicitChildNodes: true,
-      child: Container(
+      child: SizedBox(
         // Full width, so spaceBetween spreads the figures across it.
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
         // A Wrap, not a Row: at the largest text size on the narrowest
         // phone the four do not fit on one line, and the rank is the one
         // that would be pushed off it.
@@ -70,28 +166,25 @@ class StatsBar extends StatelessWidget {
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
-          runSpacing: 8,
+          runSpacing: 4,
           children: <Widget>[
             if (day != null && day > 0)
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
+                  horizontal: 12,
+                  vertical: 6,
                 ),
-                decoration: const BoxDecoration(
-                  color: ContestColors.peri,
-                  borderRadius: BorderRadius.all(Radius.circular(8)),
+                decoration: BoxDecoration(
+                  color: LandingColors.glass,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: LandingColors.glassLine),
                 ),
                 child: Text(
-                  'Day ${formatCount(day)}'.toUpperCase(),
-                  style: GoogleFonts.manrope(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.88,
-                    color: ContestColors.ink,
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
+                  'Day ${formatCount(day)}',
+                  style: LandingType.mono(
+                    13,
+                    weight: FontWeight.w500,
+                    color: LandingColors.ink88,
                   ),
                 ),
               ),
@@ -104,9 +197,9 @@ class StatsBar extends StatelessWidget {
             ),
             _Stat(
               icon: AppIcons.bolt,
-              iconColour: ContestColors.amber,
+              iconColour: LandingColors.xp,
               text: '${formatCount(total)} XP',
-              colour: ContestColors.amber,
+              colour: LandingColors.xp,
               spoken: '${formatCount(total)} XP',
             ),
             if (meter != null)
@@ -114,9 +207,9 @@ class StatsBar extends StatelessWidget {
             if (place != null)
               _Stat(
                 icon: AppIcons.trophy,
-                iconColour: ContestColors.amber,
+                iconColour: LandingColors.lavender,
                 text: '#${formatCount(place)}',
-                colour: ContestColors.peri,
+                colour: LandingColors.lavender,
                 spoken: 'Rank ${formatCount(place)}',
               ),
           ],
@@ -124,6 +217,44 @@ class StatsBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One figure of the panel: large, over its word.
+class _Figure extends StatelessWidget {
+  const _Figure({
+    required this.figure,
+    required this.label,
+    required this.spoken,
+    this.colour = LandingColors.white,
+  });
+
+  final String figure;
+  final String label;
+  final String spoken;
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: spoken,
+    excludeSemantics: true,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            figure,
+            maxLines: 1,
+            style: LandingType.display(26, color: colour).copyWith(
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+        Text(label, style: LandingType.body(13, color: LandingColors.ink62)),
+      ],
+    ),
+  );
 }
 
 class _Stat extends StatelessWidget {
@@ -146,27 +277,26 @@ class _Stat extends StatelessWidget {
     return Semantics(
       label: spoken,
       excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 17, color: iconColour),
-          const SizedBox(width: 6),
-          Text(
-            text,
-            style: GoogleFonts.manrope(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: colour,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: LandingSize.hit),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(icon, size: 17, color: iconColour),
+            const SizedBox(width: 6),
+            Text(
+              text,
+              style: LandingType.display(16, color: colour).copyWith(
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// The meter's figure: the gauge and the percent, a link to its card.
 class _ConsistencyStat extends StatelessWidget {
   const _ConsistencyStat({required this.figure, this.onTap});
 
@@ -178,22 +308,19 @@ class _ConsistencyStat extends StatelessWidget {
     final String percent = '${formatCount(figure.percent)}%';
     final Widget stat = _Stat(
       icon: AppIcons.gauge,
-      iconColour: ContestColors.peri,
+      iconColour: LandingColors.lavender,
       text: percent,
-      colour: ContestColors.peri,
+      colour: LandingColors.lavender,
       spoken: '$percent consistency this month',
     );
     final VoidCallback? tap = onTap;
     if (tap == null) return stat;
     return Semantics(
       link: true,
-      child: InkWell(
+      child: GestureDetector(
         onTap: tap,
-        borderRadius: const BorderRadius.all(Radius.circular(8)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: ZaveSpace.minTapTarget),
-          child: Center(widthFactor: 1, child: stat),
-        ),
+        behavior: HitTestBehavior.opaque,
+        child: stat,
       ),
     );
   }

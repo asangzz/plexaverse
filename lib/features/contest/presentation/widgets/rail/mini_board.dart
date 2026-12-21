@@ -2,9 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../application/contest_controllers.dart';
 import '../../../domain/contest_repository.dart';
 import '../../../domain/contest_words.dart';
@@ -133,7 +132,7 @@ class _Row extends StatelessWidget {
               child: Text(
                 formatCount(row.rank),
                 textAlign: TextAlign.center,
-                style: _figure(15, medal ?? ZaveColors.ink62),
+                style: _figure(15, medal ?? LandingColors.ink62),
               ),
             ),
             const SizedBox(width: 12),
@@ -152,7 +151,7 @@ class _Row extends StatelessWidget {
                 style: _figure(
                   12,
                   row.isViewer || medal == null
-                      ? ZaveColors.white
+                      ? LandingColors.white
                       : ContestColors.ink,
                 ),
               ),
@@ -163,11 +162,11 @@ class _Row extends StatelessWidget {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ZaveType.label.copyWith(
+                style: ContestType.label.copyWith(
                   fontWeight: FontWeight.w700,
                   color: row.name != null || row.isViewer
-                      ? ZaveColors.white
-                      : ZaveColors.ink50,
+                      ? LandingColors.white
+                      : LandingColors.ink50,
                 ),
               ),
             ),
@@ -182,12 +181,10 @@ class _Row extends StatelessWidget {
     );
   }
 
-  static TextStyle _figure(double size, Color color) => GoogleFonts.manrope(
-    fontSize: size,
-    fontWeight: FontWeight.w800,
+  static TextStyle _figure(double size, Color color) => LandingType.display(
+    size,
     color: color,
-    fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-  );
+  ).copyWith(fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]);
 }
 
 /// "TOP 10 FINALISTS" between two mint hairlines.
@@ -204,12 +201,11 @@ class _FinalistsRule extends StatelessWidget {
         colour: const Color(0x6600DC82),
         gap: 10,
         label: Text(
-          'Top ${formatCount(topN)} finalists'.toUpperCase(),
+          'Top ${formatCount(topN)} finalists',
           textAlign: TextAlign.center,
-          style: GoogleFonts.manrope(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.32,
+          style: LandingType.body(
+            12,
+            weight: FontWeight.w800,
             color: ContestColors.mint,
           ),
         ),

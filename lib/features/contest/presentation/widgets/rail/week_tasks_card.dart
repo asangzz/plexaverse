@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../application/contest_controllers.dart';
 import '../../../domain/contest_dates.dart';
 import '../../../domain/contest_repository.dart';
@@ -159,7 +158,9 @@ class WeekTasksCard extends StatelessWidget {
         excludeSemantics: true,
         child: Text(
           '$done/${group.length}',
-          style: _statusStyle(done > 0 ? ContestColors.mint : ZaveColors.ink45),
+          style: _statusStyle(
+            done > 0 ? ContestColors.mint : LandingColors.ink45,
+          ),
         ),
       ),
     );
@@ -187,7 +188,9 @@ class WeekTasksCard extends StatelessWidget {
         excludeSemantics: true,
         child: Text(
           '$done/${counted.length}',
-          style: _statusStyle(done > 0 ? ContestColors.mint : ZaveColors.ink45),
+          style: _statusStyle(
+            done > 0 ? ContestColors.mint : LandingColors.ink45,
+          ),
         ),
       ),
     );
@@ -200,12 +203,12 @@ class WeekTasksCard extends StatelessWidget {
       PathNodeState.pending => ('Pending', ContestColors.amber),
       PathNodeState.rejected => ('Rejected', ContestColors.wrongText),
       PathNodeState.revoked => ('Removed', ContestColors.wrongText),
-      PathNodeState.missed => ('Missed', ZaveColors.ink45),
-      PathNodeState.unavailable => ('None today', ZaveColors.ink45),
+      PathNodeState.missed => ('Missed', LandingColors.ink45),
+      PathNodeState.unavailable => ('None today', LandingColors.ink45),
       PathNodeState.skipped => ('Skipped', ContestColors.peri),
       _ => (
         node.points > 0 ? '+${formatCount(node.points)}' : '',
-        ZaveColors.ink45,
+        LandingColors.ink45,
       ),
     };
     return _TaskRow(
@@ -215,7 +218,7 @@ class WeekTasksCard extends StatelessWidget {
       now: day.isToday,
       title: node.title,
       reason: node.state == PathNodeState.rejected ? node.detail : null,
-      status: Text(word.toUpperCase(), style: _statusStyle(colour)),
+      status: Text(word, style: _statusStyle(colour)),
     );
   }
 
@@ -229,12 +232,12 @@ class WeekTasksCard extends StatelessWidget {
       ClaimStatus.pending => ContestColors.amber,
       ClaimStatus.rejected => ContestColors.wrongText,
       ClaimStatus.open => ContestColors.peri,
-      ClaimStatus.notReady => ZaveColors.ink45,
+      ClaimStatus.notReady => LandingColors.ink45,
     };
     final String? route = contestClaimRoute(c.kind, c.occurrence);
     final Widget status;
     if (locked) {
-      status = Text('LOCKED', style: _statusStyle(ZaveColors.ink45));
+      status = Text('Locked', style: _statusStyle(LandingColors.ink55));
     } else if (route != null &&
         (c.status == ClaimStatus.open || c.status == ClaimStatus.rejected)) {
       final String word = c.status == ClaimStatus.rejected
@@ -246,20 +249,18 @@ class WeekTasksCard extends StatelessWidget {
         excludeSemantics: true,
         child: InkWell(
           onTap: () => unawaited(context.push(route)),
-          borderRadius: ZaveRadius.pillBr,
+          borderRadius: const BorderRadius.all(Radius.circular(999)),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: ZaveSpace.minTapTarget,
-            ),
+            constraints: const BoxConstraints(minHeight: 44.0),
             child: Center(
               widthFactor: 1,
-              child: Text(word.toUpperCase(), style: _statusStyle(colour)),
+              child: Text(word, style: _statusStyle(colour)),
             ),
           ),
         ),
       );
     } else {
-      status = Text(claimWord(c).toUpperCase(), style: _statusStyle(colour));
+      status = Text(claimWord(c), style: _statusStyle(colour));
     }
     return _TaskRow(
       chip: chip,
@@ -269,12 +270,10 @@ class WeekTasksCard extends StatelessWidget {
     );
   }
 
-  static TextStyle _statusStyle(Color colour) => GoogleFonts.manrope(
-    fontSize: 12,
-    fontWeight: FontWeight.w800,
+  static TextStyle _statusStyle(Color colour) => LandingType.display(
+    13,
     color: colour,
-    fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-  );
+  ).copyWith(fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]);
 }
 
 class _TaskRow extends StatelessWidget {
@@ -304,19 +303,17 @@ class _TaskRow extends StatelessWidget {
         children: <Widget>[
           Container(
             constraints: const BoxConstraints(minWidth: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
               color: now ? ContestColors.peri : const Color(0x12FFFFFF),
-              borderRadius: const BorderRadius.all(Radius.circular(8)),
+              borderRadius: const BorderRadius.all(Radius.circular(999)),
             ),
             child: Text(
-              chip.toUpperCase(),
+              chip,
               textAlign: TextAlign.center,
-              style: GoogleFonts.manrope(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.88,
-                color: now ? ContestColors.ink : ZaveColors.ink62,
+              style: LandingType.display(
+                12,
+                color: now ? ContestColors.ink : LandingColors.ink62,
               ),
             ),
           ),
@@ -327,15 +324,15 @@ class _TaskRow extends StatelessWidget {
               children: <Widget>[
                 Text(
                   title,
-                  style: ZaveType.label.copyWith(
+                  style: ContestType.label.copyWith(
                     fontSize: 14,
-                    color: ZaveColors.ink85,
+                    color: LandingColors.ink88,
                   ),
                 ),
                 if (reason case final String why when why.isNotEmpty)
                   Text(
                     why,
-                    style: ZaveType.caption.copyWith(
+                    style: ContestType.caption.copyWith(
                       fontSize: 12,
                       fontWeight: FontWeight.w400,
                       color: ContestColors.wrongText,

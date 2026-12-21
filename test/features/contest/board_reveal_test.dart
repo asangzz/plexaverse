@@ -67,7 +67,7 @@ void main() {
       findsOneWidget,
     );
     // Nothing to view all of, and nobody else named.
-    expect(find.text('VIEW ALL'), findsNothing);
+    expect(find.text('View all'), findsNothing);
     for (final String name in entrants) {
       expect(find.text(name), findsNothing, reason: name);
     }
@@ -84,7 +84,7 @@ void main() {
 
     final Finder mini = find.byType(MiniBoard);
     expect(
-      find.descendant(of: mini, matching: find.text('VIEW ALL')),
+      find.descendant(of: mini, matching: find.text('View all')),
       findsOneWidget,
     );
     expect(
@@ -101,7 +101,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: mini, matching: find.text('TOP 10 FINALISTS')),
+      find.descendant(of: mini, matching: find.text('Top 10 finalists')),
       findsOneWidget,
     );
     expect(
@@ -118,10 +118,7 @@ void main() {
       findsWidgets,
     );
     expect(
-      find.descendant(
-        of: full,
-        matching: find.text('Top 10 get featured'),
-      ),
+      find.descendant(of: full, matching: find.text('Top 10 get featured')),
       findsOneWidget,
     );
     expect(

@@ -1,139 +1,319 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
-import '../../domain/contest_words.dart';
-import 'path/path_node.dart';
-import 'path/path_view.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
+import '../../domain/contest_words.dart' show windAt;
+import 'path/chain.dart';
 
-/// The contest page's loading skeletons — ports of the web's
-/// `components/contest/skeletons.tsx`.
+/// The levels page's loading shapes, in the Landing-style boards' outline
+/// (LandingLevelsNav; the web's `contest/skeletons.tsx`): the same discs,
+/// labels and cards the page will draw, as kit skeletons — never a spinner,
+/// never a made-up figure.
 ///
-/// ## Why skeletons
-///
-/// The owner asked for them (11 Nov 2026): a page opens in the shape it is
-/// about to take, and nothing jumps when the data lands. Each draws the frame
-/// of the screen it stands in for, and the path's winds with the path's own
-/// [windAt] and [pathAmplitude] — one copy of the numbers.
-///
-/// ## Said once
-///
-/// One labelled region per skeleton ("Loading the contest"); every shape is
-/// hidden from a screen reader, which hears what loads, not forty empty
-/// boxes. The sweep is [ZaveShimmer]'s, which stands still under reduced
-/// motion.
-class _Busy extends StatelessWidget {
-  const _Busy({required this.label, required this.child});
+/// Each group is one status for a screen reader ([LandingSkeletonGroup]);
+/// the pulse stops when motion is not welcome.
 
-  final String label;
-  final Widget child;
+/// A disc and its two label lines, where the chain would put them.
+class _DiscShape extends StatelessWidget {
+  const _DiscShape({required this.step});
+
+  final int step;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: label,
-      child: ExcludeSemantics(child: ZaveShimmer(child: child)),
+    final double wind = windAt(step);
+    final bool right = labelSide(wind) == LabelSide.right;
+    final Widget label = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: right
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
+      children: const <Widget>[
+        LandingSkeleton(width: 56, height: 12, radius: 999),
+        SizedBox(height: 6),
+        LandingSkeleton(width: 104, height: 14, radius: 999),
+      ],
     );
-  }
-}
-
-/// The whole running page while the overview loads: the stats row, the
-/// path, and the rail's cards. Most visitors are running entrants, so this
-/// is the shape the page usually takes.
-class ContestDashboardSkeleton extends StatelessWidget {
-  const ContestDashboardSkeleton({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return _Busy(
-      label: 'Loading your levels',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SizedBox(
+      width: ChainLane.disc,
+      height: ChainLane.disc,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: <Widget>[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              ZaveSkeleton.bar(width: 56, height: 22),
-              ZaveSkeleton.bar(width: 48),
-              ZaveSkeleton.bar(width: 84),
-            ],
+          const LandingSkeleton(
+            width: ChainLane.disc,
+            height: ChainLane.disc,
+            radius: 999,
           ),
-          const SizedBox(height: 20),
-          const _PathShapes(rows: 9),
-          const SizedBox(height: 32),
-          for (final double h in <double>[92, 168, 196, 220]) ...<Widget>[
-            ZaveSkeleton.block(height: h),
-            const SizedBox(height: 18),
-          ],
+          if (right)
+            Positioned(
+              left: ChainLane.labelOffset,
+              top: 0,
+              bottom: 0,
+              child: Center(child: label),
+            )
+          else
+            Positioned(
+              right: ChainLane.labelOffset,
+              top: 0,
+              bottom: 0,
+              child: Center(child: label),
+            ),
         ],
       ),
     );
   }
 }
 
-/// The path alone, while the week loads.
-class PathSkeleton extends StatelessWidget {
-  const PathSkeleton({super.key});
+/// How many discs Today's outline draws.
+const int kSkeletonPathNodes = 7;
 
-  @override
-  Widget build(BuildContext context) =>
-      const _Busy(label: 'Loading this week', child: _PathShapes(rows: 6));
-}
+/// The days and discs This week's outline draws.
+const List<int> _weekGroups = <int>[5, 4];
 
-/// The banner, two day dividers and [rows] winding nodes with a chest.
-class _PathShapes extends StatelessWidget {
-  const _PathShapes({required this.rows});
+class _ChainShape extends StatelessWidget {
+  const _ChainShape({required this.week});
 
-  final int rows;
+  final bool week;
 
   @override
   Widget build(BuildContext context) {
-    final double amp = pathAmplitude(context);
-    final int half = rows ~/ 2;
-    int step = 0;
-    Widget node() => SizedBox(
-      height: kPathRowHeight,
-      child: Center(
-        child: Transform.translate(
-          offset: Offset(amp * windAt(step++), 0),
-          child: ClipOval(
-            child: ZaveSkeleton.block(
-              width: kPathNodeWidth,
-              height: kPathNodeHeight,
-            ),
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints c) {
+        final double width = c.hasBoundedWidth
+            ? (c.maxWidth < ChainLane.width ? c.maxWidth : ChainLane.width)
+            : ChainLane.width;
+        final double scale = width / ChainLane.width;
+        double xAt(int step) =>
+            (ChainLane.centre + ChainLane.swing * windAt(step)) * scale;
+        final List<Widget> parts = <Widget>[];
+        double height;
+        if (!week) {
+          for (int i = 0; i < kSkeletonPathNodes; i++) {
+            parts.add(
+              Positioned(
+                left: xAt(i) - ChainLane.disc / 2,
+                top: ChainLane.todayFirst + i * ChainLane.pitch - 26,
+                child: _DiscShape(step: i),
+              ),
+            );
+          }
+          height =
+              ChainLane.todayFirst +
+              (kSkeletonPathNodes - 1) * ChainLane.pitch +
+              ChainLane.disc / 2 +
+              ChainLane.bottom;
+        } else {
+          int step = 0;
+          double headerTop = ChainLane.firstHeader;
+          for (final int count in _weekGroups) {
+            parts.add(
+              Positioned(
+                left: 16,
+                right: 16,
+                top: headerTop,
+                height: ChainLane.headerHeight,
+                child: const Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: SizedBox(
+                        height: 1,
+                        child: ColoredBox(color: LandingColors.hairline),
+                      ),
+                    ),
+                    SizedBox(width: 12),
+                    LandingSkeleton(width: 104, height: 12, radius: 999),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: SizedBox(
+                        height: 1,
+                        child: ColoredBox(color: LandingColors.hairline),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+            double cy = headerTop + ChainLane.headerToFirst;
+            for (int i = 0; i < count; i++) {
+              parts.add(
+                Positioned(
+                  left: xAt(step) - ChainLane.disc / 2,
+                  top: cy - ChainLane.disc / 2,
+                  child: _DiscShape(step: step),
+                ),
+              );
+              step++;
+              if (i < count - 1) cy += ChainLane.pitch;
+            }
+            headerTop = cy + ChainLane.lastToHeader;
+          }
+          height = headerTop + 40;
+        }
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Stack(clipBehavior: Clip.none, children: parts),
           ),
-        ),
-      ),
-    );
-    Widget divider() => Padding(
-      padding: const EdgeInsets.only(top: 18, bottom: 14),
-      child: Center(child: ZaveSkeleton.bar(width: 120, height: 13)),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        ZaveSkeleton.block(height: 74),
-        const SizedBox(height: 24),
-        divider(),
-        for (int i = 0; i < half; i++) node(),
-        divider(),
-        for (int i = half; i < rows; i++) node(),
-        SizedBox(
-          height: kPathRowHeight,
-          child: Center(
-            child: Transform.translate(
-              offset: Offset(amp * windAt(step++), 0),
-              child: ZaveSkeleton.block(width: 80, height: 66),
-            ),
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
 
-/// A board's rows in outline: rank, avatar, name, XP.
+/// This week's chain, in outline.
+class PathSkeleton extends StatelessWidget {
+  const PathSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const LandingSkeletonGroup(
+    label: 'Loading this week',
+    child: ClipRect(
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        maxHeight: double.infinity,
+        child: _ChainShape(week: true),
+      ),
+    ),
+  );
+}
+
+/// Today's chain, in outline, with the board's caption under it.
+class TodaySkeleton extends StatelessWidget {
+  const TodaySkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget caption = Text(
+      'Loading today’s levels',
+      textAlign: TextAlign.center,
+      style: LandingType.mono(13, color: LandingColors.ink62),
+    );
+    return LandingSkeletonGroup(
+      label: 'Loading today’s levels',
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints c) {
+          // Given a height (the page's centre), the chain is cut at it,
+          // as the live chain scrolls inside it; unbounded, it is drawn whole.
+          if (!c.hasBoundedHeight) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const _ChainShape(week: false),
+                const SizedBox(height: 8),
+                caption,
+              ],
+            );
+          }
+          return Column(
+            children: <Widget>[
+              const Expanded(
+                child: ClipRect(
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    maxHeight: double.infinity,
+                    child: _ChainShape(week: false),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              caption,
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The running page in outline: the headline, the two tabs and today's
+/// chain; then the figures, the consistency card, the week trophy and the
+/// rail's cards.
+class ContestDashboardSkeleton extends StatelessWidget {
+  const ContestDashboardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget panel(Widget child, {EdgeInsets? padding}) => Container(
+      width: double.infinity,
+      padding: padding ?? const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        border: Border.all(color: LandingColors.hairline),
+      ),
+      child: child,
+    );
+    return LandingSkeletonGroup(
+      label: 'Loading your levels',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const FractionallySizedBox(
+            widthFactor: 0.78,
+            child: LandingSkeleton(height: 37, radius: 14),
+          ),
+          const SizedBox(height: 33.5),
+          const LandingSkeleton(width: 270, height: 42.5, radius: 999),
+          const SizedBox(height: 1.5),
+          const SizedBox(
+            height: 520,
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                maxHeight: double.infinity,
+                child: _ChainShape(week: false),
+              ),
+            ),
+          ),
+          const SizedBox(height: 32),
+          panel(
+            Row(
+              children: <Widget>[
+                for (int i = 0; i < 3; i++)
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        LandingSkeleton(width: 56, height: 26, radius: 999),
+                        SizedBox(height: 8),
+                        FractionallySizedBox(
+                          widthFactor: 0.8,
+                          child: LandingSkeleton(height: 12, radius: 999),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+          ),
+          const SizedBox(height: 12),
+          panel(
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                LandingSkeleton(width: 180, height: 14, radius: 999),
+                SizedBox(height: 12),
+                LandingSkeleton(width: 110, height: 44, radius: 12),
+                SizedBox(height: 12),
+                LandingSkeleton(height: 34, radius: 8),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          const LandingSkeleton(height: 88, radius: 32),
+          const SizedBox(height: 12),
+          panel(const RailRowsShape(rows: 3)),
+          const SizedBox(height: 12),
+          panel(const RailRowsShape(rows: 3)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A board's rows in outline: place, face, name and XP.
 class BoardRowsSkeleton extends StatelessWidget {
   const BoardRowsSkeleton({required this.rows, required this.label, super.key});
 
@@ -142,22 +322,28 @@ class BoardRowsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Busy(
+    return LandingSkeletonGroup(
       label: label,
       child: Column(
         children: <Widget>[
           for (int i = 0; i < rows; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 children: <Widget>[
-                  ZaveSkeleton.bar(width: 20),
-                  const SizedBox(width: 12),
-                  const ZaveSkeleton.circle(width: 34),
-                  const SizedBox(width: 12),
-                  Expanded(child: ZaveSkeleton.bar(widthFactor: 0.7)),
-                  const SizedBox(width: 12),
-                  ZaveSkeleton.bar(width: 56),
+                  LandingSkeleton(width: 20, height: 12, radius: 999),
+                  SizedBox(width: 12),
+                  LandingSkeleton(width: 28, height: 28, radius: 999),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 0.7,
+                      child: LandingSkeleton(height: 12, radius: 999),
+                    ),
+                  ),
+                  SizedBox(width: 12),
+                  LandingSkeleton(width: 56, height: 12, radius: 999),
                 ],
               ),
             ),
@@ -167,7 +353,43 @@ class BoardRowsSkeleton extends StatelessWidget {
   }
 }
 
-/// A rail card's rows in outline: a tile, a line and a bar.
+/// A rail card's rows in outline: an icon tile, a line and a bar.
+class RailRowsShape extends StatelessWidget {
+  const RailRowsShape({this.rows = 3, super.key});
+
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: <Widget>[
+      for (int i = 0; i < rows; i++)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: <Widget>[
+              LandingSkeleton(width: 38, height: 38, radius: 12),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    FractionallySizedBox(
+                      widthFactor: 0.6,
+                      child: LandingSkeleton(height: 12, radius: 999),
+                    ),
+                    SizedBox(height: 8),
+                    LandingSkeleton(height: 14, radius: 999),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+/// A rail card's rows in outline, as one status.
 class RailRowsSkeleton extends StatelessWidget {
   const RailRowsSkeleton({required this.label, this.rows = 3, super.key});
 
@@ -175,32 +397,8 @@ class RailRowsSkeleton extends StatelessWidget {
   final int rows;
 
   @override
-  Widget build(BuildContext context) {
-    return _Busy(
-      label: label,
-      child: Column(
-        children: <Widget>[
-          for (int i = 0; i < rows; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                children: <Widget>[
-                  const ZaveSkeleton.block(width: 38, height: 38),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      children: <Widget>[
-                        ZaveSkeleton.bar(widthFactor: 0.6),
-                        const SizedBox(height: 8),
-                        const ZaveSkeleton.bar(height: 14),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LandingSkeletonGroup(
+    label: label,
+    child: RailRowsShape(rows: rows),
+  );
 }

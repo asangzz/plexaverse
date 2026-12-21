@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../application/contest_controllers.dart';
 import '../../../domain/contest_dates.dart';
 import '../../../domain/contest_repository.dart';
@@ -24,41 +24,98 @@ import 'person_tile.dart';
 /// The people in the day's shuffle, with nothing numbered: the board stays
 /// hidden until the contest's last days, and this card must not become it.
 class LearnersOfTheWeek extends ConsumerWidget {
-  const LearnersOfTheWeek({this.padding = EdgeInsets.zero, super.key});
+  const LearnersOfTheWeek({
+    this.padding = EdgeInsets.zero,
+    this.aside = false,
+    super.key,
+  });
 
-  /// Around the card when it draws — and nothing when it does not, so the
-  /// page keeps no gap for a card that is not there.
+  /// Around the card when it shows — nothing at all when it does not.
   final EdgeInsetsGeometry padding;
+
+  /// The running page's look: a blue-glow card of rows beside the levels.
+  /// Otherwise a section of tiles.
+  final bool aside;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final LearnersOfWeek? week = ref.watch(contestFeaturedProvider).value?.week;
     if (week == null || !week.shows) return const SizedBox.shrink();
+    final String line =
+        '$kLearnersOfTheWeekLine Week of ${dayKeyShort(week.weekStart)} – '
+        '${dayKeyShort(week.weekEnd)}.';
+    final List<Widget> people = <Widget>[
+      for (final (int i, FeaturedPerson p)
+          in week.learners.indexed) ...<Widget>[
+        if (i > 0) SizedBox(height: aside ? 8 : 12),
+        PersonTile(
+          key: ValueKey<String>('week-${p.key}'),
+          person: p,
+          row: aside,
+        ),
+      ],
+    ];
+    final Widget title = Semantics(
+      header: true,
+      child: Text(
+        'Learners of the week',
+        style: LandingType.mono(
+          22,
+          weight: FontWeight.w500,
+          height: 1.15,
+          em: -0.01,
+        ),
+      ),
+    );
+    if (aside) {
+      return Padding(
+        padding: padding,
+        child: SizedBox(
+          width: double.infinity,
+          child: LandingPanel(
+            tone: PanelTone.blueGlow,
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                title,
+                const SizedBox(height: 6),
+                Text(
+                  line,
+                  style: LandingType.body(
+                    14,
+                    height: 1.6,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ...people,
+                const SizedBox(height: 14),
+                Text(
+                  kFollowOptionalLine,
+                  style: LandingType.body(
+                    13,
+                    height: 1.6,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Semantics(
-            header: true,
-            child: Text(
-              'Learners of the week',
-              style: ContestType.sectionTitle,
-            ),
-          ),
-          SizedBox(height: ZaveSpace.xs),
-          Text(
-            '$kLearnersOfTheWeekLine Week of ${dayKeyShort(week.weekStart)} – '
-            '${dayKeyShort(week.weekEnd)}.',
-            style: ContestType.meta,
-          ),
-          SizedBox(height: ZaveSpace.lg),
-          for (final (int i, FeaturedPerson p)
-              in week.learners.indexed) ...<Widget>[
-            if (i > 0) SizedBox(height: ZaveSpace.md),
-            PersonTile(key: ValueKey<String>('week-${p.key}'), person: p),
-          ],
-          SizedBox(height: ZaveSpace.lg),
+          title,
+          const SizedBox(height: 4),
+          Text(line, style: ContestType.meta),
+          const SizedBox(height: 16),
+          ...people,
+          const SizedBox(height: 16),
           Text(
             kFollowOptionalLine,
             style: ContestType.meta.copyWith(height: 1.6),

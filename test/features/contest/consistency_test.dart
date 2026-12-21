@@ -343,9 +343,12 @@ void main() {
       WidgetTester tester,
     ) async {
       await pumpCard(tester, serves(measuring()));
-      expect(find.text('Consistency'), findsOneWidget);
+      expect(find.text('Consistency this month'), findsOneWidget);
       expect(find.text('68%'), findsOneWidget);
-      expect(find.text('75%'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('68% consistency this month'),
+        findsOneWidget,
+      );
       expect(
         find.text('1,820 of 2,680 XP on offer since 1 Nov.'),
         findsOneWidget,
@@ -363,7 +366,7 @@ void main() {
         tester,
         serves(const ConsistencyView(state: ConsistencyState.noTasks)),
       );
-      expect(find.text('Consistency'), findsOneWidget);
+      expect(find.text('Consistency this month'), findsOneWidget);
       expect(find.textContaining('%'), findsOneWidget);
       expect(find.text('75%'), findsNothing);
     });
@@ -377,7 +380,7 @@ void main() {
         WidgetTester tester,
       ) async {
         await pumpCard(tester, serves(ConsistencyView(state: hidden)));
-        expect(find.text('Consistency'), findsNothing);
+        expect(find.text('Consistency this month'), findsNothing);
       });
     }
 
@@ -459,32 +462,18 @@ void main() {
   });
 
   group('the contest page', () {
-    testWidgets('running: the figure in the bar, the card on the rail', (
+    testWidgets('running: the card in the round’s aside, with the figure', (
       WidgetTester tester,
     ) async {
       await pumpContestPage(tester);
       final ConsistencyView v = FakeContestWorld.of(
         FakeContestScenario.running,
       ).consistency();
-      expect(find.text('${v.percent}%'), findsWidgets);
-      expect(allText(tester), contains('Consistency'));
-
-      // The card sits under the path, out of view; the figure in the stats
-      // bar brings it into view — the web's link to #consistency.
-      final double screen =
-          tester.view.physicalSize.height / tester.view.devicePixelRatio;
-      final Finder figure = find.text('${v.percent}%').first;
-      await tester.ensureVisible(figure);
-      await settle(tester);
+      expect(find.text('Consistency this month'), findsOneWidget);
+      expect(find.text('${v.percent}%'), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('Consistency')).dy,
-        greaterThan(screen),
-      );
-      await tester.tap(figure);
-      await settle(tester);
-      expect(
-        tester.getTopLeft(find.text('Consistency')).dy,
-        inInclusiveRange(0, screen),
+        find.bySemanticsLabel('${v.percent}% consistency this month'),
+        findsOneWidget,
       );
     });
 
@@ -496,7 +485,11 @@ void main() {
       ]) {
         FakeContestWorld.reset();
         await pumpContestPage(tester, scenario: s);
-        expect(allText(tester), isNot(contains('Consistency')), reason: s.name);
+        expect(
+          allText(tester),
+          isNot(contains('Consistency this month')),
+          reason: s.name,
+        );
       }
     });
   });

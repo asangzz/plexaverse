@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/contest_controllers.dart';
 import '../../domain/contest_dates.dart';
 import '../../domain/contest_repository.dart';
@@ -71,10 +70,10 @@ class ContestBoardView extends ConsumerWidget {
               tone: ContestTone.idle,
               label: '$kTopLearners hidden for now',
             ),
-            SizedBox(height: ZaveSpace.sm),
+            const SizedBox(height: 8),
             Text(
               boardLockedLine(data.revealsOn),
-              style: ZaveType.body.copyWith(fontSize: 15, height: 1.6),
+              style: ContestType.body.copyWith(fontSize: 15, height: 1.6),
             ),
           ],
         ),
@@ -122,14 +121,14 @@ class ContestBoardView extends ConsumerWidget {
             ),
           ],
         ),
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 16),
         body,
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 16),
         Text(
           'Names appear only for people who chose to show them. Ties go to '
           'first-try accuracy on the questions written for you, then to '
           'whoever reached the score first.',
-          style: ZaveType.caption.copyWith(fontSize: 13, height: 1.6),
+          style: ContestType.caption.copyWith(fontSize: 13, height: 1.6),
         ),
       ],
     );
@@ -147,7 +146,7 @@ class ContestBoardView extends ConsumerWidget {
                 tone: ContestTone.idle,
                 label: 'Could not load the board',
               ),
-              SizedBox(height: ZaveSpace.sm),
+              const SizedBox(height: 8),
               Text(contestMessage(board.error!), style: ContestType.meta),
             ],
           ),
@@ -188,7 +187,7 @@ class ContestBoardView extends ConsumerWidget {
             child: Text(
               '···',
               textAlign: TextAlign.center,
-              style: TextStyle(color: ZaveColors.ink35, fontSize: 13),
+              style: TextStyle(color: Color(0x59FFFFFF), fontSize: 13),
             ),
           ),
         ),
@@ -283,19 +282,18 @@ class _Row extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: row.isViewer ? ZaveGlass.now : null,
+          color: row.isViewer ? Color(0x1FFFFFFF) : null,
           border: Border.all(
-            color: row.isViewer ? ZaveGlass.nowBorder : Colors.transparent,
+            color: row.isViewer ? Color(0x33FFFFFF) : Colors.transparent,
           ),
           borderRadius: const BorderRadius.all(Radius.circular(16)),
         ),
         child: _Columns(
           rank: Text(
             formatCount(row.rank),
-            style: GoogleFonts.manrope(
-              fontSize: 15,
+            style: LandingType.display(15).copyWith(
               fontWeight: FontWeight.w700,
-              color: row.isViewer ? ZaveColors.white : ZaveColors.ink50,
+              color: row.isViewer ? LandingColors.white : LandingColors.ink50,
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
@@ -308,14 +306,16 @@ class _Row extends StatelessWidget {
                   spokenName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ZaveType.body.copyWith(
+                  style: ContestType.body.copyWith(
                     fontSize: 16,
                     fontWeight: name != null
                         ? FontWeight.w600
                         : FontWeight.w400,
                     color: row.isViewer
-                        ? ZaveColors.white
-                        : (name != null ? ZaveColors.ink85 : ZaveColors.ink50),
+                        ? LandingColors.white
+                        : (name != null
+                              ? LandingColors.ink88
+                              : LandingColors.ink50),
                   ),
                 ),
               ),
@@ -323,23 +323,24 @@ class _Row extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   'You',
-                  style: ZaveType.caption.copyWith(color: ZaveColors.ink62),
+                  style: ContestType.caption.copyWith(
+                    color: LandingColors.ink62,
+                  ),
                 ),
               ],
             ],
           ),
           streak: Text(
             row.streak > 0 ? formatCount(row.streak) : '–',
-            style: ZaveType.body.copyWith(
+            style: ContestType.body.copyWith(
               fontSize: 15,
-              color: ZaveColors.ink62,
+              color: LandingColors.ink62,
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
           xp: Text(
             formatCount(row.total),
-            style: GoogleFonts.manrope(
-              fontSize: 16,
+            style: LandingType.display(16).copyWith(
               fontWeight: FontWeight.w800,
               color: ContestColors.amber,
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -364,7 +365,7 @@ class _RewardRule extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: LabelledRule(
-          colour: ZaveColors.rule,
+          colour: LandingColors.hairline,
           label: Text(
             'Top ${formatCount(topN)} get featured',
             textAlign: TextAlign.center,

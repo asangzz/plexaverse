@@ -6,10 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../../core/links/plexaverse.dart';
-import '../../../../../core/responsive/screen_util.dart';
 import '../../../../../core/router/zave_routes.dart';
 import '../../../../../core/ui/app_icons.dart';
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../application/contest_controllers.dart';
 import '../../../application/shoutout_controllers.dart';
 import '../../../domain/contest_repository.dart';
@@ -222,7 +221,7 @@ class _ShoutoutCardState extends ConsumerState<ShoutoutCard> {
     return Padding(
       padding: widget.padding,
       child: ContestPanel(
-        padding: EdgeInsets.all(24.r),
+        padding: EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -233,7 +232,7 @@ class _ShoutoutCardState extends ConsumerState<ShoutoutCard> {
                 style: ContestType.cardTitle,
               ),
             ),
-            SizedBox(height: ZaveSpace.xs),
+            const SizedBox(height: 4),
             Text(
               'The top learners when the levels reset, and each week’s top '
               'learners, can be featured to every Plexaverse learner — only '
@@ -242,20 +241,20 @@ class _ShoutoutCardState extends ConsumerState<ShoutoutCard> {
               'Plexaverse.',
               style: ContestType.meta.copyWith(height: 1.6),
             ),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
             if (settings.stale && !featured && !_open) ...<Widget>[
               Text(
                 kShoutoutStaleLine,
                 style: ContestType.meta.copyWith(height: 1.6),
               ),
-              SizedBox(height: ZaveSpace.sm),
+              const SizedBox(height: 8),
               ContestTextLink(
                 key: const ValueKey<String>('shoutout-stale-remove'),
                 label: kShoutoutStaleRemoveLabel,
                 fontSize: 15,
                 onTap: busy ? null : () => _toggle(false, settings),
               ),
-              SizedBox(height: ZaveSpace.md),
+              const SizedBox(height: 12),
             ],
             _ConsentBox(
               checked: featured || _open,
@@ -263,23 +262,23 @@ class _ShoutoutCardState extends ConsumerState<ShoutoutCard> {
             ),
             if (asking) ...<Widget>[
               if (missingLink) ...<Widget>[
-                SizedBox(height: ZaveSpace.lg),
+                const SizedBox(height: 16),
                 Text(
                   'You agreed to be featured, but we have no profile link for '
                   'you yet. Add it so others can find you.',
                   style: ContestType.meta.copyWith(height: 1.6),
                 ),
               ],
-              SizedBox(height: ZaveSpace.lg),
+              const SizedBox(height: 16),
               Text(
                 'Your public LinkedIn profile link',
-                style: ZaveType.body.copyWith(
-                  fontSize: 15.sp,
+                style: ContestType.body.copyWith(
+                  fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: ZaveColors.ink85,
+                  color: LandingColors.ink88,
                 ),
               ),
-              SizedBox(height: ZaveSpace.sm),
+              const SizedBox(height: 8),
               _ProfileField(
                 controller: _link,
                 problem: fieldProblem,
@@ -294,7 +293,7 @@ class _ShoutoutCardState extends ConsumerState<ShoutoutCard> {
                     _submit(needAdult: needAdult, needProfile: needProfile),
               ),
               if (needAdult) ...<Widget>[
-                SizedBox(height: ZaveSpace.md),
+                const SizedBox(height: 12),
                 _ConsentBox(
                   checked: _adultTick,
                   title: kAdultDeclarationLabel,
@@ -305,13 +304,13 @@ class _ShoutoutCardState extends ConsumerState<ShoutoutCard> {
                       : (bool next) => setState(() => _adultTick = next),
                 ),
                 if (adultProblem != null) ...<Widget>[
-                  SizedBox(height: 6.h),
+                  SizedBox(height: 6),
                   Semantics(
                     liveRegion: true,
                     child: Text(
                       adultProblem,
                       style: ContestType.meta.copyWith(
-                        fontSize: 13.sp,
+                        fontSize: 13,
                         color: ContestColors.wrongText,
                       ),
                     ),
@@ -319,7 +318,7 @@ class _ShoutoutCardState extends ConsumerState<ShoutoutCard> {
                 ],
               ],
               if (needProfile) ...<Widget>[
-                SizedBox(height: ZaveSpace.lg),
+                const SizedBox(height: 16),
                 _PublicProfileAsk(
                   handle: _handle,
                   ticked: _publishTick,
@@ -332,10 +331,10 @@ class _ShoutoutCardState extends ConsumerState<ShoutoutCard> {
                   },
                 ),
               ],
-              SizedBox(height: ZaveSpace.lg),
+              const SizedBox(height: 16),
               Wrap(
-                spacing: ZaveSpace.md,
-                runSpacing: ZaveSpace.sm,
+                spacing: 12.0,
+                runSpacing: 8.0,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
                   ContestGhostPill(
@@ -361,13 +360,13 @@ class _ShoutoutCardState extends ConsumerState<ShoutoutCard> {
               ),
             ],
             if (featured && !missingLink) ...<Widget>[
-              SizedBox(height: ZaveSpace.lg),
+              const SizedBox(height: 16),
               const ContestDot(
                 tone: ContestTone.live,
                 label: 'You’re in if you make it',
               ),
               if (profile.hasValue && !hasProfile) ...<Widget>[
-                SizedBox(height: ZaveSpace.xs),
+                const SizedBox(height: 4),
                 Text(
                   'Without a public Plexaverse profile you are not in the '
                   'level where learners follow last round’s top learners.',
@@ -387,7 +386,7 @@ class _ShoutoutCardState extends ConsumerState<ShoutoutCard> {
                 ),
             ],
             if (serverProblem != null) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
+              const SizedBox(height: 12),
               Semantics(
                 liveRegion: true,
                 child: Text(
@@ -398,7 +397,7 @@ class _ShoutoutCardState extends ConsumerState<ShoutoutCard> {
                 ),
               ),
             ],
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
             Text(
               kShoutoutWithdrawLine,
               style: ContestType.meta.copyWith(height: 1.6),
@@ -443,7 +442,7 @@ class _ConsentBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ValueChanged<bool>? change = onChanged;
-    final BorderRadius radius = ZaveRadius.cardSmBr;
+    final BorderRadius radius = const BorderRadius.all(Radius.circular(20));
     return Semantics(
       checked: checked,
       enabled: change != null,
@@ -456,10 +455,10 @@ class _ConsentBox extends StatelessWidget {
           onTap: change == null ? null : () => change(!checked),
           borderRadius: radius,
           child: Ink(
-            padding: EdgeInsets.all(ZaveSpace.lg),
+            padding: EdgeInsets.all(16.0),
             decoration: BoxDecoration(
-              color: ZaveGlass.rest,
-              border: Border.all(color: ZaveGlass.restBorder),
+              color: LandingColors.glass,
+              border: Border.all(color: LandingColors.glassLine),
               borderRadius: radius,
             ),
             child: Row(
@@ -471,9 +470,11 @@ class _ConsentBox extends StatelessWidget {
                   margin: const EdgeInsets.only(top: 2),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: checked ? ZaveColors.white : Colors.transparent,
+                    color: checked ? LandingColors.white : Colors.transparent,
                     border: Border.all(
-                      color: checked ? ZaveColors.white : ZaveColors.ink50,
+                      color: checked
+                          ? LandingColors.white
+                          : LandingColors.ink50,
                       width: 1.5,
                     ),
                     borderRadius: const BorderRadius.all(Radius.circular(6)),
@@ -486,25 +487,25 @@ class _ConsentBox extends StatelessWidget {
                         )
                       : null,
                 ),
-                SizedBox(width: ZaveSpace.md),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
                         title,
-                        style: ZaveType.body.copyWith(
+                        style: ContestType.body.copyWith(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      SizedBox(height: ZaveSpace.xs),
+                      const SizedBox(height: 4),
                       Text(
                         body,
-                        style: ZaveType.body.copyWith(
+                        style: ContestType.body.copyWith(
                           fontSize: 14,
                           height: 1.6,
-                          color: ZaveColors.ink50,
+                          color: LandingColors.ink50,
                         ),
                       ),
                     ],
@@ -543,14 +544,14 @@ class _ProfileField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Container(
-          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: ZaveGlass.rest,
-            borderRadius: BorderRadius.circular(14.r),
+            color: LandingColors.glass,
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: said != null
                   ? ContestColors.wrongDot
-                  : ZaveGlass.restBorder,
+                  : LandingColors.glassLine,
             ),
           ),
           child: TextField(
@@ -562,10 +563,10 @@ class _ProfileField extends StatelessWidget {
             enableSuggestions: false,
             onChanged: onChanged,
             onSubmitted: onSubmitted,
-            cursorColor: ZaveColors.white,
-            style: ZaveType.body.copyWith(
-              fontSize: 15.sp,
-              color: ZaveColors.white,
+            cursorColor: LandingColors.white,
+            style: ContestType.body.copyWith(
+              fontSize: 15,
+              color: LandingColors.white,
             ),
             decoration: InputDecoration(
               isDense: true,
@@ -576,22 +577,22 @@ class _ProfileField extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               semanticCounterText: '',
               hintText: 'https://www.linkedin.com/in/your-name',
-              hintStyle: ZaveType.body.copyWith(
-                fontSize: 15.sp,
-                color: ZaveColors.ink50,
+              hintStyle: ContestType.body.copyWith(
+                fontSize: 15,
+                color: LandingColors.ink50,
               ),
               hintMaxLines: 1,
             ),
           ),
         ),
         if (said != null) ...<Widget>[
-          SizedBox(height: 6.h),
+          SizedBox(height: 6),
           Semantics(
             liveRegion: true,
             child: Text(
               said,
               style: ContestType.meta.copyWith(
-                fontSize: 13.sp,
+                fontSize: 13,
                 color: ContestColors.wrongText,
               ),
             ),
@@ -645,27 +646,27 @@ class _PublicProfileAsk extends StatelessWidget {
             onTap: () => context.push(ZaveRoutes.settings),
           ),
         ),
-        SizedBox(height: ZaveSpace.sm),
+        const SizedBox(height: 8),
         Text(
           'Your Plexaverse handle',
-          style: ZaveType.body.copyWith(
-            fontSize: 15.sp,
+          style: ContestType.body.copyWith(
+            fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: ZaveColors.ink85,
+            color: LandingColors.ink88,
           ),
         ),
-        SizedBox(height: ZaveSpace.sm),
+        const SizedBox(height: 8),
         Row(
           children: <Widget>[
             Text(kPublicProfileHost, style: ContestType.meta),
-            SizedBox(width: ZaveSpace.xs),
+            const SizedBox(width: 4),
             Expanded(
               child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
-                  color: ZaveGlass.rest,
-                  borderRadius: BorderRadius.circular(14.r),
-                  border: Border.all(color: ZaveGlass.restBorder),
+                  color: LandingColors.glass,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: LandingColors.glassLine),
                 ),
                 child: TextField(
                   controller: handle,
@@ -674,10 +675,10 @@ class _PublicProfileAsk extends StatelessWidget {
                   enableSuggestions: false,
                   textInputAction: TextInputAction.done,
                   onChanged: onHandleChanged,
-                  cursorColor: ZaveColors.white,
-                  style: ZaveType.body.copyWith(
-                    fontSize: 15.sp,
-                    color: ZaveColors.white,
+                  cursorColor: LandingColors.white,
+                  style: ContestType.body.copyWith(
+                    fontSize: 15,
+                    color: LandingColors.white,
                   ),
                   decoration: const InputDecoration(
                     isDense: true,
@@ -693,7 +694,7 @@ class _PublicProfileAsk extends StatelessWidget {
             ),
           ],
         ),
-        SizedBox(height: ZaveSpace.md),
+        const SizedBox(height: 12),
         _ConsentBox(
           checked: ticked,
           title: kPublicProfileToggleLabel,
@@ -702,13 +703,13 @@ class _PublicProfileAsk extends StatelessWidget {
           onChanged: enabled ? onTick : null,
         ),
         if (said != null) ...<Widget>[
-          SizedBox(height: 6.h),
+          SizedBox(height: 6),
           Semantics(
             liveRegion: true,
             child: Text(
               said,
               style: ContestType.meta.copyWith(
-                fontSize: 13.sp,
+                fontSize: 13,
                 color: ContestColors.wrongText,
               ),
             ),

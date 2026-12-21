@@ -20,9 +20,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../../core/responsive/screen_util.dart';
 import '../../../../../core/router/zave_routes.dart';
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../domain/contest_dates.dart';
 import '../contest_kit.dart';
 
@@ -45,28 +44,20 @@ class ContestSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final Widget list = LayoutBuilder(
       builder: (BuildContext context, BoxConstraints c) {
-        final double side = math.max(
-          ZaveSpace.gutter,
-          (c.maxWidth - _measure) / 2,
-        );
+        final double side = math.max(16.0, (c.maxWidth - _measure) / 2);
         // A column, not a lazy list: a sheet is a handful of sections, and
         // all of them built is what lets a field scroll itself into view
         // above the keyboard.
         return SingleChildScrollView(
           // Always scrollable, so pull to refresh works on a short sheet.
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            side,
-            ZaveSpace.xxl,
-            side,
-            ZaveSpace.section,
-          ),
+          padding: EdgeInsets.fromLTRB(side, 32.0, side, 72.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               const Align(alignment: Alignment.centerLeft, child: BackToPath()),
               for (final Widget child in children) ...<Widget>[
-                SizedBox(height: ZaveSpace.xxl),
+                const SizedBox(height: 32),
                 child,
               ],
             ],
@@ -82,8 +73,8 @@ class ContestSheet extends StatelessWidget {
           child: refresh == null
               ? list
               : RefreshIndicator(
-                  color: ZaveColors.white,
-                  backgroundColor: ZaveColors.deep,
+                  color: LandingColors.white,
+                  backgroundColor: LandingColors.black,
                   onRefresh: refresh,
                   child: list,
                 ),
@@ -120,17 +111,17 @@ class ContestSheetHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         ContestKicker(kicker),
-        SizedBox(height: ZaveSpace.md),
+        const SizedBox(height: 12),
         Semantics(
           header: true,
           child: Text(title, style: ContestType.pageTitle),
         ),
         if (p != null && p > 0) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 12),
           XpTag(points: p),
         ],
         if (l != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 12),
           Text(l, style: ContestType.lead),
         ],
       ],
@@ -150,37 +141,33 @@ class ContestSheetSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
+    return LandingSkeletonGroup(
       label: label,
-      liveRegion: true,
-      child: ExcludeSemantics(
-        child: ZaveShimmer(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              ContestPanel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const ZaveSkeleton.bar(widthFactor: 0.45),
-                    SizedBox(height: ZaveSpace.lg),
-                    const ZaveSkeleton.bar(widthFactor: 1),
-                    SizedBox(height: ZaveSpace.sm),
-                    const ZaveSkeleton.bar(widthFactor: 0.8),
-                    SizedBox(height: ZaveSpace.xl),
-                    ZaveSkeleton.bar(width: 180.w, height: 48.h),
-                  ],
-                ),
-              ),
-            ],
-          ),
+      child: ContestPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: const <Widget>[
+            FractionallySizedBox(
+              widthFactor: 0.45,
+              child: LandingSkeleton(height: 14, radius: 999),
+            ),
+            SizedBox(height: 16),
+            LandingSkeleton(height: 14, radius: 999),
+            SizedBox(height: 8),
+            FractionallySizedBox(
+              widthFactor: 0.8,
+              child: LandingSkeleton(height: 14, radius: 999),
+            ),
+            SizedBox(height: 24),
+            LandingSkeleton(width: 180, height: 48, radius: 999),
+          ],
         ),
       ),
     );
   }
 }
 
-/// A link in a sentence: periwinkle, Zave's colour for links, with a full
+/// A link in a sentence: lavender, the levels' colour for links, with a full
 /// tap target.
 class SheetLink extends StatelessWidget {
   const SheetLink({
@@ -202,26 +189,26 @@ class SheetLink extends StatelessWidget {
       link: true,
       label: label,
       excludeSemantics: true,
-      child: InkWell(
+      child: GestureDetector(
         onTap: onTap,
-        borderRadius: ZaveRadius.pillBr,
+        behavior: HitTestBehavior.opaque,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: ZaveSpace.minTapTarget),
+          constraints: const BoxConstraints(minHeight: 44.0),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Flexible(
                 child: Text(
                   label,
-                  style: ZaveType.body.copyWith(
-                    fontSize: size.sp,
+                  style: ContestType.body.copyWith(
+                    fontSize: size,
                     color: ContestColors.peri,
                   ),
                 ),
               ),
               if (icon != null) ...<Widget>[
-                SizedBox(width: ZaveSpace.sm),
-                Icon(icon, size: size.sp, color: ContestColors.peri),
+                const SizedBox(width: 8),
+                Icon(icon, size: size, color: ContestColors.peri),
               ],
             ],
           ),
@@ -248,8 +235,8 @@ class SheetAlert extends StatelessWidget {
         children: <Widget>[
           Text(
             message,
-            style: ZaveType.body.copyWith(
-              fontSize: 14.sp,
+            style: ContestType.body.copyWith(
+              fontSize: 14,
               color: ContestColors.wrongText,
             ),
           ),

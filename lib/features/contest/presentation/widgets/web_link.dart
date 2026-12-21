@@ -4,19 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/links/plexaverse.dart';
 import '../../../../core/platform/link_opening.dart';
-import '../../../../core/responsive/screen_util.dart';
 import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/levels_words.dart';
 import 'contest_kit.dart';
 
 /// A line that opens one of our own WEB pages — the levels' rules, or the
 /// learner's removed claims and their appeals — in the browser.
 ///
-/// The link words are periwinkle with the open-outside glyph; [rest] carries
+/// The link words are lavender (the levels' link colour) with the open-outside glyph; [rest] carries
 /// on the sentence in the meta tone, so the line reads exactly as the web's
 /// does ("How levels, XP and shoutouts work — how XP works, …"). The whole line is the tap
-/// target, at least 48 tall, and says it is a link. A page that cannot be
+/// target, at least 44 tall, and says it is a link. A page that cannot be
 /// opened is copied instead, and the learner is told so — in words about a
 /// page, not about LinkedIn, which `openLinkAndReport` would say.
 class ContestWebLink extends ConsumerWidget {
@@ -45,11 +44,11 @@ class ContestWebLink extends ConsumerWidget {
       link: true,
       label: '$before$label$rest',
       excludeSemantics: true,
-      child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => _open(context, ref),
-        borderRadius: ZaveRadius.pillBr,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: ZaveSpace.minTapTarget),
+          constraints: const BoxConstraints(minHeight: LandingSize.hit),
           child: Align(
             alignment: Alignment.centerLeft,
             child: Text.rich(
@@ -61,15 +60,17 @@ class ContestWebLink extends ConsumerWidget {
                     style: meta.copyWith(
                       color: ContestColors.peri,
                       fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.underline,
+                      decorationColor: ContestColors.peri,
                     ),
                   ),
                   WidgetSpan(
                     alignment: PlaceholderAlignment.middle,
                     child: Padding(
-                      padding: EdgeInsets.only(left: 4.w),
+                      padding: const EdgeInsets.only(left: 4),
                       child: Icon(
                         AppIcons.openExternal,
-                        size: 13.sp,
+                        size: 13,
                         color: ContestColors.peri,
                       ),
                     ),
@@ -93,11 +94,11 @@ class ContestWebLink extends ConsumerWidget {
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          backgroundColor: ZaveColors.deep,
+          backgroundColor: LandingColors.black,
           behavior: SnackBarBehavior.floating,
           content: Text(
             'Could not open the page — link copied instead.',
-            style: ZaveType.body,
+            style: ContestType.body,
           ),
         ),
       );

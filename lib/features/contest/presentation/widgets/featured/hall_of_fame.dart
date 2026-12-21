@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../../core/ui/zave/zave_kit.dart';
 import '../../../application/contest_controllers.dart';
 import '../../../domain/contest_dates.dart';
 import '../../../domain/contest_repository.dart';
@@ -51,25 +50,25 @@ class HallOfFame extends ConsumerWidget {
             child: Text('Hall of Fame', style: ContestType.sectionTitle),
           ),
           for (final HallOfFameEntry e in shown) ...<Widget>[
-            SizedBox(height: ZaveSpace.xl),
+            const SizedBox(height: 20),
             // A round is named by its dates, never by its admin title.
             Semantics(
               header: true,
               child: Text(_heading(e), style: ContestType.cardTitle),
             ),
-            SizedBox(height: ZaveSpace.xs),
+            const SizedBox(height: 4),
             Text(
               'The top ${formatCount(e.rewardTopN)} learners won ${e.prizeTitle}. '
               'Featured until ${shortDate(e.featuredUntil.toLocal())}.',
               style: ContestType.meta,
             ),
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 12),
             // The placed first, in place order; then the unplaced, as sent.
             for (final (int i, HallOfFameWinner w) in <HallOfFameWinner>[
               ...e.winners.where((HallOfFameWinner w) => w.rank != null),
               ...e.winners.where((HallOfFameWinner w) => w.rank == null),
             ].indexed) ...<Widget>[
-              if (i > 0) SizedBox(height: ZaveSpace.md),
+              if (i > 0) const SizedBox(height: 12),
               PersonTile(
                 key: ValueKey<String>('fame-${e.contestId}-${w.key}'),
                 person: w.person,
@@ -77,7 +76,7 @@ class HallOfFame extends ConsumerWidget {
               ),
             ],
           ],
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 20),
           Text(
             kFollowOptionalLine,
             style: ContestType.meta.copyWith(height: 1.6),

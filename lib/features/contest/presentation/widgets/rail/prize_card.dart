@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/ui/app_icons.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../../../core/ui/zave/zave_kit.dart';
 import '../../../domain/contest_dates.dart';
 import '../../../domain/contest_repository.dart';
@@ -77,11 +78,11 @@ class _TrophyTile extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[ZaveColors.amber, Color(0xFFF5A623)],
+          colors: <Color>[LandingColors.xp, Color(0xFFF5A623)],
         ),
       ),
       child: Center(
-        child: Icon(AppIcons.trophy, size: 26, color: ZaveColors.white),
+        child: Icon(AppIcons.trophy, size: 26, color: LandingColors.white),
       ),
     );
   }

@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../../pricing/domain/consistency_reward.dart'
     show ConsistencyPrice, RewardSurface;
 import '../../../../pricing/presentation/widgets/consistency_reward_section.dart';
 import '../../../application/contest_controllers.dart';
 import '../../../domain/contest_repository.dart';
-import '../contest_kit.dart';
 import 'rail_card.dart';
 
 /// The meter as every surface reads it: null while loading AND on any error,
@@ -33,9 +31,10 @@ ConsistencyView? watchConsistency(WidgetRef ref) {
 }
 
 /// The consistency meter's card: how much of the contest XP on offer the
-/// learner earned this billing month (`GET /contest/consistency`). A large
-/// percent, a bar with a tick at the line, the sum it came from, today's
-/// share and any notes. The web's `ConsistencyCard`.
+/// learner earned this billing month (`GET /contest/consistency`). The
+/// Landing-style boards' ink card: a large percent over the kit's meter
+/// ticks, Plexa beside it, the sum it came from, today's share and any
+/// notes. The web's `ConsistencyCard`.
 ///
 /// Renders NOTHING while loading, on an error (even a failed re-read that
 /// still holds an older meter — see [watchConsistency]), and in the states off,
@@ -45,11 +44,15 @@ ConsistencyView? watchConsistency(WidgetRef ref) {
 /// consistency reward under them (ConsistencyRewardSection), and only while
 /// `price.live` — for a UPI AutoPay learner the reward applies to.
 class ConsistencyCard extends ConsumerWidget {
-  const ConsistencyCard({this.path, super.key});
+  const ConsistencyCard({this.path, this.art, super.key});
 
-  /// Today's path, for the notes its own levels call for (a skipped level,
-  /// a comment with no topics). Null where there is no week to read.
+  /// The path, for the notes today's own levels call for. Null while it
+  /// loads.
   final ContestPath? path;
+
+  /// Plexa beside the figure (96px wide): the page's moment, else her
+  /// still over the lesson.
+  final Widget? art;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,142 +61,110 @@ class ConsistencyCard extends ConsumerWidget {
 
     final ConsistencyFigure? figure = view.figure;
     final List<String> lines = consistencyLines(view, path);
-    return RailCard(
-      title: 'Consistency',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          if (figure != null) ...<Widget>[
-            Semantics(
-              label: '${figure.percent.clamp(0, 100)}% consistency this month',
-              excludeSemantics: true,
-              child: Text(
-                '${figure.percent.clamp(0, 100)}%',
-                style: GoogleFonts.manrope(
-                  fontSize: 40,
-                  height: 1,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -1.4,
-                  color: figure.atOrAbove
-                      ? ContestColors.peri
-                      : ZaveColors.white,
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            ExcludeSemantics(
-              child: _MeterBar(
-                percent: figure.percent,
-                threshold: view.threshold,
-              ),
-            ),
-            const SizedBox(height: 24),
-          ],
-          for (int i = 0; i < lines.length; i++) ...<Widget>[
-            if (i > 0) const SizedBox(height: 6),
-            Text(lines[i], style: railMuted),
-          ],
-          // The consistency reward (25 Nov 2026): only for a UPI AutoPay
-          // learner with a debit coming, and only while the reward applies
-          // to them — nobody else is shown a price.
-          if (view.price case final ConsistencyPrice price
-              when price.live) ...<Widget>[
-            const SizedBox(height: 16),
-            ConsistencyRewardSection(
-              surface: RewardSurface.card,
-              estimateConsented: price.consented,
-              nextDebitAt: price.nextDebitAt,
-              fixed: price.fixed,
-              estimate: price.estimate,
-              fixesAt: price.fixesAt,
-              fixing: price.fixing,
-              minDays: price.minDays,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// The bar, filled to the percent, with a tick and its label at the line.
-class _MeterBar extends StatelessWidget {
-  const _MeterBar({required this.percent, required this.threshold});
-
-  final int percent;
-  final int threshold;
-
-  @override
-  Widget build(BuildContext context) {
-    final double fill = percent.clamp(0, 100) / 100;
-    final int line = threshold.clamp(0, 100);
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints box) {
-        final double width = box.maxWidth;
-        final double at = width * line / 100;
-        return SizedBox(
-          height: 16,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 4,
-                child: ClipRRect(
-                  borderRadius: ZaveRadius.pillBr,
-                  child: Container(
-                    height: 8,
-                    color: ZaveGlass.rowBorder,
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: fill,
-                      heightFactor: 1,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: ContestColors.peri,
-                          borderRadius: ZaveRadius.pillBr,
+    final Widget? side = art;
+    return SizedBox(
+      width: double.infinity,
+      child: LandingPanel(
+        tone: PanelTone.ink,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.all(22),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'Consistency this month',
+                            style: railTitle,
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: at - 1,
-                top: 0,
-                child: Container(width: 2, height: 16, color: ZaveColors.ink85),
-              ),
-              Positioned(
-                top: 18,
-                left: 0,
-                right: 0,
-                child: Align(
-                  // The label centred on the tick, kept inside the card.
-                  alignment: Alignment(
-                    width == 0 ? -1 : (2 * at / width - 1).clamp(-1.0, 1.0),
-                    0,
-                  ),
-                  child: Text(
-                    '$line%',
-                    style: GoogleFonts.manrope(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: ZaveColors.ink62,
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
+                        if (figure != null) ...<Widget>[
+                          const SizedBox(height: 12),
+                          Semantics(
+                            label:
+                                '${figure.percent.clamp(0, 100)}% consistency '
+                                'this month',
+                            excludeSemantics: true,
+                            child: Text(
+                              '${figure.percent.clamp(0, 100)}%',
+                              style:
+                                  LandingType.display(
+                                    44,
+                                    height: 1,
+                                    em: -0.04,
+                                  ).copyWith(
+                                    fontFeatures: const <FontFeature>[
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          // The board's meter, as drawn: the line it is
+                          // measured against is said in words under the
+                          // card, not marked on it.
+                          MeterTicks(
+                            percent: figure.percent.clamp(0, 100).toDouble(),
+                            count: 32,
+                            height: 34,
+                          ),
+                        ],
                       ],
                     ),
                   ),
+                  if (side != null) ...<Widget>[
+                    const SizedBox(width: 12),
+                    ExcludeSemantics(child: SizedBox(width: 96, child: side)),
+                  ],
+                ],
+              ),
+            ),
+            if (lines.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    for (int i = 0; i < lines.length; i++) ...<Widget>[
+                      if (i > 0) const SizedBox(height: 6),
+                      Text(lines[i], style: railMuted),
+                    ],
+                  ],
                 ),
               ),
-            ],
-          ),
-        );
-      },
+            // The consistency reward (25 Nov 2026): only for a UPI AutoPay
+            // learner with a debit coming, and only while the reward applies
+            // to them — nobody else is shown a price.
+            if (view.price case final ConsistencyPrice price when price.live)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(22, 16, 22, 22),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    top: BorderSide(color: LandingColors.hairline),
+                  ),
+                ),
+                child: ConsistencyRewardSection(
+                  surface: RewardSurface.card,
+                  estimateConsented: price.consented,
+                  nextDebitAt: price.nextDebitAt,
+                  fixed: price.fixed,
+                  estimate: price.estimate,
+                  fixesAt: price.fixesAt,
+                  fixing: price.fixing,
+                  minDays: price.minDays,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

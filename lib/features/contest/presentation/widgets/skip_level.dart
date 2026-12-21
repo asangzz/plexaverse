@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
 import '../../application/contest_controllers.dart';
 import '../../application/skip_controllers.dart';
 import '../../domain/contest_repository.dart';
@@ -55,7 +54,7 @@ class ContestSkipLevel extends ConsumerWidget {
     }
 
     return Padding(
-      padding: EdgeInsets.only(top: ZaveSpace.lg),
+      padding: const EdgeInsets.only(top: 16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -69,10 +68,10 @@ class ContestSkipLevel extends ConsumerWidget {
               ),
             ),
           ),
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 8),
           Text(kSkipNote, style: ContestType.meta),
           if (error != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
+            const SizedBox(height: 8),
             Semantics(
               liveRegion: true,
               child: Text(

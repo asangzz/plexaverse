@@ -1,236 +1,166 @@
-/// The contest's Zave vocabulary, in one place — a port of the web's
-/// `components/contest/ui.tsx`.
+/// The levels' shared vocabulary, in the Landing style the boards draw —
+/// the pieces every level screen is built from (the web's
+/// `components/contest/ui.tsx`, which now reads the Landing kit).
 ///
-/// ## Why the contest has its own
-///
-/// The contest page is drawn on its own navy ground, with a white pill as the
-/// one primary action and a coloured dot that always carries its word. Every
-/// contest screen — the path, the lesson, each task — shares that, and the
-/// second copy of a panel's radius and border is where two screens start to
-/// drift a pixel apart. So the pieces live here, once, and the screens are
-/// built from them.
-///
-/// The rules it keeps, from the web's header:
-///   • Ground — one glow, top-left, painted once by the page.
+/// The rules it keeps:
+///   • Ground — true black (`LandingColors.black`).
 ///   • Depth — the glass fill step, never a shadow.
 ///   • Accent — ONE solid white pill per screen. Everything else is a ghost.
-///   • Colour — only names a status. Amber is points and "waiting on you".
+///   • Colour — only names a status. Gold is XP and "waiting on you".
+///
+/// The class names predate the port and are kept: the level pages import
+/// them.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import '../../../../core/responsive/screen_util.dart';
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/contest_controllers.dart';
 import '../../domain/contest_repository.dart';
 import '../../domain/contest_words.dart';
 
-/// The contest's colours. Each is the web's token, and the Zave one where
-/// the two are the same value.
+/// The levels' colours: the Landing kit's tokens under the names the level
+/// screens already use.
 abstract final class ContestColors {
-  /// Done, live. `--zv-green`.
-  static const Color green = ZaveColors.green;
+  /// "Live", "On": the kit's green.
+  static const Color green = LandingColors.live;
 
-  /// Green that has to stay legible as text on the dark ground.
-  static const Color mint = ZaveColors.mint;
+  /// A done line's text.
+  static const Color mint = Color(0xFF6EE7B7);
 
-  /// Points, and waiting on someone. `--zv-amber`.
-  static const Color amber = ZaveColors.amber;
+  /// XP and "waiting on you": the kit's gold.
+  static const Color amber = LandingColors.xp;
 
-  /// Kickers and links. `--zv-peri`.
-  static const Color peri = ZaveColors.peri;
+  /// The accent: the kit's lavender.
+  static const Color peri = LandingColors.lavender;
 
-  /// Letters on a white pill. `--zv-ink`.
-  static const Color ink = ZaveColors.ink;
+  /// Text on a white or lavender fill.
+  static const Color ink = LandingColors.lavenderInk;
 
-  /// The one failure a contest screen names — a wrong answer, a removed
-  /// level. Zave has no red; the web borrows the console's danger for the
-  /// dot and a lighter red for the word.
-  static const Color wrongDot = Color(0xFFE5484D);
+  /// A wrong answer's dot, and its words.
+  static const Color wrongDot = LandingColors.red;
   static const Color wrongText = Color(0xFFFF9592);
 
   /// The streak's flame.
   static const Color flame = Color(0xFFFF9F5C);
 
-  /// The ground: a navy wash, lit once from the top-left.
-  static const Color groundTop = Color(0xFF050A24);
-  static const Color groundFoot = Color(0xFF071445);
-  static const Color groundGlow = Color(0xFF0D2A9E);
+  /// The ground: true black, top to foot (the boards have no wash).
+  static const Color groundTop = LandingColors.black;
+  static const Color groundFoot = LandingColors.black;
+  static const Color groundGlow = LandingColors.black;
 
-  /// A level's colour by kind: the lesson's blue, LinkedIn's blue, the
-  /// planner's green — and the dark slab of a level with nothing to open
-  /// (locked, missed, unavailable, removed).
-  static const Color lesson = ZaveColors.blue;
+  /// A level's fills, by kind: the lesson's lavender, LinkedIn's blue, the
+  /// Planner's green, and the dark slab of a level with nothing to do.
+  static const Color lesson = LandingColors.lavender;
   static const Color linkedIn = Color(0xFF0A66C2);
   static const Color plan = Color(0xFF0F8A63);
-  static const Color slab = Color(0xFF1A2150);
-
-  /// The Sunday levels' orange (25 Nov 2026): the web's `--color-orange`
-  /// and the tints `components/contest/path/sunday.ts` mixes from it, for
-  /// the dark ground. Zave has no orange of its own, so it lives here.
-  static const Color sunday = Color(0xFFFF6B35);
-
-  /// Light orange text on the dark ground — orange 45% into white.
-  static const Color sundayInk = Color(0xFFFFBCA4);
-
-  /// A tag's fill — orange at 16%.
-  static const Color sundayTint = Color(0x29FF6B35);
-
-  /// The card: dark enough for white text — orange 62% into black.
-  static const Color sundayCard = Color(0xFF9E4221);
-
-  /// The card's glow — orange at 40%.
-  static const Color sundayGlow = Color(0x66FF6B35);
-
-  /// The node's lit side (orange 55% into white), its ledge (55% into
-  /// black) and its glow (45%).
-  static const Color sundayLight = Color(0xFFFFAE90);
-  static const Color sundayLedge = Color(0xFF8C3B1D);
-  static const Color sundayNodeGlow = Color(0x73FF6B35);
+  static const Color slab = Color(0xFF141414);
 }
 
 /// The contest's type, where it differs from the app's.
 abstract final class ContestType {
-  /// Manrope 13 / 700, uppercase, +0.14em, periwinkle. Upper-case the
-  /// string yourself — see [ZaveType.kicker].
-  static TextStyle get kicker => GoogleFonts.manrope(
-    fontSize: 13.sp,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.14 * 13.sp,
-    color: ContestColors.peri,
-  );
+  /// A mono label above a title. [ContestKicker] sets it in capitals.
+  static TextStyle get kicker =>
+      LandingType.mono(13, weight: FontWeight.w500, color: LandingColors.ink62);
 
-  /// The page title — the app's `.h2`.
-  static TextStyle get pageTitle => ZaveType.h2;
+  /// A page's one title.
+  static TextStyle get pageTitle => LandingType.pageTitle;
 
-  /// A section's title: Manrope 24 / 800.
-  static TextStyle get sectionTitle => GoogleFonts.manrope(
-    fontSize: 24.sp,
-    fontWeight: FontWeight.w800,
-    letterSpacing: -0.035 * 24.sp,
-    height: 1.05,
-    color: ZaveColors.white,
-  );
+  /// A section's heading: the kit's mono card title.
+  static TextStyle get sectionTitle =>
+      LandingType.mono(22, weight: FontWeight.w500, height: 1.15, em: -0.01);
 
-  /// A card's own heading — the app's `.h3`.
-  static TextStyle get cardTitle => ZaveType.h3;
+  /// A card's own heading, one step under a section title.
+  static TextStyle get cardTitle =>
+      LandingType.mono(18, weight: FontWeight.w500, height: 1.2, em: -0.01);
 
-  /// The paragraph under a title: 17 at 62% white.
-  static TextStyle get lead => ZaveType.body.copyWith(
-    fontSize: 17.sp,
-    height: 1.6,
-    color: ZaveColors.ink62,
-  );
+  /// The line under a page title.
+  static TextStyle get lead =>
+      LandingType.body(17, height: 1.7, color: LandingColors.ink62);
 
-  /// Supporting text: 14 at 50% white.
-  static TextStyle get meta => ZaveType.caption.copyWith(fontSize: 14.sp);
+  /// Small print: dates, counts, notes.
+  static TextStyle get meta => LandingType.body(14, color: LandingColors.ink55);
+
+  /// Running text on a card: 16 / 1.5, white at 88%.
+  static TextStyle get body =>
+      LandingType.body(16, height: 1.5, color: LandingColors.ink88);
+
+  /// A short label: 15, semibold, white.
+  static TextStyle get label => LandingType.body(15, weight: FontWeight.w600);
+
+  /// Small supporting text: 13, white at 55%.
+  static TextStyle get caption =>
+      LandingType.body(13, weight: FontWeight.w500, color: LandingColors.ink55);
 }
 
-/// The contest's ground, painted by the page rather than inherited: a navy
-/// wash with one glow at the top-left. The web's `GROUND`.
-///
-/// Fixed to the screen like the app's own ground: the glow is the page's one
-/// light source, and it does not scroll away.
+/// The levels' ground: true black, the boards' (`LandingColors.black`).
 class ContestGround extends StatelessWidget {
   const ContestGround({required this.child, super.key});
 
   final Widget child;
 
-  static const LinearGradient _wash = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: <Color>[ContestColors.groundTop, ContestColors.groundFoot],
-  );
-
-  static const RadialGradient _glow = RadialGradient(
-    center: Alignment(-0.6, -1.2),
-    radius: 1.1,
-    colors: <Color>[ContestColors.groundGlow, Color(0x000D2A9E)],
-    stops: <double>[0, 0.6],
-  );
-
   @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(gradient: _wash),
-      child: DecoratedBox(
-        decoration: const BoxDecoration(gradient: _glow),
-        child: child,
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      ColoredBox(color: LandingColors.black, child: child);
 }
 
-/// A panel at rest: radius 22, the glass fill and its hairline. The web's
-/// `panel`.
+/// A panel at rest: the kit's glass card.
 class ContestPanel extends StatelessWidget {
   const ContestPanel({required this.child, this.padding, super.key});
 
   final Widget child;
 
-  /// Defaults to 20 all round, the web's `p-5`.
+  /// 20 on every side unless a screen says otherwise.
   final EdgeInsetsGeometry? padding;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: padding ?? EdgeInsets.all(20.r),
-      decoration: BoxDecoration(
-        color: ZaveGlass.rest,
-        border: Border.all(color: ZaveGlass.restBorder),
-        borderRadius: ZaveRadius.cardMdBr,
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => LandingPanel(
+    tone: PanelTone.glass,
+    radius: 24,
+    padding: padding ?? const EdgeInsets.all(20),
+    child: child,
+  );
 }
 
-/// A tile or a field inside a panel: the nested radius, 18. The web's `tile`.
+/// A tile inside a panel: the nested radius.
 class ContestTile extends StatelessWidget {
   const ContestTile({required this.child, this.padding, super.key});
 
   final Widget child;
 
-  /// Defaults to 16 all round.
+  /// 16 on every side unless a screen says otherwise.
   final EdgeInsetsGeometry? padding;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: padding ?? EdgeInsets.all(16.r),
-      decoration: BoxDecoration(
-        color: ZaveGlass.rest,
-        border: Border.all(color: ZaveGlass.restBorder),
-        borderRadius: ZaveRadius.cardSmBr,
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => LandingPanel(
+    tone: PanelTone.glass,
+    radius: LandingSize.fieldRadius,
+    padding: padding ?? const EdgeInsets.all(16),
+    child: child,
+  );
 }
 
-/// What a [ContestDot] says about a thing.
+/// What a status dot says. Colour is never the only signal: every dot
+/// carries its word.
 enum ContestTone {
-  /// Done, in: green dot, mint word.
+  /// Open, running, done.
   live,
 
-  /// Waiting — on the learner or on our team: amber.
+  /// Waiting on the learner or on a review.
   waiting,
 
-  /// Not open, nothing to do: a faint dot, a muted word.
+  /// Nothing to do, or not yet.
   idle,
 
-  /// Wrong or removed: red.
+  /// A wrong answer, a refusal.
   wrong,
 }
 
-/// The status dot, with its word. The word is not optional — that is why
-/// this is a widget and not a colour: a bare dot says nothing to anyone who
-/// cannot tell the hues apart. The web's `Dot`.
+/// A coloured dot with its word.
 class ContestDot extends StatelessWidget {
   const ContestDot({required this.tone, required this.label, super.key});
 
@@ -242,26 +172,29 @@ class ContestDot extends StatelessWidget {
     final (Color dot, Color text) = switch (tone) {
       ContestTone.live => (ContestColors.green, ContestColors.mint),
       ContestTone.waiting => (ContestColors.amber, ContestColors.amber),
-      ContestTone.idle => (ZaveColors.ink35, ZaveColors.ink50),
+      ContestTone.idle => (LandingColors.ink45, LandingColors.ink62),
       ContestTone.wrong => (ContestColors.wrongDot, ContestColors.wrongText),
     };
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        ExcludeSemantics(child: ZaveDot(dot, size: 8.r)),
-        SizedBox(width: ZaveSpace.sm),
-        Flexible(
-          child: Text(
-            label,
-            style: ZaveType.body.copyWith(fontSize: 14.sp, color: text),
+        ExcludeSemantics(
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
           ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(label, style: LandingType.body(14, color: text)),
         ),
       ],
     );
   }
 }
 
-/// The kicker over a title, in capitals. The web's `kicker`.
+/// A label above a title, in capitals (the level screens' kicker).
 class ContestKicker extends StatelessWidget {
   const ContestKicker(this.text, {super.key});
 
@@ -272,14 +205,13 @@ class ContestKicker extends StatelessWidget {
       Text(text.toUpperCase(), style: ContestType.kicker);
 }
 
-/// "+60 XP" with the bolt — what a level pays, as every level's header shows
-/// it. Signed with a true minus for a penalty. The web's `XpTag`.
+/// "+52 XP" in the XP gold, said whole to a screen reader.
 class XpTag extends StatelessWidget {
   const XpTag({required this.points, this.size = 15, super.key});
 
   final int points;
 
-  /// The figure's size; the bolt follows it.
+  /// The figure's size; the icon follows it.
   final double size;
 
   @override
@@ -290,27 +222,24 @@ class XpTag extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(AppIcons.bolt, size: (size + 1).sp, color: ContestColors.amber),
-          SizedBox(width: 6.w),
+          Icon(AppIcons.bolt, size: size + 1, color: ContestColors.amber),
+          const SizedBox(width: 6),
           Text.rich(
             TextSpan(
               children: <InlineSpan>[
                 TextSpan(text: '${signed(points)} '),
-                TextSpan(
+                const TextSpan(
                   text: 'XP',
-                  style: TextStyle(
-                    color: ZaveColors.ink50,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(color: LandingColors.ink50),
                 ),
               ],
             ),
-            style: GoogleFonts.manrope(
-              fontSize: size.sp,
-              fontWeight: FontWeight.w800,
-              color: ContestColors.amber,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-            ),
+            style: LandingType.display(size, color: ContestColors.amber)
+                .copyWith(
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
           ),
         ],
       ),
@@ -318,8 +247,7 @@ class XpTag extends StatelessWidget {
   }
 }
 
-/// The one primary action on a contest screen: a white pill with ink
-/// letters. ONE per screen. The web's `pillPrimary`.
+/// The screen's one primary action: the kit's white pill.
 class ContestPrimaryPill extends StatelessWidget {
   const ContestPrimaryPill({
     required this.label,
@@ -338,34 +266,23 @@ class ContestPrimaryPill extends StatelessWidget {
   final IconData? leading;
   final IconData? trailing;
 
-  /// Shows a spinner and takes no taps; the pill keeps its width.
+  /// Sending: a spinner in place of the label, and no second press.
   final bool busy;
   final bool expand;
 
   @override
-  Widget build(BuildContext context) {
-    return _Pill(
-      label: label,
-      onPressed: onPressed,
-      leading: leading,
-      trailing: trailing,
-      busy: busy,
-      expand: expand,
-      fill: ZaveColors.white,
-      border: null,
-      foreground: ContestColors.ink,
-      textStyle: GoogleFonts.manrope(
-        fontSize: 16.sp,
-        fontWeight: FontWeight.w700,
-        color: ContestColors.ink,
-      ),
-      padding: EdgeInsets.symmetric(horizontal: 28.w, vertical: 14.h),
-    );
-  }
+  Widget build(BuildContext context) => _Pill(
+    label: label,
+    onPressed: onPressed,
+    leading: leading,
+    trailing: trailing,
+    busy: busy,
+    expand: expand,
+    primary: true,
+  );
 }
 
-/// Everything that is not the one primary action: glass, a hairline,
-/// near-white letters. The web's `pillGhost`.
+/// Everything that is not the one primary action: the kit's glass pill.
 class ContestGhostPill extends StatelessWidget {
   const ContestGhostPill({
     required this.label,
@@ -385,25 +302,15 @@ class ContestGhostPill extends StatelessWidget {
   final bool expand;
 
   @override
-  Widget build(BuildContext context) {
-    return _Pill(
-      label: label,
-      onPressed: onPressed,
-      leading: leading,
-      trailing: trailing,
-      busy: busy,
-      expand: expand,
-      fill: ZaveGlass.rest,
-      border: ZaveGlass.restBorder,
-      foreground: ZaveColors.ink85,
-      textStyle: GoogleFonts.manrope(
-        fontSize: 15.sp,
-        fontWeight: FontWeight.w700,
-        color: ZaveColors.ink85,
-      ),
-      padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
-    );
-  }
+  Widget build(BuildContext context) => _Pill(
+    label: label,
+    onPressed: onPressed,
+    leading: leading,
+    trailing: trailing,
+    busy: busy,
+    expand: expand,
+    primary: false,
+  );
 }
 
 class _Pill extends StatelessWidget {
@@ -412,11 +319,7 @@ class _Pill extends StatelessWidget {
     required this.onPressed,
     required this.busy,
     required this.expand,
-    required this.fill,
-    required this.border,
-    required this.foreground,
-    required this.textStyle,
-    required this.padding,
+    required this.primary,
     this.leading,
     this.trailing,
   });
@@ -427,35 +330,40 @@ class _Pill extends StatelessWidget {
   final IconData? trailing;
   final bool busy;
   final bool expand;
-  final Color fill;
-  final Color? border;
-  final Color foreground;
-  final TextStyle textStyle;
-  final EdgeInsetsGeometry padding;
+  final bool primary;
 
   bool get _enabled => onPressed != null && !busy;
 
   @override
   Widget build(BuildContext context) {
-    final Widget text = Text(
-      label,
-      style: textStyle,
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.ellipsis,
+    final Color foreground = primary
+        ? LandingColors.lavenderInk
+        : LandingColors.white;
+    final TextStyle style = LandingType.display(
+      primary ? 16 : 15,
+      weight: FontWeight.w700,
+      color: foreground,
     );
-    final double iconSize = (textStyle.fontSize ?? 16) + 2;
+    final double iconSize = (style.fontSize ?? 16) + 2;
     Widget content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
         if (leading != null) ...<Widget>[
           Icon(leading, size: iconSize, color: foreground),
-          SizedBox(width: ZaveSpace.sm),
+          const SizedBox(width: 8),
         ],
-        Flexible(child: text),
+        Flexible(
+          child: Text(
+            label,
+            style: style,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
         if (trailing != null) ...<Widget>[
-          SizedBox(width: ZaveSpace.sm),
+          const SizedBox(width: 8),
           Icon(trailing, size: iconSize, color: foreground),
         ],
       ],
@@ -479,32 +387,31 @@ class _Pill extends StatelessWidget {
       enabled: _enabled,
       label: label,
       excludeSemantics: true,
-      child: ZavePress(
-        enabled: _enabled,
-        child: Opacity(
+      child: LandingPressable(
+        onTap: _enabled ? onPressed : null,
+        isButton: false,
+        builder: (BuildContext context, bool pressed) => Opacity(
           opacity: onPressed == null ? 0.5 : 1,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: _enabled ? onPressed : null,
-              borderRadius: ZaveRadius.pillBr,
-              splashColor: foreground.withValues(alpha: 0.08),
-              highlightColor: Colors.transparent,
-              child: Container(
-                width: expand ? double.infinity : null,
-                constraints: const BoxConstraints(
-                  minHeight: ZaveSpace.minTapTarget,
-                ),
-                padding: padding,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: fill,
-                  borderRadius: ZaveRadius.pillBr,
-                  border: border == null ? null : Border.all(color: border!),
-                ),
-                child: content,
-              ),
+          child: Container(
+            width: expand ? double.infinity : null,
+            constraints: const BoxConstraints(minHeight: LandingSize.hit),
+            padding: primary
+                ? const EdgeInsets.symmetric(horizontal: 28, vertical: 12)
+                : const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: primary
+                  ? LandingColors.white
+                  : (pressed ? LandingColors.ghostHover : LandingColors.glass),
+              borderRadius: BorderRadius.circular(999),
+              border: primary
+                  ? null
+                  : Border.all(color: LandingColors.ghostLine),
+              boxShadow: primary && pressed
+                  ? LandingSurfaces.primaryGlow
+                  : null,
             ),
+            child: content,
           ),
         ),
       ),
@@ -512,7 +419,7 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// An inline link in periwinkle, Zave's colour for links.
+/// An inline link: white, underlined, 44px tall.
 class _TextLink extends StatelessWidget {
   const _TextLink({required this.label, required this.onTap, this.icon});
 
@@ -522,27 +429,31 @@ class _TextLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final TextStyle style = ZaveType.body.copyWith(
-      fontSize: 15.sp,
-      color: ContestColors.peri,
-    );
     return Semantics(
       link: true,
       label: label,
       excludeSemantics: true,
-      child: InkWell(
+      child: GestureDetector(
         onTap: onTap,
-        borderRadius: ZaveRadius.pillBr,
+        behavior: HitTestBehavior.opaque,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: ZaveSpace.minTapTarget),
+          constraints: const BoxConstraints(minHeight: LandingSize.hit),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               if (icon != null) ...<Widget>[
-                Icon(icon, size: 15.sp, color: ContestColors.peri),
-                SizedBox(width: ZaveSpace.sm),
+                Icon(icon, size: 15, color: LandingColors.white),
+                const SizedBox(width: 8),
               ],
-              Flexible(child: Text(label, style: style)),
+              Flexible(
+                child: Text(
+                  label,
+                  style: LandingType.body(15, weight: FontWeight.w600).copyWith(
+                    decoration: TextDecoration.underline,
+                    decorationColor: const Color(0x66FFFFFF),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -551,8 +462,8 @@ class _TextLink extends StatelessWidget {
   }
 }
 
-/// A quiet text link in periwinkle for a secondary action — Skip, never the
-/// screen's one white pill. Disabled (dimmed) while [onTap] is null.
+/// A quiet text action inside a card ("Skip this part"): no pill, but a
+/// full 44px target.
 class ContestTextLink extends StatelessWidget {
   const ContestTextLink({
     required this.label,
@@ -564,6 +475,8 @@ class ContestTextLink extends StatelessWidget {
   });
 
   final String label;
+
+  /// Null disables it (while its action is being sent).
   final VoidCallback? onTap;
   final double fontSize;
   final Color colour;
@@ -577,11 +490,11 @@ class ContestTextLink extends StatelessWidget {
       enabled: enabled,
       label: label,
       excludeSemantics: true,
-      child: InkWell(
+      child: GestureDetector(
         onTap: onTap,
-        borderRadius: ZaveRadius.pillBr,
+        behavior: HitTestBehavior.opaque,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: ZaveSpace.minTapTarget),
+          constraints: const BoxConstraints(minHeight: LandingSize.hit),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Center(
@@ -591,9 +504,9 @@ class ContestTextLink extends StatelessWidget {
                 child: Text(
                   label,
                   textAlign: textAlign,
-                  style: ZaveType.body.copyWith(
-                    fontSize: fontSize.sp,
-                    fontWeight: FontWeight.w600,
+                  style: LandingType.body(
+                    fontSize,
+                    weight: FontWeight.w600,
                     color: colour,
                   ),
                 ),
@@ -637,12 +550,16 @@ class LockedNotice extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             const ContestDot(tone: ContestTone.idle, label: 'Not open yet'),
-            SizedBox(height: ZaveSpace.sm),
+            const SizedBox(height: 8),
             Text(
               '$detail. Levels open one after another — finish or skip it first.',
-              style: ZaveType.body.copyWith(fontSize: 15.sp),
+              style: LandingType.body(
+                15,
+                height: 1.5,
+                color: LandingColors.ink88,
+              ),
             ),
-            SizedBox(height: ZaveSpace.xs),
+            const SizedBox(height: 4),
             _TextLink(
               label: 'Back to the path',
               onTap: () => context.go(ZaveRoutes.contest),

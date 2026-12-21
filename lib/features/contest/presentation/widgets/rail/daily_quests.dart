@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../../core/ui/app_icons.dart';
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../application/contest_home_controllers.dart';
 import '../../../domain/contest_repository.dart';
 import '../../../domain/contest_words.dart';
@@ -247,10 +246,10 @@ class _QuestRow extends StatelessWidget {
               children: <Widget>[
                 Text(
                   quest.title,
-                  style: ZaveType.label.copyWith(
+                  style: ContestType.label.copyWith(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: ZaveColors.white,
+                    color: LandingColors.white,
                   ),
                 ),
                 const SizedBox(height: 7),
@@ -284,7 +283,7 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: ZaveRadius.pillBr,
+      borderRadius: const BorderRadius.all(Radius.circular(999)),
       child: SizedBox(
         height: 14,
         child: Stack(
@@ -297,15 +296,14 @@ class _Bar extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: _QuestRow._fill,
-                  borderRadius: ZaveRadius.pillBr,
+                  borderRadius: const BorderRadius.all(Radius.circular(999)),
                 ),
               ),
             ),
             Center(
               child: Text(
                 '${formatCount(quest.done)} / ${formatCount(quest.goal)}',
-                style: GoogleFonts.manrope(
-                  fontSize: 10,
+                style: LandingType.display(10).copyWith(
                   height: 1,
                   fontWeight: FontWeight.w800,
                   color: share >= 0.5

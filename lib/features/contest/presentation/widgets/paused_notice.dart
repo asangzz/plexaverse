@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
 import '../../domain/contest_words.dart';
 import 'contest_kit.dart';
 
@@ -27,13 +26,13 @@ class PausedNotice extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const ContestDot(tone: ContestTone.waiting, label: 'Scoring paused'),
-          SizedBox(height: ZaveSpace.xs),
+          const SizedBox(height: 4),
           Text(
             'Your ${freePeriod(freeDays)} is over. Lessons stay open, but XP '
             'has stopped until you have a plan.',
-            style: ZaveType.body.copyWith(fontSize: 15, height: 1.6),
+            style: ContestType.body.copyWith(fontSize: 15, height: 1.6),
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 16),
           ContestGhostPill(
             label: 'See plans',
             onPressed: () => unawaited(context.push(ZaveRoutes.pricing)),
