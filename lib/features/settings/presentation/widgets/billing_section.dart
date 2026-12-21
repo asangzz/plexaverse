@@ -66,10 +66,21 @@ class BillingSection extends ConsumerWidget {
   const BillingSection({
     required this.preferences,
     this.showAllowances = false,
+    this.anchors = const <String, GlobalKey>{},
     super.key,
   });
 
   final UserPreferences preferences;
+
+  /// Keys on the cards a notice can open the page at — `debit`, `allowances`,
+  /// `invoices`, `gst` (the web's `#debit`, `#allowances`, `#invoices`,
+  /// `#gst`). The page scrolls the named one into view.
+  final Map<String, GlobalKey> anchors;
+
+  Widget _anchor(String name, Widget child) {
+    final GlobalKey? key = anchors[name];
+    return key == null ? child : KeyedSubtree(key: key, child: child);
+  }
 
   /// Draws the board's "What's left" list (a read of the plan's live
   /// allowances). On for the Plan & billing page; off where the section is
@@ -186,14 +197,16 @@ class BillingSection extends ConsumerWidget {
       children: <Widget>[
         // The mandate, Stop autopay, and the way back once it is off — or,
         // with no UPI AutoPay, the plan on its own.
-        if (mandate != null && onToken)
-          AutopayPanel(status: mandate, header: head)
-        else
-          LandingPanel(
-            tone: PanelTone.night,
-            padding: const EdgeInsets.all(20),
-            child: head,
-          ),
+        _anchor(
+          'debit',
+          mandate != null && onToken
+              ? AutopayPanel(status: mandate, header: head)
+              : LandingPanel(
+                  tone: PanelTone.night,
+                  padding: const EdgeInsets.all(20),
+                  child: head,
+                ),
+        ),
         // An unreadable status still says where to go: the UPI app always
         // works.
         if (autopay.hasError && !autopay.isLoading) ...<Widget>[
@@ -215,7 +228,8 @@ class BillingSection extends ConsumerWidget {
 
         // What's left of the plan's allowances — only for an account on a
         // plan, and only from the live table (never the fallback limits).
-        if (showAllowances && subscription.isActive) const _AllowancesLeft(),
+        if (showAllowances && subscription.isActive)
+          _anchor('allowances', const _AllowancesLeft()),
 
         // Pricing owns the plan cards, what each plan includes, and the
         // checkout sheet. Never while a mandate is live: there is nothing to
@@ -232,10 +246,10 @@ class BillingSection extends ConsumerWidget {
         ],
 
         // The GST documents — nothing at all until there is one.
-        const TaxDocumentsList(),
+        _anchor('invoices', const TaxDocumentsList()),
 
         // The State every GST invoice names — India only.
-        const BillingStateRow(),
+        _anchor('gst', const BillingStateRow()),
 
         if (mandate != null && onToken) ...<Widget>[
           SizedBox(height: SettingsSection.gap),

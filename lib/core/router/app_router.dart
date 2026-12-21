@@ -356,6 +356,31 @@ GoRouter appRouter(Ref ref) {
       _fullScreen(ZaveRoutes.notifications, const NotificationsPage()),
       _fullScreen(ZaveRoutes.persona, const PersonaPage()),
       _fullScreen(ZaveRoutes.settings, const SettingsPage()),
+      // Settings' screens at the web's addresses (nav.ts), so a notice's
+      // /settings/billing#debit opens Plan & billing at the debit.
+      _fullScreen(ZaveRoutes.settingsProfile, const SettingsProfilePage()),
+      _fullScreen(
+        ZaveRoutes.settingsPublicProfile,
+        const SettingsPublicProfilePage(),
+      ),
+      _fullScreen(ZaveRoutes.settingsPosting, const SettingsPostingPage()),
+      _fullScreen(ZaveRoutes.settingsApp, const SettingsAppPage()),
+      _fullScreen(ZaveRoutes.settingsAccount, const SettingsAccountPage()),
+      _fullScreen(ZaveRoutes.settingsPrivacy, const SettingsPrivacyPage()),
+      _fullScreen(
+        ZaveRoutes.settingsStudioToken,
+        const SettingsStudioTokenPage(),
+      ),
+      GoRoute(
+        path: ZaveRoutes.settingsBilling,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CupertinoPage<void>(
+          key: state.pageKey,
+          child: SettingsBillingPage(
+            section: state.uri.queryParameters['section'],
+          ),
+        ),
+      ),
       _fullScreen(
         ZaveRoutes.plexa,
         const PlexaJourneyPage(exitToDashboard: true),

@@ -40,7 +40,7 @@ class _ProfilePlanCardState extends ConsumerState<ProfilePlanCard> {
   /// saying what happens even once the status is read again.
   StopAutopayResult? _stopped;
 
-  void _billing() => context.push(ZaveRoutes.settings);
+  void _billing() => context.push(ZaveRoutes.settingsBilling);
 
   void _plans() => context.push(ZaveRoutes.pricing);
 

@@ -79,8 +79,38 @@ void main() {
     );
   });
 
+  test('Settings links open its screens, billing at the named card', () {
+    expect(r('/settings#billing'), const NoticeInApp('/settings/billing'));
+    expect(
+      r('/settings/billing#debit'),
+      const NoticeInApp('/settings/billing?section=debit'),
+    );
+    expect(
+      r('https://www.plexaverse.com/settings/billing#invoices'),
+      const NoticeInApp('/settings/billing?section=invoices'),
+    );
+    expect(
+      r('/settings/billing#allowances'),
+      const NoticeInApp('/settings/billing?section=allowances'),
+    );
+    expect(
+      r('/settings#gst'),
+      const NoticeInApp('/settings/billing?section=gst'),
+    );
+    expect(
+      r('/settings/billing#nothing'),
+      const NoticeInApp('/settings/billing'),
+    );
+    expect(
+      r('/settings/profile#voice'),
+      const NoticeInApp('/settings/profile'),
+    );
+    expect(r('/settings#export'), const NoticeInApp('/settings/privacy'));
+    expect(r('/settings/unknown'), const NoticeInApp('/settings'));
+  });
+
   test('a section anchor is dropped; old names land on today’s screens', () {
-    expect(r('/settings#billing'), const NoticeInApp('/settings'));
+    expect(r('/posts#top'), const NoticeInApp('/posts'));
     expect(r('/dashboard'), const NoticeInApp('/contest'));
     expect(r('/schedule'), const NoticeInApp('/schedules'));
     expect(r('/odyssey'), const NoticeInApp('/roadmap'));

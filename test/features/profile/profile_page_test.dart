@@ -155,7 +155,7 @@ void main() {
       expect(find.text('30-day pass'), findsOneWidget);
       expect(find.text('Stop autopay'), findsNothing);
       await tapText(tester, 'Plan & billing');
-      expect(find.text('Settings page'), findsOneWidget);
+      expect(find.text('Plan & billing page'), findsOneWidget);
     });
 
     testWidgets('Stop autopay: what happens, then the stop, then AutoPay off', (

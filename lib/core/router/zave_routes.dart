@@ -113,6 +113,24 @@ class ZaveRoutes {
 
   static const String settings = '/settings';
 
+  /// Settings' screens, at the web's own addresses
+  /// (components/settings/shell/nav.ts), so a notice or an email link opens
+  /// the screen it names.
+  static const String settingsProfile = '/settings/profile';
+  static const String settingsPublicProfile = '/settings/public-profile';
+  static const String settingsPosting = '/settings/posting';
+  static const String settingsApp = '/settings/app';
+  static const String settingsAccount = '/settings/account';
+  static const String settingsPrivacy = '/settings/privacy';
+  static const String settingsStudioToken = '/settings/studio-token';
+  static const String settingsBilling = '/settings/billing';
+
+  /// Plan & billing opened at one of its cards — the web's `#debit`,
+  /// `#invoices`, `#gst` and `#allowances` — carried as `?section=` because
+  /// a route has no fragment.
+  static String settingsBillingAt(String section) =>
+      '$settingsBilling?section=$section';
+
   /// The signed-in Profile page — the dock's fifth section (the web's
   /// `/profile`, the LandingProfile board). Not the public page, which is
   /// `www.plexaverse.com/<handle>` on the web.
@@ -228,6 +246,7 @@ class ZaveRoutes {
 
   /// The learner's removed claims and their one appeal each.
   static const String contestAppeals = '/contest/appeals';
+
   /// The "Watch how" guides, every one in a list (the web's `/levels/guides`,
   /// menu → How-to videos).
   static const String contestGuides = '/contest/guides';

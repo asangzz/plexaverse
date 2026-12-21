@@ -99,6 +99,26 @@ const Map<String, String> _renamed = <String, String>{
   ZaveRoutes.seasonComplete: ZaveRoutes.journeyComplete,
 };
 
+/// Settings' screens by the web's path segment (`/settings/<segment>`).
+const Map<String, String> _settingsScreens = <String, String>{
+  'profile': ZaveRoutes.settingsProfile,
+  'public-profile': ZaveRoutes.settingsPublicProfile,
+  'posting': ZaveRoutes.settingsPosting,
+  'app': ZaveRoutes.settingsApp,
+  'account': ZaveRoutes.settingsAccount,
+  'privacy': ZaveRoutes.settingsPrivacy,
+  'studio-token': ZaveRoutes.settingsStudioToken,
+  'billing': ZaveRoutes.settingsBilling,
+};
+
+/// The Plan & billing cards a notice can name (the web's HASH_TARGET).
+const Set<String> _billingSections = <String>{
+  'debit',
+  'invoices',
+  'gst',
+  'allowances',
+};
+
 /// The levels' pages that exist only on the web (the app's menu footer
 /// opens the same two).
 const Set<String> _levelsOnWeb = <String>{'appeals', 'rules'};
@@ -133,7 +153,7 @@ NoticeTarget resolveNotificationLink(String? link) {
       .where((String s) => s.isNotEmpty)
       .toList(growable: false);
   final Map<String, String> query = parsed.queryParameters;
-  // The fragment (`/settings#billing`) names a section of a web page; the
+  // A fragment names a section of a web page; outside Settings (below) the
   // app's screen opens at its top.
   String inApp(String to) =>
       Uri(path: to, queryParameters: query.isEmpty ? null : query).toString();
@@ -164,6 +184,34 @@ NoticeTarget resolveNotificationLink(String? link) {
       'settings' => ZaveRoutes.discoverSettings,
       _ => ZaveRoutes.discover,
     });
+  }
+
+  // Settings: its screens at the web's addresses (nav.ts), and Plan &
+  // billing opened at the card a billing notice is about (`#debit`,
+  // `#invoices`, `#gst`, `#allowances`). An old `/settings#…` link is
+  // forwarded as the web's `legacyHashTarget` does.
+  if (segments.first == 'settings') {
+    final String fragment = parsed.fragment;
+    if (segments.length == 1) {
+      return NoticeInApp(switch (fragment) {
+        'billing' => ZaveRoutes.settingsBilling,
+        'gst' ||
+        'invoices' ||
+        'allowances' => ZaveRoutes.settingsBillingAt(fragment),
+        'public-profile' => ZaveRoutes.settingsPublicProfile,
+        'consent' || 'delete-account' || 'export' => ZaveRoutes.settingsPrivacy,
+        _ => ZaveRoutes.settings,
+      });
+    }
+    if (segments.length == 2) {
+      final String? screen = _settingsScreens[segments[1]];
+      if (screen == ZaveRoutes.settingsBilling &&
+          _billingSections.contains(fragment)) {
+        return NoticeInApp(ZaveRoutes.settingsBillingAt(fragment));
+      }
+      return NoticeInApp(screen ?? ZaveRoutes.settings);
+    }
+    return const NoticeInApp(ZaveRoutes.settings);
   }
 
   final String? renamed = _renamed[path];
