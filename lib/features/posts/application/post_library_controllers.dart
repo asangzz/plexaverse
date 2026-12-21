@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../data/post_library_repositories.dart';
 import '../domain/post_library_repository.dart';
+import '../../../core/ui/motion/app_haptics.dart';
 
 part 'post_library_controllers.freezed.dart';
 part 'post_library_controllers.g.dart';
@@ -175,11 +176,13 @@ class PostLibrary extends _$PostLibrary {
       state = AsyncData<PostLibraryState>(
         _replace(current, fresh).copyWith(busyIds: _without(id)),
       );
+      AppHaptics.success();
       return url;
     } on Object {
       state = AsyncData<PostLibraryState>(
         current.copyWith(busyIds: _without(id)),
       );
+      AppHaptics.warning();
       rethrow;
     }
   }

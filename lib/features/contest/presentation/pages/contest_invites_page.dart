@@ -12,6 +12,8 @@ import '../../domain/contest_repository.dart';
 import '../widgets/level_sheet/level_sheet.dart';
 import '../widgets/skip_level.dart';
 import '../widgets/web_link.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
 
 /// `/contest/invites` — Saturday's level: send the week's invitations, then
 /// prove it with one screenshot. The web's `InvitesUpload`.
@@ -70,6 +72,7 @@ class ContestInvitesPage extends ConsumerWidget {
                     'checks every screenshot.',
         ),
         const _Links(),
+        const WatchHow(guide: GuideId.sentInvites),
         _body(path, upload, found, points),
       ],
     );

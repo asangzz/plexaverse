@@ -11,6 +11,8 @@ import '../../domain/levels_words.dart';
 import '../../domain/linkedin_profile_url.dart';
 import '../widgets/featured/person_tile.dart';
 import '../widgets/level_sheet/level_sheet.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
 
 /// `/contest/follow` — "Follow last round's top learners" (owner, 24 Nov
 /// 2026). The web's `FollowWinners` (`/levels/follow`).
@@ -70,6 +72,8 @@ class ContestFollowPage extends ConsumerWidget {
           title: kFollowWinnersTitle,
           lead: followWinnersLead(view?.pointsEach ?? 0),
         ),
+        if (view != null && view.winners.isNotEmpty)
+          const WatchHow(guide: GuideId.followLearner),
         if (view == null && level.hasError)
           LevelPanel(
             child: Semantics(

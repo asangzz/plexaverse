@@ -33,6 +33,7 @@ import '../widgets/rail/prize_card.dart';
 import '../widgets/rail/week_tasks_card.dart';
 import '../widgets/roadmap_line.dart';
 import '../widgets/stats_bar.dart';
+import '../../../guides/presentation/widgets/guides_row.dart';
 
 /// The levels page — the signed-in home — in the Landing style the boards
 /// draw (LandingMain, LandingLevelsWeek, LandingLevelsAllDone,
@@ -736,6 +737,8 @@ class _RunningState extends ConsumerState<_Running> {
                           const HallOfFame(padding: EdgeInsets.only(top: 32)),
                           const SizedBox(height: 32),
                           const RulesRow(),
+                          const SizedBox(height: 32),
+                          const GuidesRow(),
                           const SizedBox(height: 32),
                           RoadmapLine(lastDayKey: contest.lastDayKey),
                         ],

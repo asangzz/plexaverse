@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/landing/landing_tokens.dart';
 import '../../theme/landing/landing_type.dart';
 import 'landing_icon.dart';
+import '../motion/app_haptics.dart';
 
 /// `md`: at least 44px (the default). `lg`: at least 52px — a page's main
 /// call to action.
@@ -219,7 +220,14 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) => _KitButton(
     look: _Look.primary,
     label: label,
-    onPressed: onPressed,
+    // The main button of a view ticks (the web's `data-haptic="tap"`).
+    onPressed: switch (onPressed) {
+      final VoidCallback press => () {
+        AppHaptics.tap();
+        press();
+      },
+      null => null,
+    },
     busy: busy,
     size: size,
     icon: icon,

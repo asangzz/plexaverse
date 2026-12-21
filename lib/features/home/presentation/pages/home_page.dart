@@ -20,6 +20,7 @@ import '../widgets/persona_chip.dart';
 import '../widgets/planet_days_sheet.dart';
 import '../widgets/roadmap_path.dart';
 import '../widgets/roadmap_states.dart';
+import '../../../../core/ui/tour_anchor.dart';
 
 /// **The roadmap** — the web's `/roadmap`, "LinkedIn Personal Branding
 /// Roadmap", drawn to the LandingRoadmap board at a phone's width.
@@ -283,16 +284,22 @@ class _JourneyBodyState extends ConsumerState<_JourneyBody> {
           const SizedBox(height: _gap),
           // The phone board's way to the planner: a full-width ghost pill
           // under the path (its one white pill is the card's Save).
-          GhostButton(
-            label: 'Open planner',
-            size: LandingButtonSize.lg,
-            expand: true,
-            onPressed: () => _openPlanner(context),
+          TourAnchor(
+            id: 'open-planner',
+            child: GhostButton(
+              label: 'Open planner',
+              size: LandingButtonSize.lg,
+              expand: true,
+              onPressed: () => _openPlanner(context),
+            ),
           ),
           const SizedBox(height: _gap),
           // The one check-in the roadmap asks for: connections, weekly, with
           // the line they draw — where the connect and invite levels show up.
-          const ConnectionCheckpoint(),
+          const TourAnchor(
+            id: 'connections-checkpoint',
+            child: ConnectionCheckpoint(),
+          ),
           const SizedBox(height: _gap),
           // The persona pill, which the phone board does not draw: kept after
           // the board's last element, as the web keeps it.

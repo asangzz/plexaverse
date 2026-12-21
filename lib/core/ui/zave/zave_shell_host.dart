@@ -117,6 +117,13 @@ class ZaveShellHost extends ConsumerWidget {
             () => openLinkAndReport(drawer, ref, plexaverseLevelsRulesUrl),
           ),
           (
+            'How-to videos',
+            () {
+              Navigator.of(drawer).pop();
+              navigate(ZaveRoutes.contestGuides);
+            },
+          ),
+          (
             'Appeals',
             () {
               Navigator.of(drawer).pop();

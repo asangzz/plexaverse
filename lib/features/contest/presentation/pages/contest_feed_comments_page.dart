@@ -16,6 +16,8 @@ import '../widgets/feed/feed_panels.dart';
 import '../widgets/feed/feed_words.dart';
 import '../widgets/level_sheet/level_sheet.dart';
 import '../widgets/skip_level.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
 
 /// **Post 5 valuable comments** — the web's `/contest/feed-comments`.
 ///
@@ -140,6 +142,7 @@ class ContestFeedCommentsPage extends ConsumerWidget {
               onPressed: () => openLinkAndReport(context, ref, kFeedUrl),
             ),
           ),
+        if (open) const WatchHow(guide: GuideId.commentLink),
         body,
         if (open && halves == null) const FeedDiscoverBox(),
         if (open) const ContestSkipLevel(kind: PathNodeKind.feedComments),

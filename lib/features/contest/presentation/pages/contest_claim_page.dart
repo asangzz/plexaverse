@@ -9,6 +9,8 @@ import '../../domain/contest_repository.dart';
 import '../widgets/level_sheet/level_sheet.dart';
 import '../widgets/sheet/contest_sheet.dart' show weekdayDate;
 import '../widgets/skip_level.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
 
 /// The web's `VIDEO_LEVELS_RETIRED_LINE` and what follows it, for a video
 /// the path no longer lists (lib/contest-week.ts).
@@ -65,6 +67,7 @@ class ContestClaimPage extends ConsumerWidget {
                     'it, then paste its link here.',
         ),
         Text(kClaimsLine, style: LevelType.meta),
+        if (!isVideo) const WatchHow(guide: GuideId.publishArticle),
         _body(path, claimKind),
       ],
     );

@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../theme/landing/landing_tokens.dart';
 import '../../theme/landing/landing_type.dart';
+import '../tour_anchor.dart';
 import 'landing_buttons.dart';
 import 'landing_icon.dart';
 
@@ -129,10 +130,14 @@ class LandingAppHeader extends StatelessWidget {
             const SizedBox(width: 8),
           ],
           if (onMenu != null) ...<Widget>[
-            LandingIconButton(
-              glyph: LandingIcons.menu,
-              label: 'Open the menu',
-              onPressed: onMenu,
+            // What the roadmap's tour points at for "the menu".
+            TourAnchor(
+              id: 'sidebar-toggle',
+              child: LandingIconButton(
+                glyph: LandingIcons.menu,
+                label: 'Open the menu',
+                onPressed: onMenu,
+              ),
             ),
             const SizedBox(width: 8),
           ],

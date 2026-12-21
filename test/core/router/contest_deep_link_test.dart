@@ -29,6 +29,7 @@ import 'package:plexaverse/features/onboarding/application/onboarding_controller
 import 'package:plexaverse/features/placement/presentation/pages/placement_page.dart';
 import 'package:plexaverse/features/preferences/application/preferences_controller.dart';
 import 'package:plexaverse/l10n/gen/app_localizations.dart';
+import 'package:plexaverse/features/guides/presentation/widgets/page_tour_host.dart';
 
 /// The contest's addresses land on the contest's screens.
 ///
@@ -91,11 +92,13 @@ void main() {
     final GoRoute route = leaf.route;
     final GoRouterState state = leaf.buildState(router.configuration, matches);
     final Page<Object?> page = route.pageBuilder!(_NoContext(), state);
-    return switch (page) {
+    final Widget child = switch (page) {
       final CupertinoPage<Object?> p => p.child,
       final NoTransitionPage<Object?> p => p.child,
       _ => throw StateError('$location builds a ${page.runtimeType}'),
     };
+    // A page whose first visit plays a tour is wrapped in its host.
+    return child is PageTourHost ? child.child : child;
   }
 
   test("the lesson reminder's link opens the lesson", () {

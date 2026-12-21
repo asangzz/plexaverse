@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../../core/ui/tour_anchor.dart';
 import '../../domain/compose_draft.dart';
 import '../../domain/compose_models.dart';
 import '../compose_words.dart';
@@ -86,32 +87,36 @@ class NotesCard extends StatelessWidget {
         children: <Widget>[
           const ComposeMonoLabel('Your notes'),
           const SizedBox(height: 14),
-          Semantics(
-            textField: true,
-            label: 'Your notes',
-            hint:
-                'The more specific this is, the closer the result sounds '
-                'to you.',
-            child: TextField(
-              controller: controller,
-              onChanged: onChanged,
-              enabled: !isGenerating,
-              minLines: 4,
-              maxLines: 8,
-              keyboardType: TextInputType.multiline,
-              textInputAction: TextInputAction.newline,
-              textCapitalization: TextCapitalization.sentences,
-              cursorColor: LandingColors.white,
-              style: LandingType.body(16, height: 1.6),
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-                hintText: notesPlaceholder,
-                hintMaxLines: 4,
-                hintStyle: LandingType.body(
-                  16,
-                  height: 1.6,
-                  color: LandingColors.ink55,
+          // What the Write tour's "Or just tell Plexa" points at.
+          TourAnchor(
+            id: 'write-composer',
+            child: Semantics(
+              textField: true,
+              label: 'Your notes',
+              hint:
+                  'The more specific this is, the closer the result sounds '
+                  'to you.',
+              child: TextField(
+                controller: controller,
+                onChanged: onChanged,
+                enabled: !isGenerating,
+                minLines: 4,
+                maxLines: 8,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                textCapitalization: TextCapitalization.sentences,
+                cursorColor: LandingColors.white,
+                style: LandingType.body(16, height: 1.6),
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  hintText: notesPlaceholder,
+                  hintMaxLines: 4,
+                  hintStyle: LandingType.body(
+                    16,
+                    height: 1.6,
+                    color: LandingColors.ink55,
+                  ),
                 ),
               ),
             ),
@@ -126,15 +131,18 @@ class NotesCard extends StatelessWidget {
             children: <Widget>[
               // Every AI write also designs a portrait poster.
               const LandingChip(label: 'Poster · 4:5'),
-              GhostButton(
-                label: isGenerating
-                    ? 'Writing…'
-                    : hasContent
-                    ? 'Rewrite'
-                    : 'Write it',
-                size: LandingButtonSize.lg,
-                busy: isGenerating,
-                onPressed: canWrite && !isGenerating ? onWrite : null,
+              TourAnchor(
+                id: 'create-generate',
+                child: GhostButton(
+                  label: isGenerating
+                      ? 'Writing…'
+                      : hasContent
+                      ? 'Rewrite'
+                      : 'Write it',
+                  size: LandingButtonSize.lg,
+                  busy: isGenerating,
+                  onPressed: canWrite && !isGenerating ? onWrite : null,
+                ),
               ),
             ],
           ),

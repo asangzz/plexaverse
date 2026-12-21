@@ -224,6 +224,9 @@ class ZaveRoutes {
 
   /// The learner's removed claims and their one appeal each.
   static const String contestAppeals = '/contest/appeals';
+  /// The "Watch how" guides, every one in a list (the web's `/levels/guides`,
+  /// menu → How-to videos).
+  static const String contestGuides = '/contest/guides';
 
   /// Where a web `/levels…` address opens in the app: the level's own screen
   /// for the ones the app has (query kept — `?part=2` on the lesson), the
@@ -247,6 +250,7 @@ class ZaveRoutes {
       'first-comment',
       'profile',
       'appeals',
+      'guides',
     };
     if (segments.length != 2 || !mirrored.contains(section)) return contest;
     return Uri(

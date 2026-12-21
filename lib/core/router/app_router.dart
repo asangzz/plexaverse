@@ -21,6 +21,8 @@ import '../../features/aitools/presentation/pages/festive_page.dart';
 import '../../features/aitools/presentation/pages/headshots_page.dart';
 import '../../features/aitools/presentation/pages/reimagine_page.dart';
 import '../../features/calendar/presentation/pages/calendar_page.dart';
+import '../../features/guides/presentation/pages/guide_library_page.dart';
+import '../../features/guides/presentation/widgets/page_tour_host.dart';
 import '../../features/notifications/presentation/pages/notifications_page.dart';
 import '../../features/calendar/presentation/pages/schedules_page.dart';
 import '../../features/company/presentation/pages/company_advocacy_page.dart';
@@ -214,18 +216,21 @@ GoRouter appRouter(Ref ref) {
                   key: state.pageKey,
                   // `?day=<0..6>` (0 = Monday) opens that day of THIS week —
                   // the Sunday set-up levels link here.
-                  child: PlannerPage(
-                    focusDay: int.tryParse(
-                      state.uri.queryParameters['day'] ?? '',
+                  child: PageTourHost(
+                    tourKey: 'planner-v3',
+                    child: PlannerPage(
+                      focusDay: int.tryParse(
+                        state.uri.queryParameters['day'] ?? '',
+                      ),
+                      // The planner week the link is for (a Sunday level's
+                      // week, counted on the round's day); null = this week.
+                      focusWeek: int.tryParse(
+                        state.uri.queryParameters['week'] ?? '',
+                      ),
+                      // A fresh `at` per tap, so the same level tapped again
+                      // opens its day again.
+                      focusToken: state.uri.queryParameters['at'],
                     ),
-                    // The planner week the link is for (a Sunday level's
-                    // week, counted on the round's day); null = this week.
-                    focusWeek: int.tryParse(
-                      state.uri.queryParameters['week'] ?? '',
-                    ),
-                    // A fresh `at` per tap, so the same level tapped again
-                    // opens its day again.
-                    focusToken: state.uri.queryParameters['at'],
                   ),
                 ),
               ),
@@ -240,7 +245,10 @@ GoRouter appRouter(Ref ref) {
                 path: ZaveRoutes.roadmap,
                 pageBuilder: (context, state) => NoTransitionPage<void>(
                   key: state.pageKey,
-                  child: const HomePage(),
+                  child: const PageTourHost(
+                    tourKey: 'dashboard-v1',
+                    child: HomePage(),
+                  ),
                 ),
               ),
             ],
@@ -311,17 +319,21 @@ GoRouter appRouter(Ref ref) {
       // the one screen that tells you to go and connect an account was also
       // the one screen with no route to the place you do it.
       // A personal account writes in the chat (`?week=&day=` opens a planner
-      // day's plan); a company page keeps the composer.
+      // day's plan); a company page keeps the composer. First visit plays
+      // the Write tour.
       GoRoute(
         path: ZaveRoutes.create,
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) => CupertinoPage<void>(
           key: state.pageKey,
-          child: CreatePostEntry(
-            query: state.uri.queryParameters,
-            composer: Builder(
-              builder: (BuildContext context) => ComposePage(
-                onOpenSettings: () => context.push(ZaveRoutes.settings),
+          child: PageTourHost(
+            tourKey: 'create-v2',
+            child: CreatePostEntry(
+              query: state.uri.queryParameters,
+              composer: Builder(
+                builder: (BuildContext context) => ComposePage(
+                  onOpenSettings: () => context.push(ZaveRoutes.settings),
+                ),
               ),
             ),
           ),
@@ -382,9 +394,12 @@ GoRouter appRouter(Ref ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) => CupertinoPage<void>(
           key: state.pageKey,
-          child: CommentsPage(
-            goldenHour: state.uri.queryParameters['context'] == 'golden_hour',
-            topic: state.uri.queryParameters['topic'],
+          child: PageTourHost(
+            tourKey: 'comments-v1',
+            child: CommentsPage(
+              goldenHour: state.uri.queryParameters['context'] == 'golden_hour',
+              topic: state.uri.queryParameters['topic'],
+            ),
           ),
         ),
       ),
@@ -395,8 +410,11 @@ GoRouter appRouter(Ref ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) => CupertinoPage<void>(
           key: state.pageKey,
-          child: ConnectionsPage(
-            fromContest: state.uri.queryParameters['from'] == 'contest',
+          child: PageTourHost(
+            tourKey: 'connections-v1',
+            child: ConnectionsPage(
+              fromContest: state.uri.queryParameters['from'] == 'contest',
+            ),
           ),
         ),
       ),
@@ -462,6 +480,7 @@ GoRouter appRouter(Ref ref) {
           child: ContestProfilePage(step: state.uri.queryParameters['step']),
         ),
       ),
+      _fullScreen(ZaveRoutes.contestGuides, const GuideLibraryPage()),
       // Which piece is claimed is the query, as the path's node built it. The
       // occurrence is opaque and goes back to the server as it came.
       GoRoute(
@@ -513,7 +532,10 @@ GoRouter appRouter(Ref ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) => CupertinoPage<void>(
           key: state.pageKey,
-          child: StudioPage(designId: state.uri.queryParameters['project']),
+          child: PageTourHost(
+            tourKey: 'studio-v1',
+            child: StudioPage(designId: state.uri.queryParameters['project']),
+          ),
         ),
       ),
 

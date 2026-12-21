@@ -23,6 +23,7 @@ import '../../application/settings_write_controller.dart';
 import '../../domain/settings_repository.dart';
 import 'settings_page_kit.dart';
 import 'settings_section.dart';
+import '../../../guides/presentation/widgets/app_settings_rows.dart';
 
 /// The boards' red: the destructive control's edge and words.
 const Color _deleteLine = Color(0x8CFF5A5F);
@@ -480,13 +481,20 @@ class NotificationsSection extends StatelessWidget {
       title: 'On this phone',
       lead: 'Approvals, your lesson reminder and replies to your comments.',
       boxed: false,
-      child: UnavailableNote(
-        title: 'Push is not wired up yet',
-        message:
-            'Post-approval and daily-mission alerts cannot reach this device '
-            'until the API can register it. Your in-app notifications list '
-            'still works, and approvals keep arriving on your approval '
-            'channel.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          UnavailableNote(
+            title: 'Push is not wired up yet',
+            message:
+                'Post-approval and daily-mission alerts cannot reach this '
+                'device until the API can register it. Your in-app '
+                'notifications list still works, and approvals keep arriving '
+                'on your approval channel.',
+          ),
+          SizedBox(height: 12),
+          VibrationSettingRow(),
+        ],
       ),
     );
   }

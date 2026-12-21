@@ -10,6 +10,7 @@ import '../data/contest_repositories.dart';
 import '../domain/contest_links.dart';
 import '../domain/contest_repository.dart';
 import 'contest_controllers.dart';
+import '../../../core/ui/motion/app_haptics.dart';
 
 part 'comment_level_controllers.g.dart';
 
@@ -249,9 +250,11 @@ class CommentLevelActions extends _$CommentLevelActions {
       ref.read(commentLevelControllerProvider.notifier).landed(result.level);
       refreshContestStanding(ref.invalidate);
       state = CommentPlay(slots: slots, graded: result.correct ? null : result);
+      AppHaptics.success();
     } on Object catch (e) {
       if (!ref.mounted) return;
       state = CommentPlay(slots: slots, error: contestMessage(e));
+      AppHaptics.warning();
       // A refusal is learnt by re-reading: LOCKED means the path moved, and
       // anything else the server named means the level may have (another
       // device, the day rolled). A failure that never reached it changed
