@@ -278,9 +278,12 @@ class AiDesigner extends _$AiDesigner {
     String prompt, {
     required StudioCanvas canvas,
     StudioDesignData? currentDesign,
+    List<String> images = const <String>[],
   }) async {
-    final String trimmed = prompt.trim();
-    if (trimmed.isEmpty || isBusy) return;
+    final String typed = prompt.trim();
+    if ((typed.isEmpty && images.isEmpty) || isBusy) return;
+    // The web's words for a turn that is only a reference image.
+    final String trimmed = typed.isEmpty ? '(see attached reference)' : typed;
 
     final String stamp = DateTime.now().microsecondsSinceEpoch.toString();
     final List<AiDesignerTurn> history = <AiDesignerTurn>[
@@ -289,6 +292,7 @@ class AiDesigner extends _$AiDesigner {
         id: 'u-$stamp',
         role: AiDesignerRole.user,
         content: trimmed,
+        images: images,
       ),
     ];
     state = <AiDesignerTurn>[
@@ -333,4 +337,46 @@ class AiDesigner extends _$AiDesigner {
   }
 
   void clear() => state = const <AiDesignerTurn>[];
+}
+
+/// The reference images waiting to go with the next AI Designer turn — the
+/// web panel's `attachments` (at most [maxAttachments]).
+///
+/// Keyed by design id, like the conversation. Picking is async, so it lives
+/// here rather than on the sheet.
+@riverpod
+class AiDesignerAttachments extends _$AiDesignerAttachments {
+  /// The web's soft cap.
+  static const int maxAttachments = 4;
+
+  @override
+  List<String> build(String designId) => const <String>[];
+
+  bool get isFull => state.length >= maxAttachments;
+
+  /// Opens the photo library for as many images as there is room for. A
+  /// dismissed or failed picker adds nothing.
+  Future<void> pick() async {
+    if (isFull) return;
+    final List<PickedImage> picked = await ref
+        .read(imagePickingProvider)
+        .pickMany(limit: maxAttachments - state.length);
+    if (!ref.mounted || picked.isEmpty) return;
+    state = <String>[
+      ...state,
+      ...picked.map((PickedImage p) => p.dataUri),
+    ].take(maxAttachments).toList(growable: false);
+  }
+
+  void remove(int index) {
+    if (index < 0 || index >= state.length) return;
+    state = <String>[...state]..removeAt(index);
+  }
+
+  /// Hands the attachments to a send and empties the tray.
+  List<String> take() {
+    final List<String> images = state;
+    state = const <String>[];
+    return images;
+  }
 }

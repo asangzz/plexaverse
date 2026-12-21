@@ -314,7 +314,9 @@ $StudioDesignDataCopyWith<$Res>? get design {
 /// @nodoc
 mixin _$AiDesignerTurn {
 
- String get id; AiDesignerRole get role; String get content;/// The design this assistant turn produced, if any.
+ String get id; AiDesignerRole get role; String get content;/// Reference images the user attached to this turn, as `data:` URIs —
+/// the web's `images` on a user message (up to four).
+ List<String> get images;/// The design this assistant turn produced, if any.
  StudioDesignData? get design; bool get pending;/// Rendered in amber, not red — Zave has no red, and a failed turn is
 /// "this needs your attention", not a destructive state.
  bool get failed;
@@ -328,16 +330,16 @@ $AiDesignerTurnCopyWith<AiDesignerTurn> get copyWith => _$AiDesignerTurnCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AiDesignerTurn&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&(identical(other.content, content) || other.content == content)&&(identical(other.design, design) || other.design == design)&&(identical(other.pending, pending) || other.pending == pending)&&(identical(other.failed, failed) || other.failed == failed));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AiDesignerTurn&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&(identical(other.content, content) || other.content == content)&&const DeepCollectionEquality().equals(other.images, images)&&(identical(other.design, design) || other.design == design)&&(identical(other.pending, pending) || other.pending == pending)&&(identical(other.failed, failed) || other.failed == failed));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,role,content,design,pending,failed);
+int get hashCode => Object.hash(runtimeType,id,role,content,const DeepCollectionEquality().hash(images),design,pending,failed);
 
 @override
 String toString() {
-  return 'AiDesignerTurn(id: $id, role: $role, content: $content, design: $design, pending: $pending, failed: $failed)';
+  return 'AiDesignerTurn(id: $id, role: $role, content: $content, images: $images, design: $design, pending: $pending, failed: $failed)';
 }
 
 
@@ -348,7 +350,7 @@ abstract mixin class $AiDesignerTurnCopyWith<$Res>  {
   factory $AiDesignerTurnCopyWith(AiDesignerTurn value, $Res Function(AiDesignerTurn) _then) = _$AiDesignerTurnCopyWithImpl;
 @useResult
 $Res call({
- String id, AiDesignerRole role, String content, StudioDesignData? design, bool pending, bool failed
+ String id, AiDesignerRole role, String content, List<String> images, StudioDesignData? design, bool pending, bool failed
 });
 
 
@@ -365,12 +367,13 @@ class _$AiDesignerTurnCopyWithImpl<$Res>
 
 /// Create a copy of AiDesignerTurn
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? role = null,Object? content = null,Object? design = freezed,Object? pending = null,Object? failed = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? role = null,Object? content = null,Object? images = null,Object? design = freezed,Object? pending = null,Object? failed = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
 as AiDesignerRole,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
-as String,design: freezed == design ? _self.design : design // ignore: cast_nullable_to_non_nullable
+as String,images: null == images ? _self.images : images // ignore: cast_nullable_to_non_nullable
+as List<String>,design: freezed == design ? _self.design : design // ignore: cast_nullable_to_non_nullable
 as StudioDesignData?,pending: null == pending ? _self.pending : pending // ignore: cast_nullable_to_non_nullable
 as bool,failed: null == failed ? _self.failed : failed // ignore: cast_nullable_to_non_nullable
 as bool,
@@ -470,10 +473,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  AiDesignerRole role,  String content,  StudioDesignData? design,  bool pending,  bool failed)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  AiDesignerRole role,  String content,  List<String> images,  StudioDesignData? design,  bool pending,  bool failed)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AiDesignerTurn() when $default != null:
-return $default(_that.id,_that.role,_that.content,_that.design,_that.pending,_that.failed);case _:
+return $default(_that.id,_that.role,_that.content,_that.images,_that.design,_that.pending,_that.failed);case _:
   return orElse();
 
 }
@@ -491,10 +494,10 @@ return $default(_that.id,_that.role,_that.content,_that.design,_that.pending,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  AiDesignerRole role,  String content,  StudioDesignData? design,  bool pending,  bool failed)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  AiDesignerRole role,  String content,  List<String> images,  StudioDesignData? design,  bool pending,  bool failed)  $default,) {final _that = this;
 switch (_that) {
 case _AiDesignerTurn():
-return $default(_that.id,_that.role,_that.content,_that.design,_that.pending,_that.failed);case _:
+return $default(_that.id,_that.role,_that.content,_that.images,_that.design,_that.pending,_that.failed);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -511,10 +514,10 @@ return $default(_that.id,_that.role,_that.content,_that.design,_that.pending,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  AiDesignerRole role,  String content,  StudioDesignData? design,  bool pending,  bool failed)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  AiDesignerRole role,  String content,  List<String> images,  StudioDesignData? design,  bool pending,  bool failed)?  $default,) {final _that = this;
 switch (_that) {
 case _AiDesignerTurn() when $default != null:
-return $default(_that.id,_that.role,_that.content,_that.design,_that.pending,_that.failed);case _:
+return $default(_that.id,_that.role,_that.content,_that.images,_that.design,_that.pending,_that.failed);case _:
   return null;
 
 }
@@ -526,12 +529,23 @@ return $default(_that.id,_that.role,_that.content,_that.design,_that.pending,_th
 
 
 class _AiDesignerTurn extends AiDesignerTurn {
-  const _AiDesignerTurn({required this.id, required this.role, this.content = '', this.design, this.pending = false, this.failed = false}): super._();
+  const _AiDesignerTurn({required this.id, required this.role, this.content = '', final  List<String> images = const <String>[], this.design, this.pending = false, this.failed = false}): _images = images,super._();
   
 
 @override final  String id;
 @override final  AiDesignerRole role;
 @override@JsonKey() final  String content;
+/// Reference images the user attached to this turn, as `data:` URIs —
+/// the web's `images` on a user message (up to four).
+ final  List<String> _images;
+/// Reference images the user attached to this turn, as `data:` URIs —
+/// the web's `images` on a user message (up to four).
+@override@JsonKey() List<String> get images {
+  if (_images is EqualUnmodifiableListView) return _images;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_images);
+}
+
 /// The design this assistant turn produced, if any.
 @override final  StudioDesignData? design;
 @override@JsonKey() final  bool pending;
@@ -549,16 +563,16 @@ _$AiDesignerTurnCopyWith<_AiDesignerTurn> get copyWith => __$AiDesignerTurnCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AiDesignerTurn&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&(identical(other.content, content) || other.content == content)&&(identical(other.design, design) || other.design == design)&&(identical(other.pending, pending) || other.pending == pending)&&(identical(other.failed, failed) || other.failed == failed));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AiDesignerTurn&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&(identical(other.content, content) || other.content == content)&&const DeepCollectionEquality().equals(other._images, _images)&&(identical(other.design, design) || other.design == design)&&(identical(other.pending, pending) || other.pending == pending)&&(identical(other.failed, failed) || other.failed == failed));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,role,content,design,pending,failed);
+int get hashCode => Object.hash(runtimeType,id,role,content,const DeepCollectionEquality().hash(_images),design,pending,failed);
 
 @override
 String toString() {
-  return 'AiDesignerTurn(id: $id, role: $role, content: $content, design: $design, pending: $pending, failed: $failed)';
+  return 'AiDesignerTurn(id: $id, role: $role, content: $content, images: $images, design: $design, pending: $pending, failed: $failed)';
 }
 
 
@@ -569,7 +583,7 @@ abstract mixin class _$AiDesignerTurnCopyWith<$Res> implements $AiDesignerTurnCo
   factory _$AiDesignerTurnCopyWith(_AiDesignerTurn value, $Res Function(_AiDesignerTurn) _then) = __$AiDesignerTurnCopyWithImpl;
 @override @useResult
 $Res call({
- String id, AiDesignerRole role, String content, StudioDesignData? design, bool pending, bool failed
+ String id, AiDesignerRole role, String content, List<String> images, StudioDesignData? design, bool pending, bool failed
 });
 
 
@@ -586,12 +600,13 @@ class __$AiDesignerTurnCopyWithImpl<$Res>
 
 /// Create a copy of AiDesignerTurn
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? role = null,Object? content = null,Object? design = freezed,Object? pending = null,Object? failed = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? role = null,Object? content = null,Object? images = null,Object? design = freezed,Object? pending = null,Object? failed = null,}) {
   return _then(_AiDesignerTurn(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
 as AiDesignerRole,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
-as String,design: freezed == design ? _self.design : design // ignore: cast_nullable_to_non_nullable
+as String,images: null == images ? _self._images : images // ignore: cast_nullable_to_non_nullable
+as List<String>,design: freezed == design ? _self.design : design // ignore: cast_nullable_to_non_nullable
 as StudioDesignData?,pending: null == pending ? _self.pending : pending // ignore: cast_nullable_to_non_nullable
 as bool,failed: null == failed ? _self.failed : failed // ignore: cast_nullable_to_non_nullable
 as bool,

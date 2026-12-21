@@ -86,7 +86,7 @@ final class StudioEditorProvider
   }
 }
 
-String _$studioEditorHash() => r'81726d729bf2296970e1aab4be3338ed8f37fd48';
+String _$studioEditorHash() => r'f8b08220dbd0651ffa9bafc77600ee92055a6df0';
 
 /// One design, open for light editing.
 ///
@@ -239,7 +239,7 @@ final class AiDesignerProvider
   }
 }
 
-String _$aiDesignerHash() => r'94711cad6a5bf19034cbec377b2aabda589f0699';
+String _$aiDesignerHash() => r'9631bfe6b632681b3a9a88ee0e9911146a98520d';
 
 /// The AI Designer conversation for one design.
 ///
@@ -298,6 +298,138 @@ abstract class _$AiDesigner extends $Notifier<List<AiDesignerTurn>> {
             as $ClassProviderElement<
               AnyNotifier<List<AiDesignerTurn>, List<AiDesignerTurn>>,
               List<AiDesignerTurn>,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, () => build(_$args));
+  }
+}
+
+/// The reference images waiting to go with the next AI Designer turn — the
+/// web panel's `attachments` (at most [maxAttachments]).
+///
+/// Keyed by design id, like the conversation. Picking is async, so it lives
+/// here rather than on the sheet.
+
+@ProviderFor(AiDesignerAttachments)
+final aiDesignerAttachmentsProvider = AiDesignerAttachmentsFamily._();
+
+/// The reference images waiting to go with the next AI Designer turn — the
+/// web panel's `attachments` (at most [maxAttachments]).
+///
+/// Keyed by design id, like the conversation. Picking is async, so it lives
+/// here rather than on the sheet.
+final class AiDesignerAttachmentsProvider
+    extends $NotifierProvider<AiDesignerAttachments, List<String>> {
+  /// The reference images waiting to go with the next AI Designer turn — the
+  /// web panel's `attachments` (at most [maxAttachments]).
+  ///
+  /// Keyed by design id, like the conversation. Picking is async, so it lives
+  /// here rather than on the sheet.
+  AiDesignerAttachmentsProvider._({
+    required AiDesignerAttachmentsFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'aiDesignerAttachmentsProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$aiDesignerAttachmentsHash();
+
+  @override
+  String toString() {
+    return r'aiDesignerAttachmentsProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  AiDesignerAttachments create() => AiDesignerAttachments();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(List<String> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<List<String>>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is AiDesignerAttachmentsProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$aiDesignerAttachmentsHash() =>
+    r'2426720f14d329451206a4397c5c5046461bd1f3';
+
+/// The reference images waiting to go with the next AI Designer turn — the
+/// web panel's `attachments` (at most [maxAttachments]).
+///
+/// Keyed by design id, like the conversation. Picking is async, so it lives
+/// here rather than on the sheet.
+
+final class AiDesignerAttachmentsFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          AiDesignerAttachments,
+          List<String>,
+          List<String>,
+          List<String>,
+          String
+        > {
+  AiDesignerAttachmentsFamily._()
+    : super(
+        retry: null,
+        name: r'aiDesignerAttachmentsProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The reference images waiting to go with the next AI Designer turn — the
+  /// web panel's `attachments` (at most [maxAttachments]).
+  ///
+  /// Keyed by design id, like the conversation. Picking is async, so it lives
+  /// here rather than on the sheet.
+
+  AiDesignerAttachmentsProvider call(String designId) =>
+      AiDesignerAttachmentsProvider._(argument: designId, from: this);
+
+  @override
+  String toString() => r'aiDesignerAttachmentsProvider';
+}
+
+/// The reference images waiting to go with the next AI Designer turn — the
+/// web panel's `attachments` (at most [maxAttachments]).
+///
+/// Keyed by design id, like the conversation. Picking is async, so it lives
+/// here rather than on the sheet.
+
+abstract class _$AiDesignerAttachments extends $Notifier<List<String>> {
+  late final _$args = ref.$arg as String;
+  String get designId => _$args;
+
+  List<String> build(String designId);
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<List<String>, List<String>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<List<String>, List<String>>,
+              List<String>,
               Object?,
               Object?
             >;
