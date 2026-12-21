@@ -328,9 +328,7 @@ class ConnectionsPage extends ConsumerWidget {
   }
 
   static void _say(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showLandingToast(context, message);
   }
 
   static EngagementFailure _asFailure(Object error) =>

@@ -375,9 +375,7 @@ class CommentsPage extends ConsumerWidget {
   }
 
   static void _say(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showLandingToast(context, message);
   }
 
   /// Anything that is not already a typed refusal is a plain failure.

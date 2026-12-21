@@ -306,10 +306,9 @@ class HookPickerPanel extends ConsumerWidget {
         await PlanLimitSheet.show(context, e.refusal!);
         return;
       }
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          content: Text(e.message ?? 'Couldn’t use that opening. Try again.'),
-        ),
+      showLandingToast(
+        context,
+        e.message ?? 'Couldn’t use that opening. Try again.',
       );
     }
   }
@@ -583,9 +582,7 @@ class _ChatGptPanelState extends ConsumerState<ChatGptPanel> {
       await ref.read(mcpConnectionControllerProvider.notifier).disconnect();
     } on PlannerActionFailure catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(e.message ?? 'Couldn’t disconnect. Try again.')),
-      );
+      showLandingToast(context, e.message ?? 'Couldn’t disconnect. Try again.');
     }
   }
 
