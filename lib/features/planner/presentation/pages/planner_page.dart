@@ -13,7 +13,9 @@ import '../../../preferences/application/preferences_controller.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../../settings/application/settings_controllers.dart';
 import '../../../settings/domain/settings_entities.dart';
+import '../../../plexa/presentation/widgets/plexa_moment.dart';
 import '../../application/planner_controller.dart';
+import '../../application/planner_extras_controllers.dart';
 import '../../application/planner_month.dart';
 import '../../domain/display_phase.dart';
 import '../../domain/plan_slot.dart';
@@ -625,6 +627,8 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
           onPressed: () => _showMonth(PlannerMonth.of(DateTime.now())),
         ),
       );
+    } else if (_needsFirstPlan(read)) {
+      body = _FirstPlan(onRefresh: _refresh);
     } else {
       body = _monthView(read, stale: month.hasError);
     }
@@ -642,6 +646,24 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
         ),
       ),
     );
+  }
+
+  /// This week has no plan yet and the month on screen is this month (the
+  /// web's `needsFirstPlan`): build it once, on arrival.
+  bool _needsFirstPlan(PlannerMonthRead read) {
+    final bool homeMonth =
+        _home == null ||
+        (read.month.year == _home!.year && read.month.month == _home!.month);
+    final bool needs =
+        homeMonth &&
+        read.plans.containsKey(read.currentWeekNumber) &&
+        read.plans[read.currentWeekNumber] == null;
+    if (needs) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(firstPlanControllerProvider.notifier).ensure();
+      });
+    }
+    return needs;
   }
 
   Widget _monthView(PlannerMonthRead read, {required bool stale}) {
@@ -1510,6 +1532,113 @@ class _StatePanel extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A new user's first plan (the web's PlannerClient `needsFirstPlan`):
+/// "Building your content plan…" while it is built, then "Generating your
+/// plan…" with Refresh now until the read shows it, or "Couldn't build your
+/// plan" with Try again.
+class _FirstPlan extends ConsumerWidget {
+  const _FirstPlan({required this.onRefresh});
+
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final FirstPlanState first = ref.watch(firstPlanControllerProvider);
+    if (first.phase == FirstPlanPhase.failed) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 80, 16, 0),
+        child: Semantics(
+          liveRegion: true,
+          child: LandingPanel(
+            tone: PanelTone.ink,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+            child: Column(
+              children: <Widget>[
+                Text(
+                  'Couldn’t build your plan',
+                  textAlign: TextAlign.center,
+                  style: LandingType.display(
+                    22,
+                    weight: FontWeight.w800,
+                    height: 1.2,
+                    em: -0.02,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  first.message ?? 'Something went wrong.',
+                  textAlign: TextAlign.center,
+                  style: LandingType.body(
+                    15,
+                    height: 1.6,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                PrimaryButton(
+                  label: 'Try again',
+                  onPressed: () => ref
+                      .read(firstPlanControllerProvider.notifier)
+                      .ensure(retry: true),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    final bool building =
+        first.phase == FirstPlanPhase.building ||
+        first.phase == FirstPlanPhase.idle;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 40, 24, 0),
+      child: Semantics(
+        liveRegion: true,
+        container: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(
+            children: <Widget>[
+              const PlexaMoment(PlexaMomentClip.thinking, width: 160),
+              const SizedBox(height: 16),
+              Text(
+                building
+                    ? 'Building your content plan…'
+                    : 'Generating your plan…',
+                textAlign: TextAlign.center,
+                style: LandingType.display(
+                  22,
+                  weight: FontWeight.w800,
+                  height: 1.2,
+                  em: -0.02,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                building
+                    ? 'Crafting your week’s content plan with AI. This takes '
+                          'about 15–20 seconds.'
+                    : 'Hang tight — your plan is on its way. This page will '
+                          'update automatically.',
+                textAlign: TextAlign.center,
+                style: LandingType.body(
+                  15,
+                  height: 1.7,
+                  color: LandingColors.ink62,
+                ),
+              ),
+              if (!building) ...<Widget>[
+                const SizedBox(height: 16),
+                GhostButton(label: 'Refresh now', onPressed: onRefresh),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// "Loading {Month}…": the heading, the tabs and the first card.
