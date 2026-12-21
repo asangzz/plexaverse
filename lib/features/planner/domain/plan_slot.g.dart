@@ -40,6 +40,10 @@ _PlanSlot _$PlanSlotFromJson(Map<String, dynamic> json) => _PlanSlot(
   cardText: _stringOrNull(json['cardText']),
   rawReferencePhoto: _mapOrNull(json['referencePhoto']),
   rawNews: _mapOrNull(json['news']),
+  writtenAs: _stringOrNull(json['writtenAs']),
+  rawIdea: _mapOrNull(json['idea']),
+  structureName: _stringOrNull(json['structureName']),
+  textOnly: json['textOnly'] == null ? false : _boolOrFalse(json['textOnly']),
 );
 
 Map<String, dynamic> _$PlanSlotToJson(_PlanSlot instance) => <String, dynamic>{
@@ -66,6 +70,10 @@ Map<String, dynamic> _$PlanSlotToJson(_PlanSlot instance) => <String, dynamic>{
   'cardText': instance.cardText,
   'referencePhoto': _passThrough(instance.rawReferencePhoto),
   'news': _passThrough(instance.rawNews),
+  'writtenAs': instance.writtenAs,
+  'idea': _passThrough(instance.rawIdea),
+  'structureName': instance.structureName,
+  'textOnly': instance.textOnly,
 };
 
 const _$SlotStatusEnumMap = {

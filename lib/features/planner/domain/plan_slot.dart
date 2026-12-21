@@ -169,6 +169,21 @@ abstract class PlanSlot with _$PlanSlot {
     /// The week's news headlines, on the news day only. Go through [news].
     @JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough)
     Map<String, dynamic>? rawNews,
+
+    /// `'slay'` on a day planned from the idea pool (3 Dec 2026): the post is
+    /// written as a SLAY post. Go through [isSlay].
+    @JsonKey(fromJson: _stringOrNull) String? writtenAs,
+
+    /// `{ key, source, label, chosen, structureKey }` — where a SLAY day's
+    /// idea comes from. Go through [ideaSource] / [ideaLabel].
+    @JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough)
+    Map<String, dynamic>? rawIdea,
+
+    /// The library structure the day is written in ("Shape: …").
+    @JsonKey(fromJson: _stringOrNull) String? structureName,
+
+    /// "No image · Text only" was chosen for this day.
+    @JsonKey(fromJson: _boolOrFalse) @Default(false) bool textOnly,
   }) = _PlanSlot;
 
   factory PlanSlot.fromJson(Map<String, dynamic> json) =>
@@ -228,6 +243,36 @@ abstract class PlanSlot with _$PlanSlot {
   /// Nothing written yet: a news pick or a search can still change the post.
   bool get isOpen => status == SlotStatus.planned && !hasPost;
 
+  /// A day planned from the idea pool, written as a SLAY post. The web's
+  /// `isSlayDay`.
+  bool get isSlay => writtenAs == 'slay';
+
+  /// Where a SLAY day's idea comes from — one of the web's `IdeaSource`
+  /// values — or null when the day has none (or one this build does not
+  /// know). The web's `readSlotIdea(slot.idea)?.source`.
+  String? get ideaSource {
+    final Map<String, dynamic>? idea = rawIdea;
+    if (idea == null || idea['key'] is! String) return null;
+    final Object? source = idea['source'];
+    return source is String && ideaSources.contains(source) ? source : null;
+  }
+
+  /// The idea's own words ("From: …"), or null.
+  String? get ideaLabel {
+    if (ideaSource == null) return null;
+    final Object? label = rawIdea?['label'];
+    return label is String && label.trim().isNotEmpty ? label.trim() : null;
+  }
+
+  /// The web's `IDEA_SOURCES`.
+  static const List<String> ideaSources = <String>[
+    'story_this_week',
+    'story_bank',
+    'experience',
+    'best_post',
+    'structure',
+  ];
+
   /// Whether the day carries an image at all — a playbook day always does; a
   /// legacy day only when it was planned as `text_image`.
   bool get wantsImage => isNewShape || format == 'text_image';
@@ -257,8 +302,7 @@ abstract class WeekPlan with _$WeekPlan {
   /// Days the chain publishes — the denominator of "N/M published". The
   /// newsletter and a legacy script are never published by us, so they do not
   /// count against it.
-  int get liveSlotCount =>
-      posts.where((PlanSlot s) => s.isPublishable).length;
+  int get liveSlotCount => posts.where((PlanSlot s) => s.isPublishable).length;
 
   /// Slots waiting on the user.
   List<PlanSlot> get awaitingApproval =>
