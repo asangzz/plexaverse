@@ -80,6 +80,12 @@ void main() {
       WidgetTester tester,
     ) async {
       final ProfileWorld w = await openPage(tester, published());
+      // The page's posts and newsletter sit above it now: scroll down first.
+      await tester.scrollUntilVisible(
+        find.text('Take my page offline'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tapText(tester, 'Take my page offline');
       expect(find.text('Take your page offline?'), findsOneWidget);
       await tapText(tester, 'Keep it online');

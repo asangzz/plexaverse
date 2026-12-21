@@ -480,6 +480,19 @@ class ApiPaths {
   /// 422 CV_EMPTY when there is nothing to put in it.
   static const String profileCv = '/profile/cv';
 
+  /// GET `?page=&newsletter=` → the whole public page of `<handle>`, as a
+  /// visitor reads it (`/profile/<handle>/full`); 404 NOT_FOUND.
+  static String profileFull(String handle) =>
+      '/profile/${Uri.encodeComponent(handle)}/full';
+
+  /// GET → one published newsletter article on `<handle>`'s page; 404.
+  static String profileArticle(String handle, String id) =>
+      '/profile/${Uri.encodeComponent(handle)}/articles/${Uri.encodeComponent(id)}';
+
+  /// GET / PUT `{show, results?, linkedinUrl?}` → the owner's page extras
+  /// (`public_profile_extras`); 409 PROFILE_NOT_PUBLIC, 400 VALIDATION_FAILED.
+  static const String pageExtras = '/user/page-extras';
+
   // ── Placement ───────────────────────────────────────────────────────────
   // The placement test that sets the lesson level. Same vocabulary rule as the
   // contest above: read the code first.

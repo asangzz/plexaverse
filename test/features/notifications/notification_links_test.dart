@@ -31,7 +31,7 @@ void main() {
     );
   });
 
-  test('Discover and a public page open on the web', () {
+  test('Discover opens on the web', () {
     expect(
       r('/discover'),
       const NoticeOnWeb('https://www.plexaverse.com/discover'),
@@ -40,9 +40,17 @@ void main() {
       r('/discover/activity'),
       const NoticeOnWeb('https://www.plexaverse.com/discover/activity'),
     );
+  });
+
+  test('a public page and its articles open in the app', () {
+    expect(r('/asha-rao'), const NoticeInApp('/u/asha-rao'));
     expect(
-      r('/asha-rao'),
-      const NoticeOnWeb('https://www.plexaverse.com/asha-rao'),
+      r('https://www.plexaverse.com/asha-rao'),
+      const NoticeInApp('/u/asha-rao'),
+    );
+    expect(
+      r('/asha-rao/newsletter/a1'),
+      const NoticeInApp('/u/asha-rao/newsletter/a1'),
     );
   });
 

@@ -220,6 +220,61 @@ class ApiProfileRepository implements ProfileRepository {
         : 'CV.pdf';
   }
 
+  @override
+  Future<PublicPage> fetchFullPage(
+    String handle, {
+    int postsPage = 1,
+    int articlesPage = 1,
+  }) => _call(() async {
+    final Response<Map<String, dynamic>> r = await _client
+        .get<Map<String, dynamic>>(
+          ApiPaths.profileFull(normaliseHandle(handle)),
+          queryParameters: <String, dynamic>{
+            if (postsPage > 1) 'page': postsPage,
+            if (articlesPage > 1) 'newsletter': articlesPage,
+          },
+        );
+    return PublicPage.fromJson(_body(r));
+  });
+
+  @override
+  Future<PublicArticle> fetchArticle(String handle, String id) =>
+      _call(() async {
+        final Response<Map<String, dynamic>> r = await _client
+            .get<Map<String, dynamic>>(
+              ApiPaths.profileArticle(normaliseHandle(handle), id),
+            );
+        return PublicArticle.fromJson(_body(r));
+      });
+
+  @override
+  Future<PageExtrasSettings> fetchPageExtras() => _call(() async {
+    final Response<Map<String, dynamic>> r = await _client
+        .get<Map<String, dynamic>>(ApiPaths.pageExtras);
+    return PageExtrasSettings.fromJson(_body(r));
+  });
+
+  @override
+  Future<PageExtrasSettings> savePageExtras({
+    required bool show,
+    List<PageResult> results = const <PageResult>[],
+    String? linkedinUrl,
+  }) => _call(() async {
+    final Response<Map<String, dynamic>> r = await _client
+        .put<Map<String, dynamic>>(
+          ApiPaths.pageExtras,
+          data: <String, dynamic>{
+            'show': show,
+            if (show)
+              'results': <Map<String, dynamic>>[
+                for (final PageResult x in results) x.toJson(),
+              ],
+            if (show) 'linkedinUrl': linkedinUrl,
+          },
+        );
+    return PageExtrasSettings.fromJson(_body(r));
+  });
+
   // ── The seam ─────────────────────────────────────────────────────────────
 
   static Future<T> _call<T>(Future<T> Function() run) async {
@@ -258,6 +313,8 @@ class ApiProfileRepository implements ProfileRepository {
             : ProfileAdultRequired(message),
       'NOT_FOUND' =>
         message == null ? const ProfileNotFound() : ProfileNotFound(message),
+      'PROFILE_NOT_PUBLIC' =>
+        message == null ? const ProfileNotPublic() : ProfileNotPublic(message),
       'SELF_FOLLOW' =>
         message == null
             ? const ProfileSelfFollow()
@@ -447,6 +504,165 @@ class FakeProfileRepository implements ProfileRepository {
     final LinkedInPdfDetails? read = pdfRead;
     if (read == null || read.isEmpty) throw const ProfilePdfEmpty();
     return read;
+  }
+
+  /// The fake's page extras.
+  PageExtrasSettings extras = const PageExtrasSettings(
+    results: <PageResult>[
+      PageResult(
+        figure: '6h → 40m',
+        line: 'The weekly sales report, rebuilt so it reads on one screen.',
+        label: 'Data analyst · 2023',
+      ),
+    ],
+  );
+
+  @override
+  Future<PublicPage> fetchFullPage(
+    String handle, {
+    int postsPage = 1,
+    int articlesPage = 1,
+  }) async {
+    await _wait();
+    final String h = normaliseHandle(handle);
+    final bool own = h == _handle;
+    if (!own && !_public.contains(h)) throw const ProfileNotFound();
+    final DateTime day = DateTime.utc(2026, 11, 23, 4);
+    return PublicPage(
+      handle: h,
+      name: own ? 'Priya Sharma' : 'Riya Kapoor',
+      headline: 'Data analyst',
+      about:
+          'Five years turning a retail chain’s sales data into decisions a '
+          'manager acts on.',
+      skills: const <String>['SQL', 'Power BI', 'Writing'],
+      experience: const <PageExperience>[
+        PageExperience(
+          title: 'Data analyst',
+          company: 'Retail Co',
+          duration: '2021 – now',
+        ),
+      ],
+      education: const <PageEducation>[
+        PageEducation(
+          school: 'Pune University',
+          degree: 'BSc',
+          field: 'Statistics',
+        ),
+      ],
+      followers: own ? followers : 23 + ((_following[h] ?? false) ? 1 : 0),
+      viewerFollows: _following[h] ?? false,
+      isOwner: own,
+      url: publicProfileUrl(h),
+      posts: PageOf<PagePost>(
+        items: <PagePost>[
+          for (int i = 0; i < 3; i++)
+            PagePost(
+              id: 'p${postsPage}_$i',
+              text: i == 0
+                  ? '3 questions to ask before you build a dashboard.\n\n'
+                        'Who opens it? What will they decide?'
+                  : 'My manager read one line of my report. So now I write '
+                        'one line first. (${postsPage * 3 + i})',
+              publishedAt: day.subtract(
+                Duration(days: (postsPage - 1) * 9 + i * 3),
+              ),
+              linkedinUrl:
+                  'https://www.linkedin.com/feed/update/urn:li:share:$i',
+              reach: i == 0
+                  ? const PostReach(reactions: 412, comments: 58)
+                  : null,
+            ),
+        ],
+        page: postsPage,
+        hasMore: postsPage < 2,
+      ),
+      articles: PageOf<PageArticle>(
+        items: <PageArticle>[
+          PageArticle(
+            id: 'a1',
+            title: 'Reports people actually read',
+            subtitle: 'One page, one decision',
+            publishedAt: day,
+          ),
+        ],
+      ),
+      guide: const PageGuide(
+        title: 'Reports people actually read: 5 steps',
+        promise: 'Turn a 14-chart deck into one page your manager acts on.',
+        contents: 'A checklist, a before and after, a template',
+      ),
+      extras: own && !extras.on
+          ? null
+          : PageExtras(
+              results: extras.results,
+              linkedinUrl: extras.linkedinUrl,
+            ),
+    );
+  }
+
+  @override
+  Future<PublicArticle> fetchArticle(String handle, String id) async {
+    await _wait();
+    final String h = normaliseHandle(handle);
+    if (h != _handle && !_public.contains(h)) throw const ProfileNotFound();
+    return PublicArticle(
+      handle: h,
+      name: 'Riya Kapoor',
+      headline: 'Data analyst',
+      id: id,
+      title: 'Reports people actually read',
+      subtitle: 'One page, one decision',
+      body:
+          'For two years I put the summary on page three.\n\n'
+          'Nobody got to page three. So I moved it to the top.',
+      publishedAt: DateTime.utc(2026, 11, 26, 4),
+    );
+  }
+
+  @override
+  Future<PageExtrasSettings> fetchPageExtras() async {
+    await _wait();
+    return _extrasView;
+  }
+
+  PageExtrasSettings get _extrasView => PageExtrasSettings(
+    on: extras.on,
+    stale: extras.stale,
+    results: extras.results,
+    linkedinUrl: extras.linkedinUrl,
+    profilePublished: _handle != null,
+  );
+
+  @override
+  Future<PageExtrasSettings> savePageExtras({
+    required bool show,
+    List<PageResult> results = const <PageResult>[],
+    String? linkedinUrl,
+  }) async {
+    await _wait();
+    writes.add('extras:$show');
+    if (!show) {
+      extras = const PageExtrasSettings();
+      return _extrasView;
+    }
+    if (_handle == null) throw const ProfileNotPublic();
+    final String? link = linkedinUrl?.trim();
+    if (link != null &&
+        link.isNotEmpty &&
+        !RegExp(
+          r'^https://(www\.)?linkedin\.com/in/[^/?#]+/?$',
+        ).hasMatch(link)) {
+      throw const ProfileHandleRefused(
+        'Paste your public LinkedIn profile link, like https://www.linkedin.com/in/your-name.',
+      );
+    }
+    extras = PageExtrasSettings(
+      on: true,
+      results: results,
+      linkedinUrl: link == null || link.isEmpty ? null : link,
+    );
+    return _extrasView;
   }
 }
 
