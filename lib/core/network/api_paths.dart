@@ -478,6 +478,37 @@ class ApiPaths {
   /// 422 CV_EMPTY when there is nothing to put in it.
   static const String profileCv = '/profile/cv';
 
+  // ── Discover (owner, 14–15 Dec 2026) ─────────────────────────────────────
+  // Members' posts, a comment drafted. Members are addressed by an opaque key.
+
+  /// GET membership; POST `{adult?, linkedinUrl?}` joins (the `discover`
+  /// consent); PATCH `{notifyComments?, linkedinUrl?}`; DELETE leaves.
+  static const String discoverMembership = '/discover/membership';
+
+  /// GET `?before=<ISO>` → `{posts, nextBefore, today}`.
+  static const String discoverFeed = '/discover/feed';
+  static const String discoverPeople = '/discover/people';
+
+  /// GET `/discover/member/<key>`.
+  static const String discoverMember = '/discover/member';
+
+  /// POST / DELETE `{key}`.
+  static const String discoverFollow = '/discover/follow';
+  static const String discoverHide = '/discover/hide';
+
+  /// POST `{postId, reason}`.
+  static const String discoverReport = '/discover/report';
+
+  /// POST `{postId, angle?, avoid?}` → `{comment}`; 402 plan refusals.
+  static const String discoverDraft = '/discover/draft';
+
+  /// POST `{postId}` → the claim; `/discover/comments/<id>/missing`.
+  static const String discoverComments = '/discover/comments';
+  static const String discoverActivity = '/discover/activity';
+
+  /// GET `{declared}`; POST `{confirm: true}` — the 18+ declaration.
+  static const String userAdult = '/user/adult';
+
   // ── Placement ───────────────────────────────────────────────────────────
   // The placement test that sets the lesson level. Same vocabulary rule as the
   // contest above: read the code first.
