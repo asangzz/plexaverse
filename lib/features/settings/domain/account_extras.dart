@@ -67,6 +67,9 @@ class PlanFacts {
     this.passCurrency,
     this.passEndsAt,
     this.accessEndsAt,
+    this.entitled,
+    this.reason,
+    this.passStartsAt,
   });
 
   factory PlanFacts.fromJson(Map<String, dynamic> json) {
@@ -77,7 +80,13 @@ class PlanFacts {
     final Object? until = json['accessEndsAt'];
     final Object? passEnds = p?['endsAt'];
     final Object? currency = p?['currency'];
+    final Object? entitled = json['entitled'];
+    final Object? reason = json['reason'];
+    final Object? passStarts = p?['startsAt'];
     return PlanFacts(
+      entitled: entitled is bool ? entitled : null,
+      reason: reason is String && reason.isNotEmpty ? reason : null,
+      passStartsAt: passStarts is String ? DateTime.tryParse(passStarts) : null,
       testAccount: json['testAccount'] == true,
       passCurrency: currency is String ? currency : null,
       passEndsAt: passEnds is String ? DateTime.tryParse(passEnds) : null,
@@ -87,6 +96,16 @@ class PlanFacts {
 
   /// An account whose payments get an emailed TEST copy, never a GST invoice.
   final bool testAccount;
+
+  /// The plan's verdict (`resolveEntitlement`); null from an older server.
+  final bool? entitled;
+
+  /// Why it is entitled: `recent_purchase` (a 30-day pass), `granted`
+  /// (plan time given), or another (a plan on the retired rail).
+  final String? reason;
+
+  /// The running pass's first day.
+  final DateTime? passStartsAt;
 
   /// The running 30-day pass's currency, or null with no pass running.
   final String? passCurrency;

@@ -20,7 +20,11 @@ import '../../../pricing/presentation/widgets/billing_state_picker.dart';
 import '../../../pricing/presentation/widgets/consistency_reward_section.dart';
 import '../../application/settings_controllers.dart';
 import '../../domain/settings_repository.dart';
+import '../../application/account_extras_controller.dart';
+import '../../domain/account_extras.dart';
+import '../../domain/plan_billing.dart';
 import 'billing_state_row.dart';
+import 'plan_billing_parts.dart';
 import 'settings_section.dart';
 import 'tax_documents_list.dart';
 
@@ -131,12 +135,39 @@ class BillingSection extends ConsumerWidget {
         ? subscription.currentPeriodEnd
         : subscription.endsAt;
 
+    // A pass or given time, from the plan facts (the web's PlanBillingPage):
+    // its own hero, and "Continue after … with UPI AutoPay" when the server
+    // would register AutoPay now. Only once the status has answered and says
+    // there is no UPI AutoPay row.
+    final PlanFacts? facts = statusAnswered && !onToken
+        ? ref.watch(planFactsProvider).value
+        : null;
+    final PlanKind kind = planKind(statusAnswered ? mandate : null, facts);
+    final DateTime? factsUntil = facts?.accessEndsAt;
+    final bool passOrGiven =
+        (kind == PlanKind.pass || kind == PlanKind.given) && factsUntil != null;
+    final PlanOffer? continueOffer = passOrGiven
+        ? ref.watch(autopayRestartOfferProvider).value
+        : null;
+    // The chip, where the UPI AutoPay row says more than the plan's status.
+    final String? chip = switch (mandate) {
+      final AutopayStatus m when m.isToken && m.canStop && !m.inTrial =>
+        'UPI AutoPay on',
+      final AutopayStatus m
+          when m.isToken &&
+              !m.canStop &&
+              m.onHold != null &&
+              !m.debitInFlight =>
+        'On hold',
+      _ => null,
+    };
+
     // The hero's head: the plan's state and price (the board's chip and mono
     // note), then what the plan does or does not include.
     final Widget head = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        _StatusPill(subscription: subscription),
+        _StatusPill(subscription: subscription, label: chip),
         const SizedBox(height: 12),
         // A skeleton, not an em-dash: geo-pricing is a second request, so
         // this is the state the panel opens in.
@@ -161,7 +192,17 @@ class BillingSection extends ConsumerWidget {
                 'has not changed — this is a read that failed.',
           ),
         ],
-        if (statusAnswered &&
+        if (passOrGiven) ...<Widget>[
+          const SizedBox(height: 12),
+          _PassOrGiven(
+            kind: kind,
+            facts: facts!,
+            until: factsUntil,
+            offer: continueOffer != null && continueOffer.recurring
+                ? continueOffer
+                : null,
+          ),
+        ] else if (statusAnswered &&
             !onToken &&
             subscription.isActive &&
             until != null) ...<Widget>[
@@ -361,9 +402,17 @@ class _AllowancesLeft extends ConsumerWidget {
 /// (they finished onboarding before it was asked): the picker takes the
 /// button's place, and the registration opens once it is saved.
 class AutopayPanel extends ConsumerStatefulWidget {
-  const AutopayPanel({required this.status, this.header, super.key});
+  const AutopayPanel({
+    required this.status,
+    this.header,
+    this.fromNotice = false,
+    super.key,
+  });
 
   final AutopayStatus status;
+
+  /// Opened from the debit's notice: the next debit is marked.
+  final bool fromNotice;
 
   /// Drawn at the top of the hero panel — the plan's state and price.
   final Widget? header;
@@ -511,6 +560,17 @@ class _AutopayPanelState extends ConsumerState<AutopayPanel> {
     final bool settling = autopayOff && data.debitInFlight;
     final bool inFlight = stopped?.debitInFlight ?? false;
     final bool canStop = stopped == null && data.canStop;
+    // The free month's bar, from its first day (additive on the status).
+    final DateTime? trialStarts = data.trialStartsAt;
+    final ({int percent, int day, int days})? freeMonthBar =
+        canStop && data.inTrial && trialStarts != null && trialEnds != null
+        ? progressBetween(trialStarts, trialEnds)
+        : null;
+    // Plan on hold: a debit was not taken and the plan stopped. Not while a
+    // debit is still settling, which says so instead.
+    final AutopayHold? onHold = autopayOff && !data.debitInFlight
+        ? data.onHold
+        : null;
 
     final Color alert = _alert;
     return Column(
@@ -524,22 +584,73 @@ class _AutopayPanelState extends ConsumerState<AutopayPanel> {
             children: <Widget>[
               if (widget.header != null) widget.header!,
               if (widget.header != null) const SizedBox(height: 16),
-              Text(
-                'UPI AutoPay',
-                style: LandingType.mono(
-                  13,
-                  lineHeight: 19,
-                  color: LandingColors.ink55,
+              if (canStop) ...<Widget>[
+                PlanHeadline(
+                  data.inTrial && trialEnds != null
+                      ? 'Free until ${untilDay(trialEnds)}'
+                      : access != null
+                      ? 'Paid until ${untilDay(access)}'
+                      : 'UPI AutoPay is on',
                 ),
-              ),
-              const SizedBox(height: 6),
-              Semantics(
-                liveRegion: stopped != null,
-                child: Text(
+                if (freeMonthBar != null) ...<Widget>[
+                  const SizedBox(height: 14),
+                  PlanBar(
+                    percent: freeMonthBar.percent,
+                    label:
+                        'Free month, day ${freeMonthBar.day} of '
+                        '${freeMonthBar.days}',
+                    start: istDay(data.trialStartsAt!),
+                    today: 'Today, ${istDay(DateTime.now())}',
+                    end: untilDay(trialEnds!),
+                  ),
+                ],
+                if (data.nextChargeAt != null) ...<Widget>[
+                  const SizedBox(height: 16),
+                  NextDebitBox(status: data, fromNotice: widget.fromNotice),
+                ],
+              ] else if (stopped != null) ...<Widget>[
+                Semantics(
+                  liveRegion: true,
+                  label: 'Autopay is stopped. ${stoppedLine(data)}',
+                  child: ExcludeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        const PlanHeadline('AutoPay is stopped'),
+                        const SizedBox(height: 10),
+                        Text(
+                          stoppedLine(data),
+                          style: LandingType.body(
+                            16,
+                            lineHeight: 25,
+                            color: LandingColors.ink88,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const SettingsNote(
+                  'Your UPI app may take a few minutes to show it.',
+                ),
+              ] else if (onHold != null) ...<Widget>[
+                PlanOnHold(hold: onHold),
+              ] else ...<Widget>[
+                Text(
+                  'UPI AutoPay',
+                  style: LandingType.mono(
+                    13,
+                    lineHeight: 19,
+                    color: LandingColors.ink55,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
                   summary,
                   style: LandingType.display(22, em: -0.035, lineHeight: 27),
                 ),
-              ),
+              ],
               if (canStop && data.tokenStatus == 'paused') ...<Widget>[
                 const SizedBox(height: 10),
                 const SettingsNote(
@@ -567,6 +678,17 @@ class _AutopayPanelState extends ConsumerState<AutopayPanel> {
                     setState(() => _confirming = true);
                   },
                 ),
+                const SizedBox(height: 10),
+                SettingsNote(ifYouStopLine(data)),
+                if (data.mandateSetUpAt != null &&
+                    data.mandateMaxPaise != null) ...<Widget>[
+                  const SizedBox(height: 2),
+                  SettingsNote(
+                    'Set up in your UPI app on ${istDay(data.mandateSetUpAt!)}, '
+                    'for up to ${rupeesFromPaise(data.mandateMaxPaise!)} a '
+                    'month.',
+                  ),
+                ],
               ],
               if (canStop && _confirming) ...<Widget>[
                 const SizedBox(height: 16),
@@ -636,6 +758,12 @@ class _AutopayPanelState extends ConsumerState<AutopayPanel> {
                     busy: _restarting,
                     onPressed: _restarting ? null : () => _restart(restart),
                   ),
+                if (onHold != null &&
+                    !_restarting &&
+                    restart.kind == MandateKind.paid) ...<Widget>[
+                  const SizedBox(height: 8),
+                  SettingsNote(holdRestartLine(restart.registrationRupees)),
+                ],
               ],
               // A way back the server refused as out of date
               // (AUTOPAY_DISABLED): the offer is read again and may no longer
@@ -669,7 +797,7 @@ class _AutopayPanelState extends ConsumerState<AutopayPanel> {
               if (autopayOff &&
                   _restarted == null &&
                   !settling &&
-                  planOver &&
+                  (planOver || onHold != null) &&
                   offer != null &&
                   !offer.recurring) ...<Widget>[
                 const SizedBox(height: 8),
@@ -940,12 +1068,23 @@ class _StopConfirm extends StatelessWidget {
 }
 
 class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.subscription});
+  const _StatusPill({required this.subscription, this.label});
 
   final SubscriptionState subscription;
 
+  /// What the UPI AutoPay row says, where it says more ("UPI AutoPay on",
+  /// "On hold").
+  final String? label;
+
   @override
   Widget build(BuildContext context) {
+    final String? fromRow = this.label;
+    if (fromRow != null) {
+      return LandingChip(
+        label: fromRow,
+        dot: fromRow == 'On hold' ? LandingColors.xp : LandingColors.live,
+      );
+    }
     if (subscription.isActive) {
       // Saying which kind of active this is tells the user whether they will
       // be charged again: a 30-day pass and given plan time do not renew.
@@ -975,6 +1114,78 @@ class _StatusPill extends StatelessWidget {
       label = 'Not renewing';
     }
     return LandingChip(label: label, dot: LandingColors.xp);
+  }
+}
+
+/// A 30-day pass or plan time given — the web's pass and given heroes: when
+/// it ends, the pass's bar, that nothing renews, and the way to continue with
+/// UPI AutoPay when the server would register it now.
+class _PassOrGiven extends StatelessWidget {
+  const _PassOrGiven({
+    required this.kind,
+    required this.facts,
+    required this.until,
+    required this.offer,
+  });
+
+  final PlanKind kind;
+  final PlanFacts facts;
+  final DateTime until;
+  final PlanOffer? offer;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextStyle body = LandingType.body(
+      16,
+      lineHeight: 25,
+      color: LandingColors.ink88,
+    );
+    final List<Widget> children;
+    if (kind == PlanKind.pass) {
+      // The pass's own dates — [until] is the latest of all access, and runs
+      // past the pass when time was given after it.
+      final DateTime passEnd = facts.passEndsAt ?? until;
+      final DateTime start =
+          facts.passStartsAt ?? passEnd.subtract(const Duration(days: 30));
+      final ({int percent, int day, int days})? bar = progressBetween(
+        start,
+        passEnd,
+      );
+      children = <Widget>[
+        PlanHeadline('Your pass ends on ${untilDay(passEnd)}'),
+        if (bar != null) ...<Widget>[
+          const SizedBox(height: 14),
+          PlanBar(
+            percent: bar.percent,
+            label: '30-day pass, day ${bar.day} of ${bar.days}',
+            start: istDay(start),
+            end: untilDay(passEnd),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Text('Nothing renews by itself.', style: body),
+        if (until.isAfter(passEnd)) ...<Widget>[
+          const SizedBox(height: 6),
+          Text('Your plan runs until ${untilDay(until)}.', style: body),
+        ],
+      ];
+    } else {
+      children = <Widget>[
+        PlanHeadline('Your plan runs until ${untilDay(until)}'),
+        const SizedBox(height: 12),
+        Text('Plan time given to you. Nothing is taken for it.', style: body),
+      ];
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ...children,
+        if (offer != null) ...<Widget>[
+          const SizedBox(height: 14),
+          ContinueWithAutopay(until: until, offer: offer!),
+        ],
+      ],
+    );
   }
 }
 
