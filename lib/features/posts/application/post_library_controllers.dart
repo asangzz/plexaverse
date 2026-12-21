@@ -154,9 +154,15 @@ class PostLibrary extends _$PostLibrary {
   /// predict (a revoked token, a rejected asset), and a row that says
   /// "Published" when nothing reached LinkedIn is the one lie this screen must
   /// never tell.
+  ///
+  /// With no list loaded (a post's own page opened straight from a link) the
+  /// publish is still sent — only the list bookkeeping is skipped. Returning
+  /// without a call there told the screen it had worked.
   Future<String?> publish(String id) async {
     final PostLibraryState? current = state.value;
-    if (current == null) return null;
+    if (current == null) {
+      return ref.read(postLibraryRepositoryProvider).publish(id);
+    }
 
     state = AsyncData<PostLibraryState>(current.copyWith(busyIds: _with(id)));
     try {
@@ -235,7 +241,11 @@ class PostLibrary extends _$PostLibrary {
     LibraryPost Function(LibraryPost post)? optimistic,
   }) async {
     final PostLibraryState? current = state.value;
-    if (current == null) return;
+    if (current == null) {
+      // No list to keep in step, but the write is still the user's.
+      await call(ref.read(postLibraryRepositoryProvider));
+      return;
+    }
 
     PostLibraryState next = current.copyWith(busyIds: _with(id));
     if (optimistic != null) {
@@ -293,6 +303,17 @@ class PostDetail extends _$PostDetail {
   Future<void> approve() => _apply(
     (PostLibraryRepository repo) =>
         repo.update(postId, status: PostLibraryStatus.approved),
+  );
+
+  /// Approve for a time — `PATCH /posts/{id} {status:'approved',
+  /// scheduledFor}`: "Pick a time" on a post that did not go out, and
+  /// "Approve and pick a time" on one whose time has gone.
+  Future<void> approveAt(DateTime at) => _apply(
+    (PostLibraryRepository repo) => repo.update(
+      postId,
+      status: PostLibraryStatus.approved,
+      scheduledFor: at,
+    ),
   );
 
   /// Saves the edited body, optionally moving the post to another status.
@@ -384,6 +405,10 @@ class PostDetailAction extends _$PostDetailAction {
 
   Future<Object?> approve() =>
       _run(PostDetailOp.approve, (PostDetail d) => d.approve());
+
+  /// Approve for a new time — see [PostDetail.approveAt].
+  Future<Object?> approveAt(DateTime at) =>
+      _run(PostDetailOp.schedule, (PostDetail d) => d.approveAt(at));
 
   /// The edited body, and optionally a move to another status — see
   /// [PostDetail.save].
