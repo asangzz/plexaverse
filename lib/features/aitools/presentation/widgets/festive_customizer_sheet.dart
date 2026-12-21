@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/plan/plan_limit_sheet.dart';
 import '../../../../core/plan/plan_refusal.dart';
+import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../compose/application/compose_controller.dart';
 import '../../application/festive_controller.dart';
 import '../../domain/festive_template.dart';
 import 'ai_tool_image.dart';
@@ -34,12 +37,11 @@ import 'ai_tool_sheet.dart';
 ///   and a hex field takes anything else. Note the swatch renders the chosen
 ///   value: this is the one place in the app where a colour is DATA rather
 ///   than chrome, so it is not bound by "colour only names a status".
-/// • **"Save to my images" instead of "Use as post".** The web stashes the
-///   poster in `sessionStorage` and pushes `/create?source=festive`. There is
-///   no sessionStorage on a phone and the composer is another slice's; the
-///   endpoint-backed equivalent is `POST /upload/image`, which turns the
-///   inline data URI into a link the user can paste anywhere — including the
-///   composer.
+/// • **"Use as post" hands the poster over in memory.** The web stashes it
+///   in `sessionStorage` and pushes `/create?source=festive`; the app hands
+///   it to the composer through `ComposeHandoff` and pushes the same route.
+///   "Save to my images" stays beside it: `POST /upload/image` turns the
+///   inline data URI into a link the user can paste anywhere.
 class FestiveCustomizerSheet extends ConsumerStatefulWidget {
   const FestiveCustomizerSheet({required this.template, super.key});
 
@@ -200,11 +202,25 @@ class _FestiveCustomizerSheetState
             saving: customizer.run.busy == FestivePosterBusy.saving,
             onSave: controller.save,
             onRegenerate: controller.reset,
+            onUseAsPost: () => _useAsPost(
+              customizer.run.savedUrl ?? customizer.run.poster!.imageUrl,
+            ),
           )
         else
           ..._form(controller),
       ],
     );
+  }
+
+  /// "Use as post": the poster becomes the image of a new post in Write
+  /// (`/create?source=festive`), titled for the occasion.
+  void _useAsPost(String image) {
+    ref
+        .read(composeHandoffProvider.notifier)
+        .hand(image, title: 'Happy ${widget.template.name}');
+    final GoRouter router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    router.push('${ZaveRoutes.create}?source=festive');
   }
 
   List<Widget> _form(FestivePosterController controller) {
@@ -358,16 +374,18 @@ class _FestiveCustomizerSheetState
 
 /// What the sheet becomes once a poster exists.
 ///
-/// One white button, and it is "Save to my images" rather than "Download":
-/// saving is the action that produces something the user can actually use.
+/// "Use as post" is the white button, as on the web; "Save to my images"
+/// (not "Download": saving produces a link the user can use) sits under it.
 class _Result extends StatefulWidget {
   const _Result({
     required this.savedUrl,
     required this.saving,
     required this.onSave,
     required this.onRegenerate,
+    required this.onUseAsPost,
   });
 
+  final VoidCallback onUseAsPost;
   final String? savedUrl;
   final bool saving;
   final Future<void> Function() onSave;
@@ -435,17 +453,15 @@ class _ResultState extends State<_Result> {
           ),
           const SizedBox(height: 12),
           GhostButton(
+            label: 'Use as post',
+            expand: true,
+            onPressed: widget.onUseAsPost,
+          ),
+          const SizedBox(height: 12),
+          GhostButton(
             label: 'Start over',
             expand: true,
             onPressed: widget.onRegenerate,
-          ),
-          const SizedBox(height: 16),
-          const AiToolNoteRow(
-            title: 'Attaching it to a post',
-            message:
-                'The web hands the poster straight to the composer. That '
-                'hand-off is not wired on mobile yet, so paste the link into '
-                'a post for now.',
           ),
         ],
       );
@@ -455,6 +471,12 @@ class _ResultState extends State<_Result> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         PrimaryButton(
+          label: 'Use as post',
+          expand: true,
+          onPressed: saving ? null : widget.onUseAsPost,
+        ),
+        const SizedBox(height: 12),
+        GhostButton(
           label: 'Save to my images',
           icon: LandingIcons.download,
           expand: true,

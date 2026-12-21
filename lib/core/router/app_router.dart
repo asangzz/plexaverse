@@ -320,8 +320,9 @@ GoRouter appRouter(Ref ref) {
       // the one screen that tells you to go and connect an account was also
       // the one screen with no route to the place you do it.
       // A personal account writes in the chat (`?week=&day=` opens a planner
-      // day's plan); a company page keeps the composer. First visit plays
-      // the Write tour.
+      // day's plan); a company page keeps the composer, and so does a post
+      // opened from Posts (`?postId=`) or the festive hand-off
+      // (`?source=festive`), as on the web. First visit plays the Write tour.
       GoRoute(
         path: ZaveRoutes.create,
         parentNavigatorKey: _rootNavigatorKey,
@@ -334,6 +335,8 @@ GoRouter appRouter(Ref ref) {
               composer: Builder(
                 builder: (BuildContext context) => ComposePage(
                   onOpenSettings: () => context.push(ZaveRoutes.settings),
+                  postId: state.uri.queryParameters['postId'],
+                  fromFestive: state.uri.queryParameters['source'] == 'festive',
                 ),
               ),
             ),

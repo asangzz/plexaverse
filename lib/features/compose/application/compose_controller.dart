@@ -49,6 +49,37 @@ class ComposeContextController extends _$ComposeContextController {
 Future<List<PosterTagOption>> posterTagOptions(Ref ref) =>
     ref.watch(composeRepositoryProvider).fetchPosterTags();
 
+/// A post opened in the composer from Posts (`/create?postId=`).
+@riverpod
+Future<ExistingPost> composeExistingPost(Ref ref, String postId) =>
+    ref.watch(composeRepositoryProvider).fetchPost(postId);
+
+/// The Studio templates a post's image can be made from ("A template").
+@riverpod
+Future<List<StudioTemplateOption>> composeTemplates(Ref ref) =>
+    ref.watch(composeRepositoryProvider).fetchTemplates();
+
+/// An image handed to the composer from another screen — the festive
+/// poster's "Use as post" (`/create?source=festive`), the web's
+/// `sessionStorage.festiveImage`. Read once by the composer, then cleared.
+typedef ComposeHandoffImage = ({String image, String? title});
+
+@Riverpod(keepAlive: true)
+class ComposeHandoff extends _$ComposeHandoff {
+  @override
+  ComposeHandoffImage? build() => null;
+
+  void hand(String image, {String? title}) =>
+      state = (image: image, title: title);
+
+  /// Takes the image and clears it, so it seeds one composer only.
+  ComposeHandoffImage? take() {
+    final ComposeHandoffImage? handed = state;
+    state = null;
+    return handed;
+  }
+}
+
 /// The post being written.
 ///
 /// A plain synchronous notifier — nothing here touches the network. Keeping it
@@ -127,6 +158,7 @@ class ComposeDraftController extends _$ComposeDraftController {
             // Not AI-generated, so no "AI generated" badge and no Regenerate:
             // there is no brief to reproduce it from.
             aiGenerated: false,
+            kind: ComposeImageKind.photo,
           ),
         );
         return null;
@@ -144,6 +176,51 @@ class ComposeDraftController extends _$ComposeDraftController {
   /// Clears everything. Used after a successful submission, so the next post
   /// does not start with the last one's body still in the field.
   void reset() => state = const ComposeDraft();
+
+  /// Seeds the draft from a post opened from Posts. Its time is read on the
+  /// account's clock, as the web's composer does.
+  void loadExisting(ExistingPost post) {
+    final DateTime? at = post.scheduledFor == null
+        ? null
+        : AccountClock.wall(post.scheduledFor!);
+    final String? url = post.imageUrl;
+    state = ComposeDraft(
+      postId: post.id,
+      title: post.title ?? '',
+      content: post.content,
+      accountId: post.accountId,
+      savedImageUrl: url,
+      // Which kind of image it was is not stored: it is "the image saved
+      // with the post", never claimed as a poster or a photo.
+      image: url == null
+          ? null
+          : ComposeImage(
+              url: url,
+              aiGenerated: false,
+              kind: ComposeImageKind.existing,
+            ),
+      scheduled: at != null,
+      date: at == null ? null : DateTime(at.year, at.month, at.day),
+      time: at == null
+          ? '09:00'
+          : '${at.hour.toString().padLeft(2, '0')}:'
+                '${at.minute.toString().padLeft(2, '0')}',
+    );
+  }
+
+  /// A Studio template filled with the post (or a festive poster handed in).
+  void setTemplateImage(String image, {String? title}) {
+    final bool inline = image.startsWith('data:');
+    state = state.copyWith(
+      image: ComposeImage(
+        dataUri: inline ? image : null,
+        url: inline ? null : image,
+        aiGenerated: false,
+        kind: ComposeImageKind.template,
+      ),
+      title: state.title.trim().isEmpty && title != null ? title : state.title,
+    );
+  }
 }
 
 /// Everything the composer does that can fail or take time.
@@ -313,6 +390,43 @@ class ComposeActions extends _$ComposeActions {
     }
   }
 
+  /// "A template": fills the Studio template with the post and makes it the
+  /// image. Not counted (the web's `applyTemplate`). Returns false when it
+  /// failed; the message is on the status.
+  Future<bool> applyTemplate(String templateId) async {
+    if (state.isBusy) return false;
+    final ComposeDraft draft = _draft;
+    final ComposeContextState? context = _context;
+    final LinkedinAccount? account = context?.activeAccount(draft.accountId);
+    final String firstLine = draft.content.split('\n').first;
+    state = const ComposeStatus(busy: ComposeBusy.applyingTemplate);
+    try {
+      final String image = await _repo.applyTemplate(
+        templateId: templateId,
+        title: draft.title.trim().isNotEmpty
+            ? draft.title.trim()
+            : firstLine.substring(0, firstLine.length.clamp(0, 80)),
+        body: draft.content,
+        name: context != null && context.isCompanyBrand
+            ? context.companyPageLabel
+            : (account?.profileName ?? 'Plexa User'),
+        headline: account?.profileHeadline?.trim().isNotEmpty ?? false
+            ? account!.profileHeadline!.trim()
+            : 'LinkedIn Professional',
+        logoData: account?.profileImage,
+      );
+      _drafts.setTemplateImage(image);
+      state = const ComposeStatus();
+      return true;
+    } on ComposeFailure catch (e) {
+      state = ComposeStatus(
+        error: 'That template could not be applied. ${e.message}',
+        insufficientXp: _noteRefusal(e),
+      );
+      return false;
+    }
+  }
+
   /// "Save as Draft" — never needs a LinkedIn connection.
   Future<void> saveDraft() => _submit(
     wireStatus: 'draft',
@@ -443,7 +557,11 @@ class ComposeActions extends _$ComposeActions {
     String? imageUrl;
     String? imageThumbUrl;
     final ComposeImage? image = draft.image;
-    if (image != null && image.hasPreview) {
+    // A post opened from Posts keeps its stored image untouched unless it
+    // was changed: nothing is uploaded and the image is left out of the save.
+    final bool editing = draft.postId != null;
+    final bool imageChanged = !editing || draft.imageChanged;
+    if (imageChanged && image != null && image.hasPreview) {
       if (image.needsUpload) {
         state = ComposeStatus(busy: ComposeBusy.uploading, intent: outcome);
         try {
@@ -466,19 +584,32 @@ class ComposeActions extends _$ComposeActions {
     }
 
     state = ComposeStatus(busy: ComposeBusy.saving, intent: outcome);
+    final DateTime? scheduledFor = draft.scheduledFor == null
+        ? null
+        : AccountClock.fromWall(draft.scheduledFor!);
     try {
-      final CreatedPost created = await _repo.createPost(
-        content: draft.content.trim(),
-        status: wireStatus,
-        title: draft.title.trim().isEmpty ? null : draft.title.trim(),
-        imageUrl: imageUrl,
-        imageThumbUrl: imageThumbUrl,
-        accountId: context?.activeAccount(draft.accountId)?.id,
-        // The draft's time is the account's wall clock; this is its instant.
-        scheduledFor: draft.scheduledFor == null
-            ? null
-            : AccountClock.fromWall(draft.scheduledFor!),
-      );
+      final CreatedPost created = editing
+          ? await _repo.updatePost(
+              draft.postId!,
+              content: draft.content.trim(),
+              status: wireStatus,
+              title: draft.title.trim().isEmpty ? null : draft.title.trim(),
+              imageChanged: imageChanged,
+              imageUrl: imageUrl,
+              imageThumbUrl: imageThumbUrl,
+              accountId: context?.activeAccount(draft.accountId)?.id,
+              scheduledFor: scheduledFor,
+            )
+          : await _repo.createPost(
+              content: draft.content.trim(),
+              status: wireStatus,
+              title: draft.title.trim().isEmpty ? null : draft.title.trim(),
+              imageUrl: imageUrl,
+              imageThumbUrl: imageThumbUrl,
+              accountId: context?.activeAccount(draft.accountId)?.id,
+              // The draft's time is the account's wall clock; this is its instant.
+              scheduledFor: scheduledFor,
+            );
       if (resetOnSuccess) {
         _drafts.reset();
         state = ComposeStatus(outcome: outcome, savedPostId: created.id);

@@ -137,3 +137,86 @@ abstract class CompanyPublishResult with _$CompanyPublishResult {
   factory CompanyPublishResult.fromJson(Map<String, dynamic> json) =>
       _$CompanyPublishResultFromJson(json);
 }
+
+/// A post opened in the composer from Posts (`/create?postId=`) — the
+/// fields of `DetailedPost` (`GET /posts/{id}`) the composer seeds from.
+/// Hand-read rather than generated: it is a subset, and the server can grow
+/// the row without touching this screen.
+class ExistingPost {
+  const ExistingPost({
+    required this.id,
+    this.title,
+    this.content = '',
+    this.imageUrl,
+    this.imageThumbUrl,
+    this.status = 'draft',
+    this.scheduledFor,
+    this.accountId,
+    this.aiWritten = false,
+    this.contentEdited = false,
+  });
+
+  factory ExistingPost.fromJson(Map<String, dynamic> json) {
+    final Object? account = json['account'];
+    final Object? at = json['scheduledFor'];
+    return ExistingPost(
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String?,
+      content: json['content'] as String? ?? '',
+      imageUrl: _nonEmpty(json['imageUrl']),
+      imageThumbUrl: _nonEmpty(json['imageThumbUrl']),
+      status: json['status'] as String? ?? 'draft',
+      scheduledFor: at is String ? DateTime.tryParse(at) : null,
+      accountId: account is Map<String, dynamic>
+          ? account['id'] as String?
+          : null,
+      aiWritten: json['aiWritten'] == true,
+      contentEdited: json['contentEdited'] == true,
+    );
+  }
+
+  static String? _nonEmpty(Object? v) => v is String && v.isNotEmpty ? v : null;
+
+  final String id;
+  final String? title;
+  final String content;
+  final String? imageUrl;
+  final String? imageThumbUrl;
+  final String status;
+
+  /// The instant it goes out, or null.
+  final DateTime? scheduledFor;
+  final String? accountId;
+
+  /// Written by Plexa; with [contentEdited] false the text is still Plexa's.
+  final bool aiWritten;
+  final bool contentEdited;
+
+  /// The web edits any post but a published one (or an advocacy stub).
+  bool get editable => status != 'published' && status != 'external';
+}
+
+/// A Studio template the post's image can be made from (`GET
+/// /studio/templates`) — the web composer's `TemplateGallery` row.
+class StudioTemplateOption {
+  const StudioTemplateOption({
+    required this.id,
+    required this.name,
+    this.thumbnail,
+  });
+
+  factory StudioTemplateOption.fromJson(Map<String, dynamic> json) =>
+      StudioTemplateOption(
+        id: json['id'] as String? ?? '',
+        name: json['name'] as String? ?? 'Template',
+        thumbnail:
+            json['thumbnail'] is String &&
+                (json['thumbnail'] as String).isNotEmpty
+            ? json['thumbnail'] as String
+            : null,
+      );
+
+  final String id;
+  final String name;
+  final String? thumbnail;
+}

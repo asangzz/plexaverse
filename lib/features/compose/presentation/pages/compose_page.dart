@@ -19,6 +19,7 @@ import '../widgets/linkedin_preview.dart';
 import '../widgets/notes_panel.dart';
 import '../widgets/post_optimizer_card.dart';
 import '../widgets/post_text_card.dart';
+import '../widgets/template_gallery_sheet.dart';
 import '../widgets/write_states.dart';
 
 /// **Write** — the composer, the web's `/create` and `/company-post`, drawn
@@ -38,16 +39,34 @@ import '../widgets/write_states.dart';
 ///   no chat composer; this is the form composer.
 /// • **Today's planned post, the Substance Bank, the allowance lines and
 ///   "Fix with AI"** — the app has no read for any of them yet.
-/// • **The design-template gallery** — `POST /studio/customize` does not
-///   exist on mobile, so a template could be listed and never applied.
 /// • **Poll mode** — hidden on the web too.
+///
+/// ## A post opened from Posts, and the festive hand-off
+///
+/// `/create?postId=` opens a saved post here (the web's PostEditor with
+/// `?postId=`): its text, title, image and time are seeded, Plexa's notes are
+/// not shown (the post is already written), and Save draft / Submit for
+/// approval save THAT post (`PATCH /posts/{id}`), leaving its image alone
+/// unless it was changed. `/create?source=festive` opens with the festive
+/// poster handed in ([ComposeHandoff]) as the image.
 class ComposePage extends ConsumerStatefulWidget {
-  const ComposePage({this.onOpenSettings, super.key});
+  const ComposePage({
+    this.onOpenSettings,
+    this.postId,
+    this.fromFestive = false,
+    super.key,
+  });
 
   /// Routes to settings, where LinkedIn is connected. Supplied by the shell,
   /// which owns the router; null hides the shortcut and leaves the line,
   /// which still tells the user where to go.
   final VoidCallback? onOpenSettings;
+
+  /// The post opened from Posts (`?postId=`), or null for a new post.
+  final String? postId;
+
+  /// `?source=festive`: the festive poster is handed in as the image.
+  final bool fromFestive;
 
   @override
   ConsumerState<ComposePage> createState() => _ComposePageState();
@@ -81,10 +100,51 @@ class _ComposePageState extends ConsumerState<ComposePage> {
   bool _writeFailed = false;
   String? _writeError;
 
+  /// The opened post has been seeded into the draft (once per post).
+  bool _seeded = false;
+
   @override
   void initState() {
     super.initState();
     _bodyFocus.addListener(_onFocus);
+    final String? id = widget.postId;
+    if (id != null) {
+      ref.listenManual<AsyncValue<ExistingPost>>(
+        composeExistingPostProvider(id),
+        (_, AsyncValue<ExistingPost> next) {
+          final ExistingPost? post = next.value;
+          if (post != null && !_seeded) {
+            // After the frame: a provider may not change while building.
+            WidgetsBinding.instance.addPostFrameCallback((_) => _seed(post));
+          }
+        },
+        fireImmediately: true,
+      );
+    } else if (widget.fromFestive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final ComposeHandoffImage? handed = ref
+            .read(composeHandoffProvider.notifier)
+            .take();
+        if (handed != null) {
+          _drafts.setTemplateImage(handed.image, title: handed.title);
+        }
+      });
+    }
+  }
+
+  void _seed(ExistingPost post) {
+    if (!mounted || _seeded) return;
+    _seeded = true;
+    _drafts.loadExisting(post);
+    _body.text = post.content;
+    _title.text = post.title ?? '';
+    // "AI draft" only while the text is still Plexa's, as the server says.
+    setState(
+      () => _aiBaseline = post.aiWritten && !post.contentEdited
+          ? post.content
+          : null,
+    );
   }
 
   void _onFocus() {
@@ -136,6 +196,20 @@ class _ComposePageState extends ConsumerState<ComposePage> {
         next.insufficientXp &&
         !(prev?.insufficientXp ?? false)) {
       showWriteRefusalSheet(context, _actions.refusal);
+    }
+    if (next.outcome != null &&
+        prev?.outcome == null &&
+        widget.postId != null) {
+      // A post opened from Posts: saved, so back to it (the web goes back
+      // to Posts).
+      showLandingToast(
+        context,
+        next.outcome == ComposeOutcome.draftSaved
+            ? 'Saved as draft.'
+            : 'Submitted for approval.',
+      );
+      Navigator.of(context).maybePop();
+      return;
     }
     if (next.outcome != null && prev?.outcome == null) {
       // Saved: the next post starts clean, and the outcome is in view.
@@ -239,6 +313,11 @@ class _ComposePageState extends ConsumerState<ComposePage> {
         await _actions.regeneratePoster();
       case ImagePick.none:
         _drafts.removeImage();
+      case ImagePick.template:
+        final String? id = await pickTemplate(context);
+        if (id == null || !mounted) return;
+        // A failure shows on the problem card, as every composer error does.
+        await _actions.applyTemplate(id);
       case ImagePick.photo || ImagePick.camera:
         final ImageSourceKind source = sourceFor(pick)!;
         final String? error = await _drafts.pickImage(source);
@@ -292,41 +371,73 @@ class _ComposePageState extends ConsumerState<ComposePage> {
         ? DraftOrigin.ai
         : DraftOrigin.edited;
 
+    final String? postId = widget.postId;
+    if (postId != null && !_seeded) {
+      final AsyncValue<ExistingPost> opened = ref.watch(
+        composeExistingPostProvider(postId),
+      );
+      return LandingScaffold(
+        bottomSafe: true,
+        header: const _CloseHeader(line: 'Your post'),
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+          child: opened.hasError && !opened.isLoading
+              ? _OpenFailed(
+                  onRetry: () =>
+                      ref.invalidate(composeExistingPostProvider(postId)),
+                )
+              : const LandingSkeletonGroup(
+                  label: 'Opening your post',
+                  child: Column(
+                    children: <Widget>[
+                      LandingSkeleton(height: 72, radius: 24),
+                      SizedBox(height: 14),
+                      LandingSkeleton(height: 260, radius: 32),
+                    ],
+                  ),
+                ),
+        ),
+      );
+    }
+    final bool editing = draft.postId != null;
+
     final List<Widget> sections = <Widget>[
       if (status.outcome != null) ComposeOutcomeCard(status: status),
-      _TitleBlock(isCompany: isCompany),
-      if (!isCompany)
+      _TitleBlock(isCompany: isCompany, opened: editing),
+      if (!editing && !isCompany)
         RoleChips(
           role: _role,
           onRoleChange: (PostRole? r) => setState(() => _role = r),
           disabled: status.isGenerating,
         ),
-      ListenableBuilder(
-        listenable: _notes,
-        builder: (BuildContext context, Widget? _) => NotesCard(
-          controller: _notes,
-          onChanged: (_) {},
-          isGenerating: status.isGenerating,
-          hasContent: draft.content.trim().isNotEmpty,
-          canWrite: _notes.text.trim().isNotEmpty && !status.isBusy,
-          onWrite: _write,
-          progress: status.isGenerating ? status.progress : null,
+      if (!editing)
+        ListenableBuilder(
+          listenable: _notes,
+          builder: (BuildContext context, Widget? _) => NotesCard(
+            controller: _notes,
+            onChanged: (_) {},
+            isGenerating: status.isGenerating,
+            hasContent: draft.content.trim().isNotEmpty,
+            canWrite: _notes.text.trim().isNotEmpty && !status.isBusy,
+            onWrite: _write,
+            progress: status.isGenerating ? status.progress : null,
+          ),
         ),
-      ),
-      WritingOptions(
-        tone: _tone,
-        onToneChange: (ComposeTone t) => setState(() => _tone = t),
-        length: _length,
-        onLengthChange: (ComposeLength l) => setState(() => _length = l),
-        posterStyles: styles,
-        posterTag: _posterTag,
-        onPosterTagChange: (String? t) => setState(() => _posterTag = t),
-        referenceController: _reference,
-        showReference: _showReference,
-        onShowReferenceChange: (bool v) => setState(() => _showReference = v),
-        isGenerating: status.isGenerating,
-      ),
-      if (isCompany)
+      if (!editing)
+        WritingOptions(
+          tone: _tone,
+          onToneChange: (ComposeTone t) => setState(() => _tone = t),
+          length: _length,
+          onLengthChange: (ComposeLength l) => setState(() => _length = l),
+          posterStyles: styles,
+          posterTag: _posterTag,
+          onPosterTagChange: (String? t) => setState(() => _posterTag = t),
+          referenceController: _reference,
+          showReference: _showReference,
+          onShowReferenceChange: (bool v) => setState(() => _showReference = v),
+          isGenerating: status.isGenerating,
+        ),
+      if (isCompany && !editing)
         CompanyPosterStylePicker(
           value: _posterStyle,
           enabled: !status.isGenerating,
@@ -377,6 +488,8 @@ class _ComposePageState extends ConsumerState<ComposePage> {
         busy: status.isBusy,
         busyLabel: status.busy == ComposeBusy.designing
             ? 'Designing your poster…'
+            : status.busy == ComposeBusy.applyingTemplate
+            ? 'Applying the template…'
             : null,
         onPick: _onImagePick,
       ),
@@ -439,7 +552,9 @@ class _ComposePageState extends ConsumerState<ComposePage> {
     return LandingScaffold(
       bottomSafe: true,
       header: _CloseHeader(
-        line: at == null ? 'A post of your own' : postSlotLabel(at),
+        line: at == null
+            ? (editing ? 'Your post' : 'A post of your own')
+            : postSlotLabel(at),
       ),
       body: ListView.separated(
         controller: _scroll,
@@ -519,11 +634,13 @@ class _CloseHeader extends StatelessWidget {
   }
 }
 
-/// "What happened?" and what Plexa does with the answer.
+/// "What happened?" and what Plexa does with the answer — or, for a post
+/// opened from Posts, "Your post" and the web's opened lead.
 class _TitleBlock extends StatelessWidget {
-  const _TitleBlock({required this.isCompany});
+  const _TitleBlock({required this.isCompany, this.opened = false});
 
   final bool isCompany;
+  final bool opened;
 
   @override
   Widget build(BuildContext context) {
@@ -533,14 +650,16 @@ class _TitleBlock extends StatelessWidget {
         Semantics(
           header: true,
           child: Text(
-            'What happened?',
+            opened ? 'Your post' : 'What happened?',
             style: LandingType.display(30, em: -0.04, height: 1.05),
           ),
         ),
         const SizedBox(height: 6),
         Text(
-          'Tell Plexa in your words. The post is written by AI from your '
-          'notes.',
+          opened
+              ? 'Your post from Posts. Nothing goes out until you approve it.'
+              : 'Tell Plexa in your words. The post is written by AI from '
+                    'your notes.',
           style: LandingType.body(15, height: 1.7, color: LandingColors.ink62),
         ),
         if (isCompany) ...<Widget>[
@@ -625,6 +744,39 @@ class _CommitBar extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The post opened from Posts could not be read.
+class _OpenFailed extends StatelessWidget {
+  const _OpenFailed({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            'Couldn’t open that post. Check your connection and try again.',
+            style: LandingType.body(
+              15,
+              height: 1.6,
+              color: LandingColors.ink88,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        GhostButton(
+          label: 'Try again',
+          icon: LandingIcons.retry,
+          onPressed: onRetry,
+        ),
+      ],
     );
   }
 }

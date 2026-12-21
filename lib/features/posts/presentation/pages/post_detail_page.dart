@@ -142,6 +142,17 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     _toast(asDraft ? 'Saved as a draft.' : 'Post updated.');
   }
 
+  /// "Change image": the post opens in Write (`/create?postId=`), where the
+  /// image is changed and the post saved — the web's link. Back here, the
+  /// post is read again.
+  Future<void> _changeImage(LibraryPost post) async {
+    await context.push('${ZaveRoutes.create}?postId=${post.id}');
+    if (!mounted) return;
+    ref.invalidate(postDetailProvider(widget.postId));
+    ref.invalidate(postLibraryProvider);
+    ref.invalidate(postCountsProvider);
+  }
+
   Future<void> _schedule(LibraryPost post) async {
     final ScheduleChoice? choice = await pickSchedule(
       context,
@@ -396,6 +407,13 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                 style: LandingType.body(13, color: LandingColors.ink55),
               ),
             ],
+            const SizedBox(height: 10),
+            _ImageLine(
+              published: post.isPublished,
+              onChange: post.isPublished || busy
+                  ? null
+                  : () => _changeImage(post),
+            ),
           ],
           if (post.review != null) ...<Widget>[
             const SizedBox(height: 16),
@@ -631,12 +649,19 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                 child: PostImage(url: src),
               ),
             ),
-          const SizedBox(height: 8),
-          Text(
-            post.allImages.length == 1
-                ? 'Change this image on the web.'
-                : '${post.allImages.length} images. Change them on the web.',
-            style: LandingType.body(13, color: LandingColors.ink55),
+          if (post.allImages.length > 1) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              '${post.allImages.length} images.',
+              style: LandingType.body(13, color: LandingColors.ink55),
+            ),
+          ],
+          const SizedBox(height: 10),
+          _ImageLine(
+            published: post.isPublished,
+            onChange: post.isPublished || busy
+                ? null
+                : () => _changeImage(post),
           ),
         ],
         const SizedBox(height: 20),
@@ -685,6 +710,34 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
 
 /// The stored review's line (the web's `ReviewLine`): a dot and whether the
 /// post keeps the writing rules, then up to three it breaks.
+/// "It goes out with this image" and, while the post can still change,
+/// "Change image" (the web's PostImage).
+class _ImageLine extends StatelessWidget {
+  const _ImageLine({required this.published, required this.onChange});
+
+  final bool published;
+  final VoidCallback? onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[
+        Text(
+          published
+              ? 'It went out with this image'
+              : 'It goes out with this image',
+          style: LandingType.body(14, height: 1.5, color: LandingColors.ink88),
+        ),
+        if (!published) GhostButton(label: 'Change image', onPressed: onChange),
+      ],
+    );
+  }
+}
+
 class _ReviewLine extends StatelessWidget {
   const _ReviewLine({required this.review});
 
