@@ -243,10 +243,11 @@ class NewChip extends StatelessWidget {
   const NewChip({super.key});
 
   @override
+  // No `alignment`: a Container that aligns its child grows to the widest it
+  // may be, and inside the meta line's Wrap that is the whole card.
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 26),
-    padding: const EdgeInsets.symmetric(horizontal: 10),
-    alignment: Alignment.center,
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     decoration: BoxDecoration(
       color: LandingColors.glass,
       borderRadius: BorderRadius.circular(999),
