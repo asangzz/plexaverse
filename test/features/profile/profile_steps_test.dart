@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plexaverse/core/config/env.dart';
 import 'package:plexaverse/core/network/dio_client.dart';
 import 'package:plexaverse/core/network/interceptors/error_interceptor.dart';
 import 'package:plexaverse/features/profile/data/profile_steps_repository.dart';
@@ -267,6 +268,103 @@ void main() {
       expect(repo.writes.last, startsWith('save:about:Sample: most sales'));
     });
 
+    testWidgets('the About comes back in the box after leaving the step', (
+      WidgetTester tester,
+    ) async {
+      final FakeProfileStepsRepository repo = FakeProfileStepsRepository(
+        latency: Duration.zero,
+        levels: open,
+      );
+      final ValueNotifier<bool> shown = ValueNotifier<bool>(true);
+      addTearDown(shown.dispose);
+      await tester.binding.setSurfaceSize(const Size(390, 5000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            profileStepsRepositoryProvider.overrideWithValue(repo),
+            freeGuideRepositoryProvider.overrideWithValue(
+              FakeFreeGuideRepository(latency: Duration.zero),
+            ),
+          ],
+          child: MaterialApp(
+            home: ValueListenableBuilder<bool>(
+              valueListenable: shown,
+              builder: (BuildContext context, bool on, Widget? _) => on
+                  ? const ProfileStepChatPage(
+                      step: 'about',
+                      origin: ProfileStepOrigin.profile,
+                    )
+                  : const SizedBox(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Draft it'));
+      await tester.pumpAndSettle();
+      final String drafted = tester
+          .widget<TextField>(find.byType(TextField).first)
+          .controller!
+          .text;
+      expect(drafted, isNotEmpty);
+      await tester.enterText(find.byType(TextField).first, '$drafted Mine.');
+      await tester.pumpAndSettle();
+
+      shown.value = false;
+      await tester.pumpAndSettle();
+      shown.value = true;
+      await tester.pumpAndSettle();
+
+      // Back on the same question, with the learner's own edit — and no
+      // second draft spent.
+      expect(
+        find.text('Here’s your About. Does it sound like you?'),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        '$drafted Mine.',
+      );
+      expect(repo.writes.where((String w) => w == 'draft:about'), hasLength(1));
+    });
+
+    testWidgets('a wide screen shows how it reads on LinkedIn beside it', (
+      WidgetTester tester,
+    ) async {
+      final FakeProfileStepsRepository repo = FakeProfileStepsRepository(
+        latency: Duration.zero,
+        levels: open,
+      );
+      await tester.binding.setSurfaceSize(const Size(1280, 2000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            useFakeBackendProvider.overrideWithValue(true),
+            profileStepsRepositoryProvider.overrideWithValue(repo),
+            freeGuideRepositoryProvider.overrideWithValue(
+              FakeFreeGuideRepository(latency: Duration.zero),
+            ),
+          ],
+          child: const MaterialApp(
+            home: ProfileStepChatPage(
+              step: 'about',
+              origin: ProfileStepOrigin.profile,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('How it reads on LinkedIn'), findsOneWidget);
+      expect(find.text('Make your profile a landing page'), findsOneWidget);
+      await tester.tap(find.text('Draft it'));
+      await tester.pumpAndSettle();
+      // The draft in the box is the About in the preview.
+      expect(find.text('About'), findsWidgets);
+      expect(find.textContaining('Sample: most sales'), findsWidgets);
+    });
+
     testWidgets('the banner: lines on open, one picked, marked up', (
       WidgetTester tester,
     ) async {
@@ -300,7 +398,10 @@ void main() {
         ),
       );
       expect(find.text('This one’s done.'), findsOneWidget);
-      expect(find.text('Levels · update your profile'), findsOneWidget);
+      // The web's phone header: the title and "Headline · 1 of 4".
+      expect(find.text('Write your headline'), findsOneWidget);
+      expect(find.text('Headline · 1\u00a0of\u00a04'), findsOneWidget);
+      expect(find.bySemanticsLabel('Close'), findsOneWidget);
       expect(find.text('Back to levels'), findsWidgets);
     });
 

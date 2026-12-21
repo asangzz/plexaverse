@@ -37,6 +37,9 @@ class ProfileStepWork {
     this.refined,
     this.justSaved = false,
     this.autoDay,
+    this.aboutText,
+    this.aboutStage,
+    this.memoDay,
   });
 
   final String? busy;
@@ -66,6 +69,17 @@ class ProfileStepWork {
   /// The automatic call was already made today.
   bool get autoRanToday => autoDay == indiaDayKey(DateTime.now());
 
+  /// The About on screen — Plexa's draft, a change or the learner's own
+  /// edit — and the question it was at (`ask` | `check` | `paste` | `done`),
+  /// kept for the India day [memoDay] as the web's step memo keeps them, so
+  /// leaving the step and coming back puts the same About back in the box.
+  final String? aboutText;
+  final String? aboutStage;
+  final String? memoDay;
+
+  /// [aboutText], [aboutStage] and [about] were kept today.
+  bool get memoToday => memoDay == indiaDayKey(DateTime.now());
+
   ProfileStepWork copyWith({
     String? Function()? busy,
     String? Function()? error,
@@ -78,6 +92,9 @@ class ProfileStepWork {
     RefinedText? Function()? refined,
     bool? justSaved,
     String? autoDay,
+    String? Function()? aboutText,
+    String? Function()? aboutStage,
+    String? memoDay,
   }) => ProfileStepWork(
     busy: busy == null ? this.busy : busy(),
     error: error == null ? this.error : error(),
@@ -90,6 +107,9 @@ class ProfileStepWork {
     refined: refined == null ? this.refined : refined(),
     justSaved: justSaved ?? this.justSaved,
     autoDay: autoDay ?? this.autoDay,
+    aboutText: aboutText == null ? this.aboutText : aboutText(),
+    aboutStage: aboutStage == null ? this.aboutStage : aboutStage(),
+    memoDay: memoDay ?? this.memoDay,
   );
 }
 
@@ -180,8 +200,35 @@ class ProfileStepActions extends _$ProfileStepActions {
       'draft',
       (ProfileStepsRepository r) => r.draftAbout(),
     );
-    if (d != null && ref.mounted) state = state.copyWith(about: () => d);
+    if (d != null && ref.mounted) {
+      final bool fresh = state.memoToday;
+      state = state.copyWith(
+        about: () => d,
+        aboutText: fresh ? null : () => null,
+        aboutStage: fresh ? null : () => null,
+        memoDay: indiaDayKey(DateTime.now()),
+      );
+    }
     return d;
+  }
+
+  /// Keeps what the About step has on screen for the rest of the India day
+  /// (the web's step memo): the text in the box and the question it is at.
+  /// A memo from an earlier day is dropped first.
+  void keepAbout({String? text, String? stage}) {
+    final String today = indiaDayKey(DateTime.now());
+    final bool fresh = state.memoDay == today;
+    final String? nextText = text ?? (fresh ? state.aboutText : null);
+    final String? nextStage = stage ?? (fresh ? state.aboutStage : null);
+    if (fresh && nextText == state.aboutText && nextStage == state.aboutStage) {
+      return;
+    }
+    state = state.copyWith(
+      about: fresh ? null : () => null,
+      aboutText: () => nextText,
+      aboutStage: () => nextStage,
+      memoDay: today,
+    );
   }
 
   /// "Write lines for me".
