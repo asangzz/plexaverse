@@ -5,11 +5,9 @@ import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../onboarding/presentation/pages/onboarding_chat_page.dart';
 import '../widgets/plexa_clips.dart';
 import '../widgets/plexa_mascot.dart';
@@ -42,12 +40,13 @@ import '../widgets/plexa_mascot.dart';
 /// height is the flight. One widget, because remounting it mid-flight would
 /// reload and restart the clips.
 ///
-/// ## Off the Zave palette, on purpose
+/// ## The live web's intro, in the landing type
 ///
-/// The intro is the new design, not a Zave surface — black ground, an indigo
-/// card, a white button — so its colours are its own constants rather than
-/// tokens borrowed for something they were not chosen for. The chat is the
-/// existing Zave one, unchanged.
+/// LandingOnbHello draws the greeting in a night panel with a 54px Continue;
+/// the live web (`PlexaJourney`) keeps its own intro — black ground, the
+/// indigo card, the near-white button over its bottom edge — and the live
+/// web is what this follows. Its colours are its own constants; the type is
+/// the landing kit's Urbanist. The chat under it is the landing one.
 ///
 /// ## Every intro size is a multiple of the bird
 ///
@@ -339,35 +338,20 @@ class _PlexaJourneyPageState extends ConsumerState<PlexaJourneyPage> {
               ],
             ),
           ),
-        // Over the card's bottom edge, as the design's button was — but never
+        // Over the card's bottom edge, centred on a phone and in the card's
+        // corner on the wide layout, as the live web draws it — but never
         // down into the home indicator's safe area.
-        //
-        // Anchored by its bottom inside a min-size Column (and, wide, a Row):
-        // ZaveButton centres its label in an aligned box, and handed a bounded
-        // height or width it grows to fill it instead of keeping its own size.
         Positioned(
-          left: wide ? null : card.left + ZaveSpace.lg,
-          right: wide ? card.right + 0.0525 * w : card.right + ZaveSpace.lg,
+          left: wide ? null : card.left,
+          right: wide ? card.right + 0.0525 * w : card.right,
           bottom: math.max(
-            card.bottom - (wide ? 30 : 16),
-            MediaQuery.paddingOf(context).bottom + ZaveSpace.sm,
+            card.bottom - _ContinueButton.overhang(u, wide: wide),
+            MediaQuery.paddingOf(context).bottom + 8,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: wide
-                ? CrossAxisAlignment.end
-                : CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (wide)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    _ContinueButton(wide: wide, onTap: _continue),
-                  ],
-                )
-              else
-                _ContinueButton(wide: wide, onTap: _continue),
-            ],
+          child: Row(
+            mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[_ContinueButton(u: u, onTap: _continue)],
           ),
         ),
       ],
@@ -398,12 +382,13 @@ class _Chat extends StatelessWidget {
       curve: _chatFadeCurve,
       builder: (BuildContext context, double t, Widget? child) =>
           Opacity(opacity: t, child: child),
-      // The Zave ground, but no header: the chat's own top row — Plexa,
+      // The black ground, and no header: the chat's own top row — Plexa,
       // progress, log out — is the top bar, as it is on the web. A titled bar
       // above it said "Plexa setup" over a screen Plexa is already standing on.
-      child: ZaveGroundBox(
+      child: ColoredBox(
+        color: LandingColors.black,
         child: Scaffold(
-          backgroundColor: Colors.transparent,
+          backgroundColor: LandingColors.black,
           body: SafeArea(
             child: OnboardingChatBody(
               lead: SizedBox(
@@ -446,11 +431,9 @@ class _LineSwitcher extends StatelessWidget {
     final TextScaler scaler = MediaQuery.textScalerOf(
       context,
     ).clamp(maxScaleFactor: 1.2);
-    final TextStyle style = GoogleFonts.urbanist(
-      fontSize: 0.245 * u,
-      fontWeight: FontWeight.w400,
+    final TextStyle style = LandingType.body(
+      0.245 * u,
       height: 1.19,
-      color: Colors.white,
     ).copyWith(leadingDistribution: TextLeadingDistribution.even);
     final Alignment align = wide ? Alignment.centerLeft : Alignment.topCenter;
 
@@ -546,68 +529,60 @@ class _Greeting extends StatelessWidget {
   }
 }
 
-/// Continue — the app's primary button, in white.
+/// Continue — the live web's intro button: a near-white pill drawn to the
+/// bird's scale (0.38u tall, 1.41u wide, round 0.14u, its words 0.167u bold
+/// in the card's ink), hanging 28% of its height below the card's edge on a
+/// phone and half of it on the wide layout.
 ///
-/// Every measurement is `ZaveButton.primary`'s — the pill, the padding, the
-/// large button type, the chevron, the press — so it reads as the app's own
-/// button. Only the fill differs: white with ink letters, as the design draws
-/// it. ZaveButton has no white kind on purpose (white is what a SELECTED chip
-/// inverts to elsewhere), so this one screen draws its own rather than adding
-/// one for everybody.
-///
-/// A phone gets it across the card, as the sign-in screen's Continue is; the
-/// wide layout keeps it its own width in the card's corner.
+/// Its hit area is never under 44px, however small the bird is drawn.
 class _ContinueButton extends StatelessWidget {
-  const _ContinueButton({required this.wide, required this.onTap});
+  const _ContinueButton({required this.u, required this.onTap});
 
-  final bool wide;
+  final double u;
   final VoidCallback onTap;
+
+  static const Color _fill = Color(0xFFF4F4F8);
+  static const Color _ink = Color(0xFF0A0621);
+
+  /// How far the button's bottom sits under the card's bottom edge.
+  static double overhang(double u, {required bool wide}) {
+    final double h = 0.38 * u;
+    final double hit = math.max(h, LandingSize.hit);
+    // The hit box is centred on the pill, so it hangs (hit - h) / 2 further.
+    return (wide ? 0.5 : 0.28) * h + (hit - h) / 2;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Continue',
-      excludeSemantics: true,
-      child: ZavePress(
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: ZaveRadius.pillBr,
-            splashColor: ZaveColors.ink.withValues(alpha: 0.08),
-            highlightColor: Colors.transparent,
-            child: Container(
-              decoration: BoxDecoration(
-                color: ZaveColors.white,
-                borderRadius: ZaveRadius.pillBr,
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: ZaveColors.white.withValues(alpha: 0.18),
-                    blurRadius: 24,
-                  ),
-                ],
-              ),
-              padding: ZaveSpace.btnPrimaryPad,
-              constraints: BoxConstraints(minHeight: ZaveSpace.minTapTarget),
-              child: Row(
-                mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Text(
-                    'Continue',
-                    maxLines: 1,
-                    style: ZaveType.buttonLarge.copyWith(
-                      color: ZaveColors.ink,
-                    ),
-                  ),
-                  SizedBox(width: ZaveSpace.sm + 2),
-                  const Icon(
-                    AppIcons.chevronRight,
-                    color: ZaveColors.ink,
-                    size: 20,
-                  ),
-                ],
+    final double h = 0.38 * u;
+    final TextScaler scaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: 1.3);
+    return LandingPressable(
+      onTap: onTap,
+      builder: (BuildContext context, bool pressed) => ConstrainedBox(
+        constraints: BoxConstraints(minHeight: math.max(h, LandingSize.hit)),
+        child: Center(
+          widthFactor: 1,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            height: h,
+            constraints: BoxConstraints(minWidth: 1.41 * u),
+            padding: EdgeInsets.symmetric(horizontal: 0.2 * u),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: pressed ? LandingColors.white : _fill,
+              borderRadius: BorderRadius.circular(0.14 * u),
+            ),
+            child: Text(
+              'Continue',
+              maxLines: 1,
+              textScaler: scaler,
+              style: LandingType.body(
+                0.167 * u,
+                weight: FontWeight.w700,
+                height: 1,
+                color: _ink,
               ),
             ),
           ),

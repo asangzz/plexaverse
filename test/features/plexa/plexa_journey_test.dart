@@ -87,9 +87,7 @@ void main() {
         ProviderScope(
           // The onboarding chat after the intro runs on the in-memory fakes,
           // as the mock flavour does.
-          overrides: [
-            envProvider.overrideWithValue(Env.mock),
-          ],
+          overrides: [envProvider.overrideWithValue(Env.mock)],
           child: MediaQuery(
             // Reduced motion: the still, and no player — a test has no video
             // plugin, and this is the path that must never show an empty box.
@@ -160,7 +158,7 @@ void main() {
         expect(find.byType(PlexaMascot), findsOneWidget);
         expect(still(PlexaClip.notes), findsOneWidget);
         expect(find.byType(PlexaAvatar), findsNothing);
-        expect(find.text('PLEXA'), findsWidgets);
+        expect(find.text('Plexa'), findsWidgets);
       },
     );
 
