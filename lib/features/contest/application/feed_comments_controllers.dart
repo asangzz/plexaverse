@@ -5,6 +5,7 @@ import '../data/contest_repositories.dart';
 import '../domain/contest_links.dart';
 import '../domain/contest_repository.dart';
 import 'contest_controllers.dart';
+import '../../../core/ui/motion/app_haptics.dart';
 
 part 'feed_comments_controllers.g.dart';
 
@@ -131,6 +132,7 @@ class FeedCommentsActions extends _$FeedCommentsActions {
           .submitFeedComment(raw.trim());
       if (!ref.mounted) return true;
       state = FeedCommentsSend(last: result);
+      AppHaptics.success();
       // Each link pays at once: the path, the total and the rank all move,
       // and the task's own read shows the link in the list.
       ref.invalidate(feedCommentsProvider);
@@ -139,6 +141,7 @@ class FeedCommentsActions extends _$FeedCommentsActions {
     } on Object catch (e) {
       if (!ref.mounted) return false;
       state = FeedCommentsSend(error: contestMessage(e), last: last);
+      AppHaptics.warning();
       // Sent from another device, revoked, or the day rolled: a re-read
       // shows where it stands. LOCKED means the path moved. A failure that
       // never reached the server changed nothing.

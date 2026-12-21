@@ -4,6 +4,7 @@ import '../data/contest_repositories.dart';
 import '../domain/contest_links.dart';
 import '../domain/contest_repository.dart';
 import 'contest_controllers.dart';
+import '../../../core/ui/motion/app_haptics.dart';
 
 part 'claim_controllers.g.dart';
 
@@ -122,10 +123,12 @@ class ClaimActions extends _$ClaimActions {
           .claimPostLink(kind: kind, occurrence: occurrence, postUrl: link);
       if (!ref.mounted) return;
       state = ClaimSend(sent: result.claim);
+      AppHaptics.success();
       refreshContestStanding(ref.invalidate);
     } on Object catch (e) {
       if (!ref.mounted) return;
       state = ClaimSend(error: contestMessage(e), locked: e is ContestLocked);
+      AppHaptics.warning();
     }
   }
 }

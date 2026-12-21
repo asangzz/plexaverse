@@ -4,6 +4,7 @@ import '../../../core/platform/image_picking.dart';
 import '../data/contest_repositories.dart';
 import '../domain/contest_repository.dart';
 import 'contest_controllers.dart';
+import '../../../core/ui/motion/app_haptics.dart';
 
 part 'invites_controllers.g.dart';
 
@@ -167,9 +168,11 @@ class InvitesActions extends _$InvitesActions {
         sent: InvitesSent(points: result.pointsApplied, lastWeek: lastWeek),
       );
       refreshContestStanding(ref.invalidate);
+      AppHaptics.success();
     } on Object catch (e) {
       if (!ref.mounted) return;
       state = InvitesUpload(screenshot: shot, error: contestMessage(e));
+      AppHaptics.warning();
       // These say the path the level was drawn from has moved — a level
       // before it still open, the week already in or audited, the day
       // turned. Re-reading it is the cure; the screenshot stays chosen.

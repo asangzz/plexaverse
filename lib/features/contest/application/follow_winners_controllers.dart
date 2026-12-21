@@ -5,6 +5,7 @@ import '../../profile/domain/public_profile.dart';
 import '../data/contest_repositories.dart';
 import '../domain/contest_repository.dart';
 import 'contest_controllers.dart';
+import '../../../core/ui/motion/app_haptics.dart';
 
 part 'follow_winners_controllers.g.dart';
 
@@ -82,6 +83,7 @@ class FollowWinnersActions extends _$FollowWinnersActions {
       ref.invalidate(contestOverviewProvider);
       ref.invalidate(contestPathProvider);
       ref.invalidate(contestBoardProvider);
+      AppHaptics.success();
       return true;
     } on Object catch (e) {
       if (!ref.mounted) return false;
@@ -95,6 +97,7 @@ class FollowWinnersActions extends _$FollowWinnersActions {
       // A refusal's cause is learnt by re-reading: the level may have moved
       // (a top learner withdrew, the day turned over).
       ref.invalidate(followWinnersProvider);
+      AppHaptics.warning();
       return false;
     }
   }
