@@ -181,7 +181,6 @@ void main() {
         currentPeriodEnd: DateTime(2026, 12, 1),
       ),
     );
-    expect(text, contains('Billing'));
     expect(text, contains('Active'));
     expect(text.any((String l) => l.startsWith('Renews on')), isTrue);
     expectNoCancelPromise(text);

@@ -608,7 +608,7 @@ class SettingsBillingPage extends ConsumerWidget {
       children: <Widget>[
         _WithPreferences(
           builder: (UserPreferences prefs) =>
-              BillingSection(preferences: prefs),
+              BillingSection(preferences: prefs, showAllowances: true),
         ),
       ],
     );

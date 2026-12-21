@@ -515,11 +515,11 @@ void main() {
       await _pumpSection(tester, repo);
       final List<String> text = texts(tester);
       expect(repo.listReads, 1);
-      expect(text, isNot(contains('TAX INVOICES')));
+      expect(text, isNot(contains('Invoices')));
       expect(text, isNot(contains('Tax invoice')));
       expect(text, isNot(contains('We could not load your invoices.')));
       // The section itself is unchanged.
-      expect(text, contains('Billing'));
+      expect(find.byType(BillingSection), findsOneWidget);
     });
 
     testWidgets('each document: its kind, number, date and amount', (
@@ -530,7 +530,7 @@ void main() {
         _Invoices(documents: <TaxDocument>[_creditNote, _invoice, _voucher]),
       );
       final List<String> text = texts(tester);
-      expect(text, contains('TAX INVOICES'));
+      expect(text, contains('Invoices'));
       for (final String s in <String>[
         'Tax invoice',
         'PX/2627/000001',
@@ -566,7 +566,6 @@ void main() {
       );
       await _pumpSection(tester, repo);
       expect(texts(tester), contains('We could not load your invoices.'));
-      expect(texts(tester), isNot(contains('TAX INVOICES')));
 
       // The section's only retry: the mandate read did not fail.
       final Finder retry = find.text('Try again');
@@ -576,7 +575,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(repo.listReads, 2);
-      expect(texts(tester), contains('TAX INVOICES'));
+      expect(texts(tester), contains('Invoices'));
       expect(texts(tester), contains('PX/2627/000001'));
     });
 
@@ -589,7 +588,7 @@ void main() {
 
       expect(repo.pageReads, <String>['inv_1']);
       final List<String> text = texts(tester);
-      expect(text, contains('TAX INVOICE'));
+      expect(text, contains('Tax invoice'));
       expect(text, contains('Taxable value'));
       expect(text, contains('₹338.14'));
       expect(text, contains('IGST @ 18%'));

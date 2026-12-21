@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/platform/image_sharing.dart';
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../pricing/application/pricing_controller.dart';
 import '../../../pricing/domain/pricing_repository.dart';
+import 'settings_page_kit.dart';
 import 'settings_section.dart';
 
 /// Settings → Billing → **Tax invoices**: the user's GST tax invoices, credit
@@ -30,43 +30,48 @@ class TaxDocumentsList extends ConsumerWidget {
     );
 
     if (documents.hasError && !documents.isLoading) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          ..._rule(),
-          const UnavailableNote(message: 'We could not load your invoices.'),
-          SizedBox(height: ZaveSpace.sm),
-          ZaveButton(
-            label: 'Try again',
-            onPressed: () => ref.invalidate(taxDocumentsProvider),
+      return Padding(
+        padding: EdgeInsets.only(top: SettingsSection.gap),
+        child: SettingsSection(
+          title: 'Invoices',
+          boxed: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const UnavailableNote(
+                message: 'We could not load your invoices.',
+              ),
+              const SizedBox(height: 8),
+              SettingsPillButton(
+                label: 'Try again',
+                onPressed: () => ref.invalidate(taxDocumentsProvider),
+              ),
+            ],
           ),
-        ],
+        ),
       );
     }
 
     final List<TaxDocument> list = documents.value ?? const <TaxDocument>[];
     if (list.isEmpty) return const SizedBox.shrink();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        ..._rule(),
-        Text('TAX INVOICES', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.xs),
-        for (int i = 0; i < list.length; i++) ...<Widget>[
-          if (i > 0) Container(height: 1, color: ZaveColors.rule),
-          _DocumentRow(document: list[i]),
-        ],
-      ],
+    return Padding(
+      padding: EdgeInsets.only(top: SettingsSection.gap),
+      child: SettingsSection(
+        title: 'Invoices',
+        padded: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (int i = 0; i < list.length; i++) ...<Widget>[
+              if (i > 0) const SettingsDivider(),
+              _DocumentRow(document: list[i]),
+            ],
+          ],
+        ),
+      ),
     );
   }
-
-  /// The divider the mandate panel above uses.
-  static List<Widget> _rule() => <Widget>[
-    SizedBox(height: ZaveSpace.lg),
-    Container(height: 1, color: ZaveColors.rule),
-    SizedBox(height: ZaveSpace.lg),
-  ];
 }
 
 class _DocumentRow extends StatelessWidget {
@@ -79,52 +84,57 @@ class _DocumentRow extends StatelessWidget {
     final String label = document.kind.label;
     final String amount = documentRupees(document.totalPaise);
     final String issued = istDay(document.issuedAt);
+    final TextStyle strong = LandingType.body(
+      16,
+      weight: FontWeight.w700,
+      lineHeight: 22,
+    );
+    final TextStyle quiet = LandingType.body(
+      14,
+      lineHeight: 20,
+      color: LandingColors.ink62,
+    );
 
-    return Semantics(
-      button: true,
-      label: '$label ${document.number}, $issued, $amount. Open',
-      excludeSemantics: true,
-      child: ZavePress(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => showTaxDocumentSheet(context, document),
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: ZaveSpace.md),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        label,
-                        style: ZaveType.label.copyWith(color: ZaveColors.white),
-                      ),
-                      SizedBox(height: ZaveSpace.xs),
-                      Text(document.number, style: ZaveType.caption),
-                    ],
-                  ),
-                ),
-                SizedBox(width: ZaveSpace.md),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+    return LandingPressable(
+      onTap: () => showTaxDocumentSheet(context, document),
+      semanticLabel: '$label ${document.number}, $issued, $amount. Open',
+      builder: (BuildContext context, bool pressed) => ExcludeSemantics(
+        child: Container(
+          color: pressed ? LandingColors.ghostHover : null,
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: <Widget>[
+              const SettingsIconTile(
+                child: LandingIcon(SettingsGlyphs.receipt, size: 18),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      amount,
-                      style: ZaveType.label.copyWith(color: ZaveColors.white),
-                    ),
-                    SizedBox(height: ZaveSpace.xs),
-                    Text(issued, style: ZaveType.caption),
+                    Text(label, style: strong),
+                    const SizedBox(height: 2),
+                    Text(document.number, style: quiet),
                   ],
                 ),
-                SizedBox(width: ZaveSpace.sm),
-                const Icon(
-                  AppIcons.chevronRight,
-                  color: ZaveColors.ink50,
-                  size: 16,
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  Text(amount, style: strong),
+                  const SizedBox(height: 2),
+                  Text(issued, style: quiet),
+                ],
+              ),
+              const SizedBox(width: 8),
+              const LandingIcon(
+                SettingsGlyphs.chevron,
+                size: 18,
+                color: LandingColors.ink45,
+              ),
+            ],
           ),
         ),
       ),
@@ -137,8 +147,10 @@ class _DocumentRow extends StatelessWidget {
 Future<void> showTaxDocumentSheet(BuildContext context, TaxDocument document) =>
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0x00000000),
+      barrierColor: const Color(0xB3000000),
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (BuildContext _) => TaxDocumentSheet(document: document),
     );
 
@@ -195,46 +207,55 @@ class _TaxDocumentSheetState extends ConsumerState<TaxDocumentSheet> {
       initialChildSize: 0.85,
       expand: false,
       builder: (BuildContext ctx, ScrollController scroll) => Container(
-        decoration: BoxDecoration(
-          gradient: ZaveGround.base,
-          border: const Border(
-            top: BorderSide(color: ZaveGlass.headerBorder, width: 1),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              LandingColors.inkCardTop,
+              LandingColors.inkCardBottom,
+            ],
           ),
+          border: Border(top: BorderSide(color: LandingColors.glassLine)),
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(ZaveRadius.cardLg),
+            top: Radius.circular(LandingSize.panelRadius),
           ),
         ),
-        padding: EdgeInsets.all(ZaveSpace.gutter),
+        padding: const EdgeInsets.all(20),
         child: SafeArea(
           top: false,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Row(
                 children: <Widget>[
                   Expanded(
-                    child: Text(
-                      document.kind.label.toUpperCase(),
-                      style: ZaveType.kicker,
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        document.kind.label,
+                        style: LandingType.display(
+                          22,
+                          em: -0.035,
+                          lineHeight: 26,
+                        ),
+                      ),
                     ),
                   ),
                   if (html != null)
-                    ZaveButton(
+                    SettingsPillButton(
                       label: 'Save or share',
-                      icon: const Icon(AppIcons.share),
+                      white: true,
                       busy: _sharing,
                       onPressed: _sharing ? null : () => _share(html),
                     ),
                 ],
               ),
               if (_shareError != null) ...<Widget>[
-                SizedBox(height: ZaveSpace.sm),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(_shareError!, style: ZaveType.caption),
-                ),
+                const SizedBox(height: 8),
+                Semantics(liveRegion: true, child: SettingsNote(_shareError!)),
               ],
-              SizedBox(height: ZaveSpace.lg),
+              const SizedBox(height: 16),
               Expanded(child: _body(page, html, scroll)),
             ],
           ),
@@ -251,8 +272,8 @@ class _TaxDocumentSheetState extends ConsumerState<TaxDocumentSheet> {
     if (page.hasError && !page.isLoading) {
       children = <Widget>[
         const UnavailableNote(message: 'We could not load this document.'),
-        SizedBox(height: ZaveSpace.md),
-        ZaveButton(
+        const SizedBox(height: 12),
+        SettingsPillButton(
           label: 'Try again',
           onPressed: () =>
               ref.invalidate(taxDocumentHtmlProvider(widget.document.id)),
@@ -262,14 +283,11 @@ class _TaxDocumentSheetState extends ConsumerState<TaxDocumentSheet> {
       children = const <Widget>[SectionSkeleton(lines: 6)];
     } else {
       children = <Widget>[
-        Text(
-          'Save or share it to print it or keep a PDF.',
-          style: ZaveType.caption,
-        ),
-        SizedBox(height: ZaveSpace.lg),
+        const SettingsNote('Save or share it to print it or keep a PDF.'),
+        const SizedBox(height: 16),
         for (final TaxDocumentLine line in taxDocumentLines(html))
           Padding(
-            padding: EdgeInsets.only(bottom: ZaveSpace.sm),
+            padding: const EdgeInsets.only(bottom: 8),
             child: _Line(line: line),
           ),
       ];
@@ -293,16 +311,25 @@ class _Line extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? value = line.value;
+    final TextStyle body = LandingType.body(15, lineHeight: 21);
     if (value == null) {
-      return Text(line.text, style: line.heading ? ZaveType.h3 : ZaveType.body);
+      return Text(
+        line.text,
+        style: line.heading
+            ? LandingType.display(18, em: -0.03, lineHeight: 23)
+            : body,
+      );
     }
     // A table row of the page: the label, and its amount on the right.
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Expanded(child: Text(line.text, style: ZaveType.body)),
-        SizedBox(width: ZaveSpace.md),
-        Text(value, style: ZaveType.label.copyWith(color: ZaveColors.white)),
+        Expanded(child: Text(line.text, style: body)),
+        const SizedBox(width: 12),
+        Text(
+          value,
+          style: LandingType.body(15, weight: FontWeight.w700, lineHeight: 21),
+        ),
       ],
     );
   }

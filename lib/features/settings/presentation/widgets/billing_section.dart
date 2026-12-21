@@ -4,10 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/app_icons.dart';
-// Re-exports `UserPreferences` alongside the Settings entities, so this file
-// needs one import for both rather than two that overlap.
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../../core/ui/zave/zave_kit.dart' show ZaveButtonKind;
 import '../../../contest/application/contest_controllers.dart'
     show contestConsistencyProvider;
 import '../../../contest/domain/contest_consistency.dart' show ConsistencyView;
@@ -17,6 +15,7 @@ import '../../../pricing/application/plan_checkout.dart';
 import '../../../pricing/application/pricing_controller.dart';
 import '../../../pricing/domain/consistency_reward.dart';
 import '../../../pricing/domain/pricing_repository.dart';
+import '../../../pricing/presentation/widgets/allowances_card.dart';
 import '../../../pricing/presentation/widgets/billing_state_picker.dart';
 import '../../../pricing/presentation/widgets/consistency_reward_section.dart';
 import '../../application/settings_controllers.dart';
@@ -63,9 +62,18 @@ import 'tax_documents_list.dart';
 /// notes and refund vouchers, each opened in the app. Nothing shows until
 /// there is a document, so a dark rail leaves the section as it was.
 class BillingSection extends ConsumerWidget {
-  const BillingSection({required this.preferences, super.key});
+  const BillingSection({
+    required this.preferences,
+    this.showAllowances = false,
+    super.key,
+  });
 
   final UserPreferences preferences;
+
+  /// Draws the board's "What's left" list (a read of the plan's live
+  /// allowances). On for the Plan & billing page; off where the section is
+  /// placed on its own.
+  final bool showAllowances;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,20 +84,17 @@ class BillingSection extends ConsumerWidget {
     final AsyncValue<AutopayStatus> autopay = ref.watch(autopayStatusProvider);
 
     if (account.hasError) {
-      return SettingsSection(
-        title: 'Billing',
-        child: SectionError(
-          message: "We couldn't load your plan.",
-          onRetry: () => ref.invalidate(accountSnapshotProvider),
-        ),
+      return SectionError(
+        message: "We couldn't load your plan.",
+        onRetry: () => ref.invalidate(accountSnapshotProvider),
       );
     }
 
     final AccountSnapshot? snapshot = account.value;
     if (snapshot == null) {
-      return const SettingsSection(
-        title: 'Billing',
-        child: SectionSkeleton(lines: 3),
+      return const LandingSkeletonGroup(
+        label: 'Loading your plan',
+        child: LandingSkeleton(height: 220, radius: LandingSize.panelRadius),
       );
     }
 
@@ -115,140 +120,208 @@ class BillingSection extends ConsumerWidget {
         ? subscription.currentPeriodEnd
         : subscription.endsAt;
 
-    return SettingsSection(
-      title: 'Billing',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      isCompany ? 'COMPANY' : 'PERSONAL',
-                      style: ZaveType.kicker,
-                    ),
-                    SizedBox(height: ZaveSpace.xs),
-                    // A dim bar, not an em-dash at heading size: geo-pricing
-                    // is a second request, so this is the state the panel
-                    // opens in.
-                    if (prices == null)
-                      ZaveShimmer(
-                        child: ZaveSkeleton.bar(
-                          height: ZaveSpace.lg,
-                          width: 110,
-                        ),
-                      )
-                    else
-                      Text(
-                        '${prices.symbol}'
-                        '${prices.priceFor(isCompany: isCompany)}'
-                        ' / month',
-                        style: ZaveType.h3,
-                      ),
-                    if (prices != null) ...<Widget>[
-                      SizedBox(height: ZaveSpace.xs),
-                      Text(
-                        '${prices.currency} · ${prices.taxNote}',
-                        style: ZaveType.caption,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              SizedBox(width: ZaveSpace.md),
-              _StatusPill(subscription: subscription),
-            ],
+    // The hero's head: the plan's state and price (the board's chip and mono
+    // note), then what the plan does or does not include.
+    final Widget head = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        _StatusPill(subscription: subscription),
+        const SizedBox(height: 12),
+        // A skeleton, not an em-dash: geo-pricing is a second request, so
+        // this is the state the panel opens in.
+        if (prices == null && !pricing.hasError)
+          const LandingSkeleton(width: 180, height: 16)
+        else if (prices != null)
+          Text(
+            '${isCompany ? 'Company' : 'Personal'} plan · ${prices.symbol}'
+            '${prices.priceFor(isCompany: isCompany)} / month · '
+            '${prices.currency} · ${prices.taxNote}',
+            style: LandingType.mono(
+              13,
+              lineHeight: 19,
+              color: LandingColors.ink62,
+            ),
           ),
+        if (pricing.hasError) ...<Widget>[
+          const SizedBox(height: 12),
+          const UnavailableNote(
+            message:
+                'We could not read the price for your region just now. It '
+                'has not changed — this is a read that failed.',
+          ),
+        ],
+        if (statusAnswered &&
+            !onToken &&
+            subscription.isActive &&
+            until != null) ...<Widget>[
+          const SizedBox(height: 12),
+          Text(
+            subscription.isRecurring
+                ? 'Renews on ${DateFormat.yMMMd().format(until)}'
+                : 'Active until ${DateFormat.yMMMd().format(until)}',
+            style: LandingType.display(24, em: -0.04, lineHeight: 28),
+          ),
+        ],
+        if (!subscription.isActive) ...<Widget>[
+          const SizedBox(height: 12),
+          SettingsPara(
+            // Hedged while the server sends no entitlement verdict: a 30-day
+            // pass and given plan time never set `status`, so this branch
+            // also holds people whose AI features work. Telling them they
+            // "need a plan" would be false.
+            subscription.isUnknown
+                ? 'Your roadmap, lessons and calendar are free. AI writing, '
+                      'posters and the rest come with a plan. A 30-day pass '
+                      'or plan time given to you may not show here yet.'
+                : 'Your roadmap, lessons and calendar are free. AI writing, '
+                      'posters and the rest come with a plan.',
+          ),
+        ],
+      ],
+    );
 
-          if (pricing.hasError) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            const UnavailableNote(
-              message:
-                  'We could not read the price for your region just now. It '
-                  'has not changed — this is a read that failed.',
-            ),
-          ],
-
-          if (statusAnswered &&
-              !onToken &&
-              subscription.isActive &&
-              until != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            Text(
-              subscription.isRecurring
-                  ? 'Renews on ${DateFormat.yMMMd().format(until)}'
-                  : 'Active until ${DateFormat.yMMMd().format(until)}',
-              style: ZaveType.caption,
-            ),
-          ],
-
-          if (!subscription.isActive) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            Text(
-              // Hedged while the server sends no entitlement verdict: a
-              // 30-day pass and given plan time never set `status`, so this
-              // branch also holds people whose AI features work. Telling them
-              // they "need a plan" would be false.
-              subscription.isUnknown
-                  ? 'Your roadmap, lessons and calendar are free. AI writing, '
-                        'posters and the rest come with a plan. A 30-day pass '
-                        'or plan time given to you may not show here yet.'
-                  : 'Your roadmap, lessons and calendar are free. AI writing, '
-                        'posters and the rest come with a plan.',
-              style: ZaveType.caption,
-            ),
-          ],
-
-          // The mandate, Stop autopay, and the way back once it is off.
-          if (mandate != null && onToken) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
-            Container(height: 1, color: ZaveColors.rule),
-            SizedBox(height: ZaveSpace.lg),
-            AutopayPanel(status: mandate),
-          ],
-          // An unreadable status still says where to go: the UPI app always
-          // works.
-          if (autopay.hasError && !autopay.isLoading) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            const UnavailableNote(
-              message:
-                  'We could not load your billing details. You can also stop '
-                  'your UPI AutoPay in your UPI app.',
-            ),
-            SizedBox(height: ZaveSpace.sm),
-            ZaveButton(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        // The mandate, Stop autopay, and the way back once it is off — or,
+        // with no UPI AutoPay, the plan on its own.
+        if (mandate != null && onToken)
+          AutopayPanel(status: mandate, header: head)
+        else
+          LandingPanel(
+            tone: PanelTone.night,
+            padding: const EdgeInsets.all(20),
+            child: head,
+          ),
+        // An unreadable status still says where to go: the UPI app always
+        // works.
+        if (autopay.hasError && !autopay.isLoading) ...<Widget>[
+          const SizedBox(height: 12),
+          const UnavailableNote(
+            message:
+                'We could not load your billing details. You can also stop '
+                'your UPI AutoPay in your UPI app.',
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SettingsPillButton(
               label: 'Try again',
               onPressed: () => ref.invalidate(autopayStatusProvider),
             ),
-          ],
+          ),
+        ],
 
-          // Pricing owns the plan cards, what each plan includes, and the
-          // checkout sheet. Never while a mandate is live: there is nothing
-          // to buy, and the way to manage it is right here.
-          if (linkPricing) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ZaveButton(
-                label: subscription.isActive
-                    ? 'What your plan includes'
-                    : 'See plans',
-                icon: const Icon(AppIcons.bolt),
-                onPressed: () => context.push(ZaveRoutes.pricing),
+        // What's left of the plan's allowances — only for an account on a
+        // plan, and only from the live table (never the fallback limits).
+        if (showAllowances && subscription.isActive) const _AllowancesLeft(),
+
+        // Pricing owns the plan cards, what each plan includes, and the
+        // checkout sheet. Never while a mandate is live: there is nothing to
+        // buy, and the way to manage it is right here.
+        if (linkPricing) ...<Widget>[
+          const SizedBox(height: 22),
+          GhostButton(
+            label: subscription.isActive
+                ? 'What your plan includes'
+                : 'See plans',
+            expand: true,
+            onPressed: () => context.push(ZaveRoutes.pricing),
+          ),
+        ],
+
+        // The GST documents — nothing at all until there is one.
+        const TaxDocumentsList(),
+
+        // The State every GST invoice names — India only.
+        const BillingStateRow(),
+
+        if (mandate != null && onToken) ...<Widget>[
+          SizedBox(height: SettingsSection.gap),
+          const SettingsSection(
+            title: 'Other ways to stop',
+            boxed: false,
+            child: SettingsPara(
+              'You can also stop AutoPay in your UPI app, at your bank, or by '
+              'writing to us — see the refund and cancellation policy on '
+              'plexaverse.com.',
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The board's "What's left today": the first rows of the plan's live
+/// allowances with what is left, and every row on a sheet.
+class _AllowancesLeft extends ConsumerWidget {
+  const _AllowancesLeft();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AllowanceTable? table = ref.watch(planAllowancesProvider).value;
+    if (table == null || !table.live || table.rows.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final List<Allowance> shown = table.rows.take(3).toList();
+    return Padding(
+      padding: EdgeInsets.only(top: SettingsSection.gap),
+      child: SettingsSection(
+        title: "What's left",
+        padded: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (int i = 0; i < shown.length; i++) ...<Widget>[
+              if (i > 0) const SettingsDivider(),
+              MergeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          shown[i].label,
+                          style: LandingType.body(
+                            16,
+                            weight: FontWeight.w700,
+                            lineHeight: 22,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        shown[i].remainingLabel ?? shown[i].amountLabel,
+                        style: LandingType.body(
+                          14,
+                          lineHeight: 20,
+                          color: LandingColors.ink62,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            const SettingsDivider(),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: QuietButton(
+                label: 'Show all ${table.rows.length} allowances',
+                onPressed: () => LandingSheet.show<void>(
+                  context,
+                  builder: (BuildContext ctx) => LandingSheet(
+                    title: 'What your plan includes',
+                    child: AllowancesCard(table: table),
+                  ),
+                ),
               ),
             ),
           ],
-
-          // The State every GST invoice names — India only.
-          const BillingStateRow(),
-
-          // The GST documents — nothing at all until there is one.
-          const TaxDocumentsList(),
-        ],
+        ),
       ),
     );
   }
@@ -268,9 +341,12 @@ class BillingSection extends ConsumerWidget {
 /// (they finished onboarding before it was asked): the picker takes the
 /// button's place, and the registration opens once it is saved.
 class AutopayPanel extends ConsumerStatefulWidget {
-  const AutopayPanel({required this.status, super.key});
+  const AutopayPanel({required this.status, this.header, super.key});
 
   final AutopayStatus status;
+
+  /// Drawn at the top of the hero panel — the plan's state and price.
+  final Widget? header;
 
   @override
   ConsumerState<AutopayPanel> createState() => _AutopayPanelState();
@@ -416,14 +492,172 @@ class _AutopayPanelState extends ConsumerState<AutopayPanel> {
     final bool inFlight = stopped?.debitInFlight ?? false;
     final bool canStop = stopped == null && data.canStop;
 
+    final Color alert = _alert;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text('UPI AUTOPAY', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.xs),
-        Semantics(
-          liveRegion: stopped != null,
-          child: Text(summary, style: ZaveType.label),
+        LandingPanel(
+          tone: PanelTone.night,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (widget.header != null) widget.header!,
+              if (widget.header != null) const SizedBox(height: 16),
+              Text(
+                'UPI AutoPay',
+                style: LandingType.mono(
+                  13,
+                  lineHeight: 19,
+                  color: LandingColors.ink55,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Semantics(
+                liveRegion: stopped != null,
+                child: Text(
+                  summary,
+                  style: LandingType.display(22, em: -0.035, lineHeight: 27),
+                ),
+              ),
+              if (canStop && data.tokenStatus == 'paused') ...<Widget>[
+                const SizedBox(height: 10),
+                const SettingsNote(
+                  'AutoPay is paused in your UPI app. Nothing is taken while '
+                  'it is paused.',
+                ),
+              ],
+              if (inFlight || settling) ...<Widget>[
+                const SizedBox(height: 12),
+                UnavailableNote(
+                  message:
+                      'A payment your UPI app already announced may still go '
+                      'through. If it does, we refund it in full.'
+                      '${settling ? ' You can continue once it has settled.' : ''}',
+                ),
+              ],
+              if (canStop && !_confirming) ...<Widget>[
+                const SizedBox(height: 16),
+                GhostButton(
+                  label: 'Stop autopay',
+                  size: LandingButtonSize.lg,
+                  expand: true,
+                  onPressed: () {
+                    ref.read(stopAutopayControllerProvider.notifier).reset();
+                    setState(() => _confirming = true);
+                  },
+                ),
+              ],
+              if (canStop && _confirming) ...<Widget>[
+                const SizedBox(height: 16),
+                _StopConfirm(
+                  consequence: _consequence(
+                    data,
+                    planAmount: planAmount,
+                    runsPastFreeMonth: runsPastFreeMonth,
+                  ),
+                  busy: stopState.isLoading,
+                  error: stopState.hasError
+                      ? stopAutopayErrorMessage(stopState.error!)
+                      : null,
+                  onStop: _stop,
+                  onKeep: () => setState(() => _confirming = false),
+                ),
+              ],
+              if (autopayOff && _restarted != null) ...<Widget>[
+                const SizedBox(height: 12),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _restarted!,
+                    style: LandingType.body(
+                      15,
+                      weight: FontWeight.w700,
+                      lineHeight: 21,
+                    ),
+                  ),
+                ),
+              ],
+              if (autopayOff &&
+                  _restarted == null &&
+                  restart != null &&
+                  !settling) ...<Widget>[
+                const SizedBox(height: 12),
+                SettingsNote(autopayTerms(restart)),
+                if (registrationLine(restart) != null) ...<Widget>[
+                  const SizedBox(height: 4),
+                  SettingsNote(registrationLine(restart)!),
+                ],
+                if (_restartError != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    child: SettingsNote(_restartError!, color: alert),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                if (askingState)
+                  BillingStateForm(
+                    source: BillingStateSource.checkout,
+                    showQuestion: true,
+                    submitLabel: 'Save and continue',
+                    submitKind: ZaveButtonKind.brand,
+                    onSaved: (SavedBillingState _) {
+                      ref.read(billingStateAskProvider.notifier).clear();
+                      _restart(restart);
+                    },
+                    onCancel: () =>
+                        ref.read(billingStateAskProvider.notifier).clear(),
+                  )
+                else
+                  PrimaryButton(
+                    label: _restarting ? 'Opening' : _restartLabel(restart),
+                    size: LandingButtonSize.lg,
+                    expand: true,
+                    busy: _restarting,
+                    onPressed: _restarting ? null : () => _restart(restart),
+                  ),
+              ],
+              // A way back the server refused as out of date
+              // (AUTOPAY_DISABLED): the offer is read again and may no longer
+              // be UPI AutoPay, but the sentence saying why stays.
+              if (autopayOff &&
+                  _restarted == null &&
+                  restart == null &&
+                  _restartError != null) ...<Widget>[
+                const SizedBox(height: 8),
+                Semantics(
+                  liveRegion: true,
+                  child: SettingsNote(_restartError!, color: alert),
+                ),
+              ],
+              if (autopayOff &&
+                  _restarted == null &&
+                  (restartOffer?.hasError ?? false) &&
+                  !(restartOffer?.isLoading ?? false)) ...<Widget>[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SettingsPillButton(
+                    label: 'We could not load how to continue. Try again',
+                    onPressed: () =>
+                        ref.invalidate(autopayRestartOfferProvider),
+                  ),
+                ),
+              ],
+              // No autopay offer (the rail is off, or not India) and nothing
+              // left: the 30-day pass. Never while a mandate is live.
+              if (autopayOff &&
+                  _restarted == null &&
+                  !settling &&
+                  planOver &&
+                  offer != null &&
+                  !offer.recurring) ...<Widget>[
+                const SizedBox(height: 8),
+                const SettingsNote('Get a 30-day pass to keep using the plan.'),
+              ],
+            ],
+          ),
         ),
 
         // The consistency reward, under a live mandate with a debit coming,
@@ -432,158 +666,9 @@ class _AutopayPanelState extends ConsumerState<AutopayPanel> {
         if (canStop &&
             data.nextChargeAt != null &&
             data.consistencyReward?.live == true) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 22),
           _RewardInBilling(status: data),
         ],
-
-        if (canStop && data.tokenStatus == 'paused') ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          Text(
-            'AutoPay is paused in your UPI app. Nothing is taken while it is '
-            'paused.',
-            style: ZaveType.caption,
-          ),
-        ],
-
-        if (inFlight || settling) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          UnavailableNote(
-            message:
-                'A payment your UPI app already announced may still go '
-                'through. If it does, we refund it in full.'
-                '${settling ? ' You can continue once it has settled.' : ''}',
-          ),
-        ],
-
-        if (canStop && !_confirming) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
-          ZaveButton(
-            label: 'Stop autopay',
-            onPressed: () {
-              ref.read(stopAutopayControllerProvider.notifier).reset();
-              setState(() => _confirming = true);
-            },
-          ),
-        ],
-
-        if (canStop && _confirming) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
-          _StopConfirm(
-            consequence: _consequence(
-              data,
-              planAmount: planAmount,
-              runsPastFreeMonth: runsPastFreeMonth,
-            ),
-            busy: stopState.isLoading,
-            error: stopState.hasError
-                ? stopAutopayErrorMessage(stopState.error!)
-                : null,
-            onStop: _stop,
-            onKeep: () => setState(() => _confirming = false),
-          ),
-        ],
-
-        if (autopayOff && _restarted != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
-          Semantics(
-            liveRegion: true,
-            child: Text(_restarted!, style: ZaveType.label),
-          ),
-        ],
-
-        if (autopayOff &&
-            _restarted == null &&
-            restart != null &&
-            !settling) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
-          Text(autopayTerms(restart), style: ZaveType.caption),
-          if (registrationLine(restart) != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.xs),
-            Text(registrationLine(restart)!, style: ZaveType.caption),
-          ],
-          if (_restartError != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _restartError!,
-                style: ZaveType.label.copyWith(color: _alert),
-              ),
-            ),
-          ],
-          SizedBox(height: ZaveSpace.md),
-          if (askingState)
-            BillingStateForm(
-              source: BillingStateSource.checkout,
-              showQuestion: true,
-              submitLabel: 'Save and continue',
-              submitKind: ZaveButtonKind.brand,
-              onSaved: (SavedBillingState _) {
-                ref.read(billingStateAskProvider.notifier).clear();
-                _restart(restart);
-              },
-              onCancel: () =>
-                  ref.read(billingStateAskProvider.notifier).clear(),
-            )
-          else
-            ZaveButton.brand(
-              label: _restarting ? 'Opening' : _restartLabel(restart),
-              busy: _restarting,
-              onPressed: _restarting ? null : () => _restart(restart),
-            ),
-        ],
-
-        // A way back the server refused as out of date (AUTOPAY_DISABLED):
-        // the offer is read again and may no longer be UPI AutoPay, but the
-        // sentence saying why stays.
-        if (autopayOff &&
-            _restarted == null &&
-            restart == null &&
-            _restartError != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              _restartError!,
-              style: ZaveType.label.copyWith(color: _alert),
-            ),
-          ),
-        ],
-
-        if (autopayOff &&
-            _restarted == null &&
-            (restartOffer?.hasError ?? false) &&
-            !(restartOffer?.isLoading ?? false)) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          ZaveButton(
-            label: 'We could not load how to continue. Try again',
-            onPressed: () => ref.invalidate(autopayRestartOfferProvider),
-          ),
-        ],
-
-        // No autopay offer (the rail is off, or not India) and nothing left:
-        // the 30-day pass. Never while a mandate is live — this needs
-        // AutoPay off.
-        if (autopayOff &&
-            _restarted == null &&
-            !settling &&
-            planOver &&
-            offer != null &&
-            !offer.recurring) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          Text(
-            'Get a 30-day pass to keep using the plan.',
-            style: ZaveType.caption,
-          ),
-        ],
-
-        SizedBox(height: ZaveSpace.md),
-        Text(
-          'You can also stop AutoPay in your UPI app, at your bank, or by '
-          'writing to us — see the refund and cancellation policy on '
-          'plexaverse.com.',
-          style: ZaveType.caption,
-        ),
       ],
     );
   }
@@ -775,49 +860,58 @@ class _StopConfirm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(ZaveSpace.lg),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: ZaveGlass.rest,
-        border: Border.all(color: ZaveGlass.restBorder),
-        borderRadius: ZaveRadius.cardBr,
+        color: LandingColors.glass,
+        border: Border.all(color: LandingColors.glassLine),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Semantics(
         container: true,
         label: 'Stop autopay?',
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text('Stop autopay?', style: ZaveType.label),
-            SizedBox(height: ZaveSpace.xs),
-            Text(consequence, style: ZaveType.caption),
+            Text(
+              'Stop autopay?',
+              style: LandingType.display(20, em: -0.035, lineHeight: 24),
+            ),
+            const SizedBox(height: 6),
+            SettingsPara(consequence),
             if (error != null) ...<Widget>[
-              SizedBox(height: ZaveSpace.sm),
+              const SizedBox(height: 12),
               Semantics(
                 liveRegion: true,
-                child: Text(
-                  error!,
-                  style: ZaveType.label.copyWith(
-                    color: _AutopayPanelState._alert,
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: _AutopayPanelState._alert),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    error!,
+                    style: LandingType.body(
+                      14,
+                      weight: FontWeight.w600,
+                      lineHeight: 20,
+                      color: const Color(0xFFFF8B8F),
+                    ),
                   ),
                 ),
               ),
             ],
-            SizedBox(height: ZaveSpace.md),
-            Wrap(
-              spacing: ZaveSpace.md,
-              runSpacing: ZaveSpace.sm,
-              children: <Widget>[
-                ZaveButton(
-                  label: busy ? 'Stopping…' : 'Stop autopay',
-                  busy: busy,
-                  onPressed: busy ? null : onStop,
-                ),
-                ZaveButton(
-                  label: 'Keep autopay',
-                  onPressed: busy ? null : onKeep,
-                ),
-              ],
+            const SizedBox(height: 14),
+            PrimaryButton(
+              label: busy ? 'Stopping…' : 'Stop autopay',
+              expand: true,
+              busy: busy,
+              onPressed: busy ? null : onStop,
+            ),
+            const SizedBox(height: 10),
+            GhostButton(
+              label: 'Keep autopay',
+              expand: true,
+              onPressed: busy ? null : onKeep,
             ),
           ],
         ),
@@ -846,14 +940,9 @@ class _StatusPill extends StatelessWidget {
       } else {
         label = '30-day pass';
       }
-      return ZavePill(
-        label: label,
-        color: ZaveColors.mint,
-        leading: const ZaveDot(ZaveColors.green),
-      );
+      return LandingChip(label: label, dot: LandingColors.live);
     }
-    // Not "failed" — a user who has never paid is waiting, not broken. Amber
-    // carries both meanings in Zave, which has no red.
+    // Not "failed" — a user who has never paid is waiting, not broken.
     //
     // "No plan" only when it is safe to say: the server said so, or the
     // status is the never-paid / ended default. A cancelled subscriber may
@@ -866,10 +955,6 @@ class _StatusPill extends StatelessWidget {
     } else {
       label = 'Not renewing';
     }
-    return ZavePill(
-      label: label,
-      color: ZaveColors.amber,
-      leading: const ZaveDot(ZaveColors.amber),
-    );
+    return LandingChip(label: label, dot: LandingColors.xp);
   }
 }
