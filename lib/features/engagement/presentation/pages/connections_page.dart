@@ -208,7 +208,12 @@ class ConnectionsPage extends ConsumerWidget {
         ],
 
         const SizedBox(height: 16),
-        const NewSetUnavailable(),
+        NewSetButton(
+          confirmTitle:
+              'Find a different set of people? It counts against today’s '
+              'limit. Your current set will be replaced.',
+          onConfirmed: ref.read(connectionsControllerProvider.notifier).newSet,
+        ),
         const SizedBox(height: 24),
 
         if (batch.isEmpty)

@@ -72,14 +72,20 @@ abstract class EngagementRepository {
   /// from the user's niche, and the web's topic field is unreachable in
   /// practice. It is passed through for the golden-hour deep link, which names
   /// the topic the user's own post is about.
-  Future<CommentBatch> generateComments({String? topic});
+  ///
+  /// [force] asks for a different set — the web's "New set". It is the only
+  /// call here that counts against today's limit again; a plain call replays
+  /// the day's batch.
+  Future<CommentBatch> generateComments({String? topic, bool force = false});
 
   /// `POST /ai/connections`.
   ///
   /// No input: the server reads the target audience off the user's profile
   /// (headline, falling back to profession) and refuses with
   /// [EngagementBlock.profileIncomplete] when there is nothing usable there.
-  Future<ConnectionBatch> findConnections();
+  ///
+  /// [force] asks for a different set, as [generateComments]'s does.
+  Future<ConnectionBatch> findConnections({bool force = false});
 
   /// `POST /ai/style-memory` — fire and forget.
   ///

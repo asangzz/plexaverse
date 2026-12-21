@@ -364,7 +364,7 @@ class _Engagement implements EngagementRepository {
   }
 
   @override
-  Future<ConnectionBatch> findConnections() async {
+  Future<ConnectionBatch> findConnections({bool force = false}) async {
     connectionsAsked++;
     return _batch;
   }
@@ -379,7 +379,7 @@ class _Engagement implements EngagementRepository {
       RoadmapProgress(currentDay: 12, roadmapStartedAt: DateTime.utc(2026, 11));
 
   @override
-  Future<CommentBatch> generateComments({String? topic}) =>
+  Future<CommentBatch> generateComments({String? topic, bool force = false}) =>
       throw UnimplementedError();
 
   @override

@@ -19,33 +19,28 @@ import '../domain/engagement_repository.dart';
 /// **Every path is a constant from [ApiPaths].** Both screens sit entirely on
 /// endpoints that already exist: `/ai/comments`, `/ai/connections`,
 /// `/ai/style-memory` and `/roadmap/progress`. What does NOT exist is a way to
-/// ask for a *fresh* batch — see [generateComments].
+/// ask for a *fresh* batch is `force`, as the web's "New set" sends it.
 class ApiEngagementRepository implements EngagementRepository {
   const ApiEngagementRepository(this._client);
 
   final DioClient _client;
 
-  /// `POST /ai/comments`.
-  ///
-  /// ## No "new set" on mobile
-  ///
-  /// The web sends `{ topic, force }` for a regenerate.
-  /// `generateComments()` in the service does honour `options.force`, but the
-  /// mobile route at `app/api/mobile/v1/ai/comments/route.ts` calls it as
-  /// `generateComments(me.sub, body?.topic)` — it never forwards a force flag.
-  /// So sending one would be accepted, ignored, and answered with today's
-  /// cached batch, which is exactly the silent no-op this codebase keeps
-  /// getting burned by. We therefore do not send it, and the screen renders the
-  /// "new set" control disabled with an honest note rather than a button that
-  /// charges nothing and changes nothing.
+  /// `POST /ai/comments`. `force` is the web's "New set" (sent only when
+  /// true, so a plain read stays the body shipped builds send).
   @override
-  Future<CommentBatch> generateComments({String? topic}) async {
+  Future<CommentBatch> generateComments({
+    String? topic,
+    bool force = false,
+  }) async {
     try {
       final response = await _client.post<Map<String, dynamic>>(
         ApiPaths.aiComments,
         // Empty string, not omitted: the server treats a blank topic as
         // "pick one from my niche", which is the normal path.
-        data: <String, dynamic>{'topic': topic?.trim() ?? ''},
+        data: <String, dynamic>{
+          'topic': topic?.trim() ?? '',
+          if (force) 'force': true,
+        },
       );
       final Map<String, dynamic>? data = response.data;
       if (data == null) {
@@ -73,15 +68,13 @@ class ApiEngagementRepository implements EngagementRepository {
   /// `PROFILE_INCOMPLETE` guard exists precisely to stop a generation being
   /// counted against the plan for a profile that cannot produce a useful list.
   ///
-  /// Same missing-`force` story as [generateComments]: the mobile route passes
-  /// only `{ profession }` to `findConnections`, so a fresh set cannot be asked
-  /// for from here.
+  /// `force` is the web's "New set", as in [generateComments].
   @override
-  Future<ConnectionBatch> findConnections() async {
+  Future<ConnectionBatch> findConnections({bool force = false}) async {
     try {
       final response = await _client.post<Map<String, dynamic>>(
         ApiPaths.aiConnections,
-        data: const <String, dynamic>{},
+        data: <String, dynamic>{if (force) 'force': true},
       );
       final Map<String, dynamic>? data = response.data;
       if (data == null) {
@@ -285,12 +278,15 @@ class FakeEngagementRepository implements EngagementRepository {
   final Set<String> _completed = <String>{};
 
   @override
-  Future<CommentBatch> generateComments({String? topic}) async {
+  Future<CommentBatch> generateComments({
+    String? topic,
+    bool force = false,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     final String picked = (topic == null || topic.trim().isEmpty)
         ? 'career growth'
         : topic.trim();
-    final bool replay = _commentsGenerated;
+    final bool replay = _commentsGenerated && !force;
     _commentsGenerated = true;
 
     return CommentBatch(
@@ -345,10 +341,10 @@ class FakeEngagementRepository implements EngagementRepository {
   }
 
   @override
-  Future<ConnectionBatch> findConnections() async {
+  Future<ConnectionBatch> findConnections({bool force = false}) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
 
-    final bool replay = _connectionsGenerated;
+    final bool replay = _connectionsGenerated && !force;
     _connectionsGenerated = true;
 
     return ConnectionBatch(
