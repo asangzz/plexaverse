@@ -10,6 +10,8 @@ import 'package:plexaverse/features/posts/domain/post_library_repository.dart';
 import 'package:plexaverse/features/posts/presentation/pages/post_detail_page.dart';
 import 'package:plexaverse/features/posts/presentation/pages/posts_page.dart';
 import 'package:plexaverse/features/posts/presentation/post_words.dart';
+import 'package:plexaverse/features/settings/data/settings_repositories.dart';
+import 'package:plexaverse/features/settings/domain/settings_entities.dart';
 
 /// Your posts on the Landing kit, at the narrowest phone: the title, the
 /// web's tabs with counts, tiles, the card tabs with their way out, the
@@ -40,6 +42,7 @@ void main() {
     _Repo repo, {
     Widget home = const PostsPage(),
     FakePersonaWritesRepository? writes,
+    _Settings? settings,
   }) async {
     tester.view.physicalSize = const Size(375, 667) * 3;
     tester.view.devicePixelRatio = 3;
@@ -51,6 +54,8 @@ void main() {
           envProvider.overrideWithValue(Env.mock),
           if (writes != null)
             personaWritesRepositoryProvider.overrideWithValue(writes),
+          if (settings != null)
+            settingsRepositoryProvider.overrideWithValue(settings),
         ],
         child: MaterialApp(home: home),
       ),
@@ -270,6 +275,38 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 1));
   });
 
+  testWidgets('Reconnect and try again connects in place, then offers it', (
+    WidgetTester tester,
+  ) async {
+    final _Settings settings = _Settings();
+    await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          'r1',
+          PostLibraryStatus.failed,
+          title: 'Expired',
+          failure: PostFailure(kind: 'reconnect', at: now),
+        ),
+      ]),
+      home: const PostDetailPage(postId: 'r1'),
+      settings: settings,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Reconnect and try again'), findsOneWidget);
+    expect(find.text('Publish now'), findsNothing);
+
+    await tester.tap(find.text('Reconnect and try again'));
+    await tester.pumpAndSettle();
+    expect(settings.connects, 1);
+    expect(find.text('Reconnect and try again'), findsNothing);
+    expect(
+      find.text('LinkedIn is connected now, so it can go out.'),
+      findsOneWidget,
+    );
+    expect(find.text('Publish now'), findsWidgets);
+  });
+
   testWidgets('a held post the user rewrote can go out now', (
     WidgetTester tester,
   ) async {
@@ -457,4 +494,25 @@ class _Repo implements PostLibraryRepository {
 
   @override
   Future<void> delete(String id) async => deleted.add(id);
+}
+
+/// LinkedIn's account dead until the in-place reconnect runs.
+class _Settings extends FakeSettingsRepository {
+  int connects = 0;
+
+  @override
+  Future<List<LinkedinAccount>> fetchLinkedinAccounts() async =>
+      <LinkedinAccount>[
+        LinkedinAccount(
+          id: 'li',
+          profileName: 'Me',
+          needsReconnect: connects == 0,
+        ),
+      ];
+
+  @override
+  Future<ConnectOutcome> connectLinkedin({required String type}) async {
+    connects++;
+    return const ConnectSucceeded();
+  }
 }

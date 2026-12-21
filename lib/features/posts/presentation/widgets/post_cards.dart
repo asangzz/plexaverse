@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/plan/plan_limit_sheet.dart';
-import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../planner/domain/planner_repository.dart'
     show PlannerActionFailure;
@@ -11,6 +9,8 @@ import '../../../pricing/application/pricing_controller.dart'
     show planAllowancesProvider;
 import '../../../pricing/domain/allowance.dart';
 import '../../../settings/application/settings_controllers.dart';
+import '../../../settings/application/settings_write_controller.dart';
+import '../../../settings/domain/settings_entities.dart';
 import '../../application/post_library_controllers.dart';
 import '../../domain/library_post.dart';
 import '../post_words.dart';
@@ -151,6 +151,31 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     );
   }
 
+  /// "Reconnect and try again", in place (the web runs LinkedIn's sign-in
+  /// and comes back to this card): the app's LinkedIn hand-off for the
+  /// personal account, after which the account list is read again and the
+  /// card offers Publish now / Pick a time. A closed browser is silent.
+  Future<void> _reconnect() async {
+    setState(() => _message = null);
+    final ConnectOutcome outcome = await ref
+        .read(settingsWriteControllerProvider.notifier)
+        .connectLinkedin('personal');
+    if (!mounted) return;
+    switch (outcome) {
+      case ConnectSucceeded():
+        ref.invalidate(postDetailProvider(post.id));
+      case ConnectCancelled():
+        break;
+      case ConnectFailed(:final String? message):
+        setState(
+          () => _message = (
+            ok: false,
+            text: message ?? 'Could not connect LinkedIn. Try again.',
+          ),
+        );
+    }
+  }
+
   /// Fix with AI — the planner's refine for the day this post fills. A plan
   /// refusal opens the plan sheet; anything else is said on the card.
   Future<void> _refine(PostPlannedSlot slot) async {
@@ -189,8 +214,13 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     final AsyncValue<LibraryPost> detail = ref.watch(
       postDetailProvider(post.id),
     );
-    final AsyncValue<List<Object?>> accounts = ref.watch(
+    final AsyncValue<List<LinkedinAccount>> accounts = ref.watch(
       linkedinAccountsControllerProvider,
+    );
+    final bool connecting = ref.watch(
+      settingsWriteControllerProvider.select(
+        (Set<String> open) => open.contains(SettingsWrite.linkedin('personal')),
+      ),
     );
     final PostFailure? failure = detail.value?.failure;
     final ({String why, String line, String? when})? words = failure == null
@@ -211,7 +241,11 @@ class _FailedCardState extends ConsumerState<FailedCard> {
         : null;
     final bool accountsKnown = accounts.hasValue;
     final bool noAccountNow = accountsKnown && accounts.requireValue.isEmpty;
-    final bool connectedNow = accountsKnown && !noAccountNow;
+    // What LinkedIn needs NOW (the web's `isConnected`): an account that can
+    // still publish, not merely a row whose token has died.
+    final bool connectedNow =
+        accountsKnown &&
+        accounts.requireValue.any((LinkedinAccount a) => a.isHealthy);
     final bool needsReconnect = reconnectKind && !connectedNow;
     final PostDetailOp? running = ref.watch(postDetailActionProvider(post.id));
     final bool busy = running != null;
@@ -331,9 +365,10 @@ class _FailedCardState extends ConsumerState<FailedCard> {
             label: noAccountNow
                 ? 'Connect LinkedIn and try again'
                 : 'Reconnect and try again',
+            busy: connecting,
             size: LandingButtonSize.lg,
             expand: true,
-            onPressed: () => context.push(ZaveRoutes.accounts),
+            onPressed: connecting || busy ? null : _reconnect,
           ),
           const SizedBox(height: 8),
           Text(
