@@ -298,7 +298,10 @@ String _$discoverActivityHash() => r'17cafbad7115d056e27539adb9ecfcff84020dc6';
 /// Opening Activity reads its notices: each unread one is marked read on the
 /// server (the notifications route, as the drawer does), then Activity is
 /// read again so the tab's count clears. Idempotent; a failure leaves the
-/// count for the next visit and never surfaces.
+/// count for the next visit and never surfaces. Kept alive: it is only ever
+/// `read`, and an auto-disposed notifier would be gone (`ref.mounted` false)
+/// by the time its marks land, so the count would never clear. The bell's
+/// cache is re-synced too, so its badge drops with the tab's.
 
 @ProviderFor(DiscoverActivitySeen)
 final discoverActivitySeenProvider = DiscoverActivitySeenProvider._();
@@ -306,20 +309,26 @@ final discoverActivitySeenProvider = DiscoverActivitySeenProvider._();
 /// Opening Activity reads its notices: each unread one is marked read on the
 /// server (the notifications route, as the drawer does), then Activity is
 /// read again so the tab's count clears. Idempotent; a failure leaves the
-/// count for the next visit and never surfaces.
+/// count for the next visit and never surfaces. Kept alive: it is only ever
+/// `read`, and an auto-disposed notifier would be gone (`ref.mounted` false)
+/// by the time its marks land, so the count would never clear. The bell's
+/// cache is re-synced too, so its badge drops with the tab's.
 final class DiscoverActivitySeenProvider
     extends $NotifierProvider<DiscoverActivitySeen, void> {
   /// Opening Activity reads its notices: each unread one is marked read on the
   /// server (the notifications route, as the drawer does), then Activity is
   /// read again so the tab's count clears. Idempotent; a failure leaves the
-  /// count for the next visit and never surfaces.
+  /// count for the next visit and never surfaces. Kept alive: it is only ever
+  /// `read`, and an auto-disposed notifier would be gone (`ref.mounted` false)
+  /// by the time its marks land, so the count would never clear. The bell's
+  /// cache is re-synced too, so its badge drops with the tab's.
   DiscoverActivitySeenProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
         name: r'discoverActivitySeenProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -341,12 +350,15 @@ final class DiscoverActivitySeenProvider
 }
 
 String _$discoverActivitySeenHash() =>
-    r'e002c3a63819447854efe3039449b3e4ce65d1ec';
+    r'4b3ebcfb83615304fdee810074cd5ae5869ced04';
 
 /// Opening Activity reads its notices: each unread one is marked read on the
 /// server (the notifications route, as the drawer does), then Activity is
 /// read again so the tab's count clears. Idempotent; a failure leaves the
-/// count for the next visit and never surfaces.
+/// count for the next visit and never surfaces. Kept alive: it is only ever
+/// `read`, and an auto-disposed notifier would be gone (`ref.mounted` false)
+/// by the time its marks land, so the count would never clear. The bell's
+/// cache is re-synced too, so its badge drops with the tab's.
 
 abstract class _$DiscoverActivitySeen extends $Notifier<void> {
   void build();
