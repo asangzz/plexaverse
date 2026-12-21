@@ -412,6 +412,11 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
         skipLabel: 'Skip — use a default style',
         onSkip: () => controller.skipPosterStyle(),
       ),
+      OnboardingStep.cvUpload when chat.cvFailure != null => CvFailureCard(
+        failure: chat.cvFailure!,
+        onPick: () => controller.uploadCv(),
+        onTypeRole: () => controller.typeRoleInstead(),
+      ),
       OnboardingStep.cvUpload => CvPhonePicker(
         onPick: () => controller.uploadCv(),
         onSkip: () => controller.skipCv(),

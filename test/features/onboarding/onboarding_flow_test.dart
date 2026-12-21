@@ -14,6 +14,7 @@ import 'package:plexaverse/core/platform/image_picking.dart';
 import 'package:plexaverse/features/contest/domain/levels_words.dart';
 import 'package:plexaverse/features/onboarding/application/onboarding_chat_controller.dart';
 import 'package:plexaverse/features/onboarding/data/adult_declaration_repository.dart';
+import 'package:plexaverse/features/onboarding/domain/cv_read_failure.dart';
 import 'package:plexaverse/features/onboarding/data/onboarding_repositories.dart';
 import 'package:plexaverse/features/onboarding/domain/onboarding_repository.dart';
 import 'package:plexaverse/features/onboarding/presentation/widgets/plan_panel.dart';
@@ -263,6 +264,14 @@ class _Probe implements UpiAppProbe {
 
 /// An account that already has a plan — a free month started on an earlier
 /// run of the chat.
+class _UnreadableCv extends FakeOnboardingRepository {
+  const _UnreadableCv();
+
+  @override
+  Future<ParsedCv> parseCv(PickedFile file) async =>
+      throw const OnboardingUnavailable('No text');
+}
+
 class _Subscribed extends FakeOnboardingRepository {
   const _Subscribed();
 
@@ -355,6 +364,27 @@ void main() {
     await act(tester, () => chat().declareAdult());
     expect(await adult.declared(), isTrue);
     expect(state().step, OnboardingStep.connect);
+  });
+
+  testWidgets('an unreadable PDF is its own card, and the role can be typed '
+      'instead', (WidgetTester tester) async {
+    await open(tester, onboarding: const _UnreadableCv());
+    await act(tester, () => chat().acknowledgeWelcome());
+    await act(tester, () => chat().connectLinkedin());
+    await act(tester, () => chat().saveBillingState('27'));
+    await act(tester, () => chat().startPlan());
+    await act(tester, () => chat().uploadCv());
+    expect(state().step, OnboardingStep.cvUpload);
+    expect(state().cvFailure?.problem, CvReadProblem.unreadable);
+    expect(state().cvFailure?.name, 'profile.pdf');
+    expect(
+      state().cvFailure?.sentence,
+      'I couldn’t read that PDF. Try saving it from LinkedIn again, or type '
+      'your role instead.',
+    );
+    await act(tester, () => chat().typeRoleInstead());
+    expect(state().cvFailure, isNull);
+    expect(state().step, OnboardingStep.currentRole);
   });
 
   testWidgets('18+ already on record: straight on to LinkedIn', (

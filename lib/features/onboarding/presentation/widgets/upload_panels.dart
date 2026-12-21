@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../settings/domain/settings_repository.dart';
+import '../../domain/cv_read_failure.dart';
 import '../../domain/onboarding_inputs.dart';
 import 'onboarding_chrome.dart';
 import 'onboarding_glyphs.dart';
@@ -611,6 +612,102 @@ class _CompanyDetailsPanelState extends State<CompanyDetailsPanel> {
                   website: _website.text,
                 )
               : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// The LinkedIn PDF that could not be used (LandingOnbPdfLevelCheck, the
+/// web's CvFailureCard on a phone): the file's name and size, "I couldn’t
+/// read that file" and why, then "Choose another file" and "Type my role
+/// instead".
+class CvFailureCard extends StatelessWidget {
+  const CvFailureCard({
+    required this.failure,
+    required this.onPick,
+    required this.onTypeRole,
+    super.key,
+  });
+
+  final CvReadFailure failure;
+  final VoidCallback onPick;
+  final VoidCallback onTypeRole;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        LandingPanel(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  const LandingIcon(LandingIcons.document, size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      failure.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LandingType.body(15, weight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    failure.sizeLabel,
+                    style: LandingType.mono(13, color: LandingColors.ink62),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: <Widget>[
+                  const LandingIcon(LandingIcons.alert, size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      liveRegion: true,
+                      child: Text(
+                        'I couldn’t read that file',
+                        style: LandingType.body(
+                          17,
+                          weight: FontWeight.w700,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                failure.sentence,
+                style: LandingType.body(
+                  15,
+                  height: 1.55,
+                  color: LandingColors.ink62,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        OnboardingWidePill(
+          label: 'Choose another file',
+          icon: OnboardingGlyphs.doc,
+          onPressed: onPick,
+        ),
+        const SizedBox(height: 10),
+        GhostButton(
+          label: 'Type my role instead',
+          expand: true,
+          onPressed: onTypeRole,
         ),
       ],
     );

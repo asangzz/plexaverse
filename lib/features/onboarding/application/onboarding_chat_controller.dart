@@ -15,6 +15,7 @@ import '../../settings/data/settings_repositories.dart';
 import '../../settings/domain/settings_repository.dart';
 import '../data/adult_declaration_repository.dart';
 import '../data/onboarding_repositories.dart';
+import '../domain/cv_read_failure.dart';
 import '../domain/onboarding_repository.dart';
 import 'onboarding_chat_state.dart';
 import '../../../core/platform/file_picking.dart';
@@ -860,17 +861,24 @@ class OnboardingChatController extends _$OnboardingChatController {
     if (state.step != OnboardingStep.cvUpload) return;
     final PickedFile? file = await _pick(const <String>['pdf']);
     if (file == null || _disposed) return;
-    if (!_isPdf(file)) {
-      await _sendBot(
-        "That doesn't look like a PDF — try saving your LinkedIn profile to "
-        'PDF first.',
+    // A file that cannot be used is said in its own card (the web's
+    // CvFailureCard): its name, its size, why, and the two ways on.
+    final CvReadProblem? refused = !_isPdf(file)
+        ? CvReadProblem.notPdf
+        : file.bytes.length > kCvMaxBytes
+        ? CvReadProblem.tooLarge
+        : null;
+    if (refused != null) {
+      state = state.copyWith(
+        cvFailure: CvReadFailure(
+          name: file.name,
+          size: file.bytes.length,
+          problem: refused,
+        ),
       );
       return;
     }
-    if (file.bytes.length > 5 * 1024 * 1024) {
-      await _sendBot('That file is over 5MB — could you try a smaller export?');
-      return;
-    }
+    state = state.copyWith(cvFailure: null);
     _echoUser(file.name, badge: 'Uploaded');
     state = state.copyWith(isBotTyping: true);
     try {
@@ -888,20 +896,32 @@ class OnboardingChatController extends _$OnboardingChatController {
             : "All read — I've absorbed your background and experience.",
       );
       await _enter(OnboardingStep.styleChoice);
-    } on OnboardingUnavailable catch (e) {
+    } on OnboardingUnavailable {
       if (_disposed) return;
-      state = state.copyWith(isBotTyping: false);
-      await _sendBot(
-        "I couldn't read that one — ${e.reason ?? 'Upload failed'}. Try "
-        'another PDF, or skip below to keep moving.',
+      state = state.copyWith(
+        isBotTyping: false,
+        cvFailure: CvReadFailure(
+          name: file.name,
+          size: file.bytes.length,
+          problem: CvReadProblem.unreadable,
+        ),
       );
     }
+  }
+
+  /// From the unreadable-PDF card: the role, typed instead.
+  Future<void> typeRoleInstead() async {
+    if (state.step != OnboardingStep.cvUpload) return;
+    state = state.copyWith(cvFailure: null);
+    _echoUser('Type my role instead', badge: 'Skipped');
+    await _enter(OnboardingStep.currentRole);
   }
 
   /// No CV means no profession, so the current role is asked for instead of
   /// silently defaulting to "Professional".
   Future<void> skipCv() async {
     if (state.step != OnboardingStep.cvUpload) return;
+    state = state.copyWith(cvFailure: null);
     _echoUser('Skip for now', badge: 'Skipped');
     await _enter(OnboardingStep.currentRole);
   }

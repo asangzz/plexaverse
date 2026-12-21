@@ -27,7 +27,9 @@ mixin _$OnboardingChatState {
  bool get adultSaving;/// The 18+ step: why the last save did not go.
  String? get adultError;/// Said "I'm under 18": setup stops and the panel offers deletion,
 /// log-out, or "I chose this by mistake". Nothing is recorded.
- bool get under18;/// The finalise failed and the user is being offered a retry. The only
+ bool get under18;/// The LinkedIn PDF that could not be used, shown as its own card with
+/// "Choose another file" and "Type my role instead".
+ CvReadFailure? get cvFailure;/// The finalise failed and the user is being offered a retry. The only
 /// state that changes the finish step's lane.
 /// True once a LinkedIn connect attempt has failed or been cancelled.
 ///
@@ -77,16 +79,16 @@ $OnboardingChatStateCopyWith<OnboardingChatState> get copyWith => _$OnboardingCh
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OnboardingChatState&&const DeepCollectionEquality().equals(other.messages, messages)&&(identical(other.step, step) || other.step == step)&&(identical(other.isBotTyping, isBotTyping) || other.isBotTyping == isBotTyping)&&(identical(other.answers, answers) || other.answers == answers)&&(identical(other.voiceDraft, voiceDraft) || other.voiceDraft == voiceDraft)&&(identical(other.isFinalising, isFinalising) || other.isFinalising == isFinalising)&&(identical(other.adultSaving, adultSaving) || other.adultSaving == adultSaving)&&(identical(other.adultError, adultError) || other.adultError == adultError)&&(identical(other.under18, under18) || other.under18 == under18)&&(identical(other.connectFailed, connectFailed) || other.connectFailed == connectFailed)&&(identical(other.linkedinName, linkedinName) || other.linkedinName == linkedinName)&&(identical(other.planOffer, planOffer) || other.planOffer == planOffer)&&(identical(other.planOfferFailed, planOfferFailed) || other.planOfferFailed == planOfferFailed)&&(identical(other.billingStatePreset, billingStatePreset) || other.billingStatePreset == billingStatePreset)&&(identical(other.billingStateSaving, billingStateSaving) || other.billingStateSaving == billingStateSaving)&&(identical(other.billingStateError, billingStateError) || other.billingStateError == billingStateError)&&(identical(other.planAskingState, planAskingState) || other.planAskingState == planAskingState)&&(identical(other.planBusy, planBusy) || other.planBusy == planBusy)&&(identical(other.planError, planError) || other.planError == planError)&&(identical(other.planSheetUnfinished, planSheetUnfinished) || other.planSheetUnfinished == planSheetUnfinished)&&(identical(other.finaliseError, finaliseError) || other.finaliseError == finaliseError)&&(identical(other.completed, completed) || other.completed == completed)&&(identical(other.hasUserSent, hasUserSent) || other.hasUserSent == hasUserSent)&&(identical(other.firstName, firstName) || other.firstName == firstName));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OnboardingChatState&&const DeepCollectionEquality().equals(other.messages, messages)&&(identical(other.step, step) || other.step == step)&&(identical(other.isBotTyping, isBotTyping) || other.isBotTyping == isBotTyping)&&(identical(other.answers, answers) || other.answers == answers)&&(identical(other.voiceDraft, voiceDraft) || other.voiceDraft == voiceDraft)&&(identical(other.isFinalising, isFinalising) || other.isFinalising == isFinalising)&&(identical(other.adultSaving, adultSaving) || other.adultSaving == adultSaving)&&(identical(other.adultError, adultError) || other.adultError == adultError)&&(identical(other.under18, under18) || other.under18 == under18)&&(identical(other.cvFailure, cvFailure) || other.cvFailure == cvFailure)&&(identical(other.connectFailed, connectFailed) || other.connectFailed == connectFailed)&&(identical(other.linkedinName, linkedinName) || other.linkedinName == linkedinName)&&(identical(other.planOffer, planOffer) || other.planOffer == planOffer)&&(identical(other.planOfferFailed, planOfferFailed) || other.planOfferFailed == planOfferFailed)&&(identical(other.billingStatePreset, billingStatePreset) || other.billingStatePreset == billingStatePreset)&&(identical(other.billingStateSaving, billingStateSaving) || other.billingStateSaving == billingStateSaving)&&(identical(other.billingStateError, billingStateError) || other.billingStateError == billingStateError)&&(identical(other.planAskingState, planAskingState) || other.planAskingState == planAskingState)&&(identical(other.planBusy, planBusy) || other.planBusy == planBusy)&&(identical(other.planError, planError) || other.planError == planError)&&(identical(other.planSheetUnfinished, planSheetUnfinished) || other.planSheetUnfinished == planSheetUnfinished)&&(identical(other.finaliseError, finaliseError) || other.finaliseError == finaliseError)&&(identical(other.completed, completed) || other.completed == completed)&&(identical(other.hasUserSent, hasUserSent) || other.hasUserSent == hasUserSent)&&(identical(other.firstName, firstName) || other.firstName == firstName));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,const DeepCollectionEquality().hash(messages),step,isBotTyping,answers,voiceDraft,isFinalising,adultSaving,adultError,under18,connectFailed,linkedinName,planOffer,planOfferFailed,billingStatePreset,billingStateSaving,billingStateError,planAskingState,planBusy,planError,planSheetUnfinished,finaliseError,completed,hasUserSent,firstName]);
+int get hashCode => Object.hashAll([runtimeType,const DeepCollectionEquality().hash(messages),step,isBotTyping,answers,voiceDraft,isFinalising,adultSaving,adultError,under18,cvFailure,connectFailed,linkedinName,planOffer,planOfferFailed,billingStatePreset,billingStateSaving,billingStateError,planAskingState,planBusy,planError,planSheetUnfinished,finaliseError,completed,hasUserSent,firstName]);
 
 @override
 String toString() {
-  return 'OnboardingChatState(messages: $messages, step: $step, isBotTyping: $isBotTyping, answers: $answers, voiceDraft: $voiceDraft, isFinalising: $isFinalising, adultSaving: $adultSaving, adultError: $adultError, under18: $under18, connectFailed: $connectFailed, linkedinName: $linkedinName, planOffer: $planOffer, planOfferFailed: $planOfferFailed, billingStatePreset: $billingStatePreset, billingStateSaving: $billingStateSaving, billingStateError: $billingStateError, planAskingState: $planAskingState, planBusy: $planBusy, planError: $planError, planSheetUnfinished: $planSheetUnfinished, finaliseError: $finaliseError, completed: $completed, hasUserSent: $hasUserSent, firstName: $firstName)';
+  return 'OnboardingChatState(messages: $messages, step: $step, isBotTyping: $isBotTyping, answers: $answers, voiceDraft: $voiceDraft, isFinalising: $isFinalising, adultSaving: $adultSaving, adultError: $adultError, under18: $under18, cvFailure: $cvFailure, connectFailed: $connectFailed, linkedinName: $linkedinName, planOffer: $planOffer, planOfferFailed: $planOfferFailed, billingStatePreset: $billingStatePreset, billingStateSaving: $billingStateSaving, billingStateError: $billingStateError, planAskingState: $planAskingState, planBusy: $planBusy, planError: $planError, planSheetUnfinished: $planSheetUnfinished, finaliseError: $finaliseError, completed: $completed, hasUserSent: $hasUserSent, firstName: $firstName)';
 }
 
 
@@ -97,7 +99,7 @@ abstract mixin class $OnboardingChatStateCopyWith<$Res>  {
   factory $OnboardingChatStateCopyWith(OnboardingChatState value, $Res Function(OnboardingChatState) _then) = _$OnboardingChatStateCopyWithImpl;
 @useResult
 $Res call({
- List<ChatMessage> messages, OnboardingStep step, bool isBotTyping, OnboardingAnswers answers, String voiceDraft, bool isFinalising, bool adultSaving, String? adultError, bool under18, bool connectFailed, String? linkedinName, PlanOffer? planOffer, bool planOfferFailed, String? billingStatePreset, bool billingStateSaving, String? billingStateError, bool planAskingState, bool planBusy, String? planError, bool planSheetUnfinished, bool finaliseError, bool completed, bool hasUserSent, String? firstName
+ List<ChatMessage> messages, OnboardingStep step, bool isBotTyping, OnboardingAnswers answers, String voiceDraft, bool isFinalising, bool adultSaving, String? adultError, bool under18, CvReadFailure? cvFailure, bool connectFailed, String? linkedinName, PlanOffer? planOffer, bool planOfferFailed, String? billingStatePreset, bool billingStateSaving, String? billingStateError, bool planAskingState, bool planBusy, String? planError, bool planSheetUnfinished, bool finaliseError, bool completed, bool hasUserSent, String? firstName
 });
 
 
@@ -114,7 +116,7 @@ class _$OnboardingChatStateCopyWithImpl<$Res>
 
 /// Create a copy of OnboardingChatState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? messages = null,Object? step = null,Object? isBotTyping = null,Object? answers = null,Object? voiceDraft = null,Object? isFinalising = null,Object? adultSaving = null,Object? adultError = freezed,Object? under18 = null,Object? connectFailed = null,Object? linkedinName = freezed,Object? planOffer = freezed,Object? planOfferFailed = null,Object? billingStatePreset = freezed,Object? billingStateSaving = null,Object? billingStateError = freezed,Object? planAskingState = null,Object? planBusy = null,Object? planError = freezed,Object? planSheetUnfinished = null,Object? finaliseError = null,Object? completed = null,Object? hasUserSent = null,Object? firstName = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? messages = null,Object? step = null,Object? isBotTyping = null,Object? answers = null,Object? voiceDraft = null,Object? isFinalising = null,Object? adultSaving = null,Object? adultError = freezed,Object? under18 = null,Object? cvFailure = freezed,Object? connectFailed = null,Object? linkedinName = freezed,Object? planOffer = freezed,Object? planOfferFailed = null,Object? billingStatePreset = freezed,Object? billingStateSaving = null,Object? billingStateError = freezed,Object? planAskingState = null,Object? planBusy = null,Object? planError = freezed,Object? planSheetUnfinished = null,Object? finaliseError = null,Object? completed = null,Object? hasUserSent = null,Object? firstName = freezed,}) {
   return _then(_self.copyWith(
 messages: null == messages ? _self.messages : messages // ignore: cast_nullable_to_non_nullable
 as List<ChatMessage>,step: null == step ? _self.step : step // ignore: cast_nullable_to_non_nullable
@@ -125,7 +127,8 @@ as String,isFinalising: null == isFinalising ? _self.isFinalising : isFinalising
 as bool,adultSaving: null == adultSaving ? _self.adultSaving : adultSaving // ignore: cast_nullable_to_non_nullable
 as bool,adultError: freezed == adultError ? _self.adultError : adultError // ignore: cast_nullable_to_non_nullable
 as String?,under18: null == under18 ? _self.under18 : under18 // ignore: cast_nullable_to_non_nullable
-as bool,connectFailed: null == connectFailed ? _self.connectFailed : connectFailed // ignore: cast_nullable_to_non_nullable
+as bool,cvFailure: freezed == cvFailure ? _self.cvFailure : cvFailure // ignore: cast_nullable_to_non_nullable
+as CvReadFailure?,connectFailed: null == connectFailed ? _self.connectFailed : connectFailed // ignore: cast_nullable_to_non_nullable
 as bool,linkedinName: freezed == linkedinName ? _self.linkedinName : linkedinName // ignore: cast_nullable_to_non_nullable
 as String?,planOffer: freezed == planOffer ? _self.planOffer : planOffer // ignore: cast_nullable_to_non_nullable
 as PlanOffer?,planOfferFailed: null == planOfferFailed ? _self.planOfferFailed : planOfferFailed // ignore: cast_nullable_to_non_nullable
@@ -234,10 +237,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<ChatMessage> messages,  OnboardingStep step,  bool isBotTyping,  OnboardingAnswers answers,  String voiceDraft,  bool isFinalising,  bool adultSaving,  String? adultError,  bool under18,  bool connectFailed,  String? linkedinName,  PlanOffer? planOffer,  bool planOfferFailed,  String? billingStatePreset,  bool billingStateSaving,  String? billingStateError,  bool planAskingState,  bool planBusy,  String? planError,  bool planSheetUnfinished,  bool finaliseError,  bool completed,  bool hasUserSent,  String? firstName)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<ChatMessage> messages,  OnboardingStep step,  bool isBotTyping,  OnboardingAnswers answers,  String voiceDraft,  bool isFinalising,  bool adultSaving,  String? adultError,  bool under18,  CvReadFailure? cvFailure,  bool connectFailed,  String? linkedinName,  PlanOffer? planOffer,  bool planOfferFailed,  String? billingStatePreset,  bool billingStateSaving,  String? billingStateError,  bool planAskingState,  bool planBusy,  String? planError,  bool planSheetUnfinished,  bool finaliseError,  bool completed,  bool hasUserSent,  String? firstName)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _OnboardingChatState() when $default != null:
-return $default(_that.messages,_that.step,_that.isBotTyping,_that.answers,_that.voiceDraft,_that.isFinalising,_that.adultSaving,_that.adultError,_that.under18,_that.connectFailed,_that.linkedinName,_that.planOffer,_that.planOfferFailed,_that.billingStatePreset,_that.billingStateSaving,_that.billingStateError,_that.planAskingState,_that.planBusy,_that.planError,_that.planSheetUnfinished,_that.finaliseError,_that.completed,_that.hasUserSent,_that.firstName);case _:
+return $default(_that.messages,_that.step,_that.isBotTyping,_that.answers,_that.voiceDraft,_that.isFinalising,_that.adultSaving,_that.adultError,_that.under18,_that.cvFailure,_that.connectFailed,_that.linkedinName,_that.planOffer,_that.planOfferFailed,_that.billingStatePreset,_that.billingStateSaving,_that.billingStateError,_that.planAskingState,_that.planBusy,_that.planError,_that.planSheetUnfinished,_that.finaliseError,_that.completed,_that.hasUserSent,_that.firstName);case _:
   return orElse();
 
 }
@@ -255,10 +258,10 @@ return $default(_that.messages,_that.step,_that.isBotTyping,_that.answers,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<ChatMessage> messages,  OnboardingStep step,  bool isBotTyping,  OnboardingAnswers answers,  String voiceDraft,  bool isFinalising,  bool adultSaving,  String? adultError,  bool under18,  bool connectFailed,  String? linkedinName,  PlanOffer? planOffer,  bool planOfferFailed,  String? billingStatePreset,  bool billingStateSaving,  String? billingStateError,  bool planAskingState,  bool planBusy,  String? planError,  bool planSheetUnfinished,  bool finaliseError,  bool completed,  bool hasUserSent,  String? firstName)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<ChatMessage> messages,  OnboardingStep step,  bool isBotTyping,  OnboardingAnswers answers,  String voiceDraft,  bool isFinalising,  bool adultSaving,  String? adultError,  bool under18,  CvReadFailure? cvFailure,  bool connectFailed,  String? linkedinName,  PlanOffer? planOffer,  bool planOfferFailed,  String? billingStatePreset,  bool billingStateSaving,  String? billingStateError,  bool planAskingState,  bool planBusy,  String? planError,  bool planSheetUnfinished,  bool finaliseError,  bool completed,  bool hasUserSent,  String? firstName)  $default,) {final _that = this;
 switch (_that) {
 case _OnboardingChatState():
-return $default(_that.messages,_that.step,_that.isBotTyping,_that.answers,_that.voiceDraft,_that.isFinalising,_that.adultSaving,_that.adultError,_that.under18,_that.connectFailed,_that.linkedinName,_that.planOffer,_that.planOfferFailed,_that.billingStatePreset,_that.billingStateSaving,_that.billingStateError,_that.planAskingState,_that.planBusy,_that.planError,_that.planSheetUnfinished,_that.finaliseError,_that.completed,_that.hasUserSent,_that.firstName);case _:
+return $default(_that.messages,_that.step,_that.isBotTyping,_that.answers,_that.voiceDraft,_that.isFinalising,_that.adultSaving,_that.adultError,_that.under18,_that.cvFailure,_that.connectFailed,_that.linkedinName,_that.planOffer,_that.planOfferFailed,_that.billingStatePreset,_that.billingStateSaving,_that.billingStateError,_that.planAskingState,_that.planBusy,_that.planError,_that.planSheetUnfinished,_that.finaliseError,_that.completed,_that.hasUserSent,_that.firstName);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -275,10 +278,10 @@ return $default(_that.messages,_that.step,_that.isBotTyping,_that.answers,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<ChatMessage> messages,  OnboardingStep step,  bool isBotTyping,  OnboardingAnswers answers,  String voiceDraft,  bool isFinalising,  bool adultSaving,  String? adultError,  bool under18,  bool connectFailed,  String? linkedinName,  PlanOffer? planOffer,  bool planOfferFailed,  String? billingStatePreset,  bool billingStateSaving,  String? billingStateError,  bool planAskingState,  bool planBusy,  String? planError,  bool planSheetUnfinished,  bool finaliseError,  bool completed,  bool hasUserSent,  String? firstName)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<ChatMessage> messages,  OnboardingStep step,  bool isBotTyping,  OnboardingAnswers answers,  String voiceDraft,  bool isFinalising,  bool adultSaving,  String? adultError,  bool under18,  CvReadFailure? cvFailure,  bool connectFailed,  String? linkedinName,  PlanOffer? planOffer,  bool planOfferFailed,  String? billingStatePreset,  bool billingStateSaving,  String? billingStateError,  bool planAskingState,  bool planBusy,  String? planError,  bool planSheetUnfinished,  bool finaliseError,  bool completed,  bool hasUserSent,  String? firstName)?  $default,) {final _that = this;
 switch (_that) {
 case _OnboardingChatState() when $default != null:
-return $default(_that.messages,_that.step,_that.isBotTyping,_that.answers,_that.voiceDraft,_that.isFinalising,_that.adultSaving,_that.adultError,_that.under18,_that.connectFailed,_that.linkedinName,_that.planOffer,_that.planOfferFailed,_that.billingStatePreset,_that.billingStateSaving,_that.billingStateError,_that.planAskingState,_that.planBusy,_that.planError,_that.planSheetUnfinished,_that.finaliseError,_that.completed,_that.hasUserSent,_that.firstName);case _:
+return $default(_that.messages,_that.step,_that.isBotTyping,_that.answers,_that.voiceDraft,_that.isFinalising,_that.adultSaving,_that.adultError,_that.under18,_that.cvFailure,_that.connectFailed,_that.linkedinName,_that.planOffer,_that.planOfferFailed,_that.billingStatePreset,_that.billingStateSaving,_that.billingStateError,_that.planAskingState,_that.planBusy,_that.planError,_that.planSheetUnfinished,_that.finaliseError,_that.completed,_that.hasUserSent,_that.firstName);case _:
   return null;
 
 }
@@ -290,7 +293,7 @@ return $default(_that.messages,_that.step,_that.isBotTyping,_that.answers,_that.
 
 
 class _OnboardingChatState extends OnboardingChatState {
-  const _OnboardingChatState({final  List<ChatMessage> messages = const <ChatMessage>[], this.step = OnboardingStep.welcome, this.isBotTyping = false, this.answers = const OnboardingAnswers(), this.voiceDraft = '', this.isFinalising = false, this.adultSaving = false, this.adultError, this.under18 = false, this.connectFailed = false, this.linkedinName, this.planOffer, this.planOfferFailed = false, this.billingStatePreset, this.billingStateSaving = false, this.billingStateError, this.planAskingState = false, this.planBusy = false, this.planError, this.planSheetUnfinished = false, this.finaliseError = false, this.completed = false, this.hasUserSent = false, this.firstName}): _messages = messages,super._();
+  const _OnboardingChatState({final  List<ChatMessage> messages = const <ChatMessage>[], this.step = OnboardingStep.welcome, this.isBotTyping = false, this.answers = const OnboardingAnswers(), this.voiceDraft = '', this.isFinalising = false, this.adultSaving = false, this.adultError, this.under18 = false, this.cvFailure, this.connectFailed = false, this.linkedinName, this.planOffer, this.planOfferFailed = false, this.billingStatePreset, this.billingStateSaving = false, this.billingStateError, this.planAskingState = false, this.planBusy = false, this.planError, this.planSheetUnfinished = false, this.finaliseError = false, this.completed = false, this.hasUserSent = false, this.firstName}): _messages = messages,super._();
   
 
  final  List<ChatMessage> _messages;
@@ -321,6 +324,9 @@ class _OnboardingChatState extends OnboardingChatState {
 /// Said "I'm under 18": setup stops and the panel offers deletion,
 /// log-out, or "I chose this by mistake". Nothing is recorded.
 @override@JsonKey() final  bool under18;
+/// The LinkedIn PDF that could not be used, shown as its own card with
+/// "Choose another file" and "Type my role instead".
+@override final  CvReadFailure? cvFailure;
 /// The finalise failed and the user is being offered a retry. The only
 /// state that changes the finish step's lane.
 /// True once a LinkedIn connect attempt has failed or been cancelled.
@@ -386,16 +392,16 @@ _$OnboardingChatStateCopyWith<_OnboardingChatState> get copyWith => __$Onboardin
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OnboardingChatState&&const DeepCollectionEquality().equals(other._messages, _messages)&&(identical(other.step, step) || other.step == step)&&(identical(other.isBotTyping, isBotTyping) || other.isBotTyping == isBotTyping)&&(identical(other.answers, answers) || other.answers == answers)&&(identical(other.voiceDraft, voiceDraft) || other.voiceDraft == voiceDraft)&&(identical(other.isFinalising, isFinalising) || other.isFinalising == isFinalising)&&(identical(other.adultSaving, adultSaving) || other.adultSaving == adultSaving)&&(identical(other.adultError, adultError) || other.adultError == adultError)&&(identical(other.under18, under18) || other.under18 == under18)&&(identical(other.connectFailed, connectFailed) || other.connectFailed == connectFailed)&&(identical(other.linkedinName, linkedinName) || other.linkedinName == linkedinName)&&(identical(other.planOffer, planOffer) || other.planOffer == planOffer)&&(identical(other.planOfferFailed, planOfferFailed) || other.planOfferFailed == planOfferFailed)&&(identical(other.billingStatePreset, billingStatePreset) || other.billingStatePreset == billingStatePreset)&&(identical(other.billingStateSaving, billingStateSaving) || other.billingStateSaving == billingStateSaving)&&(identical(other.billingStateError, billingStateError) || other.billingStateError == billingStateError)&&(identical(other.planAskingState, planAskingState) || other.planAskingState == planAskingState)&&(identical(other.planBusy, planBusy) || other.planBusy == planBusy)&&(identical(other.planError, planError) || other.planError == planError)&&(identical(other.planSheetUnfinished, planSheetUnfinished) || other.planSheetUnfinished == planSheetUnfinished)&&(identical(other.finaliseError, finaliseError) || other.finaliseError == finaliseError)&&(identical(other.completed, completed) || other.completed == completed)&&(identical(other.hasUserSent, hasUserSent) || other.hasUserSent == hasUserSent)&&(identical(other.firstName, firstName) || other.firstName == firstName));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OnboardingChatState&&const DeepCollectionEquality().equals(other._messages, _messages)&&(identical(other.step, step) || other.step == step)&&(identical(other.isBotTyping, isBotTyping) || other.isBotTyping == isBotTyping)&&(identical(other.answers, answers) || other.answers == answers)&&(identical(other.voiceDraft, voiceDraft) || other.voiceDraft == voiceDraft)&&(identical(other.isFinalising, isFinalising) || other.isFinalising == isFinalising)&&(identical(other.adultSaving, adultSaving) || other.adultSaving == adultSaving)&&(identical(other.adultError, adultError) || other.adultError == adultError)&&(identical(other.under18, under18) || other.under18 == under18)&&(identical(other.cvFailure, cvFailure) || other.cvFailure == cvFailure)&&(identical(other.connectFailed, connectFailed) || other.connectFailed == connectFailed)&&(identical(other.linkedinName, linkedinName) || other.linkedinName == linkedinName)&&(identical(other.planOffer, planOffer) || other.planOffer == planOffer)&&(identical(other.planOfferFailed, planOfferFailed) || other.planOfferFailed == planOfferFailed)&&(identical(other.billingStatePreset, billingStatePreset) || other.billingStatePreset == billingStatePreset)&&(identical(other.billingStateSaving, billingStateSaving) || other.billingStateSaving == billingStateSaving)&&(identical(other.billingStateError, billingStateError) || other.billingStateError == billingStateError)&&(identical(other.planAskingState, planAskingState) || other.planAskingState == planAskingState)&&(identical(other.planBusy, planBusy) || other.planBusy == planBusy)&&(identical(other.planError, planError) || other.planError == planError)&&(identical(other.planSheetUnfinished, planSheetUnfinished) || other.planSheetUnfinished == planSheetUnfinished)&&(identical(other.finaliseError, finaliseError) || other.finaliseError == finaliseError)&&(identical(other.completed, completed) || other.completed == completed)&&(identical(other.hasUserSent, hasUserSent) || other.hasUserSent == hasUserSent)&&(identical(other.firstName, firstName) || other.firstName == firstName));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,const DeepCollectionEquality().hash(_messages),step,isBotTyping,answers,voiceDraft,isFinalising,adultSaving,adultError,under18,connectFailed,linkedinName,planOffer,planOfferFailed,billingStatePreset,billingStateSaving,billingStateError,planAskingState,planBusy,planError,planSheetUnfinished,finaliseError,completed,hasUserSent,firstName]);
+int get hashCode => Object.hashAll([runtimeType,const DeepCollectionEquality().hash(_messages),step,isBotTyping,answers,voiceDraft,isFinalising,adultSaving,adultError,under18,cvFailure,connectFailed,linkedinName,planOffer,planOfferFailed,billingStatePreset,billingStateSaving,billingStateError,planAskingState,planBusy,planError,planSheetUnfinished,finaliseError,completed,hasUserSent,firstName]);
 
 @override
 String toString() {
-  return 'OnboardingChatState(messages: $messages, step: $step, isBotTyping: $isBotTyping, answers: $answers, voiceDraft: $voiceDraft, isFinalising: $isFinalising, adultSaving: $adultSaving, adultError: $adultError, under18: $under18, connectFailed: $connectFailed, linkedinName: $linkedinName, planOffer: $planOffer, planOfferFailed: $planOfferFailed, billingStatePreset: $billingStatePreset, billingStateSaving: $billingStateSaving, billingStateError: $billingStateError, planAskingState: $planAskingState, planBusy: $planBusy, planError: $planError, planSheetUnfinished: $planSheetUnfinished, finaliseError: $finaliseError, completed: $completed, hasUserSent: $hasUserSent, firstName: $firstName)';
+  return 'OnboardingChatState(messages: $messages, step: $step, isBotTyping: $isBotTyping, answers: $answers, voiceDraft: $voiceDraft, isFinalising: $isFinalising, adultSaving: $adultSaving, adultError: $adultError, under18: $under18, cvFailure: $cvFailure, connectFailed: $connectFailed, linkedinName: $linkedinName, planOffer: $planOffer, planOfferFailed: $planOfferFailed, billingStatePreset: $billingStatePreset, billingStateSaving: $billingStateSaving, billingStateError: $billingStateError, planAskingState: $planAskingState, planBusy: $planBusy, planError: $planError, planSheetUnfinished: $planSheetUnfinished, finaliseError: $finaliseError, completed: $completed, hasUserSent: $hasUserSent, firstName: $firstName)';
 }
 
 
@@ -406,7 +412,7 @@ abstract mixin class _$OnboardingChatStateCopyWith<$Res> implements $OnboardingC
   factory _$OnboardingChatStateCopyWith(_OnboardingChatState value, $Res Function(_OnboardingChatState) _then) = __$OnboardingChatStateCopyWithImpl;
 @override @useResult
 $Res call({
- List<ChatMessage> messages, OnboardingStep step, bool isBotTyping, OnboardingAnswers answers, String voiceDraft, bool isFinalising, bool adultSaving, String? adultError, bool under18, bool connectFailed, String? linkedinName, PlanOffer? planOffer, bool planOfferFailed, String? billingStatePreset, bool billingStateSaving, String? billingStateError, bool planAskingState, bool planBusy, String? planError, bool planSheetUnfinished, bool finaliseError, bool completed, bool hasUserSent, String? firstName
+ List<ChatMessage> messages, OnboardingStep step, bool isBotTyping, OnboardingAnswers answers, String voiceDraft, bool isFinalising, bool adultSaving, String? adultError, bool under18, CvReadFailure? cvFailure, bool connectFailed, String? linkedinName, PlanOffer? planOffer, bool planOfferFailed, String? billingStatePreset, bool billingStateSaving, String? billingStateError, bool planAskingState, bool planBusy, String? planError, bool planSheetUnfinished, bool finaliseError, bool completed, bool hasUserSent, String? firstName
 });
 
 
@@ -423,7 +429,7 @@ class __$OnboardingChatStateCopyWithImpl<$Res>
 
 /// Create a copy of OnboardingChatState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? messages = null,Object? step = null,Object? isBotTyping = null,Object? answers = null,Object? voiceDraft = null,Object? isFinalising = null,Object? adultSaving = null,Object? adultError = freezed,Object? under18 = null,Object? connectFailed = null,Object? linkedinName = freezed,Object? planOffer = freezed,Object? planOfferFailed = null,Object? billingStatePreset = freezed,Object? billingStateSaving = null,Object? billingStateError = freezed,Object? planAskingState = null,Object? planBusy = null,Object? planError = freezed,Object? planSheetUnfinished = null,Object? finaliseError = null,Object? completed = null,Object? hasUserSent = null,Object? firstName = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? messages = null,Object? step = null,Object? isBotTyping = null,Object? answers = null,Object? voiceDraft = null,Object? isFinalising = null,Object? adultSaving = null,Object? adultError = freezed,Object? under18 = null,Object? cvFailure = freezed,Object? connectFailed = null,Object? linkedinName = freezed,Object? planOffer = freezed,Object? planOfferFailed = null,Object? billingStatePreset = freezed,Object? billingStateSaving = null,Object? billingStateError = freezed,Object? planAskingState = null,Object? planBusy = null,Object? planError = freezed,Object? planSheetUnfinished = null,Object? finaliseError = null,Object? completed = null,Object? hasUserSent = null,Object? firstName = freezed,}) {
   return _then(_OnboardingChatState(
 messages: null == messages ? _self._messages : messages // ignore: cast_nullable_to_non_nullable
 as List<ChatMessage>,step: null == step ? _self.step : step // ignore: cast_nullable_to_non_nullable
@@ -434,7 +440,8 @@ as String,isFinalising: null == isFinalising ? _self.isFinalising : isFinalising
 as bool,adultSaving: null == adultSaving ? _self.adultSaving : adultSaving // ignore: cast_nullable_to_non_nullable
 as bool,adultError: freezed == adultError ? _self.adultError : adultError // ignore: cast_nullable_to_non_nullable
 as String?,under18: null == under18 ? _self.under18 : under18 // ignore: cast_nullable_to_non_nullable
-as bool,connectFailed: null == connectFailed ? _self.connectFailed : connectFailed // ignore: cast_nullable_to_non_nullable
+as bool,cvFailure: freezed == cvFailure ? _self.cvFailure : cvFailure // ignore: cast_nullable_to_non_nullable
+as CvReadFailure?,connectFailed: null == connectFailed ? _self.connectFailed : connectFailed // ignore: cast_nullable_to_non_nullable
 as bool,linkedinName: freezed == linkedinName ? _self.linkedinName : linkedinName // ignore: cast_nullable_to_non_nullable
 as String?,planOffer: freezed == planOffer ? _self.planOffer : planOffer // ignore: cast_nullable_to_non_nullable
 as PlanOffer?,planOfferFailed: null == planOfferFailed ? _self.planOfferFailed : planOfferFailed // ignore: cast_nullable_to_non_nullable
