@@ -10,6 +10,8 @@ import '../../../../core/router/zave_routes.dart';
 import '../../../../core/storage/app_database.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/notification_controllers.dart';
+import '../../../../core/ui/widgets/open_link.dart';
+import '../notification_links.dart';
 import '../notification_visuals.dart';
 import '../widgets/notification_card.dart';
 
@@ -81,12 +83,20 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     unawaited(ref.read(notificationReadsProvider.notifier).markRead(n));
   }
 
-  /// Read it, then go where it points — the web's `openNotification`.
+  /// Read it, then go where it points — the web's `openNotification`. The
+  /// server writes the web's links, so each is resolved first: an app screen
+  /// is pushed, a page only the web has opens there, and a link the app does
+  /// not know only marks the notice read (never "Page not found").
   void _open(NotificationsTableData n) {
     _markRead(n);
-    final String? route = n.payload?.trim();
-    if (route == null || route.isEmpty) return;
-    context.push(route);
+    switch (resolveNotificationLink(n.payload)) {
+      case NoticeInApp(:final String route):
+        context.push(route);
+      case NoticeOnWeb(:final String url):
+        unawaited(openLinkAndReport(context, ref, url));
+      case NoticeNowhere():
+        break;
+    }
   }
 
   Future<void> _delete(NotificationsTableData n) async {

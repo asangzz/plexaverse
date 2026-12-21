@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:plexaverse/core/platform/link_opening.dart';
 import 'package:plexaverse/core/storage/app_database.dart';
 import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/notifications/application/notification_controllers.dart';
@@ -57,6 +58,8 @@ void main() {
   ];
 
   late _ReadsLog reads;
+  final _FakeLinkOpening opened = _FakeLinkOpening();
+  setUp(opened.urls.clear);
 
   Future<void> pumpPage(
     WidgetTester tester,
@@ -81,6 +84,7 @@ void main() {
           '/settings',
           '/planner',
           '/contest',
+          '/contest/lesson',
         ])
           GoRoute(
             path: path,
@@ -95,6 +99,7 @@ void main() {
         overrides: [
           notificationInboxProvider.overrideWith((Ref ref) => stream()),
           notificationReadsProvider.overrideWith(() => _FakeReads(reads)),
+          linkOpeningProvider.overrideWithValue(opened),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
@@ -152,6 +157,85 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('page /posts'), findsOneWidget);
     expect(reads.markedRead, <int>[2]);
+  });
+
+  group('a server link the app does not have', () {
+    testWidgets('/levels/lesson opens the app’s lesson', (
+      WidgetTester tester,
+    ) async {
+      await pumpPage(
+        tester,
+        () => Stream.value(<NotificationsTableData>[
+          row(7, title: 'Today’s lesson is waiting', route: '/levels/lesson'),
+        ]),
+      );
+
+      await tester.tap(find.text('Today’s lesson is waiting'));
+      await tester.pumpAndSettle();
+      expect(find.text('page /contest/lesson'), findsOneWidget);
+      expect(reads.markedRead, <int>[7]);
+      expect(opened.urls, isEmpty);
+    });
+
+    testWidgets('Discover opens on the web and the page stays', (
+      WidgetTester tester,
+    ) async {
+      await pumpPage(
+        tester,
+        () => Stream.value(<NotificationsTableData>[
+          row(8, title: 'A learner commented', route: '/discover/activity'),
+        ]),
+      );
+
+      await tester.tap(find.text('A learner commented'));
+      await tester.pumpAndSettle();
+      expect(opened.urls, <String>[
+        'https://www.plexaverse.com/discover/activity',
+      ]);
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(reads.markedRead, <int>[8]);
+    });
+
+    testWidgets('the appeal button opens the web’s appeals page', (
+      WidgetTester tester,
+    ) async {
+      await pumpPage(
+        tester,
+        () => Stream.value(<NotificationsTableData>[
+          row(
+            9,
+            title: 'A level was removed',
+            type: 'warning',
+            route: '/levels/appeals',
+          ),
+        ]),
+      );
+
+      await tester.tap(find.text('See why and appeal'));
+      await tester.pumpAndSettle();
+      expect(opened.urls, <String>[
+        'https://www.plexaverse.com/levels/appeals',
+      ]);
+      expect(reads.markedRead, <int>[9]);
+    });
+
+    testWidgets('an unknown link only marks the notice read', (
+      WidgetTester tester,
+    ) async {
+      await pumpPage(
+        tester,
+        () => Stream.value(<NotificationsTableData>[
+          row(10, title: 'Something new', route: '/some/deep/page'),
+        ]),
+      );
+
+      await tester.tap(find.text('Something new'));
+      await tester.pumpAndSettle();
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.textContaining('not found'), findsNothing);
+      expect(opened.urls, isEmpty);
+      expect(reads.markedRead, <int>[10]);
+    });
   });
 
   testWidgets('Mark all read reads everything', (WidgetTester tester) async {
@@ -351,6 +435,16 @@ void main() {
 
 /// What the page asked of [NotificationReads]. A fresh notifier per build
 /// (a provider may not reuse one), all writing to the same log.
+class _FakeLinkOpening implements LinkOpeningService {
+  final List<String> urls = <String>[];
+
+  @override
+  Future<LinkOpenResult> open(String url) async {
+    urls.add(url);
+    return const LinkOpened();
+  }
+}
+
 class _ReadsLog {
   final List<int> markedRead = <int>[];
   int markedAll = 0;

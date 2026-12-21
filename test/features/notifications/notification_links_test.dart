@@ -1,0 +1,96 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:plexaverse/features/notifications/presentation/notification_links.dart';
+
+/// Every link the server writes on a notice (notification-templates.ts and
+/// the services beside it) resolves to an app screen, a web page, or
+/// nothing — never a push the router cannot match.
+void main() {
+  NoticeTarget r(String? link) => resolveNotificationLink(link);
+
+  test('the levels open the app’s own screens through the router’s alias', () {
+    expect(r('/levels'), const NoticeInApp('/contest'));
+    expect(r('/levels/lesson'), const NoticeInApp('/contest/lesson'));
+    expect(
+      r('/levels/lesson?part=2'),
+      const NoticeInApp('/contest/lesson?part=2'),
+    );
+    expect(r('/contest/comment'), const NoticeInApp('/contest/comment'));
+    // A levels page the app does not have: the levels page itself.
+    expect(r('/levels/guides'), const NoticeInApp('/contest'));
+  });
+
+  test('the appeals and the rules open on the web', () {
+    const NoticeTarget appeals = NoticeOnWeb(
+      'https://www.plexaverse.com/levels/appeals',
+    );
+    expect(r('/levels/appeals'), appeals);
+    expect(r('/contest/appeals'), appeals);
+    expect(
+      r('/levels/rules'),
+      const NoticeOnWeb('https://www.plexaverse.com/levels/rules'),
+    );
+  });
+
+  test('Discover and a public page open on the web', () {
+    expect(
+      r('/discover'),
+      const NoticeOnWeb('https://www.plexaverse.com/discover'),
+    );
+    expect(
+      r('/discover/activity'),
+      const NoticeOnWeb('https://www.plexaverse.com/discover/activity'),
+    );
+    expect(
+      r('/asha-rao'),
+      const NoticeOnWeb('https://www.plexaverse.com/asha-rao'),
+    );
+  });
+
+  test('app screens under the same address open in the app', () {
+    for (final String path in <String>[
+      '/planner',
+      '/pricing',
+      '/accounts',
+      '/schedules',
+      '/calendar',
+      '/persona',
+      '/settings',
+      '/title-creator',
+      '/journey-complete',
+      '/company-analytics',
+      '/roadmap/about-odyssey',
+      '/roadmap/headline-hook',
+      '/roadmap/banner-blueprint',
+      '/posts/abc123',
+    ]) {
+      expect(r(path), NoticeInApp(path), reason: path);
+    }
+    expect(
+      r('/comments?context=golden_hour&postId=p1'),
+      const NoticeInApp('/comments?context=golden_hour&postId=p1'),
+    );
+  });
+
+  test('a section anchor is dropped; old names land on today’s screens', () {
+    expect(r('/settings#billing'), const NoticeInApp('/settings'));
+    expect(r('/dashboard'), const NoticeInApp('/contest'));
+    expect(r('/schedule'), const NoticeInApp('/schedules'));
+    expect(r('/odyssey'), const NoticeInApp('/roadmap'));
+  });
+
+  test('our own full URL is read for its path; another host is not opened', () {
+    expect(
+      r('https://www.plexaverse.com/levels/lesson'),
+      const NoticeInApp('/contest/lesson'),
+    );
+    expect(r('https://example.com/planner'), const NoticeNowhere());
+  });
+
+  test('no link, or one the app cannot place, goes nowhere', () {
+    expect(r(null), const NoticeNowhere());
+    expect(r('   '), const NoticeNowhere());
+    expect(r('/'), const NoticeNowhere());
+    expect(r('/admin/contest'), const NoticeNowhere());
+    expect(r('/some/deep/page'), const NoticeNowhere());
+  });
+}
