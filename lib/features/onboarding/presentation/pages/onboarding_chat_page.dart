@@ -123,6 +123,10 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
       confirmLabel: 'Log out',
     );
     if (!confirmed || !mounted) return;
+    // Only "Finish later" keeps the answers for the next sign-in; any other
+    // way out leaves nothing of them on this phone (the web's handleLogout).
+    await _controller.forgetKeptAnswers();
+    if (!mounted) return;
     await ref.read(signOutControllerProvider.notifier).signOut();
   }
 

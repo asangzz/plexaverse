@@ -873,6 +873,28 @@ void main() {
       expect(await drafts.read('mock-user'), isNull);
     });
 
+    testWidgets('any way out but Finish later forgets the kept answers', (
+      WidgetTester tester,
+    ) async {
+      final MemoryFinishDraftStore drafts = MemoryFinishDraftStore();
+      await drafts.save(
+        FinishDraft(
+          userId: 'mock-user',
+          savedAt: DateTime.now(),
+          answers: const OnboardingAnswers(brand: BrandChoice.personal),
+        ),
+      );
+      // The save fails again, so the answers are still kept on this phone.
+      await open(tester, onboarding: _FlakySave(), drafts: drafts);
+      expect(state().step, OnboardingStep.finish);
+      expect(state().finaliseKept, isTrue);
+      expect(await drafts.read('mock-user'), isNotNull);
+
+      // The header's Log out (the web's handleLogout) drops them.
+      await chat().forgetKeptAnswers();
+      expect(await drafts.read('mock-user'), isNull);
+    });
+
     testWidgets('another account never resumes these answers', (
       WidgetTester tester,
     ) async {
