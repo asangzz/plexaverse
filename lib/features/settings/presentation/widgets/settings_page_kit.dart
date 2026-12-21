@@ -64,6 +64,14 @@ abstract final class SettingsGlyphs {
     '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',
     stroke: 1.8,
   );
+  static const LandingGlyph voice = LandingGlyph(
+    '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',
+    stroke: 1.8,
+  );
+  static const LandingGlyph key = LandingGlyph(
+    '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>',
+    stroke: 1.8,
+  );
   static const LandingGlyph search = LandingGlyph(
     '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   );

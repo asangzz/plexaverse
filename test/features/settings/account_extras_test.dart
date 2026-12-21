@@ -1,0 +1,152 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:plexaverse/core/config/env.dart';
+import 'package:plexaverse/features/settings/application/account_extras_controller.dart';
+import 'package:plexaverse/features/settings/data/account_extras_repository.dart';
+import 'package:plexaverse/features/settings/domain/account_extras.dart';
+import 'package:plexaverse/features/settings/presentation/widgets/studio_token_section.dart';
+import 'package:plexaverse/features/settings/presentation/widgets/your_voice_section.dart';
+
+/// The account extras (Dec 2026 web parity): the name, the Studio token,
+/// the voice summary and the GSTIN, each through its mobile twin.
+class _Repo extends FakeAccountExtrasRepository {
+  int tokenReads = 0;
+  String? savedName;
+  AccountExtrasRefusal? refuseGstin;
+
+  @override
+  Future<String> saveName(String name) async => savedName = name;
+
+  @override
+  Future<String> studioToken() async {
+    tokenReads++;
+    return 'abc123';
+  }
+
+  @override
+  Future<String> newStudioToken() async => 'def456';
+
+  @override
+  Future<BuyerGstin> saveGstin({
+    required String gstin,
+    required String legalName,
+    required String address,
+    required String source,
+  }) async {
+    final AccountExtrasRefusal? r = refuseGstin;
+    if (r != null) throw r;
+    return BuyerGstin(gstin: gstin, legalName: legalName, address: address);
+  }
+}
+
+void main() {
+  late _Repo repo;
+  List<Override> overrides() => <Override>[
+    envProvider.overrideWithValue(Env.mock),
+    accountExtrasRepositoryProvider.overrideWithValue(repo),
+  ];
+
+  setUp(() => repo = _Repo());
+
+  test('saveName trims and says it saved', () async {
+    final ProviderContainer c = ProviderContainer(overrides: overrides());
+    addTearDown(c.dispose);
+    final AccountWriteResult r = await c
+        .read(accountExtrasWriteProvider.notifier)
+        .saveName('  Riya Kapoor ');
+    expect(r.ok, isTrue);
+    expect(repo.savedName, 'Riya Kapoor');
+  });
+
+  test('a GSTIN refusal keeps its field errors and its 409', () async {
+    final ProviderContainer c = ProviderContainer(overrides: overrides());
+    addTearDown(c.dispose);
+    repo.refuseGstin = const AccountExtrasRefusal(
+      'Bad',
+      fields: <String, String>{'gstin': 'That is not a valid GSTIN.'},
+    );
+    AccountWriteResult r = await c
+        .read(accountExtrasWriteProvider.notifier)
+        .saveGstin(gstin: 'x', legalName: 'n', address: 'a');
+    expect(r.ok, isFalse);
+    expect(r.fields['gstin'], 'That is not a valid GSTIN.');
+    repo.refuseGstin = const AccountExtrasRefusal('Moved', conflict: true);
+    r = await c
+        .read(accountExtrasWriteProvider.notifier)
+        .saveGstin(gstin: 'x', legalName: 'n', address: 'a');
+    expect(r.conflict, isTrue);
+    expect(c.read(accountExtrasWriteProvider), isEmpty);
+  });
+
+  test('voiceCountLine reads like the board', () {
+    expect(
+      voiceCountLine(
+        VoiceSummary(
+          count: 3,
+          screenshots: 1,
+          written: 2,
+          lastUpdatedAt: DateTime(2026, 12, 2),
+        ),
+      ),
+      '3 writing samples · last taught 2 Dec',
+    );
+    expect(
+      voiceCountLine(const VoiceSummary(count: 0, screenshots: 0, written: 0)),
+      'No writing samples yet',
+    );
+  });
+
+  testWidgets('the Studio token is fetched only when asked for, then renewed', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides(),
+        child: const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(child: StudioTokenSection()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(repo.tokenReads, 0);
+    await tester.tap(find.text('Show my token'));
+    await tester.pumpAndSettle();
+    expect(repo.tokenReads, 1);
+    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('abc123'), findsNothing); // hidden until shown
+    await tester.tap(find.bySemanticsLabel('Show token'));
+    await tester.pumpAndSettle();
+    expect(find.text('abc123'), findsOneWidget);
+    await tester.tap(find.text('Make a new token'));
+    await tester.pumpAndSettle();
+    expect(find.text('def456'), findsOneWidget);
+    expect(
+      find.text('New token made. The old one no longer works.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Your voice shows the count and the way to teach more', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides(),
+        child: const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(child: YourVoiceSection()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('3 writing samples · last taught 2 Dec'), findsOneWidget);
+    expect(find.text('Teach my voice again'), findsOneWidget);
+  });
+}
