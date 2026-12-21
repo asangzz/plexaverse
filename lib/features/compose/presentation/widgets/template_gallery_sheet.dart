@@ -75,7 +75,7 @@ class _TemplateSheet extends ConsumerWidget {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
-                childAspectRatio: 0.95,
+                childAspectRatio: 1.25,
                 children: <Widget>[
                   for (final StudioTemplateOption t in list)
                     _TemplateTile(
@@ -131,13 +131,27 @@ class _TemplateTile extends StatelessWidget {
                           : LandingColors.glassLine,
                       width: selected ? 2 : 1,
                     ),
+                    boxShadow: selected
+                        ? const <BoxShadow>[
+                            BoxShadow(
+                              color: Color(0x66B8B0FF),
+                              spreadRadius: 2,
+                            ),
+                          ]
+                        : null,
                   ),
                   child: thumb == null
-                      ? const Center(
-                          child: LandingIcon(
-                            LandingIcons.image,
-                            size: 24,
-                            color: LandingColors.ink55,
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Text(
+                              template.name,
+                              textAlign: TextAlign.center,
+                              style: LandingType.body(
+                                12,
+                                color: LandingColors.ink55,
+                              ),
+                            ),
                           ),
                         )
                       : ComposeImageView(
@@ -149,11 +163,29 @@ class _TemplateTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
-                template.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: LandingType.body(13, weight: FontWeight.w600),
+              // The web's mark: a check before the applied template's name.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: <Widget>[
+                    if (selected) ...<Widget>[
+                      const LandingIcon(LandingIcons.check, size: 14),
+                      const SizedBox(width: 6),
+                    ],
+                    Expanded(
+                      child: Text(
+                        template.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: LandingType.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: LandingColors.ink88,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
