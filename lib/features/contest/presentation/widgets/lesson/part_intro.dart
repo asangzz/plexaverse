@@ -135,7 +135,8 @@ class PartIntro extends StatelessWidget {
               )
             : null,
       ),
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+      // The board's main: 28 over the heading block.
+      padding: const EdgeInsets.fromLTRB(16, 28, 16, 20),
       gap: 16,
       content: <Widget>[
         Column(
