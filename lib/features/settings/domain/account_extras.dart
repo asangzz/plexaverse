@@ -1,0 +1,137 @@
+/// Settings' account extras, each a mobile twin of a web route (Dec 2026
+/// parity): the account's name and photo, the Studio API token, what Plexa
+/// holds of the user's voice, the buyer's optional GSTIN, and the plan facts
+/// the invoices' empty state reads.
+library;
+
+/// What the AI holds of the user's voice (`GET /ai/style-memory`).
+class VoiceSummary {
+  const VoiceSummary({
+    required this.count,
+    required this.screenshots,
+    required this.written,
+    this.lastUpdatedAt,
+  });
+
+  factory VoiceSummary.fromJson(Map<String, dynamic> json) {
+    final Object? sources = json['sources'];
+    final Map<String, dynamic> s = sources is Map
+        ? Map<String, dynamic>.from(sources)
+        : const <String, dynamic>{};
+    final Object? last = json['lastUpdatedAt'];
+    return VoiceSummary(
+      count: _int(json['count']),
+      screenshots: _int(s['screenshots']),
+      written: _int(s['written']),
+      lastUpdatedAt: last is String ? DateTime.tryParse(last)?.toLocal() : null,
+    );
+  }
+
+  final int count;
+  final int screenshots;
+  final int written;
+  final DateTime? lastUpdatedAt;
+}
+
+/// The buyer's GSTIN on record (`GET /user/billing-state` → `gstin`).
+class BuyerGstin {
+  const BuyerGstin({
+    required this.gstin,
+    required this.legalName,
+    required this.address,
+  });
+
+  /// Null when the field is absent or not the expected shape.
+  static BuyerGstin? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final Object? g = json['gstin'];
+    final Object? n = json['legalName'];
+    final Object? a = json['address'];
+    if (g is! String || g.isEmpty) return null;
+    return BuyerGstin(
+      gstin: g,
+      legalName: n is String ? n : '',
+      address: a is String ? a : '',
+    );
+  }
+
+  final String gstin;
+  final String legalName;
+  final String address;
+}
+
+/// The plan facts the web's Plan & billing page reads (`readPlanFacts`).
+class PlanFacts {
+  const PlanFacts({
+    required this.testAccount,
+    this.passCurrency,
+    this.passEndsAt,
+    this.accessEndsAt,
+  });
+
+  factory PlanFacts.fromJson(Map<String, dynamic> json) {
+    final Object? pass = json['pass'];
+    final Map<String, dynamic>? p = pass is Map
+        ? Map<String, dynamic>.from(pass)
+        : null;
+    final Object? until = json['accessEndsAt'];
+    final Object? passEnds = p?['endsAt'];
+    final Object? currency = p?['currency'];
+    return PlanFacts(
+      testAccount: json['testAccount'] == true,
+      passCurrency: currency is String ? currency : null,
+      passEndsAt: passEnds is String ? DateTime.tryParse(passEnds) : null,
+      accessEndsAt: until is String ? DateTime.tryParse(until) : null,
+    );
+  }
+
+  /// An account whose payments get an emailed TEST copy, never a GST invoice.
+  final bool testAccount;
+
+  /// The running 30-day pass's currency, or null with no pass running.
+  final String? passCurrency;
+  final DateTime? passEndsAt;
+  final DateTime? accessEndsAt;
+
+  /// A pass paid in dollars: an export, never a GST invoice.
+  bool get dollarPass => passCurrency != null && passCurrency != 'INR';
+}
+
+/// A write the server refused, with the words to show and any field errors.
+class AccountExtrasRefusal implements Exception {
+  const AccountExtrasRefusal(
+    this.message, {
+    this.fields = const <String, String>{},
+    this.conflict = false,
+  });
+
+  final String message;
+  final Map<String, String> fields;
+
+  /// 409: the state moved underneath the write (the GST State changed).
+  final bool conflict;
+
+  @override
+  String toString() => message;
+}
+
+int _int(Object? v) => v is num ? v.toInt() : 0;
+
+/// The seam. Every method throws [AccountExtrasRefusal] with words to show.
+abstract interface class AccountExtrasRepository {
+  Future<String> saveName(String name);
+  Future<String> savePhoto(List<int> bytes, String filename, String mimeType);
+  Future<String> studioToken();
+  Future<String> newStudioToken();
+  Future<VoiceSummary> voiceSummary();
+  Future<void> addVoiceSample(String text);
+  Future<BuyerGstin?> gstin();
+  Future<BuyerGstin> saveGstin({
+    required String gstin,
+    required String legalName,
+    required String address,
+    required String source,
+  });
+  Future<void> removeGstin();
+  Future<PlanFacts> planFacts();
+}
