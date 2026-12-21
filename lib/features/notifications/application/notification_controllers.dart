@@ -29,9 +29,12 @@ part 'notification_controllers.g.dart';
 /// watched here so opening the drawer triggers a refresh.
 final notificationInboxProvider =
     StreamProvider.autoDispose<List<NotificationsTableData>>((ref) {
-  ref.watch(notificationSyncProvider);
-  return ref.watch(appDatabaseProvider).notificationDao.watchAllNotifications();
-});
+      ref.watch(notificationSyncProvider);
+      return ref
+          .watch(appDatabaseProvider)
+          .notificationDao
+          .watchAllNotifications();
+    });
 
 /// Pulls the server inbox into the cache. Watched by
 /// [notificationInboxProvider], so it runs when the inbox is first read.
@@ -51,7 +54,7 @@ Future<void> notificationSync(Ref ref) async {
           remoteId: n.id,
           title: n.title,
           body: n.body,
-          type: n.category.wire,
+          type: n.wireType,
           isRead: n.read,
           receivedAt: n.createdAt,
           route: n.route,
@@ -114,9 +117,9 @@ class NotificationReads extends _$NotificationReads {
 final unreadNotificationCountProvider = StreamProvider.autoDispose<int>((ref) {
   ref.watch(notificationSyncProvider);
   final dao = ref.watch(appDatabaseProvider).notificationDao;
-  return dao
-      .watchAllNotifications()
-      .map((list) => list.where((n) => !n.isRead).length);
+  return dao.watchAllNotifications().map(
+    (list) => list.where((n) => !n.isRead).length,
+  );
 });
 
 /// Live foreground pushes (FCM in prod, empty in the mock). keepAlive so the
@@ -142,30 +145,34 @@ class NotificationIngestor extends _$NotificationIngestor {
   @override
   void build() {
     // Auto-drain FCM foreground pushes into the pipeline.
-    ref.listen<AsyncValue<AppNotification>>(
-      incomingNotificationsProvider,
-      (previous, next) {
-        next.whenData(ingest);
-      },
-      fireImmediately: true,
-    );
+    ref.listen<AsyncValue<AppNotification>>(incomingNotificationsProvider, (
+      previous,
+      next,
+    ) {
+      next.whenData(ingest);
+    }, fireImmediately: true);
   }
 
   /// Persist [notification] to the inbox and raise the in-app banner. Used by
   /// the FCM foreground bridge and the debug "simulate" action.
   Future<void> ingest(AppNotification notification) async {
-    await ref.read(appDatabaseProvider).notificationDao.insertNotification(
+    await ref
+        .read(appDatabaseProvider)
+        .notificationDao
+        .insertNotification(
           NotificationsTableCompanion(
             remoteId: Value(notification.id),
             title: Value(notification.title),
             body: Value(notification.body),
-            type: Value(notification.category.wire),
+            type: Value(notification.wireType),
             payload: Value(notification.route),
             isRead: Value(notification.read),
             receivedAt: Value(notification.createdAt),
           ),
         );
-    ref.read(inAppNotificationControllerProvider.notifier).show(
+    ref
+        .read(inAppNotificationControllerProvider.notifier)
+        .show(
           InAppNotification(
             id: notification.id,
             title: notification.title,

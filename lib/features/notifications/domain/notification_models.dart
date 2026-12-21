@@ -32,45 +32,81 @@ enum NotificationCategory {
 extension NotificationCategoryX on NotificationCategory {
   /// The wire / Drift `type` literal for this category.
   String get wire => switch (this) {
-        NotificationCategory.postPublished => 'post_published',
-        NotificationCategory.postScheduled => 'post_scheduled',
-        NotificationCategory.postFailed => 'post_failed',
-        NotificationCategory.missionComplete => 'mission_complete',
-        NotificationCategory.xpEarned => 'xp_earned',
-        NotificationCategory.analytics => 'analytics',
-        NotificationCategory.system => 'general',
-      };
+    NotificationCategory.postPublished => 'post_published',
+    NotificationCategory.postScheduled => 'post_scheduled',
+    NotificationCategory.postFailed => 'post_failed',
+    NotificationCategory.missionComplete => 'mission_complete',
+    NotificationCategory.xpEarned => 'xp_earned',
+    NotificationCategory.analytics => 'analytics',
+    NotificationCategory.system => 'general',
+  };
 
   static NotificationCategory fromWire(String? raw) => switch (raw) {
-        'post_published' => NotificationCategory.postPublished,
-        'post_scheduled' => NotificationCategory.postScheduled,
-        'post_failed' => NotificationCategory.postFailed,
-        'mission_complete' => NotificationCategory.missionComplete,
-        'xp_earned' => NotificationCategory.xpEarned,
-        'analytics' => NotificationCategory.analytics,
-        _ => NotificationCategory.system,
-      };
+    'post_published' => NotificationCategory.postPublished,
+    'post_scheduled' => NotificationCategory.postScheduled,
+    'post_failed' => NotificationCategory.postFailed,
+    'mission_complete' => NotificationCategory.missionComplete,
+    'xp_earned' => NotificationCategory.xpEarned,
+    'analytics' => NotificationCategory.analytics,
+    _ => NotificationCategory.system,
+  };
 }
 
 /// One inbox notification (`GET /notifications`) and the in-app banner
 /// payload for a foreground FCM push (same shape, so a push reconciles with
 /// the list). `createdAt` is a full date-time. `route` is the in-app deep
 /// link opened on tap (parsed from the FCM `data['route']` per RULINGS #15).
+///
+/// **Two wire shapes.** The server's inbox
+/// (`/api/mobile/v1/notifications`, the web's `listNotifications`) sends
+/// `{ id, title, message, link, isRead, type, createdAt }`, where `type` is
+/// the web's `info | success | warning | error | task`. The mock fixture and
+/// FCM pushes use the app's own `{ body, category, read, route }`. Each field
+/// reads either name ([_readBody] and friends), so both parse; [type] keeps
+/// the server's own type, which is what says a notice needs doing.
 @freezed
 abstract class AppNotification with _$AppNotification {
+  const AppNotification._();
+
   const factory AppNotification({
     required String id,
     required String title,
-    required String body,
+    @JsonKey(readValue: _readBody) required String body,
     // A value from a newer server we don't know about degrades to `system`
     // rather than throwing during deserialisation.
-    @JsonKey(unknownEnumValue: NotificationCategory.system)
+    @JsonKey(
+      unknownEnumValue: NotificationCategory.system,
+      readValue: _readCategory,
+    )
     required NotificationCategory category,
     required DateTime createdAt,
-    required bool read,
-    @JsonKey(includeIfNull: false) String? route,
+    @JsonKey(readValue: _readRead) required bool read,
+    @JsonKey(includeIfNull: false, readValue: _readRoute) String? route,
+
+    /// The server's own `type` (`info`, `warning`, `error`, …), kept as sent.
+    /// Null for a push or fixture row, which only carries a [category].
+    @JsonKey(includeIfNull: false) String? type,
   }) = _AppNotification;
 
   factory AppNotification.fromJson(Map<String, dynamic> json) =>
       _$AppNotificationFromJson(json);
+
+  /// The type string stored on the inbox row and read by the page: the
+  /// server's type when it sent one, else the category's wire literal.
+  String get wireType {
+    final String? raw = type?.trim();
+    return raw == null || raw.isEmpty ? category.wire : raw;
+  }
 }
+
+Object? _readBody(Map<dynamic, dynamic> json, String key) =>
+    json['body'] ?? json['message'] ?? '';
+
+Object? _readCategory(Map<dynamic, dynamic> json, String key) =>
+    json['category'] ?? json['type'] ?? 'general';
+
+Object? _readRead(Map<dynamic, dynamic> json, String key) =>
+    json['read'] ?? json['isRead'] ?? false;
+
+Object? _readRoute(Map<dynamic, dynamic> json, String key) =>
+    json['route'] ?? json['link'];

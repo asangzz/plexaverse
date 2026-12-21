@@ -22,7 +22,10 @@ class MockNotificationRepository implements NotificationRepository {
   const MockNotificationRepository();
 
   @override
-  Future<void> registerDevice(String token, {String platform = 'android'}) async {}
+  Future<void> registerDevice(
+    String token, {
+    String platform = 'android',
+  }) async {}
 
   @override
   Future<void> unregisterDevice(String token) async {}
@@ -34,7 +37,9 @@ class MockNotificationRepository implements NotificationRepository {
   Future<NotificationPage> fetchInbox({String? cursor, int limit = 20}) async {
     // One page only — the mock has no cursor store, and pretending otherwise
     // would let an infinite-scroll bug pass here and fail against the server.
-    if (cursor != null) return const NotificationPage(notifications: <AppNotification>[]);
+    if (cursor != null) {
+      return const NotificationPage(notifications: <AppNotification>[]);
+    }
     final List<dynamic> raw = await MockApi.loadArray(_kInboxAsset);
     return NotificationPage(
       notifications: raw
@@ -71,10 +76,7 @@ class ApiNotificationRepository implements NotificationRepository {
   Future<NotificationPage> fetchInbox({String? cursor, int limit = 20}) async {
     final response = await _client.get<dynamic>(
       ApiPaths.notifications,
-      queryParameters: <String, dynamic>{
-        'limit': limit,
-        'cursor': ?cursor,
-      },
+      queryParameters: <String, dynamic>{'limit': limit, 'cursor': ?cursor},
     );
     // The envelope seam hands back `data` already unwrapped, and `meta`
     // carries the cursor. DioClient exposes meta via its unwrapped envelope,
@@ -88,11 +90,14 @@ class ApiNotificationRepository implements NotificationRepository {
             const <dynamic>[],
       _ => const <dynamic>[],
     };
-    final Map<String, dynamic>? meta = response.extra['meta'] is Map<String, dynamic>
-        ? response.extra['meta'] as Map<String, dynamic>
+    // The cursor rides in the envelope's `meta.pagination`, which DioClient
+    // keeps under its own key (it used to be read from `extra['meta']`, which
+    // is never set — so `hasMore` was always false and the sync pruned every
+    // notice past the first page).
+    final Object? pagination = DioClient.envelopeMeta(response)?['pagination'];
+    final Map<String, dynamic>? page = pagination is Map<String, dynamic>
+        ? pagination
         : null;
-    final Map<String, dynamic>? page =
-        meta?['pagination'] as Map<String, dynamic>?;
 
     return NotificationPage(
       notifications: raw
@@ -114,11 +119,10 @@ class ApiNotificationRepository implements NotificationRepository {
   }
 
   @override
-  Future<void> markRead(String id) =>
-      _client.patch<Map<String, dynamic>>(
-        '${ApiPaths.notifications}/$id',
-        data: <String, dynamic>{'isRead': true},
-      );
+  Future<void> markRead(String id) => _client.patch<Map<String, dynamic>>(
+    '${ApiPaths.notifications}/$id',
+    data: <String, dynamic>{'isRead': true},
+  );
 
   @override
   Future<void> markAllRead() =>
@@ -134,7 +138,10 @@ class ApiNotificationRepository implements NotificationRepository {
   // Push notifications cannot work until that route is added server-side. Doing
   // nothing is the honest behaviour until then; a silent 404 per launch is not.
   @override
-  Future<void> registerDevice(String token, {String platform = 'android'}) async {}
+  Future<void> registerDevice(
+    String token, {
+    String platform = 'android',
+  }) async {}
 
   @override
   Future<void> unregisterDevice(String token) async {}
@@ -154,6 +161,9 @@ class ApiNotificationRepository implements NotificationRepository {
       createdAt: clock.now(),
       read: false,
       route: m.data['route'],
+      // Kept as sent: a push in the server's own types ('warning', 'error')
+      // still says the notice needs doing.
+      type: m.data['type'],
     );
   }
 }
