@@ -493,6 +493,12 @@ class ApiPaths {
   /// (`public_profile_extras`); 409 PROFILE_NOT_PUBLIC, 400 VALIDATION_FAILED.
   static const String pageExtras = '/user/page-extras';
 
+  /// The LinkedIn profile steps: GET the saved headline / About / banner;
+  /// `/headline` and `/about` PUT, `/banner` POST, and the AI helpers
+  /// `/headline-grade`, `/draft` `{step}`, `/refine` `{step, current,
+  /// instruction}` (402 on a plan refusal).
+  static const String profileSteps = '/profile-steps';
+
   // ── Placement ───────────────────────────────────────────────────────────
   // The placement test that sets the lesson level. Same vocabulary rule as the
   // contest above: read the code first.

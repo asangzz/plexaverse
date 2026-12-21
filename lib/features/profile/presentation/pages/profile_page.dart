@@ -23,6 +23,7 @@ import '../widgets/profile_consistency_card.dart';
 import '../widgets/profile_kit.dart';
 import '../widgets/profile_plan_card.dart';
 import '../widgets/public_page_sheets.dart';
+import 'profile_steps_page.dart';
 import 'public_page_page.dart';
 
 /// The signed-in Profile page — the dock's fifth section (the web's
@@ -281,6 +282,13 @@ class _Rows extends ConsumerWidget {
               : 'Not set yet',
           onTap: settings,
         ),
+      _ProfileRow(
+        label: 'Your LinkedIn profile',
+        chevron: true,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const ProfileStepsPage()),
+        ),
+      ),
       _ProfileRow(label: 'Settings', onTap: settings, chevron: true),
     ];
     return Column(
