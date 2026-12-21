@@ -376,24 +376,25 @@ GoRouter appRouter(Ref ref) {
       ),
       _fullScreen(ZaveRoutes.schedules, const SchedulesPage()),
       // Menu pages since the dock (the web's phone menu): pushed over the
-      // shell, as every page the dock does not carry.
-      _fullScreen(ZaveRoutes.posts, const PostsPage()),
-      _fullScreen(ZaveRoutes.calendar, const CalendarPage()),
+      // shell, as every page the dock does not carry — with the dock under
+      // them (`_menuPage`; the web's AppDock `dockShownOn`, 16 Dec 2026).
+      _menuPage(ZaveRoutes.posts, const PostsPage()),
+      _menuPage(ZaveRoutes.calendar, const CalendarPage()),
       _fullScreen(ZaveRoutes.notifications, const NotificationsPage()),
-      _fullScreen(ZaveRoutes.persona, const PersonaPage()),
-      _fullScreen(ZaveRoutes.settings, const SettingsPage()),
+      _menuPage(ZaveRoutes.persona, const PersonaPage()),
+      _menuPage(ZaveRoutes.settings, const SettingsPage()),
       // Settings' screens at the web's addresses (nav.ts), so a notice's
       // /settings/billing#debit opens Plan & billing at the debit.
-      _fullScreen(ZaveRoutes.settingsProfile, const SettingsProfilePage()),
-      _fullScreen(
+      _menuPage(ZaveRoutes.settingsProfile, const SettingsProfilePage()),
+      _menuPage(
         ZaveRoutes.settingsPublicProfile,
         const SettingsPublicProfilePage(),
       ),
-      _fullScreen(ZaveRoutes.settingsPosting, const SettingsPostingPage()),
-      _fullScreen(ZaveRoutes.settingsApp, const SettingsAppPage()),
-      _fullScreen(ZaveRoutes.settingsAccount, const SettingsAccountPage()),
-      _fullScreen(ZaveRoutes.settingsPrivacy, const SettingsPrivacyPage()),
-      _fullScreen(
+      _menuPage(ZaveRoutes.settingsPosting, const SettingsPostingPage()),
+      _menuPage(ZaveRoutes.settingsApp, const SettingsAppPage()),
+      _menuPage(ZaveRoutes.settingsAccount, const SettingsAccountPage()),
+      _menuPage(ZaveRoutes.settingsPrivacy, const SettingsPrivacyPage()),
+      _menuPage(
         ZaveRoutes.settingsStudioToken,
         const SettingsStudioTokenPage(),
       ),
@@ -402,8 +403,10 @@ GoRouter appRouter(Ref ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) => CupertinoPage<void>(
           key: state.pageKey,
-          child: SettingsBillingPage(
-            section: state.uri.queryParameters['section'],
+          child: MenuPageDock(
+            child: SettingsBillingPage(
+              section: state.uri.queryParameters['section'],
+            ),
           ),
         ),
       ),
@@ -414,23 +417,25 @@ GoRouter appRouter(Ref ref) {
       _fullScreen(ZaveRoutes.accounts, const AccountsPage()),
       // Discover (owner, 14–15 Dec 2026) — the web's own paths, so a
       // notification's /discover/* link opens here.
-      _fullScreen(ZaveRoutes.discover, const DiscoverPage()),
-      _fullScreen(
+      _menuPage(ZaveRoutes.discover, const DiscoverPage()),
+      _menuPage(
         ZaveRoutes.discoverPeople,
         const DiscoverPage(initialTab: DiscoverTab.people),
       ),
-      _fullScreen(
+      _menuPage(
         ZaveRoutes.discoverActivity,
         const DiscoverPage(initialTab: DiscoverTab.activity),
       ),
-      _fullScreen(ZaveRoutes.discoverSettings, const DiscoverSettingsPage()),
+      _menuPage(ZaveRoutes.discoverSettings, const DiscoverSettingsPage()),
       GoRoute(
         path: ZaveRoutes.discoverMember,
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) => CupertinoPage<void>(
           key: state.pageKey,
-          child: DiscoverMemberScreen(
-            memberKey: state.pathParameters['key'] ?? '',
+          child: MenuPageDock(
+            child: DiscoverMemberScreen(
+              memberKey: state.pathParameters['key'] ?? '',
+            ),
           ),
         ),
       ),
@@ -573,13 +578,13 @@ GoRouter appRouter(Ref ref) {
       // brands; Advocacy and Banner are admin-only in v1. The nav gates them
       // (core/access/feature_access.dart) — the routes themselves are open, so
       // a deep link from a roadmap task still lands.
-      _fullScreen(ZaveRoutes.companyAnalytics, const CompanyAnalyticsPage()),
-      _fullScreen(ZaveRoutes.companyAutoComment, const CompanyInboxPage()),
+      _menuPage(ZaveRoutes.companyAnalytics, const CompanyAnalyticsPage()),
+      _menuPage(ZaveRoutes.companyAutoComment, const CompanyInboxPage()),
       _fullScreen(ZaveRoutes.companyAdvocacy, const CompanyAdvocacyPage()),
       _fullScreen(ZaveRoutes.companyBanner, const CompanyBannerPage()),
 
       // Business English voice practice (a menu row, everyone).
-      _fullScreen(ZaveRoutes.businessEnglish, const BusinessEnglishPage()),
+      _menuPage(ZaveRoutes.businessEnglish, const BusinessEnglishPage()),
 
       // ── Admin-only creation tools (v1). Same story as above.
       _fullScreen(ZaveRoutes.reimagine, const ReimaginePage()),
@@ -796,6 +801,11 @@ int? contestLessonPartOf(String? raw) {
   final int? n = int.tryParse(raw);
   return n != null && n >= 1 && n <= 3 ? n : null;
 }
+
+/// A page the phone menu opens (and its sub-screens): full screen over the
+/// shell, with the dock under it (the web's `dockShownOn`).
+GoRoute _menuPage(String path, Widget child) =>
+    _fullScreen(path, MenuPageDock(child: child));
 
 GoRoute _fullScreen(String path, Widget child) => GoRoute(
   path: path,

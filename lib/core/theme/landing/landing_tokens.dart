@@ -56,6 +56,16 @@ class LandingColors {
   /// A field's edge when focused (white/70).
   static const Color fieldFocus = Color(0xB3FFFFFF);
 
+  /// The boards' text field at rest (LandingSignIn, LandingAuthStates and
+  /// every board with an `<input>`): the glass line on glass. The kit's
+  /// [LandingField] draws it; a field focused or in error takes a stronger
+  /// edge so it is still found.
+  static const Color fieldEdge = glassLine;
+
+  /// A focused board field: white/40 (the web's `focus-within:border-white/40`
+  /// on the boards' 52px fields).
+  static const Color fieldEdgeFocus = fieldLine;
+
   /// The skeleton block (white/7).
   static const Color skeleton = Color(0x12FFFFFF);
 
@@ -69,6 +79,21 @@ class LandingColors {
 
   /// XP, a new notification's dot.
   static const Color xp = Color(0xFFFFD166);
+
+  /// The boards' amber — the same `--xp` gold, used where something needs
+  /// attention but is not an error (a limit nearly used, a link waiting for
+  /// review, "past the fold"). [amberTint] / [amberLine] are the boards'
+  /// `rgba(255,209,102,0.1)` fill and `0.4` edge around such a note.
+  static const Color amber = xp;
+  static const Color amberTint = Color(0x1AFFD166);
+  static const Color amberLine = Color(0x66FFD166);
+
+  /// The boards' red / green notes: `rgba(255,90,95,0.12)` fill, `0.5` edge;
+  /// `rgba(0,220,130,0.1)` fill, `0.4` edge.
+  static const Color redTint = Color(0x1FFF5A5F);
+  static const Color redLine = Color(0x80FF5A5F);
+  static const Color liveTint = Color(0x1A00DC82);
+  static const Color liveLine = Color(0x6600DC82);
 
   static const Color violet = Color(0xFF6D4AFF);
   static const Color indigo = Color(0xFF3B2BD9);
@@ -128,14 +153,19 @@ class LandingSize {
   /// A field's corner.
   static const double fieldRadius = 20;
 
-  /// A field's height.
-  static const double fieldHeight = 54;
+  /// A field's height — the boards' 52px `<input>` (it was 54, the web
+  /// kit's `TextField`, until the kit audit of 21 Dec 2026).
+  static const double fieldHeight = 52;
 
   /// The smallest hit area of any control.
   static const double hit = 44;
 
   /// The page's main call to action.
   static const double hitLarge = 52;
+
+  /// The pinned bar's call to action on most boards (LandingSignIn
+  /// "Continue", LandingAuthStates): 54px.
+  static const double hitBar = 54;
 
   /// The dock tile.
   static const double dockTile = 44;

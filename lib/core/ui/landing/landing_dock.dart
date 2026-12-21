@@ -195,8 +195,13 @@ class LandingMenuDrawer extends StatelessWidget {
     this.onProfile,
     this.footerLinks = const <(String, VoidCallback)>[],
     this.version,
+    this.profileLoading = false,
     super.key,
   });
+
+  /// The account is still loading: the person's card is drawn as the web
+  /// draws it then — a glass disc and a short bar — still a way to Profile.
+  final bool profileLoading;
 
   final List<LandingMenuEntry> entries;
   final ValueChanged<String> onSelect;
@@ -290,9 +295,10 @@ class LandingMenuDrawer extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (name != null) ...<Widget>[
+                  if (name != null || profileLoading) ...<Widget>[
                     LandingPressable(
                       onTap: onProfile,
+                      semanticLabel: name == null ? 'Your profile' : null,
                       builder: (BuildContext context, bool pressed) =>
                           Container(
                             padding: const EdgeInsets.all(12),
@@ -305,37 +311,59 @@ class LandingMenuDrawer extends StatelessWidget {
                                 color: LandingColors.glassLine,
                               ),
                             ),
-                            child: Row(
-                              children: <Widget>[
-                                AvatarFace(size: 40, url: photoUrl, name: name),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                            child: name == null
+                                ? const ExcludeSemantics(
+                                    child: Row(
+                                      children: <Widget>[
+                                        LandingSkeleton(
+                                          width: 40,
+                                          height: 40,
+                                          radius: 999,
+                                        ),
+                                        SizedBox(width: 12),
+                                        LandingSkeleton(
+                                          width: 96,
+                                          height: 18,
+                                          radius: 999,
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : Row(
                                     children: <Widget>[
-                                      Text(
-                                        name!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: LandingType.body(
-                                          15,
-                                          weight: FontWeight.w700,
+                                      AvatarFace(
+                                        size: 40,
+                                        url: photoUrl,
+                                        name: name,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: <Widget>[
+                                            Text(
+                                              name!,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: LandingType.body(
+                                                15,
+                                                weight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            if (dayLine != null)
+                                              Text(
+                                                dayLine!,
+                                                style: LandingType.mono(
+                                                  12,
+                                                  color: LandingColors.ink62,
+                                                ),
+                                              ),
+                                          ],
                                         ),
                                       ),
-                                      if (dayLine != null)
-                                        Text(
-                                          dayLine!,
-                                          style: LandingType.mono(
-                                            12,
-                                            color: LandingColors.ink62,
-                                          ),
-                                        ),
                                     ],
                                   ),
-                                ),
-                              ],
-                            ),
                           ),
                     ),
                     const SizedBox(height: 14),
@@ -355,7 +383,10 @@ class LandingMenuDrawer extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (footerLinks.isNotEmpty)
+                  // The board's column keeps 6px between the list, the links,
+                  // the hairline and Sign out.
+                  const SizedBox(height: 6),
+                  if (footerLinks.isNotEmpty) ...<Widget>[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                       child: Wrap(
@@ -390,7 +421,10 @@ class LandingMenuDrawer extends StatelessWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 6),
+                  ],
                   const Divider(height: 1, color: LandingColors.hairline),
+                  const SizedBox(height: 6),
                   LandingPressable(
                     onTap: onSignOut,
                     builder: (BuildContext context, bool pressed) => Container(

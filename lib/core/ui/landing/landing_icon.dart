@@ -265,6 +265,27 @@ class LandingIcons {
     '<path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/>'
     '<path d="M5 20h14"/>',
   );
+
+  /// Delete (a bin). The boards write "Remove" / "Delete" in words; this
+  /// is for the screens whose live control is an icon (a design tile, a
+  /// photo in a list) so it stops being a Material glyph.
+  static const LandingGlyph bin = LandingGlyph(
+    '<path d="M4.5 7h15"/><path d="M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2'
+    'A1.5 1.5 0 0 1 14.5 5v2"/><path d="M6.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5'
+    'h6a1.5 1.5 0 0 0 1.5-1.5l1-12.5"/><path d="M10 11v6M14 11v6"/>',
+  );
+
+  /// Upload (an arrow up out of a tray) — the twin of [download].
+  static const LandingGlyph upload = LandingGlyph(
+    '<path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/>'
+    '<path d="M5 20h14"/>',
+  );
+
+  /// Move / reorder (a drag handle's four arrows).
+  static const LandingGlyph move = LandingGlyph(
+    '<path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3"/>'
+    '<path d="M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
+  );
   static const LandingGlyph document = LandingGlyph(
     '<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4"/>'
     '<path d="M10 12.5h5M10 16h5"/>',
