@@ -589,6 +589,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                 const SizedBox(height: 12),
                 HookPickerPanel(
                   postId: postId,
+                  currentContent: _body.text,
                   onApplied: (String content) {
                     _body.text = content;
                     _bodyLoadedText = content;

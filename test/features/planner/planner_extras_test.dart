@@ -183,7 +183,7 @@ void main() {
         ],
       ),
     );
-    await t.tap(find.text('Try five opening lines'));
+    await t.tap(find.text('Try other openings'));
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(find.textContaining('Sample:'), findsNWidgets(5));
@@ -223,7 +223,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(find.text('Not connected'), findsOneWidget);
     expect(find.textContaining('Settings → Apps & Connectors'), findsOneWidget);
-    expect(find.text('Open ChatGPT'), findsOneWidget);
+    expect(find.text('Open ChatGPT'), findsNWidgets(2));
     expect(find.text('Disconnect'), findsNothing);
   });
 

@@ -262,9 +262,26 @@ class _FirstCommentFoldState extends ConsumerState<FirstCommentFold> {
 /// five alternative first lines, each with its angle; a tap swaps the
 /// post's opening and the advisory review re-runs. Gated as a refine.
 class HookPickerPanel extends ConsumerWidget {
-  const HookPickerPanel({required this.postId, this.onApplied, super.key});
+  const HookPickerPanel({
+    required this.postId,
+    this.currentContent = '',
+    this.onApplied,
+    super.key,
+  });
 
   final String postId;
+
+  /// The post's body now, so its opening is shown beside the options.
+  final String currentContent;
+
+  /// Where LinkedIn folds a post behind "…see more" (the web's FOLD_CHARS).
+  static const int foldChars = 200;
+
+  /// The post's opening — everything up to the first blank line.
+  static String openingOf(String body) {
+    final int i = body.indexOf(RegExp(r'\n\s*\n'));
+    return (i == -1 ? body : body.substring(0, i)).trim();
+  }
 
   /// The new body, so an open editor can take it.
   final ValueChanged<String>? onApplied;
@@ -313,12 +330,42 @@ class HookPickerPanel extends ConsumerWidget {
             label: hooks.isLoading
                 ? 'Writing five openings…'
                 : options == null
-                ? 'Try five opening lines'
+                ? 'Try other openings'
                 : 'Five more',
             busy: hooks.isLoading,
             onPressed: hooks.isLoading ? null : () => _generate(context, ref),
           ),
         ),
+        if (options != null || hooks.isLoading) ...<Widget>[
+          const SizedBox(height: 8),
+          Semantics(
+            header: true,
+            child: Text(
+              'Pick an opening',
+              style: LandingType.body(14, weight: FontWeight.w700),
+            ),
+          ),
+          Text(
+            'LinkedIn hides everything after ~$foldChars characters',
+            style: LandingType.mono(12, color: LandingColors.ink55),
+          ),
+          if (openingOf(currentContent) case final String now
+              when now.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              'Current',
+              style: LandingType.mono(12, color: LandingColors.ink55),
+            ),
+            Text(
+              now,
+              style: LandingType.body(
+                13,
+                height: 1.4,
+                color: LandingColors.ink55,
+              ),
+            ),
+          ],
+        ],
         if (error is PlannerActionFailure && error.refusal == null) ...<Widget>[
           const SizedBox(height: 6),
           Semantics(
@@ -379,15 +426,19 @@ class HookPickerPanel extends ConsumerWidget {
                                       height: 1.4,
                                     ),
                                   ),
-                                  if (h.angle.isNotEmpty)
-                                    Text(
-                                      h.angle,
-                                      style: LandingType.body(
-                                        12.5,
-                                        height: 1.4,
-                                        color: LandingColors.ink55,
-                                      ),
+                                  Text(
+                                    <String>[
+                                      if (h.angle.isNotEmpty) h.angle,
+                                      '${h.text.length} chars',
+                                    ].join(' · '),
+                                    style: LandingType.body(
+                                      12.5,
+                                      height: 1.4,
+                                      color: h.text.length > foldChars
+                                          ? LandingColors.xp
+                                          : LandingColors.ink55,
                                     ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -488,7 +539,7 @@ Future<void> showChatGptSheet(BuildContext context) => LandingSheet.show<void>(
     title: 'Fill this week from ChatGPT',
     description:
         'Optional. Connect Plexaverse to ChatGPT and it writes straight '
-        'into your planner in your voice and your week’s shape. Write '
+        'into your planner in your voice and your week’s shape. Generate '
         'in the planner does the same without it.',
     child: ChatGptPanel(),
   ),
@@ -602,9 +653,9 @@ class _ChatGptPanelState extends ConsumerState<ChatGptPanel> {
               ),
             ),
           Text(
-            'The exact labels may differ slightly as ChatGPT updates. Once '
-            'added, it also works in the ChatGPT mobile app on the same '
-            'account.',
+            'The exact labels may differ slightly as ChatGPT updates. Add it '
+            'from the web or desktop app; once added, it also works in the '
+            'ChatGPT mobile app on the same account.',
             style: LandingType.body(
               12.5,
               height: 1.45,
@@ -663,9 +714,7 @@ class _ChatGptPanelState extends ConsumerState<ChatGptPanel> {
               label: connected ? 'Plan my week in ChatGPT' : 'Open ChatGPT',
               onPressed: () => openLinkOrCopy(
                 ref,
-                connected
-                    ? 'https://chatgpt.com/?q=${Uri.encodeComponent(kChatGptWeekPrompt)}'
-                    : 'https://chatgpt.com',
+                'https://chatgpt.com/?q=${Uri.encodeComponent(kChatGptWeekPrompt)}',
               ),
             ),
             GhostButton(
@@ -675,6 +724,13 @@ class _ChatGptPanelState extends ConsumerState<ChatGptPanel> {
                   : LandingIcons.copy,
               onPressed: () => _copy('prompt', kChatGptWeekPrompt),
             ),
+            // The bare origin, as the web's: ChatGPT's settings deep links
+            // move; the steps above say where to go in words.
+            if (!connected && !conn.isLoading)
+              GhostButton(
+                label: 'Open ChatGPT',
+                onPressed: () => openLinkOrCopy(ref, 'https://chatgpt.com'),
+              ),
             if (connected)
               GhostButton(
                 label: 'Disconnect',

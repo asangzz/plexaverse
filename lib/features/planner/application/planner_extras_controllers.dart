@@ -191,6 +191,7 @@ class HookPicker extends _$HookPicker {
           .applyHook(postId, hook);
       ref.invalidate(postDetailProvider(postId));
       ref.invalidate(plannerControllerProvider);
+      ref.invalidate(plannerMonthProvider);
       if (ref.mounted) state = const AsyncData<List<HookOption>?>(null);
       return r;
     } on Object catch (e) {

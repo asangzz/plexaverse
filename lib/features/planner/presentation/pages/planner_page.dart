@@ -1546,14 +1546,43 @@ class _StatePanel extends StatelessWidget {
 /// "Building your content plan…" while it is built, then "Generating your
 /// plan…" with Refresh now until the read shows it, or "Couldn't build your
 /// plan" with Try again.
-class _FirstPlan extends ConsumerWidget {
+class _FirstPlan extends ConsumerStatefulWidget {
   const _FirstPlan({required this.onRefresh});
 
   final Future<void> Function() onRefresh;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_FirstPlan> createState() => _FirstPlanState();
+}
+
+class _FirstPlanState extends ConsumerState<_FirstPlan> {
+  /// "This page will update automatically": re-read every 10 s while the
+  /// plan is on its way (the web's refetchInterval on a week with no plan).
+  /// Gone with the widget once the month shows the plan.
+  Timer? _poll;
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  void _syncPoll(FirstPlanPhase phase) {
+    if (phase == FirstPlanPhase.waiting) {
+      _poll ??= Timer.periodic(const Duration(seconds: 10), (_) {
+        if (mounted) unawaited(widget.onRefresh());
+      });
+    } else {
+      _poll?.cancel();
+      _poll = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Future<void> Function() onRefresh = widget.onRefresh;
     final FirstPlanState first = ref.watch(firstPlanControllerProvider);
+    _syncPoll(first.phase);
     if (first.phase == FirstPlanPhase.failed) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 80, 16, 0),

@@ -123,7 +123,8 @@ class ApiPlannerExtrasRepository implements PlannerExtrasRepository {
         if (review is Map<String, dynamic>)
           for (final Object? e
               in (review['errors'] as List<Object?>? ?? const <Object?>[]))
-            if (e is String) e,
+            if (e is Map<String, dynamic> && e['message'] is String)
+              e['message'] as String,
       ],
     );
   });
