@@ -1,35 +1,163 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
+import '../../../../core/security/clipboard_policy.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../home/application/connections_controller.dart';
+import '../../../persona/application/persona_controller.dart';
+import '../../../pricing/application/billing_state_controller.dart';
+import '../../../pricing/application/pricing_controller.dart';
+import '../../../pricing/domain/billing_state.dart';
 import '../../../preferences/application/preferences_controller.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../../settings/application/settings_controllers.dart';
 import '../../../settings/domain/settings_entities.dart';
 import '../../application/profile_controllers.dart';
+import '../profile_format.dart';
+import '../widgets/linkedin_pdf_sheet.dart';
+import '../widgets/profile_consistency_card.dart';
+import '../widgets/profile_kit.dart';
+import '../widgets/profile_plan_card.dart';
+import '../widgets/public_page_sheets.dart';
+import 'public_page_page.dart';
 
 /// The signed-in Profile page — the dock's fifth section (the web's
-/// `/profile`, the LandingProfile board): who you are, your public page, and
-/// the way to Settings.
+/// `/profile` below 640px, the LandingProfile board): the person and their
+/// counts, the consistency meter, the plan, the rows that lead to Settings,
+/// and the page's actions — the public page, Edit profile (the LinkedIn PDF),
+/// the ATS CV and Copy link.
 ///
-/// Every figure is read, never assumed: a fact still loading is left out
-/// rather than drawn as a stand-in.
+/// TRUE VALUES ONLY: LinkedIn gives no app a personal profile's follower or
+/// connection count, so both are the numbers the user typed; a count never
+/// typed, or not readable, is left out rather than drawn as 0. "posts" are
+/// the posts LinkedIn confirmed.
+///
+/// A dock page: the shell draws the header, the dock and the system bars.
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AccountIdentity? me = ref
-        .watch(accountSnapshotProvider)
-        .whenOrNull(data: (AccountSnapshot a) => a.user);
+    final AsyncValue<AccountSnapshot> account = ref.watch(
+      accountSnapshotProvider,
+    );
+    if (account.isLoading && !account.hasValue) {
+      return const ColoredBox(
+        color: LandingColors.black,
+        child: _ProfileLoading(),
+      );
+    }
+    return ColoredBox(
+      color: LandingColors.black,
+      child: RefreshIndicator(
+        color: LandingColors.lavenderInk,
+        backgroundColor: LandingColors.lavender,
+        onRefresh: () async => _refresh(ref),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: const <Widget>[
+            _LoadAlert(),
+            _ProfileHero(),
+            SizedBox(height: 12),
+            ProfileConsistencyCard(),
+            ProfilePlanCard(),
+            SizedBox(height: 12),
+            _Rows(),
+            _Actions(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Every read this page draws, read again.
+void _refresh(WidgetRef ref) {
+  ref
+    ..invalidate(accountSnapshotProvider)
+    ..invalidate(preferencesControllerProvider)
+    ..invalidate(publicProfileSettingsControllerProvider)
+    ..invalidate(personaControllerProvider)
+    ..invalidate(connectionSummaryProvider)
+    ..invalidate(publishedPostCountProvider)
+    ..invalidate(autopayStatusProvider)
+    ..invalidate(billingStateProvider);
+}
+
+/// "Couldn’t load your profile" — LandingProfileStates1's second state: a
+/// read again failed, the copy already on screen is kept, and the alert says
+/// so, with Try again. Shown only while some card still shows an EARLIER
+/// copy; a card with nothing to keep draws its own state in place.
+class _LoadAlert extends ConsumerWidget {
+  const _LoadAlert();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<AsyncValue<Object?>> reads = <AsyncValue<Object?>>[
+      ref.watch(publicProfileSettingsControllerProvider),
+      ref.watch(autopayStatusProvider),
+      ref.watch(personaControllerProvider),
+      ref.watch(connectionSummaryProvider),
+    ];
+    final bool stale = reads.any(
+      (AsyncValue<Object?> r) => r.hasError && r.hasValue,
+    );
+    if (!stale) return const SizedBox.shrink();
+    final bool busy = reads.any((AsyncValue<Object?> r) => r.isLoading);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const ProfileAlert(
+            title: 'Couldn’t load your profile',
+            detail: 'Check your connection. You’re seeing an earlier copy.',
+          ),
+          const SizedBox(height: 12),
+          PrimaryButton(
+            label: 'Try again',
+            busy: busy,
+            size: LandingButtonSize.lg,
+            expand: true,
+            onPressed: () => _refresh(ref),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// LandingProfile's centred night card: the photo with a lavender ring, the
+/// name, the headline, the public address while the page is published, and
+/// the counts that exist.
+class _ProfileHero extends ConsumerWidget {
+  const _ProfileHero();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AccountIdentity? me = ref.watch(accountSnapshotProvider).value?.user;
     final UserPreferences? prefs = ref
         .watch(preferencesControllerProvider)
-        .whenOrNull(data: (UserPreferences p) => p);
+        .value;
     final PublicProfileSettings? page = ref
         .watch(publicProfileSettingsControllerProvider)
-        .whenOrNull(data: (PublicProfileSettings s) => s);
+        .value;
+    final int? followers = ref
+        .watch(personaControllerProvider)
+        .value
+        ?.followers
+        ?.count;
+    final int? connections = ref
+        .watch(connectionSummaryProvider)
+        .value
+        ?.reading
+        ?.count;
+    final int? posts = ref.watch(publishedPostCountProvider).value;
 
     final String? name = (me?.name.trim().isNotEmpty ?? false)
         ? me!.name.trim()
@@ -37,77 +165,404 @@ class ProfilePage extends ConsumerWidget {
     final String? headline = (prefs?.headline?.trim().isNotEmpty ?? false)
         ? prefs!.headline!.trim()
         : null;
-    final bool live = page != null && page.published && page.handle != null;
+    final String? url = page != null && page.published && page.url != null
+        ? page.url
+        : null;
+    final List<HeroStat> stats = heroStats(
+      followers: followers,
+      connections: connections,
+      posts: posts,
+    );
 
-    return ColoredBox(
-      color: LandingColors.black,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    return LandingPanel(
+      tone: PanelTone.night,
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 26),
+      child: Column(
         children: <Widget>[
-          LandingPanel(
-            tone: PanelTone.night,
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 26),
-            child: Column(
+          AvatarFace(
+            size: 88,
+            url: me?.avatarUrl,
+            name: name,
+            ring: LandingColors.lavender,
+          ),
+          const SizedBox(height: 16),
+          Semantics(
+            header: true,
+            child: Text(
+              name ?? 'Your profile',
+              textAlign: TextAlign.center,
+              style: LandingType.display(28, em: -0.04, height: 1.05),
+            ),
+          ),
+          if (headline != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              headline,
+              textAlign: TextAlign.center,
+              style: LandingType.body(
+                15,
+                height: 1.6,
+                color: LandingColors.ink88,
+              ),
+            ),
+          ],
+          if (url != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              displayUrl(url),
+              textAlign: TextAlign.center,
+              style: LandingType.mono(13, color: LandingColors.ink62),
+            ),
+          ],
+          if (stats.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 18),
+            Row(
               children: <Widget>[
-                AvatarFace(
-                  size: 88,
-                  url: me?.avatarUrl,
-                  name: name,
-                  ring: LandingColors.lavender,
-                ),
-                const SizedBox(height: 16),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    name ?? 'Your profile',
-                    textAlign: TextAlign.center,
-                    style: LandingType.body(
-                      28,
-                      weight: FontWeight.w800,
-                      em: -0.04,
-                      height: 1.05,
+                for (int i = 0; i < stats.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: MergeSemantics(
+                      child: Column(
+                        children: <Widget>[
+                          Text(
+                            stats[i].value,
+                            textAlign: TextAlign.center,
+                            style: LandingType.display(22),
+                          ),
+                          Text(
+                            stats[i].label,
+                            textAlign: TextAlign.center,
+                            style: LandingType.body(
+                              13,
+                              color: LandingColors.ink62,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-                if (headline != null) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Text(
-                    headline,
-                    textAlign: TextAlign.center,
-                    style: LandingType.body(
-                      15,
-                      height: 1.6,
-                      color: LandingColors.ink88,
-                    ),
-                  ),
-                ],
-                if (live) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Text(
-                    'plexaverse.com/${page.handle}',
-                    style: LandingType.mono(13, color: LandingColors.ink62),
                   ),
                 ],
               ],
             ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// LandingProfile's rows: a name and its state, each opening Settings, where
+/// the section lives. Business English practice is left out: the app has no
+/// voice practice yet.
+class _Rows extends ConsumerWidget {
+  const _Rows();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PublicProfileSettings? page = ref
+        .watch(publicProfileSettingsControllerProvider)
+        .value;
+    final BillingState? gst = ref.watch(billingStateProvider).value;
+    void settings() => context.push(ZaveRoutes.settings);
+
+    final List<Widget> rows = <Widget>[
+      if (page != null)
+        _ProfileRow(
+          label: 'Public profile',
+          value: page.published ? 'On' : 'Off',
+          live: page.published,
+          onTap: settings,
+        ),
+      if (gst != null && (gst.isIndia || gst.stateCode != null))
+        _ProfileRow(
+          label: 'GST details',
+          value: gst.stateName != null && gst.stateCode != null
+              ? '${gst.stateName} (${gst.stateCode})'
+              : 'Not set yet',
+          onTap: settings,
+        ),
+      _ProfileRow(label: 'Settings', onTap: settings, chevron: true),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (final Widget row in rows) ...<Widget>[
+          row,
+          const SizedBox(height: 8),
+        ],
+      ],
+    );
+  }
+}
+
+/// A LandingProfile row: 52px, glass, 20px corners, the name at 15px and its
+/// state at 14px — green and semibold while live.
+class _ProfileRow extends StatelessWidget {
+  const _ProfileRow({
+    required this.label,
+    required this.onTap,
+    this.value,
+    this.live = false,
+    this.chevron = false,
+  });
+
+  final String label;
+  final String? value;
+  final bool live;
+  final bool chevron;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => LandingPressable(
+    onTap: onTap,
+    builder: (BuildContext context, bool pressed) => Container(
+      constraints: const BoxConstraints(minHeight: LandingSize.hitLarge),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: LandingColors.glassLine),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(child: Text(label, style: LandingType.body(15))),
+          if (value != null) ...<Widget>[
+            const SizedBox(width: 12),
+            Text(
+              value!,
+              style: LandingType.body(
+                14,
+                weight: live ? FontWeight.w600 : FontWeight.w400,
+                color: live ? LandingColors.live : LandingColors.ink62,
+              ),
+            ),
+          ],
+          if (chevron)
+            const LandingIcon(
+              LandingIcons.chevronRight,
+              size: 16,
+              color: LandingColors.ink62,
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The page's actions, after the board's summary (the web's
+/// `PhoneActions`): the white pill — "View your public page" once published,
+/// "Publish your profile" once we KNOW it is not, a placeholder while the
+/// settings load, nothing when they cannot be read — then Edit profile, the
+/// ATS CV, Copy link while published, and what the CV is.
+class _Actions extends ConsumerStatefulWidget {
+  const _Actions();
+
+  @override
+  ConsumerState<_Actions> createState() => _ActionsState();
+}
+
+class _ActionsState extends ConsumerState<_Actions> {
+  bool _copied = false;
+  Timer? _copiedTimer;
+
+  @override
+  void dispose() {
+    _copiedTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copy(String url) async {
+    await ClipboardPolicy.copyNonSensitive(url);
+    if (!mounted) return;
+    setState(() => _copied = true);
+    _copiedTimer?.cancel();
+    _copiedTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  Future<void> _publish() async {
+    final bool live = await showPublishPageSheet(context);
+    if (live && mounted) showLandingToast(context, 'Your page is live.');
+  }
+
+  void _viewPage() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (BuildContext ctx) => const PublicPagePage(),
+    ),
+  );
+
+  /// "Edit profile": the LinkedIn PDF; "Type my role instead" opens "Your
+  /// background".
+  Future<void> _edit(bool? cvReady) async {
+    final PdfSheetOutcome outcome = await showLinkedInPdfSheet(
+      context,
+      cvReady: cvReady,
+    );
+    if (outcome == PdfSheetOutcome.typeRole && mounted) {
+      await showBackgroundSheet(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AsyncValue<PublicProfileSettings> read = ref.watch(
+      publicProfileSettingsControllerProvider,
+    );
+    final PublicProfileSettings? settings = read.value;
+    final CvDownload cv = ref.watch(cvDownloadActionsProvider);
+    final String? url = settings != null && settings.published
+        ? settings.url
+        : null;
+
+    final Widget? primary = settings == null
+        ? (read.hasError
+              ? null
+              : const LandingSkeletonGroup(
+                  label: 'Loading your public page',
+                  child: LandingSkeleton(height: 52, radius: 999),
+                ))
+        : settings.published && settings.handle != null
+        ? PrimaryButton(
+            label: 'View your public page',
+            size: LandingButtonSize.lg,
+            expand: true,
+            onPressed: _viewPage,
+          )
+        : PrimaryButton(
+            label: 'Publish your profile',
+            size: LandingButtonSize.lg,
+            expand: true,
+            onPressed: _publish,
+          );
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (primary != null) ...<Widget>[primary, const SizedBox(height: 12)],
+          GhostButton(
+            label: 'Edit profile',
+            size: LandingButtonSize.lg,
+            expand: true,
+            onPressed: () => _edit(settings?.cvReady),
           ),
           const SizedBox(height: 12),
-          if (page != null) ...<Widget>[
-            LandingRow(
-              label: 'Public profile',
-              value: live ? 'On' : 'Off',
-              valueColor: live ? LandingColors.live : LandingColors.ink62,
-              onTap: () => context.push(ZaveRoutes.settings),
+          GhostButton(
+            label: 'Download ATS CV (PDF)',
+            icon: LandingIcons.download,
+            size: LandingButtonSize.lg,
+            expand: true,
+            busy: cv.busy,
+            // Nothing to put in a CV yet: the button opens Edit profile,
+            // which says so and offers the import.
+            onPressed: settings?.cvReady == false
+                ? () => _edit(false)
+                : () => ref.read(cvDownloadActionsProvider.notifier).download(),
+          ),
+          if (cv.error != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                cv.error!,
+                style: LandingType.body(
+                  14,
+                  weight: FontWeight.w600,
+                  height: 1.6,
+                  color: LandingColors.error,
+                ),
+              ),
             ),
-            const SizedBox(height: 12),
           ],
-          LandingRow(
-            label: 'Settings',
-            chevron: true,
-            onTap: () => context.push(ZaveRoutes.settings),
+          if (url != null) ...<Widget>[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+                liveRegion: true,
+                child: GhostButton(
+                  label: _copied ? 'Copied' : 'Copy link',
+                  icon: LandingIcons.copy,
+                  onPressed: () => _copy(url),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            cvLine(),
+            style: LandingType.body(
+              13,
+              height: 1.6,
+              color: LandingColors.ink62,
+            ),
           ),
         ],
       ),
     );
   }
+}
+
+/// While the account loads — LandingProfileStates1's "Loading": the night
+/// hero with a disc and two bars, a glass card of bars, two glass blocks, and
+/// "Loading your profile and plan".
+class _ProfileLoading extends StatelessWidget {
+  const _ProfileLoading();
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    children: <Widget>[
+      Semantics(
+        liveRegion: true,
+        label: 'Loading your profile and plan',
+        child: ExcludeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const LandingPanel(
+                tone: PanelTone.nightCorner,
+                padding: EdgeInsets.fromLTRB(24, 24, 24, 32),
+                child: Column(
+                  children: <Widget>[
+                    LandingSkeleton(width: 72, height: 72, radius: 999),
+                    SizedBox(height: 12),
+                    LandingSkeleton(width: 174, height: 16, radius: 999),
+                    SizedBox(height: 12),
+                    LandingSkeleton(width: 236, height: 10, radius: 999),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              const LandingPanel(
+                tone: PanelTone.glass,
+                radius: 28,
+                padding: EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    LandingSkeleton(width: 128, height: 10, radius: 999),
+                    SizedBox(height: 12),
+                    LandingSkeleton(height: 18, radius: 999),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              const LandingSkeleton(height: 52),
+              const SizedBox(height: 12),
+              const LandingSkeleton(height: 52),
+              const SizedBox(height: 12),
+              Text(
+                'Loading your profile and plan',
+                textAlign: TextAlign.center,
+                style: LandingType.body(14, color: LandingColors.ink62),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
 }
