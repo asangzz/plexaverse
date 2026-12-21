@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 
 /// Zave has no icon-size scale. [ZaveChip] sizes a leading icon at 16, and
 /// this matches it so the two read as the same size class.
@@ -25,25 +24,34 @@ class TopicsBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Zave has NO RED. A failure is amber.
-    final Color signal = isError ? ZaveColors.amber : ZaveColors.green;
+    final Color signal = isError ? LandingColors.error : LandingColors.live;
 
-    return ZaveCard(
-      size: ZaveCardSize.small,
-      padding: ZaveSpace.rowPad,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Padding(
-            // Nudge the dot onto the first line's optical centre.
-            padding: EdgeInsets.only(top: ZaveSpace.xs + 2),
-            child: ZaveDot(signal),
-          ),
-          SizedBox(width: ZaveSpace.md),
-          Expanded(
-            child: Text(message, style: ZaveType.label.copyWith(color: signal)),
-          ),
-        ],
+    return Semantics(
+      liveRegion: true,
+      child: LandingPanel(
+        tone: PanelTone.glass,
+        radius: 20,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: _Dot(signal),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: LandingType.body(
+                  14,
+                  weight: FontWeight.w600,
+                  color: signal,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -67,26 +75,29 @@ class TopicsGoalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
+    return LandingPanel(
+      tone: PanelTone.nightCorner,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              // Amber: a goal not yet met is "waiting", not an error. Zave has
-              // no red to misuse here in any case.
-              const ZaveDot(ZaveColors.amber),
-              SizedBox(width: ZaveSpace.sm),
-              Expanded(child: Text('LEVEL 5 GOAL', style: ZaveType.kicker)),
-              Text('$count/$target', style: ZaveType.num),
+              const _Dot(LandingColors.xp),
+              const SizedBox(width: 8),
+              const Expanded(child: LandingLabel('LEVEL 5 GOAL', size: 12)),
+              Text(
+                '$count/$target',
+                style: LandingType.mono(14, color: LandingColors.white),
+              ),
             ],
           ),
-          SizedBox(height: ZaveSpace.md),
-          Text('Define $target Topics', style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 12),
+          Text('Define $target Topics', style: LandingType.cardTitle),
+          const SizedBox(height: 6),
           Text(
             'Define at least $target topics to build your content foundations.',
-            style: ZaveType.caption,
+            style: LandingType.body(14, color: LandingColors.ink62),
           ),
         ],
       ),
@@ -101,16 +112,24 @@ class TopicsEmpty extends StatelessWidget {
   final VoidCallback onCreate;
 
   @override
-  Widget build(BuildContext context) => ZaveEmptyState(
-    title: 'No topics yet',
-    body: 'Create your first topic to start generating content',
-    // Ghost, not white: the screen's one white button is "Add Topic" at the
-    // top, and this is the same action. Two white pills for one action would
-    // break the one-primary-per-screen rule to say nothing new.
-    action: ZaveButton(
-      label: 'Create Topic',
-      icon: const Icon(AppIcons.add),
-      onPressed: onCreate,
+  Widget build(BuildContext context) => LandingPanel(
+    padding: const EdgeInsets.all(20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const LandingCardTitle(title: 'No topics yet'),
+        const SizedBox(height: 8),
+        Text(
+          'Create your first topic to start generating content',
+          style: LandingType.body(15, color: LandingColors.ink62),
+        ),
+        const SizedBox(height: 16),
+        GhostButton(
+          label: 'Create Topic',
+          icon: LandingIcons.plus,
+          onPressed: onCreate,
+        ),
+      ],
     ),
   );
 }
@@ -127,25 +146,29 @@ class TopicsError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
+    return LandingPanel(
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
+          const Row(
             children: <Widget>[
-              const ZaveDot(ZaveColors.amber),
-              SizedBox(width: ZaveSpace.sm),
-              Text('COULD NOT LOAD', style: ZaveType.kicker),
+              _Dot(LandingColors.xp),
+              SizedBox(width: 8),
+              LandingLabel('COULD NOT LOAD', size: 12, color: LandingColors.xp),
             ],
           ),
-          SizedBox(height: ZaveSpace.md),
-          Text('Your topics did not load.', style: ZaveType.h3),
+          const SizedBox(height: 12),
+          Text('Your topics did not load.', style: LandingType.cardTitle),
           if (detail != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            Text(detail!, style: ZaveType.bodyMuted),
+            const SizedBox(height: 8),
+            Text(
+              detail!,
+              style: LandingType.body(15, color: LandingColors.ink62),
+            ),
           ],
-          SizedBox(height: ZaveSpace.lg),
-          ZaveButton(label: 'Try again', onPressed: onRetry),
+          const SizedBox(height: 16),
+          GhostButton(label: 'Try again', onPressed: onRetry),
         ],
       ),
     );
@@ -163,12 +186,13 @@ class TopicsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveShimmer(
+    return LandingSkeletonGroup(
+      label: 'Loading your topics',
       child: Column(
         children: <Widget>[
           for (int i = 0; i < rows; i++) ...<Widget>[
-            const _SkeletonCard(),
-            SizedBox(height: ZaveSpace.md),
+            const LandingSkeleton(height: 120),
+            const SizedBox(height: 12),
           ],
         ],
       ),
@@ -176,30 +200,16 @@ class TopicsSkeleton extends StatelessWidget {
   }
 }
 
-class _SkeletonCard extends StatelessWidget {
-  const _SkeletonCard();
+/// A small status dot.
+class _Dot extends StatelessWidget {
+  const _Dot(this.color);
+
+  final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    return ZaveCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const ZaveSkeleton.bar(widthFactor: 0.55, height: 18),
-          SizedBox(height: ZaveSpace.md),
-          const ZaveSkeleton.bar(widthFactor: 0.9),
-          SizedBox(height: ZaveSpace.sm),
-          const ZaveSkeleton.bar(widthFactor: 0.7),
-          SizedBox(height: ZaveSpace.lg),
-          Row(
-            children: <Widget>[
-              const ZaveSkeleton.bar(width: 72, height: 22),
-              SizedBox(width: ZaveSpace.sm),
-              const ZaveSkeleton.bar(width: 56, height: 22),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    width: 8,
+    height: 8,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
 }

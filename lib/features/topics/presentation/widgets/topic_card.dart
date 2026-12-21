@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/topic.dart';
 
 /// One saved topic.
@@ -34,46 +34,42 @@ class TopicCard extends StatelessWidget {
     final int overflow = topic.keywords.length - shown.length;
     final String? description = topic.description;
 
-    return ZaveCard(
+    return LandingPanel(
+      tone: PanelTone.glass,
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Expanded(child: Text(topic.name, style: ZaveType.h3)),
-              SizedBox(width: ZaveSpace.md),
-              ZavePill(
+              Expanded(child: Text(topic.name, style: LandingType.cardTitle)),
+              const SizedBox(width: 12),
+              LandingChip(
                 label: topic.isActive ? 'Active' : 'Inactive',
-                // Green is "done / live" and ink-35 is "inert" — the two
-                // states this pill actually has.
-                color: topic.isActive ? ZaveColors.green : ZaveColors.ink35,
-                leading: ZaveDot(
-                  topic.isActive ? ZaveColors.green : ZaveColors.ink35,
-                ),
+                dot: topic.isActive
+                    ? LandingColors.live
+                    : LandingColors.tickOff,
               ),
             ],
           ),
           if (description != null && description.isNotEmpty) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 10),
             Text(
               description,
-              style: ZaveType.bodyMuted,
-              // The web's `line-clamp-2`.
+              style: LandingType.body(15, color: LandingColors.ink62),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           ],
           if (shown.isNotEmpty) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 14),
             Wrap(
-              spacing: ZaveSpace.sm,
-              runSpacing: ZaveSpace.sm,
+              spacing: 8,
+              runSpacing: 8,
               children: <Widget>[
-                for (final String keyword in shown)
-                  ZavePill(label: keyword, color: ZaveColors.ink62),
-                if (overflow > 0)
-                  ZavePill(label: '+$overflow more', color: ZaveColors.ink35),
+                for (final String keyword in shown) LandingChip(label: keyword),
+                if (overflow > 0) LandingChip(label: '+$overflow more'),
               ],
             ),
           ],
