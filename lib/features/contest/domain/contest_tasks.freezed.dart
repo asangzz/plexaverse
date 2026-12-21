@@ -3324,6 +3324,301 @@ as String,
 
 
 /// @nodoc
+mixin _$PlanWeekSetupStep {
+
+/// `plan_week:post:2`.
+ String get id;/// The planner day, 0 = Monday … 6 = Sunday.
+ int get dayIndex;/// `post` or `image`.
+ String get step;/// "Write Wednesday’s post" / "Add Wednesday’s image".
+ String get title;/// The web's stepper address; null once the step is missed. The app
+/// opens its own stepper from [dayIndex] and [step].
+ String? get href; bool get done;/// Not done, and its day has already gone.
+ bool get missed;
+/// Create a copy of PlanWeekSetupStep
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PlanWeekSetupStepCopyWith<PlanWeekSetupStep> get copyWith => _$PlanWeekSetupStepCopyWithImpl<PlanWeekSetupStep>(this as PlanWeekSetupStep, _$identity);
+
+  /// Serializes this PlanWeekSetupStep to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlanWeekSetupStep&&(identical(other.id, id) || other.id == id)&&(identical(other.dayIndex, dayIndex) || other.dayIndex == dayIndex)&&(identical(other.step, step) || other.step == step)&&(identical(other.title, title) || other.title == title)&&(identical(other.href, href) || other.href == href)&&(identical(other.done, done) || other.done == done)&&(identical(other.missed, missed) || other.missed == missed));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,id,dayIndex,step,title,href,done,missed);
+
+@override
+String toString() {
+  return 'PlanWeekSetupStep(id: $id, dayIndex: $dayIndex, step: $step, title: $title, href: $href, done: $done, missed: $missed)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PlanWeekSetupStepCopyWith<$Res>  {
+  factory $PlanWeekSetupStepCopyWith(PlanWeekSetupStep value, $Res Function(PlanWeekSetupStep) _then) = _$PlanWeekSetupStepCopyWithImpl;
+@useResult
+$Res call({
+ String id, int dayIndex, String step, String title, String? href, bool done, bool missed
+});
+
+
+
+
+}
+/// @nodoc
+class _$PlanWeekSetupStepCopyWithImpl<$Res>
+    implements $PlanWeekSetupStepCopyWith<$Res> {
+  _$PlanWeekSetupStepCopyWithImpl(this._self, this._then);
+
+  final PlanWeekSetupStep _self;
+  final $Res Function(PlanWeekSetupStep) _then;
+
+/// Create a copy of PlanWeekSetupStep
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? dayIndex = null,Object? step = null,Object? title = null,Object? href = freezed,Object? done = null,Object? missed = null,}) {
+  return _then(_self.copyWith(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,dayIndex: null == dayIndex ? _self.dayIndex : dayIndex // ignore: cast_nullable_to_non_nullable
+as int,step: null == step ? _self.step : step // ignore: cast_nullable_to_non_nullable
+as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,href: freezed == href ? _self.href : href // ignore: cast_nullable_to_non_nullable
+as String?,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
+as bool,missed: null == missed ? _self.missed : missed // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [PlanWeekSetupStep].
+extension PlanWeekSetupStepPatterns on PlanWeekSetupStep {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _PlanWeekSetupStep value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _PlanWeekSetupStep() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _PlanWeekSetupStep value)  $default,){
+final _that = this;
+switch (_that) {
+case _PlanWeekSetupStep():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _PlanWeekSetupStep value)?  $default,){
+final _that = this;
+switch (_that) {
+case _PlanWeekSetupStep() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  int dayIndex,  String step,  String title,  String? href,  bool done,  bool missed)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _PlanWeekSetupStep() when $default != null:
+return $default(_that.id,_that.dayIndex,_that.step,_that.title,_that.href,_that.done,_that.missed);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  int dayIndex,  String step,  String title,  String? href,  bool done,  bool missed)  $default,) {final _that = this;
+switch (_that) {
+case _PlanWeekSetupStep():
+return $default(_that.id,_that.dayIndex,_that.step,_that.title,_that.href,_that.done,_that.missed);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  int dayIndex,  String step,  String title,  String? href,  bool done,  bool missed)?  $default,) {final _that = this;
+switch (_that) {
+case _PlanWeekSetupStep() when $default != null:
+return $default(_that.id,_that.dayIndex,_that.step,_that.title,_that.href,_that.done,_that.missed);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _PlanWeekSetupStep implements PlanWeekSetupStep {
+  const _PlanWeekSetupStep({this.id = '', this.dayIndex = 0, this.step = 'post', this.title = '', this.href, this.done = false, this.missed = false});
+  factory _PlanWeekSetupStep.fromJson(Map<String, dynamic> json) => _$PlanWeekSetupStepFromJson(json);
+
+/// `plan_week:post:2`.
+@override@JsonKey() final  String id;
+/// The planner day, 0 = Monday … 6 = Sunday.
+@override@JsonKey() final  int dayIndex;
+/// `post` or `image`.
+@override@JsonKey() final  String step;
+/// "Write Wednesday’s post" / "Add Wednesday’s image".
+@override@JsonKey() final  String title;
+/// The web's stepper address; null once the step is missed. The app
+/// opens its own stepper from [dayIndex] and [step].
+@override final  String? href;
+@override@JsonKey() final  bool done;
+/// Not done, and its day has already gone.
+@override@JsonKey() final  bool missed;
+
+/// Create a copy of PlanWeekSetupStep
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PlanWeekSetupStepCopyWith<_PlanWeekSetupStep> get copyWith => __$PlanWeekSetupStepCopyWithImpl<_PlanWeekSetupStep>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PlanWeekSetupStepToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlanWeekSetupStep&&(identical(other.id, id) || other.id == id)&&(identical(other.dayIndex, dayIndex) || other.dayIndex == dayIndex)&&(identical(other.step, step) || other.step == step)&&(identical(other.title, title) || other.title == title)&&(identical(other.href, href) || other.href == href)&&(identical(other.done, done) || other.done == done)&&(identical(other.missed, missed) || other.missed == missed));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,id,dayIndex,step,title,href,done,missed);
+
+@override
+String toString() {
+  return 'PlanWeekSetupStep(id: $id, dayIndex: $dayIndex, step: $step, title: $title, href: $href, done: $done, missed: $missed)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PlanWeekSetupStepCopyWith<$Res> implements $PlanWeekSetupStepCopyWith<$Res> {
+  factory _$PlanWeekSetupStepCopyWith(_PlanWeekSetupStep value, $Res Function(_PlanWeekSetupStep) _then) = __$PlanWeekSetupStepCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, int dayIndex, String step, String title, String? href, bool done, bool missed
+});
+
+
+
+
+}
+/// @nodoc
+class __$PlanWeekSetupStepCopyWithImpl<$Res>
+    implements _$PlanWeekSetupStepCopyWith<$Res> {
+  __$PlanWeekSetupStepCopyWithImpl(this._self, this._then);
+
+  final _PlanWeekSetupStep _self;
+  final $Res Function(_PlanWeekSetupStep) _then;
+
+/// Create a copy of PlanWeekSetupStep
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? dayIndex = null,Object? step = null,Object? title = null,Object? href = freezed,Object? done = null,Object? missed = null,}) {
+  return _then(_PlanWeekSetupStep(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,dayIndex: null == dayIndex ? _self.dayIndex : dayIndex // ignore: cast_nullable_to_non_nullable
+as int,step: null == step ? _self.step : step // ignore: cast_nullable_to_non_nullable
+as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,href: freezed == href ? _self.href : href // ignore: cast_nullable_to_non_nullable
+as String?,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
+as bool,missed: null == missed ? _self.missed : missed // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$PlanWeekView {
 
 @JsonKey(unknownEnumValue: PlanWeekStatus.unavailable) PlanWeekStatus get status;@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) PlanWeekReason? get reason;/// "Unlocks after …" while locked.
@@ -3331,7 +3626,11 @@ mixin _$PlanWeekView {
 /// journey number.
  int get weekNumber; int get season;/// The week exists in the Planner. "I've planned this week" waits on it.
  bool get planned; String? get topic;/// A WEB path (`/planner?week=N`). The app opens its own Planner.
- String get plannerHref; List<PlanWeekDay> get days;
+ String get plannerHref; List<PlanWeekDay> get days;/// The week's planner set-up steps — each post day's "Write <day>'s
+/// post", then "Add <day>'s image" — in calendar order. Empty for a week
+/// not planned in the playbook shape, which keeps "I've planned this
+/// week" instead. Additive on the server; older servers send none.
+ List<PlanWeekSetupStep> get setup;
 /// Create a copy of PlanWeekView
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -3344,16 +3643,16 @@ $PlanWeekViewCopyWith<PlanWeekView> get copyWith => _$PlanWeekViewCopyWithImpl<P
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlanWeekView&&(identical(other.status, status) || other.status == status)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.lockedDetail, lockedDetail) || other.lockedDetail == lockedDetail)&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&(identical(other.season, season) || other.season == season)&&(identical(other.planned, planned) || other.planned == planned)&&(identical(other.topic, topic) || other.topic == topic)&&(identical(other.plannerHref, plannerHref) || other.plannerHref == plannerHref)&&const DeepCollectionEquality().equals(other.days, days));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlanWeekView&&(identical(other.status, status) || other.status == status)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.lockedDetail, lockedDetail) || other.lockedDetail == lockedDetail)&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&(identical(other.season, season) || other.season == season)&&(identical(other.planned, planned) || other.planned == planned)&&(identical(other.topic, topic) || other.topic == topic)&&(identical(other.plannerHref, plannerHref) || other.plannerHref == plannerHref)&&const DeepCollectionEquality().equals(other.days, days)&&const DeepCollectionEquality().equals(other.setup, setup));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,status,reason,lockedDetail,weekNumber,season,planned,topic,plannerHref,const DeepCollectionEquality().hash(days));
+int get hashCode => Object.hash(runtimeType,status,reason,lockedDetail,weekNumber,season,planned,topic,plannerHref,const DeepCollectionEquality().hash(days),const DeepCollectionEquality().hash(setup));
 
 @override
 String toString() {
-  return 'PlanWeekView(status: $status, reason: $reason, lockedDetail: $lockedDetail, weekNumber: $weekNumber, season: $season, planned: $planned, topic: $topic, plannerHref: $plannerHref, days: $days)';
+  return 'PlanWeekView(status: $status, reason: $reason, lockedDetail: $lockedDetail, weekNumber: $weekNumber, season: $season, planned: $planned, topic: $topic, plannerHref: $plannerHref, days: $days, setup: $setup)';
 }
 
 
@@ -3364,7 +3663,7 @@ abstract mixin class $PlanWeekViewCopyWith<$Res>  {
   factory $PlanWeekViewCopyWith(PlanWeekView value, $Res Function(PlanWeekView) _then) = _$PlanWeekViewCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable) PlanWeekStatus status,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) PlanWeekReason? reason, String? lockedDetail, int weekNumber, int season, bool planned, String? topic, String plannerHref, List<PlanWeekDay> days
+@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable) PlanWeekStatus status,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) PlanWeekReason? reason, String? lockedDetail, int weekNumber, int season, bool planned, String? topic, String plannerHref, List<PlanWeekDay> days, List<PlanWeekSetupStep> setup
 });
 
 
@@ -3381,7 +3680,7 @@ class _$PlanWeekViewCopyWithImpl<$Res>
 
 /// Create a copy of PlanWeekView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? reason = freezed,Object? lockedDetail = freezed,Object? weekNumber = null,Object? season = null,Object? planned = null,Object? topic = freezed,Object? plannerHref = null,Object? days = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? reason = freezed,Object? lockedDetail = freezed,Object? weekNumber = null,Object? season = null,Object? planned = null,Object? topic = freezed,Object? plannerHref = null,Object? days = null,Object? setup = null,}) {
   return _then(_self.copyWith(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as PlanWeekStatus,reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
@@ -3392,7 +3691,8 @@ as int,planned: null == planned ? _self.planned : planned // ignore: cast_nullab
 as bool,topic: freezed == topic ? _self.topic : topic // ignore: cast_nullable_to_non_nullable
 as String?,plannerHref: null == plannerHref ? _self.plannerHref : plannerHref // ignore: cast_nullable_to_non_nullable
 as String,days: null == days ? _self.days : days // ignore: cast_nullable_to_non_nullable
-as List<PlanWeekDay>,
+as List<PlanWeekDay>,setup: null == setup ? _self.setup : setup // ignore: cast_nullable_to_non_nullable
+as List<PlanWeekSetupStep>,
   ));
 }
 
@@ -3477,10 +3777,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable)  PlanWeekStatus status, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  PlanWeekReason? reason,  String? lockedDetail,  int weekNumber,  int season,  bool planned,  String? topic,  String plannerHref,  List<PlanWeekDay> days)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable)  PlanWeekStatus status, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  PlanWeekReason? reason,  String? lockedDetail,  int weekNumber,  int season,  bool planned,  String? topic,  String plannerHref,  List<PlanWeekDay> days,  List<PlanWeekSetupStep> setup)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PlanWeekView() when $default != null:
-return $default(_that.status,_that.reason,_that.lockedDetail,_that.weekNumber,_that.season,_that.planned,_that.topic,_that.plannerHref,_that.days);case _:
+return $default(_that.status,_that.reason,_that.lockedDetail,_that.weekNumber,_that.season,_that.planned,_that.topic,_that.plannerHref,_that.days,_that.setup);case _:
   return orElse();
 
 }
@@ -3498,10 +3798,10 @@ return $default(_that.status,_that.reason,_that.lockedDetail,_that.weekNumber,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable)  PlanWeekStatus status, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  PlanWeekReason? reason,  String? lockedDetail,  int weekNumber,  int season,  bool planned,  String? topic,  String plannerHref,  List<PlanWeekDay> days)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable)  PlanWeekStatus status, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  PlanWeekReason? reason,  String? lockedDetail,  int weekNumber,  int season,  bool planned,  String? topic,  String plannerHref,  List<PlanWeekDay> days,  List<PlanWeekSetupStep> setup)  $default,) {final _that = this;
 switch (_that) {
 case _PlanWeekView():
-return $default(_that.status,_that.reason,_that.lockedDetail,_that.weekNumber,_that.season,_that.planned,_that.topic,_that.plannerHref,_that.days);case _:
+return $default(_that.status,_that.reason,_that.lockedDetail,_that.weekNumber,_that.season,_that.planned,_that.topic,_that.plannerHref,_that.days,_that.setup);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -3518,10 +3818,10 @@ return $default(_that.status,_that.reason,_that.lockedDetail,_that.weekNumber,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable)  PlanWeekStatus status, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  PlanWeekReason? reason,  String? lockedDetail,  int weekNumber,  int season,  bool planned,  String? topic,  String plannerHref,  List<PlanWeekDay> days)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable)  PlanWeekStatus status, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  PlanWeekReason? reason,  String? lockedDetail,  int weekNumber,  int season,  bool planned,  String? topic,  String plannerHref,  List<PlanWeekDay> days,  List<PlanWeekSetupStep> setup)?  $default,) {final _that = this;
 switch (_that) {
 case _PlanWeekView() when $default != null:
-return $default(_that.status,_that.reason,_that.lockedDetail,_that.weekNumber,_that.season,_that.planned,_that.topic,_that.plannerHref,_that.days);case _:
+return $default(_that.status,_that.reason,_that.lockedDetail,_that.weekNumber,_that.season,_that.planned,_that.topic,_that.plannerHref,_that.days,_that.setup);case _:
   return null;
 
 }
@@ -3533,7 +3833,7 @@ return $default(_that.status,_that.reason,_that.lockedDetail,_that.weekNumber,_t
 @JsonSerializable()
 
 class _PlanWeekView implements PlanWeekView {
-  const _PlanWeekView({@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable) this.status = PlanWeekStatus.unavailable, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.reason, this.lockedDetail, this.weekNumber = 1, this.season = 1, this.planned = false, this.topic, this.plannerHref = '', final  List<PlanWeekDay> days = const <PlanWeekDay>[]}): _days = days;
+  const _PlanWeekView({@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable) this.status = PlanWeekStatus.unavailable, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.reason, this.lockedDetail, this.weekNumber = 1, this.season = 1, this.planned = false, this.topic, this.plannerHref = '', final  List<PlanWeekDay> days = const <PlanWeekDay>[], final  List<PlanWeekSetupStep> setup = const <PlanWeekSetupStep>[]}): _days = days,_setup = setup;
   factory _PlanWeekView.fromJson(Map<String, dynamic> json) => _$PlanWeekViewFromJson(json);
 
 @override@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable) final  PlanWeekStatus status;
@@ -3556,6 +3856,21 @@ class _PlanWeekView implements PlanWeekView {
   return EqualUnmodifiableListView(_days);
 }
 
+/// The week's planner set-up steps — each post day's "Write <day>'s
+/// post", then "Add <day>'s image" — in calendar order. Empty for a week
+/// not planned in the playbook shape, which keeps "I've planned this
+/// week" instead. Additive on the server; older servers send none.
+ final  List<PlanWeekSetupStep> _setup;
+/// The week's planner set-up steps — each post day's "Write <day>'s
+/// post", then "Add <day>'s image" — in calendar order. Empty for a week
+/// not planned in the playbook shape, which keeps "I've planned this
+/// week" instead. Additive on the server; older servers send none.
+@override@JsonKey() List<PlanWeekSetupStep> get setup {
+  if (_setup is EqualUnmodifiableListView) return _setup;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_setup);
+}
+
 
 /// Create a copy of PlanWeekView
 /// with the given fields replaced by the non-null parameter values.
@@ -3570,16 +3885,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlanWeekView&&(identical(other.status, status) || other.status == status)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.lockedDetail, lockedDetail) || other.lockedDetail == lockedDetail)&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&(identical(other.season, season) || other.season == season)&&(identical(other.planned, planned) || other.planned == planned)&&(identical(other.topic, topic) || other.topic == topic)&&(identical(other.plannerHref, plannerHref) || other.plannerHref == plannerHref)&&const DeepCollectionEquality().equals(other._days, _days));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlanWeekView&&(identical(other.status, status) || other.status == status)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.lockedDetail, lockedDetail) || other.lockedDetail == lockedDetail)&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&(identical(other.season, season) || other.season == season)&&(identical(other.planned, planned) || other.planned == planned)&&(identical(other.topic, topic) || other.topic == topic)&&(identical(other.plannerHref, plannerHref) || other.plannerHref == plannerHref)&&const DeepCollectionEquality().equals(other._days, _days)&&const DeepCollectionEquality().equals(other._setup, _setup));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,status,reason,lockedDetail,weekNumber,season,planned,topic,plannerHref,const DeepCollectionEquality().hash(_days));
+int get hashCode => Object.hash(runtimeType,status,reason,lockedDetail,weekNumber,season,planned,topic,plannerHref,const DeepCollectionEquality().hash(_days),const DeepCollectionEquality().hash(_setup));
 
 @override
 String toString() {
-  return 'PlanWeekView(status: $status, reason: $reason, lockedDetail: $lockedDetail, weekNumber: $weekNumber, season: $season, planned: $planned, topic: $topic, plannerHref: $plannerHref, days: $days)';
+  return 'PlanWeekView(status: $status, reason: $reason, lockedDetail: $lockedDetail, weekNumber: $weekNumber, season: $season, planned: $planned, topic: $topic, plannerHref: $plannerHref, days: $days, setup: $setup)';
 }
 
 
@@ -3590,7 +3905,7 @@ abstract mixin class _$PlanWeekViewCopyWith<$Res> implements $PlanWeekViewCopyWi
   factory _$PlanWeekViewCopyWith(_PlanWeekView value, $Res Function(_PlanWeekView) _then) = __$PlanWeekViewCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable) PlanWeekStatus status,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) PlanWeekReason? reason, String? lockedDetail, int weekNumber, int season, bool planned, String? topic, String plannerHref, List<PlanWeekDay> days
+@JsonKey(unknownEnumValue: PlanWeekStatus.unavailable) PlanWeekStatus status,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) PlanWeekReason? reason, String? lockedDetail, int weekNumber, int season, bool planned, String? topic, String plannerHref, List<PlanWeekDay> days, List<PlanWeekSetupStep> setup
 });
 
 
@@ -3607,7 +3922,7 @@ class __$PlanWeekViewCopyWithImpl<$Res>
 
 /// Create a copy of PlanWeekView
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? reason = freezed,Object? lockedDetail = freezed,Object? weekNumber = null,Object? season = null,Object? planned = null,Object? topic = freezed,Object? plannerHref = null,Object? days = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? reason = freezed,Object? lockedDetail = freezed,Object? weekNumber = null,Object? season = null,Object? planned = null,Object? topic = freezed,Object? plannerHref = null,Object? days = null,Object? setup = null,}) {
   return _then(_PlanWeekView(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as PlanWeekStatus,reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
@@ -3618,7 +3933,8 @@ as int,planned: null == planned ? _self.planned : planned // ignore: cast_nullab
 as bool,topic: freezed == topic ? _self.topic : topic // ignore: cast_nullable_to_non_nullable
 as String?,plannerHref: null == plannerHref ? _self.plannerHref : plannerHref // ignore: cast_nullable_to_non_nullable
 as String,days: null == days ? _self._days : days // ignore: cast_nullable_to_non_nullable
-as List<PlanWeekDay>,
+as List<PlanWeekDay>,setup: null == setup ? _self._setup : setup // ignore: cast_nullable_to_non_nullable
+as List<PlanWeekSetupStep>,
   ));
 }
 

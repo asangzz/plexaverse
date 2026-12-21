@@ -38,15 +38,15 @@ void main() {
     expect(
       find.text(
         'This week is not in the Planner yet. Open the Planner to generate '
-        'it, or fill it from ChatGPT below.',
+        'it, or ask ChatGPT to plan it through the connector below.',
       ),
       findsOneWidget,
     );
     expect(find.text(kNoPlanLine), findsOneWidget);
-    // The Planner's ChatGPT panel, offered under the days.
+    // The Planner's ChatGPT panel, under the days.
     expect(find.text('Fill this week with ChatGPT (optional)'), findsOneWidget);
     // Nothing to set up until the week is planned.
-    expect(find.text('Set it up step by step'), findsNothing);
+    expect(find.text('Set up the week'), findsNothing);
 
     await tester.ensureVisible(find.text('I’ve planned this week'));
     await tester.tap(find.text('I’ve planned this week'));
@@ -59,8 +59,8 @@ void main() {
   ) async {
     await _pump(tester, _Repo(_view()));
     expect(find.text('Writing updates people act on'), findsOneWidget);
-    // A planned week is set up step by step, in the Planner's stepper.
-    expect(find.text('Set it up step by step'), findsOneWidget);
+    // A week with no set-up steps keeps "Plan this week".
+    expect(find.text('Set up the week'), findsNothing);
     expect(find.text('Mon 16 Nov · Post'), findsOneWidget);
     expect(find.text('Wed 18 Nov · Post'), findsOneWidget);
     expect(find.text('Thu 19 Nov · Newsletter article'), findsOneWidget);
@@ -87,6 +87,48 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a playbook week is set up step by step: each step opens the '
+      'stepper on its day and step', (WidgetTester tester) async {
+    final _Repo repo = _Repo(
+      _view(status: PlanWeekStatus.open).copyWith(
+        setup: const <PlanWeekSetupStep>[
+          PlanWeekSetupStep(
+            id: 'plan_week:post:0',
+            title: 'Write Monday’s post',
+            done: true,
+          ),
+          PlanWeekSetupStep(
+            id: 'plan_week:post:2',
+            dayIndex: 2,
+            title: 'Write Wednesday’s post',
+          ),
+          PlanWeekSetupStep(
+            id: 'plan_week:image:2',
+            dayIndex: 2,
+            step: 'image',
+            title: 'Add Wednesday’s image',
+          ),
+        ],
+      ),
+    );
+    await _pump(tester, repo);
+
+    expect(find.text('This week · set up'), findsOneWidget);
+    expect(find.text('Set up this week'), findsOneWidget);
+    expect(find.text('Set up the week'), findsOneWidget);
+    expect(find.text('1 of 3 done'), findsOneWidget);
+    // Set up step by step, never by the old button.
+    expect(find.text('I’ve planned this week'), findsNothing);
+
+    await tester.ensureVisible(find.text('Add Wednesday’s image'));
+    await tester.tap(find.text('Add Wednesday’s image'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('setup week=7&day=2&step=image&from=levels'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a week planned before the video levels were retired still '
@@ -334,6 +376,10 @@ Future<void> _pump(WidgetTester tester, ContestRepository repository) async {
       GoRoute(
         path: ZaveRoutes.planner,
         builder: (_, _) => const Text('planner'),
+      ),
+      GoRoute(
+        path: ZaveRoutes.plannerSetup,
+        builder: (_, GoRouterState s) => Text('setup ${s.uri.query}'),
       ),
     ],
   );
