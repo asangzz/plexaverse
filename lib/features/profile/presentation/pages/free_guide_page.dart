@@ -156,7 +156,7 @@ class _FreeGuidePageState extends ConsumerState<FreeGuidePage> {
           if (v == null && read.hasError) ...<Widget>[
             const ProfileAlert(
               title: 'Couldn’t load your guide',
-              detail: 'Check your connection and try again.',
+              detail: 'Check your connection, then try again.',
             ),
             const SizedBox(height: 12),
             Align(
@@ -234,7 +234,7 @@ class _FreeGuidePageState extends ConsumerState<FreeGuidePage> {
           const SizedBox(height: 10),
           _IdeaCard(
             title: 'My own idea',
-            promise: 'Write the title and what the reader gets.',
+            promise: 'Type the title and what the reader gets.',
             selected: _pickedIdea == -1,
             onTap: () => setState(() => _pickedIdea = -1),
           ),
@@ -258,11 +258,22 @@ class _FreeGuidePageState extends ConsumerState<FreeGuidePage> {
           Align(
             alignment: Alignment.centerLeft,
             child: PrimaryButton(
-              label: v.ready ? 'Write a new outline' : 'Write the outline',
+              label: writing
+                  ? 'Writing the outline…'
+                  : v.ready
+                  ? 'Write a new outline'
+                  : 'Write the outline',
               busy: writing,
               onPressed: canWrite ? () => _writeOutline(v) : null,
             ),
           ),
+          if (v.ready) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              'A new outline replaces the one you have.',
+              style: LandingType.body(13, color: LandingColors.ink55),
+            ),
+          ],
           if (_repicking) ...<Widget>[
             const SizedBox(height: 8),
             Align(
@@ -350,7 +361,7 @@ class _FreeGuidePageState extends ConsumerState<FreeGuidePage> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
               PrimaryButton(
-                label: 'Save changes',
+                label: saving ? 'Saving…' : 'Save changes',
                 busy: saving,
                 onPressed: canSave
                     ? () => _actions.save(
@@ -374,7 +385,7 @@ class _FreeGuidePageState extends ConsumerState<FreeGuidePage> {
             if (dirty) ...<Widget>[
               const SizedBox(height: 6),
               Text(
-                'Save your changes first.',
+                'Save your changes first, so Plexa starts from them.',
                 style: LandingType.body(13, color: LandingColors.ink55),
               ),
             ],
@@ -382,7 +393,7 @@ class _FreeGuidePageState extends ConsumerState<FreeGuidePage> {
             Align(
               alignment: Alignment.centerLeft,
               child: GhostButton(
-                label: 'Rewrite the outline',
+                label: rewriting ? 'Rewriting…' : 'Rewrite the outline',
                 busy: rewriting,
                 onPressed:
                     dirty || work.busy != null || _ask.text.trim().isEmpty
@@ -540,8 +551,21 @@ class _FreeGuidePageState extends ConsumerState<FreeGuidePage> {
           const SizedBox(height: 12),
           if (!v.profilePublished) ...<Widget>[
             Text(
-              'Your public page is offline. Publish it in Public profile to '
-              'show the guide there.',
+              'Your guide lives on your public page, which is offline. Put '
+              'it online from Profile → Public profile, then come back here. '
+              'You can still download the PDF and add it to LinkedIn '
+              'Featured yourself.',
+              style: LandingType.body(
+                14,
+                height: 1.55,
+                color: LandingColors.ink62,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (v.profilePublished && !v.ready) ...<Widget>[
+            Text(
+              'Make your guide first: pick an idea above, or upload a PDF.',
               style: LandingType.body(
                 14,
                 height: 1.55,
@@ -567,6 +591,11 @@ class _FreeGuidePageState extends ConsumerState<FreeGuidePage> {
           ],
           if (v.showOnPage && v.publicUrl != null) ...<Widget>[
             const SizedBox(height: 16),
+            Text(
+              'Your guide’s link',
+              style: LandingType.body(14, weight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
             SelectableText(
               featuredLinkLabel(v.publicUrl!),
               style: LandingType.mono(14, color: LandingColors.white),

@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/zave_routes.dart';
 import '../../../../core/security/clipboard_policy.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../preferences/application/preferences_controller.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../../settings/application/settings_controllers.dart';
 import '../../../settings/domain/settings_entities.dart';
+import '../../application/free_guide_controllers.dart';
 import '../../application/profile_controllers.dart';
 import '../profile_format.dart';
 import '../widgets/linkedin_pdf_sheet.dart';
@@ -322,6 +325,16 @@ class _PublicPagePageState extends ConsumerState<PublicPagePage> {
           ],
         ],
         const SizedBox(height: 16),
+        // The web's "Only you see this" foot: the guide, then offline.
+        Center(
+          child: UnderlinedAction(
+            label: ref.watch(freeGuideProvider).value?.ready ?? false
+                ? 'Edit my free guide'
+                : 'Make a free guide for my page',
+            onPressed: () => context.push(ZaveRoutes.profileGuide),
+          ),
+        ),
+        const SizedBox(height: 8),
         Center(
           child: UnderlinedAction(
             label: 'Take my page offline',
@@ -382,6 +395,7 @@ class _FollowOff extends StatelessWidget {
     button: true,
     enabled: false,
     label: 'Follow',
+    hint: 'Visitors see a Follow button here.',
     child: ExcludeSemantics(
       child: Container(
         constraints: const BoxConstraints(minHeight: 50),
