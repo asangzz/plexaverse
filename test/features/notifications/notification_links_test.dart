@@ -40,10 +40,15 @@ void main() {
     expect(r('/discover/somewhere/else'), const NoticeInApp('/discover'));
   });
 
-  test('a public page opens on the web', () {
+  test('a public page and its articles open in the app', () {
+    expect(r('/asha-rao'), const NoticeInApp('/u/asha-rao'));
     expect(
-      r('/asha-rao'),
-      const NoticeOnWeb('https://www.plexaverse.com/asha-rao'),
+      r('https://www.plexaverse.com/asha-rao'),
+      const NoticeInApp('/u/asha-rao'),
+    );
+    expect(
+      r('/asha-rao/newsletter/a1'),
+      const NoticeInApp('/u/asha-rao/newsletter/a1'),
     );
   });
 

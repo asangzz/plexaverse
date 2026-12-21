@@ -53,6 +53,22 @@ class ApiHomeRepository implements HomeRepository {
       throw const HomeUnavailable();
     }
   }
+
+  @override
+  Future<RoadmapDays?> fetchRoadmapDays(int behind) async {
+    try {
+      final response = await _client.get<Map<String, dynamic>?>(
+        ApiPaths.roadmapDays,
+        queryParameters: <String, dynamic>{'behind': behind},
+      );
+      final Map<String, dynamic>? data = response.data;
+      // A 200 with data: null — no roadmap start yet.
+      if (data == null) return null;
+      return RoadmapDays.fromJson(data);
+    } on Object {
+      throw const HomeUnavailable();
+    }
+  }
 }
 
 /// In-memory [HomeRepository] for the `mock` flavor.
@@ -118,6 +134,53 @@ class FakeHomeRepository implements HomeRepository {
         figure(10, 3, 5),
         figure(11, 2, 6),
         figure(_currentDay, 1, 5),
+      ],
+    );
+  }
+
+  /// Sample days: figures from day 9 (when the learner was entered), a few
+  /// notes, today and the day ahead blank.
+  @override
+  Future<RoadmapDays?> fetchRoadmapDays(int behind) async {
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime.utc(now.year, now.month, now.day);
+    String key(int day) {
+      final DateTime d = today.add(Duration(days: day - _currentDay));
+      return '${d.year.toString().padLeft(4, '0')}-'
+          '${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}';
+    }
+
+    const Map<int, List<String>> notes = <int, List<String>>{
+      9: <String>['post published'],
+      10: <String>['logged 612 connections'],
+      11: <String>['article marked published'],
+    };
+    const Map<int, (int, int)> figures = <int, (int, int)>{
+      9: (5, 5),
+      10: (3, 5),
+      11: (2, 6),
+      _currentDay: (1, 5),
+    };
+    final int from = (_currentDay - behind).clamp(1, _currentDay);
+    return RoadmapDays(
+      today: _currentDay,
+      todayKey: key(_currentDay),
+      days: <RoadmapDayRecord>[
+        for (int day = from; day <= _currentDay + 1; day++)
+          RoadmapDayRecord(
+            day: day,
+            dayKey: key(day),
+            figure: figures[day] == null
+                ? null
+                : RoadmapDayFigure(
+                    done: figures[day]!.$1,
+                    offered: figures[day]!.$2,
+                    percent: (100 * figures[day]!.$1) ~/ figures[day]!.$2,
+                  ),
+            notes: notes[day] ?? const <String>[],
+          ),
       ],
     );
   }

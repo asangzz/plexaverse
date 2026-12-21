@@ -114,6 +114,15 @@ class ZaveRoutes {
   /// `www.plexaverse.com/<handle>` on the web.
   static const String profile = '/profile';
 
+  /// Someone's public page in the app — the web's `www.plexaverse.com/<handle>`
+  /// (`/u/<handle>`; the web's root segment is not free in the app's router).
+  static String publicProfile(String handle) => '/u/$handle';
+
+  /// One newsletter article on a public page — the web's
+  /// `/<handle>/newsletter/<id>`.
+  static String publicArticle(String handle, String id) =>
+      '/u/$handle/newsletter/$id';
+
   /// The inbox page (LandingNotifications) the header's bell opens.
   static const String notifications = '/notifications';
 

@@ -15,18 +15,21 @@ import '../../domain/roadmap_planets.dart';
 /// phone sizes. The web draws a wider window and hides all but these days
 /// below 768px; the app is all phone, so it builds only these.
 ///
-/// A day is a marker, not a control: nothing here opens anything. The web's
-/// planet head opens the planet's days sheet (LandingRoadmapPlanetDays), which
-/// reads `/api/roadmap/days` — a web-only route with no mobile twin — so the
-/// app's head is a heading and nothing more.
+/// A day is a marker, not a control: a day row opens nothing. A planet's head
+/// opens the planet's days sheet (LandingRoadmapPlanetDays,
+/// `planet_days_sheet.dart`) when [onOpenPlanet] is given.
 class RoadmapPath extends StatelessWidget {
   const RoadmapPath({
     required this.levels,
     required this.today,
     this.figures = const <int, LevelsFinishedDay>{},
     this.figuresKnown = false,
+    this.onOpenPlanet,
     super.key,
   });
+
+  /// Opens the planet's days sheet; null keeps the head a heading.
+  final ValueChanged<RoadmapPlanet>? onOpenPlanet;
 
   /// The journey's days around today, for the rows' subtitles.
   final List<RoadmapLevel> levels;
@@ -86,6 +89,9 @@ class RoadmapPath extends StatelessWidget {
             totalDays: here.totalDays,
             fraction: here.fraction,
             connectAbove: s > 0,
+            onOpen: onOpenPlanet == null
+                ? null
+                : () => onOpenPlanet!(segments[s].$1),
           ),
           for (int i = 0; i < segments[s].$2.length; i++)
             _row(segments[s].$2[i], firstShown: i == 0),
@@ -143,11 +149,16 @@ class RoadmapPlanetHead extends StatelessWidget {
     required this.totalDays,
     required this.fraction,
     this.connectAbove = false,
+    this.onOpen,
     super.key,
   });
 
   final RoadmapPlanet planet;
   final RoadmapDayStatus status;
+
+  /// The whole head is one button that opens the planet's days ("See its
+  /// days"); null keeps it a heading.
+  final VoidCallback? onOpen;
 
   /// Today's place on TODAY's planet; read only when this is that planet.
   final int dayInPlanet;
@@ -172,36 +183,9 @@ class RoadmapPlanetHead extends StatelessWidget {
 
     final Widget head = Row(
       children: <Widget>[
-        ExcludeSemantics(
-          child: SizedBox(
-            width: 60,
-            height: 60,
-            child: Stack(
-              children: <Widget>[
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _RingPainter(
-                      fraction: arc,
-                      showDot: status != RoadmapDayStatus.ahead,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 12,
-                  top: 12,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: _sphere,
-                      border: Border.all(color: LandingColors.hairline),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        RoadmapPlanetMark(
+          fraction: arc,
+          showDot: status != RoadmapDayStatus.ahead,
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -235,7 +219,23 @@ class RoadmapPlanetHead extends StatelessWidget {
       ],
     );
 
-    if (!connectAbove) return head;
+    final Widget shown = onOpen == null
+        ? head
+        : Semantics(
+            button: true,
+            header: true,
+            label: planet.name,
+            hint: 'See its days',
+            onTap: onOpen,
+            excludeSemantics: true,
+            child: LandingPressable(
+              isButton: false,
+              onTap: onOpen,
+              builder: (BuildContext context, bool pressed) =>
+                  Opacity(opacity: pressed ? 0.8 : 1, child: head),
+            ),
+          );
+    if (!connectAbove) return shown;
     return Stack(
       children: <Widget>[
         const Positioned(
@@ -244,7 +244,7 @@ class RoadmapPlanetHead extends StatelessWidget {
           height: 20,
           child: _DashedLine(),
         ),
-        Padding(padding: const EdgeInsets.only(top: 20), child: head),
+        Padding(padding: const EdgeInsets.only(top: 20), child: shown),
       ],
     );
   }
@@ -264,6 +264,50 @@ class RoadmapPlanetHead extends StatelessWidget {
     ],
     stops: <double>[0, 0.22, 0.42, 0.62, 0.82],
     transform: _StretchX(140 / 90),
+  );
+}
+
+/// A planet's 60px mark: the orbit ring (an arc of [fraction] from the top,
+/// a lavender dot where it ends) around the night sphere. Shared by the
+/// planet head and the planet's days sheet.
+class RoadmapPlanetMark extends StatelessWidget {
+  const RoadmapPlanetMark({
+    required this.fraction,
+    this.showDot = true,
+    super.key,
+  });
+
+  final double fraction;
+  final bool showDot;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox(
+      width: 60,
+      height: 60,
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _RingPainter(fraction: fraction, showDot: showDot),
+            ),
+          ),
+          Positioned(
+            left: 12,
+            top: 12,
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RoadmapPlanetHead._sphere,
+                border: Border.all(color: LandingColors.hairline),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
 

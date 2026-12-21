@@ -13,6 +13,7 @@ import '../../application/profile_controllers.dart';
 import '../profile_format.dart';
 import '../widgets/linkedin_pdf_sheet.dart';
 import '../widgets/profile_kit.dart';
+import '../widgets/public_page_sections.dart';
 import '../widgets/public_page_sheets.dart';
 import 'edit_page_page.dart';
 
@@ -23,8 +24,8 @@ import 'edit_page_page.dart';
 /// the "Only you see this" experience card, Skills — then Download my CV and
 /// the way to take the page offline.
 ///
-/// Only what the app can read is shown: the posts and newsletter articles on
-/// the page have no mobile read yet, so they are left out rather than drawn.
+/// Below the preview, the rest of the page as a visitor reads it
+/// (`GET /profile/<handle>/full`): results, guide, posts and newsletter.
 /// Opened from the Profile page; pops itself once the page goes offline.
 class PublicPagePage extends ConsumerStatefulWidget {
   const PublicPagePage({super.key});
@@ -281,6 +282,11 @@ class _PublicPagePageState extends ConsumerState<PublicPagePage> {
             ],
           ),
         ),
+        const SizedBox(height: 24),
+        // What else the page holds, read as a visitor reads it: the results,
+        // the guide, the posts LinkedIn confirmed and the newsletter.
+        PublicPageSections(handle: handle),
+        const SizedBox(height: 8),
         if (settings.cvReady) ...<Widget>[
           const SizedBox(height: 16),
           GhostButton(

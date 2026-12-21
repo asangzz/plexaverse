@@ -580,7 +580,10 @@ mixin _$SeasonRecap {
  int get roadmapDay; int get postsPublished;/// True when the post count hit the page limit, so the real figure is
 /// "[postsPublished] or more". Rendered as `100+` rather than a number the
 /// app cannot stand behind.
- bool get postsAtLeast; int get xpBalance;
+ bool get postsAtLeast; int get xpBalance;/// Newsletter articles written in the journey, up to the finish line —
+/// from `GET /journey/recap`. Null when that read is not available (an
+/// older server): the tile is then left out, never guessed.
+ int? get articlesWritten;
 /// Create a copy of SeasonRecap
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -591,16 +594,16 @@ $SeasonRecapCopyWith<SeasonRecap> get copyWith => _$SeasonRecapCopyWithImpl<Seas
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SeasonRecap&&(identical(other.roadmapDay, roadmapDay) || other.roadmapDay == roadmapDay)&&(identical(other.postsPublished, postsPublished) || other.postsPublished == postsPublished)&&(identical(other.postsAtLeast, postsAtLeast) || other.postsAtLeast == postsAtLeast)&&(identical(other.xpBalance, xpBalance) || other.xpBalance == xpBalance));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SeasonRecap&&(identical(other.roadmapDay, roadmapDay) || other.roadmapDay == roadmapDay)&&(identical(other.postsPublished, postsPublished) || other.postsPublished == postsPublished)&&(identical(other.postsAtLeast, postsAtLeast) || other.postsAtLeast == postsAtLeast)&&(identical(other.xpBalance, xpBalance) || other.xpBalance == xpBalance)&&(identical(other.articlesWritten, articlesWritten) || other.articlesWritten == articlesWritten));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,roadmapDay,postsPublished,postsAtLeast,xpBalance);
+int get hashCode => Object.hash(runtimeType,roadmapDay,postsPublished,postsAtLeast,xpBalance,articlesWritten);
 
 @override
 String toString() {
-  return 'SeasonRecap(roadmapDay: $roadmapDay, postsPublished: $postsPublished, postsAtLeast: $postsAtLeast, xpBalance: $xpBalance)';
+  return 'SeasonRecap(roadmapDay: $roadmapDay, postsPublished: $postsPublished, postsAtLeast: $postsAtLeast, xpBalance: $xpBalance, articlesWritten: $articlesWritten)';
 }
 
 
@@ -611,7 +614,7 @@ abstract mixin class $SeasonRecapCopyWith<$Res>  {
   factory $SeasonRecapCopyWith(SeasonRecap value, $Res Function(SeasonRecap) _then) = _$SeasonRecapCopyWithImpl;
 @useResult
 $Res call({
- int roadmapDay, int postsPublished, bool postsAtLeast, int xpBalance
+ int roadmapDay, int postsPublished, bool postsAtLeast, int xpBalance, int? articlesWritten
 });
 
 
@@ -628,13 +631,14 @@ class _$SeasonRecapCopyWithImpl<$Res>
 
 /// Create a copy of SeasonRecap
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? roadmapDay = null,Object? postsPublished = null,Object? postsAtLeast = null,Object? xpBalance = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? roadmapDay = null,Object? postsPublished = null,Object? postsAtLeast = null,Object? xpBalance = null,Object? articlesWritten = freezed,}) {
   return _then(_self.copyWith(
 roadmapDay: null == roadmapDay ? _self.roadmapDay : roadmapDay // ignore: cast_nullable_to_non_nullable
 as int,postsPublished: null == postsPublished ? _self.postsPublished : postsPublished // ignore: cast_nullable_to_non_nullable
 as int,postsAtLeast: null == postsAtLeast ? _self.postsAtLeast : postsAtLeast // ignore: cast_nullable_to_non_nullable
 as bool,xpBalance: null == xpBalance ? _self.xpBalance : xpBalance // ignore: cast_nullable_to_non_nullable
-as int,
+as int,articlesWritten: freezed == articlesWritten ? _self.articlesWritten : articlesWritten // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 
@@ -719,10 +723,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int roadmapDay,  int postsPublished,  bool postsAtLeast,  int xpBalance)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int roadmapDay,  int postsPublished,  bool postsAtLeast,  int xpBalance,  int? articlesWritten)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SeasonRecap() when $default != null:
-return $default(_that.roadmapDay,_that.postsPublished,_that.postsAtLeast,_that.xpBalance);case _:
+return $default(_that.roadmapDay,_that.postsPublished,_that.postsAtLeast,_that.xpBalance,_that.articlesWritten);case _:
   return orElse();
 
 }
@@ -740,10 +744,10 @@ return $default(_that.roadmapDay,_that.postsPublished,_that.postsAtLeast,_that.x
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int roadmapDay,  int postsPublished,  bool postsAtLeast,  int xpBalance)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int roadmapDay,  int postsPublished,  bool postsAtLeast,  int xpBalance,  int? articlesWritten)  $default,) {final _that = this;
 switch (_that) {
 case _SeasonRecap():
-return $default(_that.roadmapDay,_that.postsPublished,_that.postsAtLeast,_that.xpBalance);case _:
+return $default(_that.roadmapDay,_that.postsPublished,_that.postsAtLeast,_that.xpBalance,_that.articlesWritten);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -760,10 +764,10 @@ return $default(_that.roadmapDay,_that.postsPublished,_that.postsAtLeast,_that.x
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int roadmapDay,  int postsPublished,  bool postsAtLeast,  int xpBalance)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int roadmapDay,  int postsPublished,  bool postsAtLeast,  int xpBalance,  int? articlesWritten)?  $default,) {final _that = this;
 switch (_that) {
 case _SeasonRecap() when $default != null:
-return $default(_that.roadmapDay,_that.postsPublished,_that.postsAtLeast,_that.xpBalance);case _:
+return $default(_that.roadmapDay,_that.postsPublished,_that.postsAtLeast,_that.xpBalance,_that.articlesWritten);case _:
   return null;
 
 }
@@ -775,7 +779,7 @@ return $default(_that.roadmapDay,_that.postsPublished,_that.postsAtLeast,_that.x
 
 
 class _SeasonRecap extends SeasonRecap {
-  const _SeasonRecap({this.roadmapDay = 0, this.postsPublished = 0, this.postsAtLeast = false, this.xpBalance = 0}): super._();
+  const _SeasonRecap({this.roadmapDay = 0, this.postsPublished = 0, this.postsAtLeast = false, this.xpBalance = 0, this.articlesWritten}): super._();
   
 
 @override@JsonKey() final  int roadmapDay;
@@ -785,6 +789,10 @@ class _SeasonRecap extends SeasonRecap {
 /// app cannot stand behind.
 @override@JsonKey() final  bool postsAtLeast;
 @override@JsonKey() final  int xpBalance;
+/// Newsletter articles written in the journey, up to the finish line —
+/// from `GET /journey/recap`. Null when that read is not available (an
+/// older server): the tile is then left out, never guessed.
+@override final  int? articlesWritten;
 
 /// Create a copy of SeasonRecap
 /// with the given fields replaced by the non-null parameter values.
@@ -796,16 +804,16 @@ _$SeasonRecapCopyWith<_SeasonRecap> get copyWith => __$SeasonRecapCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SeasonRecap&&(identical(other.roadmapDay, roadmapDay) || other.roadmapDay == roadmapDay)&&(identical(other.postsPublished, postsPublished) || other.postsPublished == postsPublished)&&(identical(other.postsAtLeast, postsAtLeast) || other.postsAtLeast == postsAtLeast)&&(identical(other.xpBalance, xpBalance) || other.xpBalance == xpBalance));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SeasonRecap&&(identical(other.roadmapDay, roadmapDay) || other.roadmapDay == roadmapDay)&&(identical(other.postsPublished, postsPublished) || other.postsPublished == postsPublished)&&(identical(other.postsAtLeast, postsAtLeast) || other.postsAtLeast == postsAtLeast)&&(identical(other.xpBalance, xpBalance) || other.xpBalance == xpBalance)&&(identical(other.articlesWritten, articlesWritten) || other.articlesWritten == articlesWritten));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,roadmapDay,postsPublished,postsAtLeast,xpBalance);
+int get hashCode => Object.hash(runtimeType,roadmapDay,postsPublished,postsAtLeast,xpBalance,articlesWritten);
 
 @override
 String toString() {
-  return 'SeasonRecap(roadmapDay: $roadmapDay, postsPublished: $postsPublished, postsAtLeast: $postsAtLeast, xpBalance: $xpBalance)';
+  return 'SeasonRecap(roadmapDay: $roadmapDay, postsPublished: $postsPublished, postsAtLeast: $postsAtLeast, xpBalance: $xpBalance, articlesWritten: $articlesWritten)';
 }
 
 
@@ -816,7 +824,7 @@ abstract mixin class _$SeasonRecapCopyWith<$Res> implements $SeasonRecapCopyWith
   factory _$SeasonRecapCopyWith(_SeasonRecap value, $Res Function(_SeasonRecap) _then) = __$SeasonRecapCopyWithImpl;
 @override @useResult
 $Res call({
- int roadmapDay, int postsPublished, bool postsAtLeast, int xpBalance
+ int roadmapDay, int postsPublished, bool postsAtLeast, int xpBalance, int? articlesWritten
 });
 
 
@@ -833,13 +841,14 @@ class __$SeasonRecapCopyWithImpl<$Res>
 
 /// Create a copy of SeasonRecap
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? roadmapDay = null,Object? postsPublished = null,Object? postsAtLeast = null,Object? xpBalance = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? roadmapDay = null,Object? postsPublished = null,Object? postsAtLeast = null,Object? xpBalance = null,Object? articlesWritten = freezed,}) {
   return _then(_SeasonRecap(
 roadmapDay: null == roadmapDay ? _self.roadmapDay : roadmapDay // ignore: cast_nullable_to_non_nullable
 as int,postsPublished: null == postsPublished ? _self.postsPublished : postsPublished // ignore: cast_nullable_to_non_nullable
 as int,postsAtLeast: null == postsAtLeast ? _self.postsAtLeast : postsAtLeast // ignore: cast_nullable_to_non_nullable
 as bool,xpBalance: null == xpBalance ? _self.xpBalance : xpBalance // ignore: cast_nullable_to_non_nullable
-as int,
+as int,articlesWritten: freezed == articlesWritten ? _self.articlesWritten : articlesWritten // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 

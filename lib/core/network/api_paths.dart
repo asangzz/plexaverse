@@ -179,6 +179,8 @@ class ApiPaths {
   /// and today that has a figure. A row with no figure is absent — draw
   /// nothing, never 0%. `day` is the journey day (as `currentDay`).
   static const String roadmapLevelsFinished = '/roadmap/levels-finished';
+  static const String roadmapDays = '/roadmap/days';
+  static const String journeyRecap = '/journey/recap';
 
   /// The roadmap's weekly connections check-in. GET answers
   /// `{reading, growth, history}`; POST `{count}` answers `{id}`.
@@ -552,6 +554,24 @@ class ApiPaths {
 
   /// GET `{declared}`; POST `{confirm: true}` — the 18+ declaration.
   static const String userAdult = '/user/adult';
+  /// GET `?page=&newsletter=` → the whole public page of `<handle>`, as a
+  /// visitor reads it (`/profile/<handle>/full`); 404 NOT_FOUND.
+  static String profileFull(String handle) =>
+      '/profile/${Uri.encodeComponent(handle)}/full';
+
+  /// GET → one published newsletter article on `<handle>`'s page; 404.
+  static String profileArticle(String handle, String id) =>
+      '/profile/${Uri.encodeComponent(handle)}/articles/${Uri.encodeComponent(id)}';
+
+  /// GET / PUT `{show, results?, linkedinUrl?}` → the owner's page extras
+  /// (`public_profile_extras`); 409 PROFILE_NOT_PUBLIC, 400 VALIDATION_FAILED.
+  static const String pageExtras = '/user/page-extras';
+
+  /// The LinkedIn profile steps: GET the saved headline / About / banner;
+  /// `/headline` and `/about` PUT, `/banner` POST, and the AI helpers
+  /// `/headline-grade`, `/draft` `{step}`, `/refine` `{step, current,
+  /// instruction}` (402 on a plan refusal).
+  static const String profileSteps = '/profile-steps';
 
   // ── Placement ───────────────────────────────────────────────────────────
   // The placement test that sets the lesson level. Same vocabulary rule as the

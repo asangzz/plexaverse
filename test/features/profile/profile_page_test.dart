@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plexaverse/features/home/presentation/widgets/connection_checkpoint.dart';
 import 'package:plexaverse/core/platform/file_picking.dart';
 import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/contest/domain/contest_consistency.dart';
@@ -62,6 +63,25 @@ void main() {
       // The app has no voice practice: no Business English row.
       expect(find.textContaining('Business English'), findsNothing);
       await tapText(tester, 'GST details');
+      expect(find.text('Settings page'), findsOneWidget);
+    });
+
+    testWidgets('Your data & privacy: the rights rows and Log out', (
+      WidgetTester tester,
+    ) async {
+      await pumpProfile(tester, ProfileWorld());
+      await tester.scrollUntilVisible(
+        find.text('Log out'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byType(ConnectionCheckpoint), findsOneWidget);
+      expect(find.text('Your data & privacy'), findsOneWidget);
+      expect(find.text('Your data & consent'), findsOneWidget);
+      expect(find.text('Download your data'), findsOneWidget);
+      expect(find.text('Delete your account'), findsOneWidget);
+      expect(find.text('Log out'), findsOneWidget);
+      await tapText(tester, 'Your data & consent');
       expect(find.text('Settings page'), findsOneWidget);
     });
 

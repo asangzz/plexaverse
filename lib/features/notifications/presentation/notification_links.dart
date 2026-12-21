@@ -1,4 +1,3 @@
-import '../../../core/links/plexaverse.dart';
 import '../../../core/router/zave_routes.dart';
 
 /// Where tapping a notice goes. The server writes the web's links
@@ -107,7 +106,7 @@ const Set<String> _levelsOnWeb = <String>{'appeals', 'rules'};
 /// A public page's handle — the web's handle shape. Every page of the site
 /// is a reserved handle, so a single segment that is no app screen and has
 /// this shape is someone's page (the server writes `/<handle>` for a new
-/// follower).
+/// follower). It opens in the app's own page (`/u/<handle>`).
 final RegExp _handle = RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$');
 
 final RegExp _postId = RegExp(r'^/posts/[^/]+$');
@@ -177,7 +176,16 @@ NoticeTarget resolveNotificationLink(String? link) {
       segments.first.length >= 3 &&
       segments.first.length <= 30 &&
       _handle.hasMatch(segments.first)) {
-    return NoticeOnWeb(plexaverseProfileUrl(segments.first));
+    return NoticeInApp(ZaveRoutes.publicProfile(segments.first));
+  }
+
+  // An article on a public page opens in the app too.
+  if (segments.length == 3 &&
+      segments[1] == 'newsletter' &&
+      segments.first.length >= 3 &&
+      segments.first.length <= 30 &&
+      _handle.hasMatch(segments.first)) {
+    return NoticeInApp(ZaveRoutes.publicArticle(segments.first, segments[2]));
   }
 
   return const NoticeNowhere();

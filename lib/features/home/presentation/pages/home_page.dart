@@ -17,6 +17,7 @@ import '../../domain/roadmap_planets.dart';
 import '../../domain/roadmap_progress.dart';
 import '../widgets/connection_checkpoint.dart';
 import '../widgets/persona_chip.dart';
+import '../widgets/planet_days_sheet.dart';
 import '../widgets/roadmap_path.dart';
 import '../widgets/roadmap_states.dart';
 
@@ -276,6 +277,8 @@ class _JourneyBodyState extends ConsumerState<_JourneyBody> {
             today: today,
             figures: figures,
             figuresKnown: finished.hasValue && !finished.hasError,
+            onOpenPlanet: (RoadmapPlanet planet) =>
+                PlanetDaysSheet.show(context, planet),
           ),
           const SizedBox(height: _gap),
           // The phone board's way to the planner: a full-width ghost pill

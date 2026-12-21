@@ -8,6 +8,7 @@ import '../../../../core/router/zave_routes.dart';
 import '../../../../core/security/clipboard_policy.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../home/application/connections_controller.dart';
+import '../../../home/presentation/widgets/connection_checkpoint.dart';
 import '../../../persona/application/persona_controller.dart';
 import '../../../pricing/application/billing_state_controller.dart';
 import '../../../pricing/application/pricing_controller.dart';
@@ -16,6 +17,8 @@ import '../../../preferences/application/preferences_controller.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../../settings/application/settings_controllers.dart';
 import '../../../settings/domain/settings_entities.dart';
+import '../../../settings/presentation/widgets/account_section.dart'
+    show confirmDeleteAccount, confirmSignOut, exportMyData;
 import '../../application/profile_controllers.dart';
 import '../profile_format.dart';
 import '../widgets/linkedin_pdf_sheet.dart';
@@ -23,6 +26,7 @@ import '../widgets/profile_consistency_card.dart';
 import '../widgets/profile_kit.dart';
 import '../widgets/profile_plan_card.dart';
 import '../widgets/public_page_sheets.dart';
+import 'profile_steps_page.dart';
 import 'public_page_page.dart';
 
 /// The signed-in Profile page — the dock's fifth section (the web's
@@ -69,6 +73,12 @@ class ProfilePage extends ConsumerWidget {
             SizedBox(height: 12),
             _Rows(),
             _Actions(),
+            // The web profile's Growth card: the roadmap's weekly
+            // connections check-in, its count and graph.
+            SizedBox(height: 24),
+            ConnectionCheckpoint(),
+            SizedBox(height: 24),
+            _DataPrivacy(),
           ],
         ),
       ),
@@ -281,6 +291,13 @@ class _Rows extends ConsumerWidget {
               : 'Not set yet',
           onTap: settings,
         ),
+      _ProfileRow(
+        label: 'Your LinkedIn profile',
+        chevron: true,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const ProfileStepsPage()),
+        ),
+      ),
       _ProfileRow(label: 'Settings', onTap: settings, chevron: true),
     ];
     return Column(
@@ -293,6 +310,61 @@ class _Rows extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// "Your data & privacy" — the web profile's last block (`DataPrivacy`):
+/// the ways to the DPDP rights (consent in Settings, the s11 export, s12
+/// erasure — each with its own words and confirmations, the same flows
+/// Settings runs) and Log out.
+class _DataPrivacy extends ConsumerWidget {
+  const _DataPrivacy();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Semantics(
+    container: true,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Semantics(
+            header: true,
+            child: Text(
+              'Your data & privacy',
+              style: LandingType.mono(14, color: LandingColors.ink62),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _ProfileRow(
+          label: 'Your data & consent',
+          chevron: true,
+          onTap: () => context.push(ZaveRoutes.settings),
+        ),
+        const SizedBox(height: 8),
+        _ProfileRow(
+          label: 'Download your data',
+          chevron: true,
+          onTap: () => exportMyData(context, ref),
+        ),
+        const SizedBox(height: 8),
+        _ProfileRow(
+          label: 'Delete your account',
+          chevron: true,
+          onTap: () => confirmDeleteAccount(context, ref),
+        ),
+        const SizedBox(height: 14),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: GhostButton(
+            label: 'Log out',
+            icon: LandingIcons.signOut,
+            onPressed: () => confirmSignOut(context, ref),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// A LandingProfile row: 52px, glass, 20px corners, the name at 15px and its

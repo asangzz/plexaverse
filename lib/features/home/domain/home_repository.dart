@@ -1,7 +1,9 @@
 import 'levels_finished.dart';
+import 'roadmap_days.dart';
 import 'roadmap_progress.dart';
 
 export 'levels_finished.dart';
+export 'roadmap_days.dart';
 export 'roadmap_progress.dart';
 
 /// Thrown when the home screen cannot be loaded. One sentinel per feature,
@@ -31,4 +33,9 @@ abstract class HomeRepository {
   /// finished, for the day rows behind today and today. Throws
   /// [HomeUnavailable]; the roadmap then draws no figures and nothing else.
   Future<LevelsFinished> fetchLevelsFinished();
+
+  /// `GET /roadmap/days?behind=N` — a planet's days for the planet's
+  /// days sheet. Null when the user has no roadmap start. Throws
+  /// [HomeUnavailable].
+  Future<RoadmapDays?> fetchRoadmapDays(int behind);
 }

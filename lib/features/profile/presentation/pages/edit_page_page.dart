@@ -10,6 +10,7 @@ import '../../application/profile_controllers.dart';
 import '../profile_format.dart';
 import '../widgets/handle_field.dart';
 import '../widgets/linkedin_pdf_sheet.dart';
+import '../widgets/page_extras_card.dart';
 import '../widgets/profile_kit.dart';
 import '../widgets/public_page_sheets.dart';
 
@@ -360,6 +361,10 @@ class _EditPagePageState extends ConsumerState<EditPagePage> {
           ),
           const SizedBox(height: 18),
           body,
+          if (data != null && prefs != null) ...<Widget>[
+            const SizedBox(height: 32),
+            PageExtrasCard(handle: data.handle, published: published),
+          ],
         ],
       ),
     );

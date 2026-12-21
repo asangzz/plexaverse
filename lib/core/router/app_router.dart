@@ -58,6 +58,8 @@ import '../../features/plexa/presentation/pages/plexa_journey_page.dart';
 import '../../features/posts/presentation/pages/post_detail_page.dart';
 import '../../features/posts/presentation/pages/posts_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
+import '../../features/profile/presentation/pages/public_article_page.dart';
+import '../../features/profile/presentation/pages/public_profile_view_page.dart';
 import '../../features/settings/presentation/pages/accounts_page.dart';
 import '../../features/pricing/presentation/pages/pricing_page.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
@@ -523,6 +525,30 @@ GoRouter appRouter(Ref ref) {
           key: state.pageKey,
           child: PostDetailPage(postId: state.pathParameters['id']!),
         ),
+      ),
+
+      // Someone's public page (the web's /<handle>) and its newsletter
+      // articles (/<handle>/newsletter/<id>).
+      GoRoute(
+        path: '/u/:handle',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CupertinoPage<void>(
+          key: state.pageKey,
+          child: PublicProfileViewPage(handle: state.pathParameters['handle']!),
+        ),
+        routes: <RouteBase>[
+          GoRoute(
+            path: 'newsletter/:id',
+            parentNavigatorKey: _rootNavigatorKey,
+            pageBuilder: (context, state) => CupertinoPage<void>(
+              key: state.pageKey,
+              child: PublicArticlePage(
+                handle: state.pathParameters['handle']!,
+                id: state.pathParameters['id']!,
+              ),
+            ),
+          ),
+        ],
       ),
 
       // The Zave design-system reference. Public (exempted in redirect.dart).

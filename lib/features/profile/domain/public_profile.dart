@@ -1,6 +1,9 @@
 import 'dart:typed_data';
 
 import '../../../core/platform/file_picking.dart' show PickedFile;
+import 'public_page.dart';
+
+export 'public_page.dart';
 
 /// The public profile's wire shapes and seam — the bodies of the web's
 /// `GET/PUT /api/mobile/v1/profile`, `/profile/follow`, `/profile/cv` and
@@ -207,6 +210,13 @@ final class ProfileNotFound extends ProfileFailure {
 }
 
 /// SELF_FOLLOW: it is the caller's own profile.
+/// 409 PROFILE_NOT_PUBLIC — the page is offline, so nothing can be added to it.
+final class ProfileNotPublic extends ProfileFailure {
+  const ProfileNotPublic([
+    super.message = 'Publish your page first, then add these to it.',
+  ]);
+}
+
 final class ProfileSelfFollow extends ProfileFailure {
   const ProfileSelfFollow([super.message = 'That is your own profile.']);
 }
@@ -290,6 +300,31 @@ abstract class ProfileRepository {
   /// `POST /ai/parse-cv` — the LinkedIn PDF, read. Saves nothing: the caller
   /// writes what came back. [ProfilePdfEmpty], [ProfileTooManyTries].
   Future<LinkedInPdfDetails> readLinkedInPdf(PickedFile pdf);
+
+  /// `GET /profile/<handle>/full` — the whole public page, one page of posts
+  /// ([postsPage]) and of newsletter articles ([articlesPage]).
+  /// [ProfileNotFound] when no public profile has that handle.
+  Future<PublicPage> fetchFullPage(
+    String handle, {
+    int postsPage = 1,
+    int articlesPage = 1,
+  });
+
+  /// `GET /profile/<handle>/articles/<id>` — one published newsletter
+  /// article. [ProfileNotFound] when it is not on a public page.
+  Future<PublicArticle> fetchArticle(String handle, String id);
+
+  /// `GET /user/page-extras` — the owner's results and LinkedIn link.
+  Future<PageExtrasSettings> fetchPageExtras();
+
+  /// `PUT /user/page-extras` — show them (with what to show) or take them
+  /// off (erased). [ProfileNotPublic] while the page is offline,
+  /// [ProfileHandleRefused] (the server's words) for a bad value.
+  Future<PageExtrasSettings> savePageExtras({
+    required bool show,
+    List<PageResult> results = const <PageResult>[],
+    String? linkedinUrl,
+  });
 }
 
 String? _string(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
