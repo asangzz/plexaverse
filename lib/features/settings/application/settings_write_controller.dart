@@ -1,9 +1,16 @@
+import 'dart:typed_data';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/platform/file_picking.dart';
 import '../../../core/platform/image_picking.dart';
 import '../../auth/application/google_link_controller.dart';
 import '../../auth/domain/auth_repository.dart';
+import '../../onboarding/data/onboarding_repositories.dart';
+import '../../onboarding/domain/onboarding_inputs.dart';
 import '../../preferences/application/preferences_controller.dart';
+import '../../studio/application/studio_controller.dart';
+import '../data/settings_repositories.dart';
 import '../domain/settings_repository.dart';
 import 'settings_controllers.dart';
 
@@ -24,6 +31,10 @@ abstract final class SettingsWrite {
   static const String companyLogo = 'company_logo';
   static const String companyPage = 'company_page';
   static const String googleLink = 'google_link';
+  static const String posterStyle = 'poster_style';
+  static const String posterMatch = 'poster_match';
+  static const String posterTemplate = 'poster_template';
+  static const String brandTemplate = 'brand_template';
 
   /// Per-row, so connecting the personal account cannot grey out the company
   /// row's button. `'personal'` | `'company'`.
@@ -169,6 +180,66 @@ class SettingsWriteController extends _$SettingsWriteController {
         }
       });
 
+  /// A company page's default AI poster style. Null on success.
+  Future<String?> savePosterStyle(String style) => _write(
+    SettingsWrite.posterStyle,
+    () =>
+        ref.read(preferencesControllerProvider.notifier).savePosterStyle(style),
+    'Could not save the style. Try again.',
+  );
+
+  /// The Studio design posters are filled into (null: the default). Null on
+  /// success.
+  Future<String?> setPosterTemplate(String? designId) => _write(
+    SettingsWrite.posterTemplate,
+    () => ref
+        .read(preferencesControllerProvider.notifier)
+        .savePosterTemplate(designId),
+    'Failed to update the poster template.',
+  );
+
+  /// "Auto-generate from my brand": the server builds a template from the
+  /// logo, theme and colours and makes it the active one. The preferences row
+  /// (which names the active template) and the designs list are read again.
+  /// Null on success.
+  Future<String?> generateBrandTemplate() =>
+      _guard(SettingsWrite.brandTemplate, () async {
+        try {
+          await ref.read(settingsRepositoryProvider).generateBrandTemplate();
+        } on Object {
+          return 'Failed to generate the brand template.';
+        }
+        ref
+          ..invalidate(preferencesControllerProvider)
+          ..invalidate(studioDesignsControllerProvider);
+        return null;
+      });
+
+  /// "Match from a poster": a poster the company already made, read for its
+  /// theme and brand colours. Nothing is saved — the form is filled for the
+  /// user to review and save. Null when the picker was closed.
+  Future<PosterMatch?> matchPosterStyle() =>
+      _guard(SettingsWrite.posterMatch, () async {
+        final ImagePickResult picked = await ref
+            .read(imagePickingProvider)
+            .pick(ImageSourceKind.gallery);
+        switch (picked) {
+          case PickedImage(:final Uint8List bytes, :final String name):
+            try {
+              final PosterStyle style = await ref
+                  .read(onboardingRepositoryProvider)
+                  .analyzePosterStyle(PickedFile(bytes: bytes, name: name));
+              return PosterMatch(style: style);
+            } on Object {
+              return const PosterMatch(error: 'Failed to analyse poster.');
+            }
+          case ImagePickCancelled():
+            return null;
+          case ImagePickFailure(:final String? message):
+            return PosterMatch(error: message ?? 'Could not open your photos.');
+        }
+      });
+
   /// The LinkedIn browser hand-off for [type] (`personal` | `company`).
   ///
   /// Returns the outcome rather than a message: a CANCELLED hand-off is
@@ -232,4 +303,12 @@ class SettingsWriteController extends _$SettingsWriteController {
       if (ref.mounted) state = <String>{...state}..remove(key);
     }
   }
+}
+
+/// What "Match from a poster" found: the theme and colours, or why not.
+class PosterMatch {
+  const PosterMatch({this.style, this.error});
+
+  final PosterStyle? style;
+  final String? error;
 }

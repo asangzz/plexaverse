@@ -33,4 +33,11 @@ class StorageKeys {
   /// from [driftEncryptionKey] so a compromise of one doesn't disclose the
   /// other.
   static const String mediaEncryptionKey = 'app.media.encryption_key';
+
+  // -- flutter_secure_storage — device-local drafts --------------------------
+
+  /// Onboarding answers whose final save failed ("Finish later"), kept on
+  /// this phone for the next sign-in. Keyed inside by the account; dropped
+  /// once saved and after a week.
+  static const String onboardingFinishDraft = 'app.onboarding.finish_draft';
 }

@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/router/zave_routes.dart';
 
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../preferences/application/preferences_controller.dart';
@@ -13,7 +18,6 @@ import '../../application/settings_controllers.dart';
 import '../../domain/settings_repository.dart';
 import '../widgets/account_section.dart';
 import '../widgets/approval_channel_section.dart';
-import '../widgets/billing_focus.dart';
 import '../widgets/billing_section.dart';
 import '../widgets/cadence_section.dart';
 import '../widgets/company_brand_section.dart';
@@ -62,11 +66,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     await ref.read(preferencesControllerProvider.future);
   }
 
-  void _open(Widget page) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (BuildContext _) => page));
-  }
+  void _open(String route) => context.push(route);
 
   @override
   Widget build(BuildContext context) {
@@ -101,21 +101,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           SettingsGlyphs.person,
           'Profile details',
           prefs?.profession,
-          () => _open(const SettingsProfilePage()),
+          () => _open(ZaveRoutes.settingsProfile),
           'profession headline brand company',
         ),
         _HomeRow(
           SettingsGlyphs.voice,
           'Your voice',
           null,
-          () => _open(const SettingsProfilePage()),
+          () => _open(ZaveRoutes.settingsProfile),
           'writing samples style teach voice',
         ),
         _HomeRow(
           SettingsGlyphs.globe,
           'Public profile',
           published == null ? null : (published ? 'On' : 'Off'),
-          () => _open(const SettingsPublicProfilePage()),
+          () => _open(ZaveRoutes.settingsPublicProfile),
           'handle page follow cv',
         ),
       ]),
@@ -124,28 +124,28 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           SettingsGlyphs.send,
           'Auto-post',
           prefs == null ? null : (prefs.autoPostEnabled ? 'On' : 'Off'),
-          () => _open(const SettingsPostingPage()),
+          () => _open(ZaveRoutes.settingsPosting),
           'automatic planned posts',
         ),
         _HomeRow(
           SettingsGlyphs.link,
           'Connected accounts',
           null,
-          () => _open(const SettingsPostingPage()),
+          () => _open(ZaveRoutes.settingsPosting),
           'linkedin slack calendar whatsapp',
         ),
         _HomeRow(
           SettingsGlyphs.approve,
           'Approvals',
           prefs == null ? null : approvalName(prefs.approvalChannel),
-          () => _open(const SettingsPostingPage()),
+          () => _open(ZaveRoutes.settingsPosting),
           'approve send approvals',
         ),
         _HomeRow(
           SettingsGlyphs.bubble,
           'Comment topics',
           prefs == null ? null : '${prefs.postCategories.length}',
-          () => _open(const SettingsPostingPage()),
+          () => _open(ZaveRoutes.settingsPosting),
           'subjects comments',
         ),
       ]),
@@ -154,14 +154,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           SettingsGlyphs.bell,
           'Notifications',
           null,
-          () => _open(const SettingsAppPage()),
+          () => _open(ZaveRoutes.settingsApp),
           'push alerts',
         ),
         _HomeRow(
           SettingsGlyphs.clock,
           'Time zone',
           prefs?.timezone,
-          () => _open(const SettingsAppPage()),
+          () => _open(ZaveRoutes.settingsApp),
           'mission time reminder',
         ),
       ]),
@@ -170,14 +170,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           SettingsGlyphs.card,
           'Plan & billing',
           planValue,
-          () => _open(const SettingsBillingPage()),
+          () => _open(ZaveRoutes.settingsBilling),
           'autopay subscription invoices pass allowances',
         ),
         _HomeRow(
           SettingsGlyphs.receipt,
           'GST details',
           billingState?.stateName ?? billingStateName(billingState?.stateCode),
-          () => _open(const SettingsBillingPage()),
+          () => _open(ZaveRoutes.settingsBillingAt('gst')),
           'gst state gstin tax invoices',
         ),
       ]),
@@ -186,7 +186,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           SettingsGlyphs.shield,
           'Your data & consent',
           null,
-          () => _open(const SettingsPrivacyPage()),
+          () => _open(ZaveRoutes.settingsPrivacy),
           'consent nominee grievance concern delete',
         ),
         _HomeRow(
@@ -202,7 +202,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           SettingsGlyphs.key,
           'Studio API token',
           null,
-          () => _open(const SettingsStudioTokenPage()),
+          () => _open(ZaveRoutes.settingsStudioToken),
           'figma plugin token api',
         ),
       ]),
@@ -271,7 +271,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                     const SizedBox(height: 22),
                   ],
-                  _AccountCard(onTap: () => _open(const SettingsAccountPage())),
+                  _AccountCard(onTap: () => _open(ZaveRoutes.settingsAccount)),
                   const SizedBox(height: 22),
                   LandingField(
                     label: 'Search settings',
@@ -651,15 +651,68 @@ class SettingsAccountPage extends ConsumerWidget {
 
 /// LandingBilling — "Plan & billing".
 ///
-/// Its own route too (`/settings/billing?focus=`), which a money notice
-/// opens: [focus] marks the card the notice was about.
-class SettingsBillingPage extends ConsumerWidget {
-  const SettingsBillingPage({this.focus, super.key});
+/// Opened from a notice at one of its cards ([section]: `debit`,
+/// `invoices`, `gst`, `allowances` — the web's `#debit` …): that card is
+/// scrolled into view once it is drawn. Each card loads on its own, so the
+/// page waits for the card itself, for up to 10 s, as the web does.
+class SettingsBillingPage extends ConsumerStatefulWidget {
+  const SettingsBillingPage({this.section, super.key});
 
-  final BillingFocus? focus;
+  final String? section;
+
+  /// The cards a notice can name.
+  static const Set<String> sections = <String>{
+    'debit',
+    'invoices',
+    'gst',
+    'allowances',
+  };
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsBillingPage> createState() =>
+      _SettingsBillingPageState();
+}
+
+class _SettingsBillingPageState extends ConsumerState<SettingsBillingPage> {
+  late final Map<String, GlobalKey> _anchors = <String, GlobalKey>{
+    for (final String s in SettingsBillingPage.sections)
+      s: GlobalKey(debugLabel: 'billing-$s'),
+  };
+  Timer? _seek;
+  int _tries = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final String? section = widget.section;
+    if (section != null && _anchors.containsKey(section)) {
+      _seek = Timer.periodic(const Duration(milliseconds: 250), (Timer t) {
+        _tries += 1;
+        final BuildContext? target = _anchors[section]!.currentContext;
+        if (target != null) {
+          t.cancel();
+          Scrollable.ensureVisible(
+            target,
+            alignment: 0.1,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 300),
+          );
+        } else if (_tries >= 40) {
+          t.cancel();
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _seek?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return SettingsSubPage(
       title: 'Plan & billing',
       onRefresh: () async {
@@ -673,7 +726,7 @@ class SettingsBillingPage extends ConsumerWidget {
           builder: (UserPreferences prefs) => BillingSection(
             preferences: prefs,
             showAllowances: true,
-            focus: focus,
+            anchors: _anchors,
           ),
         ),
       ],

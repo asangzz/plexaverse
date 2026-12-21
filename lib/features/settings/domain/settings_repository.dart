@@ -170,6 +170,12 @@ abstract class SettingsRepository {
   /// Uploads an image and returns its URL. Used for the company logo.
   Future<String> uploadImage(String dataUri);
 
+  /// `POST /studio/brand-template` — builds a poster template from the
+  /// company's brand (logo, theme, colours, name) and makes it the active
+  /// one. Returns its design id, or null when there was nothing to build
+  /// from yet. Throws [SettingsUnavailable] on failure.
+  Future<String?> generateBrandTemplate();
+
   /// The DPDP s6 consent ledger — every purpose with its current decision.
   Future<ConsentLedger> fetchConsents();
 

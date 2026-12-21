@@ -94,6 +94,14 @@ abstract class UserPreferences with _$UserPreferences {
     String? posterPrimaryColor,
     String? posterSecondaryColor,
 
+    /// A company page's default AI poster style (`kPosterStyles` ids; null
+    /// is 'professional') — the web's `UserPreferences.posterStyle`.
+    String? posterStyle,
+
+    /// The Studio design a company page's posters are filled into, or null
+    /// for the default AI hero and overlay.
+    String? posterTemplateId,
+
     @Default('slack') String approvalChannel,
   }) = _UserPreferences;
 
@@ -132,6 +140,12 @@ abstract class UserPreferences with _$UserPreferences {
 
   /// True when this user runs a company brand.
   bool get isCompany => brandType == 'company';
+
+  /// A company brand with its LinkedIn page linked — the web's
+  /// `isCompanyPage`, the only accounts that get AI posters (and so a
+  /// default poster style).
+  bool get isCompanyPage =>
+      isCompany && (companyPageId?.trim().isNotEmpty ?? false);
 
   /// When the server stamped day 1000 — the journey's finish line — or null
   /// while the journey is still running. Cleared by starting a new journey.

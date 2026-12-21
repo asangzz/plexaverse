@@ -14,6 +14,7 @@ import 'package:plexaverse/core/platform/image_picking.dart';
 import 'package:plexaverse/features/contest/domain/levels_words.dart';
 import 'package:plexaverse/features/onboarding/application/onboarding_chat_controller.dart';
 import 'package:plexaverse/features/onboarding/data/adult_declaration_repository.dart';
+import 'package:plexaverse/features/onboarding/data/finish_draft_store.dart';
 import 'package:plexaverse/features/onboarding/domain/cv_read_failure.dart';
 import 'package:plexaverse/features/onboarding/data/onboarding_repositories.dart';
 import 'package:plexaverse/features/onboarding/domain/onboarding_repository.dart';
@@ -279,6 +280,22 @@ class _Subscribed extends FakeOnboardingRepository {
   Future<PlanHolder> fetchPlanHolder() async => const PlanHolder(hasPlan: true);
 }
 
+/// The finish's save fails while [failing] is true.
+class _FlakySave extends FakeOnboardingRepository {
+  _FlakySave();
+
+  bool failing = true;
+  int saves = 0;
+
+  @override
+  Future<void> completeOnboarding(Map<String, dynamic> patch) async {
+    saves += 1;
+    if (failing) {
+      throw const OnboardingUnavailable(null, FinishFailureKind.noAnswer);
+    }
+  }
+}
+
 void main() {
   late ProviderContainer container;
   late _Sheet sheet;
@@ -305,6 +322,7 @@ void main() {
     OnboardingRepository? onboarding,
     UpiAppProbe? probe,
     AdultDeclarationRepository? adult,
+    FinishDraftStore? drafts,
   }) async {
     sheet = _Sheet();
     container = ProviderContainer(
@@ -321,6 +339,7 @@ void main() {
           onboardingRepositoryProvider.overrideWithValue(onboarding),
         if (adult != null)
           adultDeclarationRepositoryProvider.overrideWithValue(adult),
+        if (drafts != null) finishDraftStoreProvider.overrideWithValue(drafts),
       ],
     );
     addTearDown(container.dispose);
@@ -776,18 +795,30 @@ void main() {
       expect(state().step, OnboardingStep.cvUpload);
     });
 
-    testWidgets('an account that already has a plan is not asked again', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('an account with a plan, LinkedIn and the declaration comes '
+        'back at the profile, with "Done so far"', (WidgetTester tester) async {
       await open(tester, onboarding: const _Subscribed());
-      await toPlan(tester);
 
-      // Past the State AND the plan: there is nothing to pay, and the State
-      // is asked before the next payment instead.
+      // The way back in (onboarding_resume.dart): no hello, no connect.
+      // An India buyer with no State on record is asked it first.
+      expect(state().step, OnboardingStep.billingState);
+      expect(state().resumeDone, isNotNull);
+      expect(state().resumeDone, contains('18 or older · confirmed'));
+      expect(
+        state().resumeDone!.any((String l) => l.startsWith('Plan · ')),
+        isTrue,
+      );
+      expect(
+        state().messages.first.text,
+        startsWith('Welcome back, Asha. Your plan is saved.'),
+      );
+
+      await act(tester, () => chat().saveBillingState('27'));
+      // Past the plan: there is nothing to pay.
       expect(visited, <OnboardingStep>[
         OnboardingStep.welcome,
-        OnboardingStep.connect,
         OnboardingStep.billingState,
+        OnboardingStep.plan,
         OnboardingStep.cvUpload,
       ]);
       expect(sheet.opened, isEmpty);
@@ -795,10 +826,89 @@ void main() {
         state().messages.map((ChatMessage m) => m.text),
         isNot(contains(OnboardingChatController.planAsk(null))),
       );
-      expect(
-        state().messages.map((ChatMessage m) => m.text),
-        isNot(contains(OnboardingChatController.billingStateAsk)),
+    });
+
+    testWidgets('a failed finish keeps the answers on this phone, and the '
+        'next sign-in finishes them', (WidgetTester tester) async {
+      final MemoryFinishDraftStore drafts = MemoryFinishDraftStore();
+      final _FlakySave repo = _FlakySave();
+      await open(tester, onboarding: repo, drafts: drafts);
+      await act(tester, () => chat().acknowledgeWelcome());
+      await act(tester, () => chat().connectLinkedin());
+      await act(tester, () => chat().saveBillingState('27'));
+      await act(tester, () => chat().startPlan());
+      await act(tester, () => chat().skipCv());
+      await act(tester, () => chat().pickRole('Data analyst'));
+      await act(tester, () => chat().chooseWrite());
+      await act(
+        tester,
+        () => chat().submitVoiceSample(
+          'Short sentences. One idea per line. No throat-clearing.',
+        ),
       );
+      await act(tester, () => chat().discoverDone(shown: false));
+
+      expect(state().step, OnboardingStep.finish);
+      expect(state().finaliseError, isTrue);
+      expect(state().finaliseKept, isTrue);
+      expect(state().finaliseFailureKind, FinishFailureKind.noAnswer);
+      chat().finishLater();
+      expect(state().finishLater, isTrue);
+
+      // Signed in again on this phone: straight to Finishing up, with the
+      // same answers, and saved this time.
+      container.dispose();
+      repo.failing = false;
+      await open(tester, onboarding: repo, drafts: drafts);
+      expect(
+        state().messages.first.text,
+        'Welcome back, Asha. Your answers were kept on this device, so I’m '
+        'finishing your setup now.',
+      );
+      expect(state().resumeDone, isEmpty);
+      expect(state().answers.cv?.profession, 'Data analyst');
+      expect(state().step, OnboardingStep.levelsIntro);
+      expect(repo.saves, 2);
+      // Saved: nothing is kept any more.
+      expect(await drafts.read('mock-user'), isNull);
+    });
+
+    testWidgets('any way out but Finish later forgets the kept answers', (
+      WidgetTester tester,
+    ) async {
+      final MemoryFinishDraftStore drafts = MemoryFinishDraftStore();
+      await drafts.save(
+        FinishDraft(
+          userId: 'mock-user',
+          savedAt: DateTime.now(),
+          answers: const OnboardingAnswers(brand: BrandChoice.personal),
+        ),
+      );
+      // The save fails again, so the answers are still kept on this phone.
+      await open(tester, onboarding: _FlakySave(), drafts: drafts);
+      expect(state().step, OnboardingStep.finish);
+      expect(state().finaliseKept, isTrue);
+      expect(await drafts.read('mock-user'), isNotNull);
+
+      // The header's Log out (the web's handleLogout) drops them.
+      await chat().forgetKeptAnswers();
+      expect(await drafts.read('mock-user'), isNull);
+    });
+
+    testWidgets('another account never resumes these answers', (
+      WidgetTester tester,
+    ) async {
+      final MemoryFinishDraftStore drafts = MemoryFinishDraftStore();
+      await drafts.save(
+        FinishDraft(
+          userId: 'someone-else',
+          savedAt: DateTime.now(),
+          answers: const OnboardingAnswers(brand: BrandChoice.personal),
+        ),
+      );
+      await open(tester, drafts: drafts);
+      expect(state().step, OnboardingStep.welcome);
+      expect(state().resumeDone, isNull);
     });
 
     testWidgets('an unreadable region blocks the button, never guesses India', (

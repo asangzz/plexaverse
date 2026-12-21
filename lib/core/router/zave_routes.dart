@@ -138,17 +138,23 @@ class ZaveRoutes {
 
   static const String settings = '/settings';
 
-  /// Plan & billing on its own (the web's `/settings/billing`). Reads
-  /// `focus` (`debit` | `invoices` | `gst` | `allowances`) from the query:
-  /// the card a money notice was about.
+  /// Settings' screens, at the web's own addresses
+  /// (components/settings/shell/nav.ts), so a notice or an email link opens
+  /// the screen it names.
+  static const String settingsProfile = '/settings/profile';
+  static const String settingsPublicProfile = '/settings/public-profile';
+  static const String settingsPosting = '/settings/posting';
+  static const String settingsApp = '/settings/app';
+  static const String settingsAccount = '/settings/account';
+  static const String settingsPrivacy = '/settings/privacy';
+  static const String settingsStudioToken = '/settings/studio-token';
   static const String settingsBilling = '/settings/billing';
 
-  static String settingsBillingAt(String? focus) => focus == null
-      ? settingsBilling
-      : Uri(
-          path: settingsBilling,
-          queryParameters: <String, String>{'focus': focus},
-        ).toString();
+  /// Plan & billing opened at one of its cards — the web's `#debit`,
+  /// `#invoices`, `#gst` and `#allowances` — carried as `?section=` because
+  /// a route has no fragment.
+  static String settingsBillingAt(String section) =>
+      '$settingsBilling?section=$section';
 
   /// The signed-in Profile page — the dock's fifth section (the web's
   /// `/profile`, the LandingProfile board). Not the public page, which is

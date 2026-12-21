@@ -40,32 +40,32 @@ void main() {
         resolveNotificationLink(link, title: title);
     expect(
       m('UPI AutoPay: ₹399 on 9 Dec'),
-      const NoticeInApp('/settings/billing?focus=debit'),
+      const NoticeInApp('/settings/billing?section=debit'),
     );
     expect(
       m('UPI AutoPay is paused'),
-      const NoticeInApp('/settings/billing?focus=debit'),
+      const NoticeInApp('/settings/billing?section=debit'),
     );
     expect(
       m('Refund on its way'),
-      const NoticeInApp('/settings/billing?focus=debit'),
+      const NoticeInApp('/settings/billing?section=debit'),
     );
     expect(
       m('Invoice PX/2627/000001'),
-      const NoticeInApp('/settings/billing?focus=invoices'),
+      const NoticeInApp('/settings/billing?section=invoices'),
     );
     expect(
       m('Credit note PXC/2627/000002'),
-      const NoticeInApp('/settings/billing?focus=invoices'),
+      const NoticeInApp('/settings/billing?section=invoices'),
     );
     expect(
       m('You earned a free month'),
-      const NoticeInApp('/settings/billing?focus=allowances'),
+      const NoticeInApp('/settings/billing?section=allowances'),
     );
     // A section in the link wins; old #billing opens the page at its top.
     expect(
       m('Anything', '/settings#gst'),
-      const NoticeInApp('/settings/billing?focus=gst'),
+      const NoticeInApp('/settings/billing?section=gst'),
     );
     expect(
       m('Anything', '/settings#billing'),
@@ -73,7 +73,7 @@ void main() {
     );
     expect(
       m('Anything', '/settings/billing#invoices'),
-      const NoticeInApp('/settings/billing?focus=invoices'),
+      const NoticeInApp('/settings/billing?section=invoices'),
     );
     // Not money: Settings itself.
     expect(
@@ -132,8 +132,38 @@ void main() {
     );
   });
 
+  test('Settings links open its screens, billing at the named card', () {
+    expect(r('/settings#billing'), const NoticeInApp('/settings/billing'));
+    expect(
+      r('/settings/billing#debit'),
+      const NoticeInApp('/settings/billing?section=debit'),
+    );
+    expect(
+      r('https://www.plexaverse.com/settings/billing#invoices'),
+      const NoticeInApp('/settings/billing?section=invoices'),
+    );
+    expect(
+      r('/settings/billing#allowances'),
+      const NoticeInApp('/settings/billing?section=allowances'),
+    );
+    expect(
+      r('/settings#gst'),
+      const NoticeInApp('/settings/billing?section=gst'),
+    );
+    expect(
+      r('/settings/billing#nothing'),
+      const NoticeInApp('/settings/billing'),
+    );
+    expect(
+      r('/settings/profile#voice'),
+      const NoticeInApp('/settings/profile'),
+    );
+    expect(r('/settings#export'), const NoticeInApp('/settings/privacy'));
+    expect(r('/settings/unknown'), const NoticeInApp('/settings'));
+  });
+
   test('a section anchor is dropped; old names land on today’s screens', () {
-    expect(r('/settings#consent'), const NoticeInApp('/settings'));
+    expect(r('/posts#top'), const NoticeInApp('/posts'));
     expect(r('/dashboard'), const NoticeInApp('/contest'));
     expect(r('/schedule'), const NoticeInApp('/schedules'));
     expect(r('/odyssey'), const NoticeInApp('/roadmap'));

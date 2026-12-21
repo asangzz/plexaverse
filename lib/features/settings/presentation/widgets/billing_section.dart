@@ -21,7 +21,6 @@ import '../../../pricing/presentation/widgets/billing_state_picker.dart';
 import '../../../pricing/presentation/widgets/consistency_reward_section.dart';
 import '../../application/settings_controllers.dart';
 import '../../domain/settings_repository.dart';
-import 'billing_focus.dart';
 import 'billing_state_row.dart';
 import 'settings_section.dart';
 import 'tax_documents_list.dart';
@@ -67,15 +66,21 @@ class BillingSection extends ConsumerWidget {
   const BillingSection({
     required this.preferences,
     this.showAllowances = false,
-    this.focus,
+    this.anchors = const <String, GlobalKey>{},
     super.key,
   });
 
   final UserPreferences preferences;
 
-  /// Opened from a money notice: the card it is about is marked and
-  /// scrolled to ([BillingNoticeAnchor]).
-  final BillingFocus? focus;
+  /// Keys on the cards a notice can open the page at — `debit`, `allowances`,
+  /// `invoices`, `gst` (the web's `#debit`, `#allowances`, `#invoices`,
+  /// `#gst`). The page scrolls the named one into view.
+  final Map<String, GlobalKey> anchors;
+
+  Widget _anchor(String name, Widget child) {
+    final GlobalKey? key = anchors[name];
+    return key == null ? child : KeyedSubtree(key: key, child: child);
+  }
 
   /// Draws the board's "What's left" list (a read of the plan's live
   /// allowances). On for the Plan & billing page; off where the section is
@@ -192,9 +197,9 @@ class BillingSection extends ConsumerWidget {
       children: <Widget>[
         // The mandate, Stop autopay, and the way back once it is off — or,
         // with no UPI AutoPay, the plan on its own.
-        BillingNoticeAnchor(
-          active: focus == BillingFocus.debit,
-          child: mandate != null && onToken
+        _anchor(
+          'debit',
+          mandate != null && onToken
               ? AutopayPanel(status: mandate, header: head)
               : LandingPanel(
                   tone: PanelTone.night,
@@ -224,10 +229,7 @@ class BillingSection extends ConsumerWidget {
         // What's left of the plan's allowances — only for an account on a
         // plan, and only from the live table (never the fallback limits).
         if (showAllowances && subscription.isActive)
-          BillingNoticeAnchor(
-            active: focus == BillingFocus.allowances,
-            child: const _AllowancesLeft(),
-          ),
+          _anchor('allowances', const _AllowancesLeft()),
 
         // Pricing owns the plan cards, what each plan includes, and the
         // checkout sheet. Never while a mandate is live: there is nothing to
@@ -244,16 +246,10 @@ class BillingSection extends ConsumerWidget {
         ],
 
         // The GST documents — nothing at all until there is one.
-        BillingNoticeAnchor(
-          active: focus == BillingFocus.invoices,
-          child: const TaxDocumentsList(),
-        ),
+        _anchor('invoices', const TaxDocumentsList()),
 
         // The State every GST invoice names — India only.
-        BillingNoticeAnchor(
-          active: focus == BillingFocus.gst,
-          child: const BillingStateRow(),
-        ),
+        _anchor('gst', const BillingStateRow()),
 
         if (mandate != null && onToken) ...<Widget>[
           SizedBox(height: SettingsSection.gap),

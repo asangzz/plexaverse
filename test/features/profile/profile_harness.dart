@@ -116,6 +116,11 @@ Future<ProfileWorld> pumpProfile(
             Scaffold(body: ProfilePage(editPdf: editPdf)),
       ),
       GoRoute(
+        path: ZaveRoutes.settingsBilling,
+        builder: (BuildContext c, GoRouterState s) =>
+            const Scaffold(body: Text('Plan & billing page')),
+      ),
+      GoRoute(
         path: ZaveRoutes.settings,
         builder: (BuildContext c, GoRouterState s) =>
             const Scaffold(body: Text('Settings page')),

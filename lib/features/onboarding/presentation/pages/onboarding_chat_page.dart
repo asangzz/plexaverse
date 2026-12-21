@@ -123,6 +123,10 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
       confirmLabel: 'Log out',
     );
     if (!confirmed || !mounted) return;
+    // Only "Finish later" keeps the answers for the next sign-in; any other
+    // way out leaves nothing of them on this phone (the web's handleLogout).
+    await _controller.forgetKeptAnswers();
+    if (!mounted) return;
     await ref.read(signOutControllerProvider.notifier).signOut();
   }
 
@@ -172,17 +176,26 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
               progress: onboardingProgress(chat.step),
               onLogout: _confirmLogout,
             ),
-            Expanded(
-              child: _Thread(
-                controller: _thread,
-                chat: chat,
-                stepStart: _stepStart,
-                showBotAvatar: widget.showBotAvatar,
-                face: face,
-                reply: reply,
+            if (chat.finishLater)
+              Expanded(
+                child: FinishLaterScreen(
+                  onLogout: () =>
+                      ref.read(signOutControllerProvider.notifier).signOut(),
+                  onRetry: () => _controller.retryFinalise(),
+                ),
+              )
+            else
+              Expanded(
+                child: _Thread(
+                  controller: _thread,
+                  chat: chat,
+                  stepStart: _stepStart,
+                  showBotAvatar: widget.showBotAvatar,
+                  face: face,
+                  reply: reply,
+                ),
               ),
-            ),
-            if (panel)
+            if (panel && !chat.finishLater)
               OnboardingBand(
                 screenHeight: constraints.maxHeight,
                 tall: chat.step == OnboardingStep.plan,
@@ -338,8 +351,13 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
     if (chat.step == OnboardingStep.finish) {
       return chat.finaliseError
           ? FinaliseErrorCard(
+              body: finishFailureBody(
+                chat.finaliseFailureKind ?? FinishFailureKind.server,
+                kept: chat.finaliseKept,
+              ),
               onRetry: () => controller.retryFinalise(),
               onSkip: controller.skipToDashboard,
+              onFinishLater: chat.finaliseKept ? controller.finishLater : null,
             )
           : const FinishPanel();
     }
@@ -573,6 +591,10 @@ class _Thread extends StatelessWidget {
           userFace: face,
         ),
       );
+    }
+    final List<String>? resumeDone = chat.resumeDone;
+    if (resumeDone != null) {
+      rows.insert(0, ResumeHeader(lines: resumeDone));
     }
     if (chat.isBotTyping) {
       // Part of the thread, not the band: it is Plexa's turn.

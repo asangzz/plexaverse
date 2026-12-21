@@ -6,9 +6,7 @@ import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/account_extras_controller.dart';
 import '../../domain/account_extras.dart';
 import 'settings_section.dart';
-
-/// The shortest sample worth keeping — the onboarding step's rule.
-const int _minSample = 40;
+import 'teach_voice_chat.dart';
 
 /// LandingSettingsProfile's "Your voice": how many writing samples Plexa
 /// holds, when it last learnt, and a way to teach it more — the web's
@@ -79,86 +77,10 @@ class _VoiceBody extends ConsumerWidget {
             label: summary.count == 0
                 ? 'Teach my voice'
                 : 'Teach my voice again',
-            onPressed: () => LandingSheet.show<void>(
-              context,
-              builder: (BuildContext _) => const _TeachSheet(),
-            ),
+            onPressed: () => TeachVoiceChat.open(context),
           ),
         ),
       ],
-    );
-  }
-}
-
-/// A writing sample in the user's own words, saved to the style memory.
-class _TeachSheet extends ConsumerStatefulWidget {
-  const _TeachSheet();
-
-  @override
-  ConsumerState<_TeachSheet> createState() => _TeachSheetState();
-}
-
-class _TeachSheetState extends ConsumerState<_TeachSheet> {
-  final TextEditingController _text = TextEditingController();
-  String? _problem;
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final String typed = _text.text.trim();
-    if (typed.length < _minSample) {
-      setState(
-        () => _problem =
-            'A bit more would help — aim for 2 short sentences in your real '
-            'voice.',
-      );
-      return;
-    }
-    setState(() => _problem = null);
-    final AccountWriteResult r = await ref
-        .read(accountExtrasWriteProvider.notifier)
-        .addVoiceSample(typed);
-    if (!mounted) return;
-    if (r.ok) {
-      Navigator.of(context).pop();
-      showLandingToast(context, r.message!);
-    } else {
-      setState(() => _problem = r.message);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bool saving = ref.watch(
-      accountExtrasWriteProvider.select(
-        (Set<String> open) => open.contains(AccountExtrasKey.voice),
-      ),
-    );
-    return LandingSheet(
-      title: 'Teach my voice',
-      description:
-          'Paste or write a post in your real voice. Recent writing counts '
-          'too.',
-      footer: <Widget>[
-        PrimaryButton(
-          label: 'Save sample',
-          busy: saving,
-          onPressed: saving ? null : _save,
-        ),
-      ],
-      child: LandingField(
-        label: 'Your writing',
-        controller: _text,
-        multiline: true,
-        minLines: 6,
-        maxLength: 3000,
-        error: _problem,
-        textCapitalization: TextCapitalization.sentences,
-      ),
     );
   }
 }

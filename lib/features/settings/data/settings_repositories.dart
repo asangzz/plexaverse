@@ -371,6 +371,19 @@ class ApiSettingsRepository implements SettingsRepository {
   }
 
   @override
+  Future<String?> generateBrandTemplate() async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        ApiPaths.studioBrandTemplate,
+      );
+      final Object? id = response.data?['id'];
+      return id is String && id.isNotEmpty ? id : null;
+    } on Object {
+      throw const SettingsUnavailable();
+    }
+  }
+
+  @override
   Future<String> uploadImage(String dataUri) async {
     try {
       final response = await _client.sendMultipart<Map<String, dynamic>>(
@@ -819,6 +832,13 @@ class FakeSettingsRepository implements SettingsRepository {
   Future<String> uploadImage(String dataUri) async {
     await Future<void>.delayed(_latency);
     return 'https://example.invalid/mock-logo.png';
+  }
+
+  /// The mock's brand template: the first sample design, made active.
+  @override
+  Future<String?> generateBrandTemplate() async {
+    await Future<void>.delayed(_latency);
+    return 'sample-brand-template';
   }
 
   @override

@@ -43,6 +43,18 @@ class ApiOnboardingRepository implements OnboardingRepository {
   }
 
   @override
+  Future<String?> fetchAccountId() async {
+    try {
+      final response = await _client.get<Map<String, dynamic>>(ApiPaths.me);
+      final Object? user = response.data?['user'];
+      if (user is Map && user['id'] is String) return user['id'] as String;
+      return null;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
   Future<PlanHolder> fetchPlanHolder() async {
     try {
       final response = await _client.get<Map<String, dynamic>>(ApiPaths.me);
@@ -214,9 +226,17 @@ class ApiOnboardingRepository implements OnboardingRepository {
         data: patch,
       );
     } on DioException catch (e) {
-      throw OnboardingUnavailable(_reasonFrom(e));
+      final Object? failure = e.error;
+      throw OnboardingUnavailable(
+        _reasonFrom(e),
+        failure is NetworkFailure
+            ? FinishFailureKind.offline
+            : failure is TimeoutFailure
+            ? FinishFailureKind.noAnswer
+            : FinishFailureKind.server,
+      );
     } on Object {
-      throw const OnboardingUnavailable();
+      throw const OnboardingUnavailable(null, FinishFailureKind.server);
     }
   }
 
@@ -287,6 +307,9 @@ class FakeOnboardingRepository implements OnboardingRepository {
     await Future<void>.delayed(const Duration(milliseconds: 120));
     return 'Asha Mehta';
   }
+
+  @override
+  Future<String?> fetchAccountId() async => 'mock-user';
 
   /// No plan, so the mock walks through the plan step.
   @override
