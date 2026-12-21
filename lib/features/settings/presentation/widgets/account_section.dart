@@ -1,9 +1,10 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../auth/application/google_link_controller.dart';
 import '../../../auth/application/sign_out_controller.dart';
 import '../../../auth/domain/auth_repository.dart';
@@ -20,16 +21,20 @@ import '../../application/privacy_controller.dart';
 import '../../application/settings_controllers.dart';
 import '../../application/settings_write_controller.dart';
 import '../../domain/settings_repository.dart';
-import 'dart:convert';
-import 'package:flutter/services.dart';
+import 'settings_page_kit.dart';
 import 'settings_section.dart';
 
-/// **Account** — who you are signed in as, and the way out.
+/// The boards' red: the destructive control's edge and words.
+const Color _deleteLine = Color(0x8CFF5A5F);
+const Color _deleteInk = Color(0xFFFF8B8F);
+
+/// **Account** — the Account board (LandingSettingsAccount): who you are
+/// signed in as, your Google sign-in, and the way out.
 ///
 /// The web additionally edits the display name inline and uploads an avatar
 /// (`PATCH /api/user/profile`, `POST /api/user/avatar`). Neither route exists
-/// on the mobile API, so both are read-only here and the section says so rather
-/// than offering a pencil that cannot write.
+/// on the mobile API, so both are read-only here and the page says so rather
+/// than offering a field or a "Change photo" that cannot write.
 class AccountSection extends ConsumerWidget {
   const AccountSection({super.key});
 
@@ -39,18 +44,16 @@ class AccountSection extends ConsumerWidget {
       accountSnapshotProvider,
     );
 
-    return SettingsSection(
-      title: 'Account',
-      child: switch (account) {
-        AsyncError<AccountSnapshot>() => SectionError(
-          message: "We couldn't load your account.",
-          onRetry: () => ref.invalidate(accountSnapshotProvider),
-        ),
-        AsyncData<AccountSnapshot>(:final AccountSnapshot value) =>
-          _AccountBody(identity: value.user),
-        _ => const SectionSkeleton(lines: 2),
-      },
-    );
+    return switch (account) {
+      AsyncError<AccountSnapshot>() => SectionError(
+        message: "We couldn't load your account.",
+        onRetry: () => ref.invalidate(accountSnapshotProvider),
+      ),
+      AsyncData<AccountSnapshot>(:final AccountSnapshot value) => _AccountBody(
+        identity: value.user,
+      ),
+      _ => const SectionSkeleton(lines: 4),
+    };
   }
 }
 
@@ -61,91 +64,265 @@ class _AccountBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final String name = identity.name.isEmpty ? 'Your account' : identity.name;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Row(
           children: <Widget>[
-            _Avatar(identity: identity),
-            SizedBox(width: ZaveSpace.lg),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    identity.name.isEmpty ? 'Your account' : identity.name,
-                    style: ZaveType.label.copyWith(color: ZaveColors.white),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  SizedBox(height: ZaveSpace.xs),
-                  Text(
-                    identity.email,
-                    style: ZaveType.caption,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            if (identity.isAdmin)
-              const ZavePill(label: 'Admin', color: ZaveColors.peri),
+            AccountAvatar(identity: identity, size: 96),
+            const Spacer(),
+            if (identity.isAdmin) const LandingChip(label: 'Admin'),
           ],
         ),
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 18),
+        _ReadOnly(label: 'Your name', value: name),
+        const SizedBox(height: 14),
+        _ReadOnly(label: 'Email', value: identity.email),
+        const SizedBox(height: 14),
         const UnavailableNote(
           message:
               'Your name and photo are read-only in the app — there is no '
               'mobile route to change them yet. Edit them in the web app and '
               'they update here.',
         ),
-        const SettingsDivider(),
-        const _GoogleSignInRow(),
-        const SettingsDivider(),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ZaveButton(
-            label: 'Sign out',
-            icon: const Icon(AppIcons.logout),
-            onPressed: () => _confirmSignOut(context, ref),
+        const SizedBox(height: 22),
+        const SettingsSection(
+          title: 'Google sign-in',
+          padded: false,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: _GoogleSignInRow(),
           ),
+        ),
+        const SizedBox(height: 22),
+        GhostButton(
+          label: 'Sign out',
+          size: LandingButtonSize.lg,
+          expand: true,
+          onPressed: () => confirmSignOut(context, ref),
+        ),
+        const SizedBox(height: 12),
+        DeleteAccountButton(
+          onPressed: () => confirmDeleteAccount(context, ref),
+        ),
+        const SizedBox(height: 10),
+        const SettingsNote(
+          'Asks you to confirm first. Your posts, plans and levels are '
+          'erased; tax invoices are kept as the law asks.',
         ),
       ],
     );
   }
+}
 
-  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('Sign out?'),
-        content: const Text(
-          'Your posts, schedules and connections stay exactly as they are. '
-          'You will need to sign in again on this device.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(
-              'Cancel',
-              style: ZaveType.button.copyWith(color: ZaveColors.ink62),
+/// A value the app can show but not change, in the board's field shape.
+class _ReadOnly extends StatelessWidget {
+  const _ReadOnly({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            label,
+            style: LandingType.body(
+              14,
+              weight: FontWeight.w700,
+              lineHeight: 18,
             ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
+          const SizedBox(height: 8),
+          Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            alignment: Alignment.centerLeft,
+            decoration: BoxDecoration(
+              color: LandingColors.glass,
+              border: Border.all(color: LandingColors.glassLine),
+              borderRadius: BorderRadius.circular(18),
+            ),
             child: Text(
-              'Sign out',
-              // Amber, not red. Zave has no red, including here.
-              style: ZaveType.button.copyWith(color: ZaveColors.amber),
+              value,
+              style: LandingType.body(16, lineHeight: 22),
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
       ),
     );
-    if (confirmed != true) return;
-    // The shared sign-out path: server-side teardown (time-boxed), then the
-    // local session clear, then the auth gate flips and the router redirects.
-    // Never an imperative navigation from here.
-    await ref.read(signOutControllerProvider.notifier).signOut();
   }
+}
+
+/// The account's face: the photo (cached), or the initials on lavender — the
+/// boards' 56px home-card avatar and 96px Account avatar.
+class AccountAvatar extends StatelessWidget {
+  const AccountAvatar({required this.identity, required this.size, super.key});
+
+  final AccountIdentity identity;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? url = identity.avatarUrl;
+    if (url != null && url.isNotEmpty) {
+      return AvatarFace(
+        size: size,
+        url: url,
+        name: identity.name.isEmpty ? identity.email : identity.name,
+      );
+    }
+    final String source = identity.name.trim().isNotEmpty
+        ? identity.name
+        : identity.email;
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: LandingColors.lavender,
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          source.trim().isEmpty ? identity.initial : landingInitials(source),
+          style: LandingType.display(
+            size / 3,
+            color: LandingColors.lavenderInk,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The boards' "Delete my account": a red edge, red words, full width.
+class DeleteAccountButton extends ConsumerWidget {
+  const DeleteAccountButton({required this.onPressed, super.key});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The erasure's in-flight state; watching it also holds the autoDispose
+    // controller open for a request this screen started.
+    final bool busy = ref.watch(privacyControllerProvider);
+    return LandingPressable(
+      onTap: busy ? null : onPressed,
+      semanticLabel: 'Delete my account',
+      builder: (BuildContext context, bool pressed) => ExcludeSemantics(
+        child: Opacity(
+          opacity: busy ? 0.5 : 1,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: pressed ? LandingColors.ghostHover : null,
+              border: Border.all(color: _deleteLine),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              'Delete my account',
+              style: LandingType.body(
+                15,
+                weight: FontWeight.w700,
+                lineHeight: 20,
+                color: _deleteInk,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Sign out?" — asked first. The shared sign-out path: server-side teardown
+/// (time-boxed), then the local session clear, then the auth gate flips and
+/// the router redirects. Never an imperative navigation from here.
+Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
+  final bool confirmed = await showLandingConfirm(
+    context,
+    title: 'Sign out?',
+    description:
+        'Your posts, schedules and connections stay exactly as they are. '
+        'You will need to sign in again on this device.',
+    confirmLabel: 'Sign out',
+    cancelLabel: 'Cancel',
+  );
+  if (!confirmed) return;
+  await ref.read(signOutControllerProvider.notifier).signOut();
+}
+
+/// DPDP s12 — erasure, behind a typed phrase and the account's password.
+Future<void> confirmDeleteAccount(BuildContext context, WidgetRef ref) async {
+  final PrivacyController privacy = ref.read(
+    privacyControllerProvider.notifier,
+  );
+  // The server bcrypt-compares a password only when the row HAS one, and
+  // refuses the whole call with PASSWORD_REQUIRED when it has one and none
+  // arrives. A Google-only account has nothing to compare, and demanding a
+  // password there would block exactly the people who cannot produce one
+  // from exercising an s12 right. Null is "we don't know yet" — the status
+  // read failed, and it answers null rather than throwing — so we ask
+  // without insisting: a status endpoint being down must never be the thing
+  // that stops an erasure. Read once here and used twice below, so the
+  // sheet and the failure sentence cannot describe different accounts.
+  final bool? hasPassword = privacy.hasPassword;
+
+  final String? password = await LandingSheet.show<String>(
+    context,
+    builder: (BuildContext ctx) =>
+        _DeleteAccountSheet(hasPassword: hasPassword),
+  );
+  // Null is "backed out". An EMPTY string is a deliberate confirmation from
+  // an account that has no password — the repository drops the key for it,
+  // which is what the server expects from a Google-only row.
+  if (password == null || !context.mounted) return;
+
+  // The sign-out that follows a successful erasure is the controller's, not
+  // a line after this await: it must happen whether or not this screen is
+  // still here to watch it.
+  final ErasureOutcome outcome = await privacy.erase(password: password);
+  if (!context.mounted) return;
+  showSettingsMessage(context, switch (outcome) {
+    ErasureSucceeded(:final List<String> retained) =>
+      retained.isEmpty
+          ? 'Your account and data have been deleted.'
+          : 'Account deleted. Kept for legal reasons: ${retained.join(', ')}.',
+    // This route's rejections are not translated into a typed result yet, so
+    // a wrong password and an unreachable server land here identically. Name
+    // both where a password was in play rather than sending the user off to
+    // retype one that was never the problem.
+    ErasureFailed() =>
+      hasPassword == false
+          ? "We couldn't delete your account. Nothing was changed."
+          : "We couldn't delete your account — the password may be wrong, "
+                "or we couldn't reach the server. Nothing was changed.",
+  });
+}
+
+/// DPDP s11 — everything we hold, shown on a sheet to read and copy.
+Future<void> exportMyData(BuildContext context, WidgetRef ref) async {
+  final Map<String, dynamic>? data = await ref
+      .read(privacyControllerProvider.notifier)
+      .export();
+  if (!context.mounted) return;
+  if (data == null) {
+    showSettingsMessage(context, "We couldn't build your export. Try again.");
+    return;
+  }
+  // Shown, not downloaded: the app has no file-save path wired up, and a
+  // body the user can read and copy beats a file they cannot open.
+  await LandingSheet.show<void>(
+    context,
+    builder: (BuildContext ctx) => _ExportSheet(json: data),
+  );
 }
 
 /// **Sign in with Google** — the escape hatch from the sign-in refusal.
@@ -189,34 +366,16 @@ class _GoogleSignInRowState extends ConsumerState<_GoogleSignInRow> {
   }
 
   Future<void> _confirmUnlink() async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('Unlink Google?'),
-        content: const Text(
+    final bool confirmed = await showLandingConfirm(
+      context,
+      title: 'Unlink Google?',
+      description:
           'You will sign in with your email and password from then on. '
           'Nothing else about your account changes.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(
-              'Cancel',
-              style: ZaveType.button.copyWith(color: ZaveColors.ink62),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(
-              'Unlink',
-              // Amber, not red. Zave has no red, including here.
-              style: ZaveType.button.copyWith(color: ZaveColors.amber),
-            ),
-          ),
-        ],
-      ),
+      confirmLabel: 'Unlink',
+      cancelLabel: 'Cancel',
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     await _act(
       () => ref.read(settingsWriteControllerProvider.notifier).unlinkGoogle(),
       'Google unlinked.',
@@ -259,18 +418,19 @@ class _GoogleSignInRowState extends ConsumerState<_GoogleSignInRow> {
                   : 'Sign in with Google instead of your password',
               // The row IS Google. A generic person glyph here was the one
               // vendor row in Settings still wearing one of ours.
-              icon: AppIcons.google,
-              iconColor: ZaveBrandMark.colorOf(ZaveBrand.google),
+              icon: LandingIcons.google,
               trailing: value.linked
                   ? (value.canUnlink
-                        ? ZaveButton(
+                        ? SettingsPillButton(
                             label: 'Unlink',
+                            semanticLabel: 'Unlink Google',
                             busy: busy,
                             onPressed: busy ? null : _confirmUnlink,
                           )
                         : null)
-                  : ZaveButton(
+                  : SettingsPillButton(
                       label: 'Link',
+                      semanticLabel: 'Link Google',
                       busy: busy,
                       onPressed: busy
                           ? null
@@ -289,7 +449,7 @@ class _GoogleSignInRowState extends ConsumerState<_GoogleSignInRow> {
             // a password. The server refuses it; saying so here is better than
             // offering a button that always fails.
             if (value.linked && !value.canUnlink) ...<Widget>[
-              SizedBox(height: ZaveSpace.md),
+              const SizedBox(height: 8),
               const UnavailableNote(
                 message:
                     'Google is the only way into this account, so it cannot '
@@ -303,67 +463,22 @@ class _GoogleSignInRowState extends ConsumerState<_GoogleSignInRow> {
   }
 }
 
-/// The 64px account avatar, or the name's initial on glass.
-///
-/// The web paints its fallback with an indigo→green gradient. Zave allows no
-/// decorative colour, so the fallback is a glass disc with the initial in it.
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.identity});
-
-  final AccountIdentity identity;
-
-  @override
-  Widget build(BuildContext context) {
-    final String? url = identity.avatarUrl;
-    final double size = ZaveSpace.xxl * 2;
-
-    return Container(
-      height: size,
-      width: size,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: ZaveGlass.controlFill,
-        border: Border.all(color: ZaveGlass.controlBorder, width: 1),
-        shape: BoxShape.circle,
-      ),
-      child: url == null || url.isEmpty
-          ? Center(child: Text(identity.initial, style: ZaveType.h3))
-          // Cached, not `Image.network`. This rebuilds with every section
-          // around it, and an uncached avatar refetches the provider's CDN
-          // each time — on a connection the user is paying for.
-          : CachedNetworkImage(
-              imageUrl: url,
-              fit: BoxFit.cover,
-              // A broken or still-loading avatar must degrade to the initial,
-              // not to a console-red error box in the middle of Settings and
-              // not to a hole where a face was a moment ago.
-              placeholder: (_, _) =>
-                  Center(child: Text(identity.initial, style: ZaveType.h3)),
-              errorWidget: (_, _, _) =>
-                  Center(child: Text(identity.initial, style: ZaveType.h3)),
-            ),
-    );
-  }
-}
-
-/// **Notifications** — the mobile counterpart of the web's push row.
+/// **Notifications** — the App board's "On this phone".
 ///
 /// The web subscribes the browser to Web Push. The app's equivalent is an FCM
 /// device token, and there is **no route to register one**: `api_paths.dart`
 /// records that the previous client POSTed to `/notifications/devices` on every
-/// launch and 404ed silently every time. So this row states the position
-/// instead of pretending to toggle something.
-///
-/// The web's other two rows in this block are dropped on purpose. "Replay
-/// guides" has no mobile route, and "Download app" is an install prompt for a
-/// PWA — meaningless inside the installed app.
+/// launch and 404ed silently every time. So this states the position instead
+/// of drawing the board's switch over something that cannot be switched.
 class NotificationsSection extends StatelessWidget {
   const NotificationsSection({super.key});
 
   @override
   Widget build(BuildContext context) {
     return const SettingsSection(
-      title: 'Notifications',
+      title: 'On this phone',
+      lead: 'Approvals, your lesson reminder and replies to your comments.',
+      boxed: false,
       child: UnavailableNote(
         title: 'Push is not wired up yet',
         message:
@@ -409,9 +524,9 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
     final Nominee? existing = await privacy.nomination();
     if (!mounted) return;
 
-    final Nominee? next = await showDialog<Nominee>(
-      context: context,
-      builder: (BuildContext ctx) => _NominationDialog(existing: existing),
+    final Nominee? next = await LandingSheet.show<Nominee>(
+      context,
+      builder: (BuildContext ctx) => _NominationSheet(existing: existing),
     );
     if (next == null || !mounted) return;
 
@@ -422,9 +537,9 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
   /// DPDP s13 — raise a concern, and report the deadline it carries.
   Future<void> _raiseGrievance() async {
     final ({String category, String message})? entry =
-        await showDialog<({String category, String message})>(
-          context: context,
-          builder: (BuildContext ctx) => const _GrievanceDialog(),
+        await LandingSheet.show<({String category, String message})>(
+          context,
+          builder: (BuildContext ctx) => const _GrievanceSheet(),
         );
     if (entry == null || !mounted) return;
 
@@ -440,71 +555,6 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
     );
   }
 
-  Future<void> _export() async {
-    final Map<String, dynamic>? data = await ref
-        .read(privacyControllerProvider.notifier)
-        .export();
-    if (!mounted) return;
-    if (data == null) {
-      _say("We couldn't build your export. Try again.");
-      return;
-    }
-    // Shown, not downloaded: the app has no file-save path wired up, and a
-    // body the user can read and share beats a file they cannot open.
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext ctx) => _ExportSheet(json: data),
-    );
-  }
-
-  Future<void> _confirmDelete() async {
-    final PrivacyController privacy = ref.read(
-      privacyControllerProvider.notifier,
-    );
-    // The server bcrypt-compares a password only when the row HAS one, and
-    // refuses the whole call with PASSWORD_REQUIRED when it has one and none
-    // arrives. A Google-only account has nothing to compare, and demanding a
-    // password there would block exactly the people who cannot produce one
-    // from exercising an s12 right. Null is "we don't know yet" — the status
-    // read failed, and it answers null rather than throwing — so we ask
-    // without insisting: a status endpoint being down must never be the thing
-    // that stops an erasure. Read once here and used twice below, so the
-    // dialog and the failure sentence cannot describe different accounts.
-    final bool? hasPassword = privacy.hasPassword;
-
-    final String? password = await showDialog<String>(
-      context: context,
-      builder: (BuildContext ctx) =>
-          _DeleteAccountDialog(hasPassword: hasPassword),
-    );
-    // Null is "backed out". An EMPTY string is a deliberate confirmation from
-    // an account that has no password — the repository drops the key for it,
-    // which is what the server expects from a Google-only row.
-    if (password == null || !mounted) return;
-
-    // The sign-out that follows a successful erasure is the controller's now,
-    // not a line after this await: it must happen whether or not this screen
-    // is still here to watch it.
-    final ErasureOutcome outcome = await privacy.erase(password: password);
-    _say(switch (outcome) {
-      ErasureSucceeded(:final List<String> retained) =>
-        retained.isEmpty
-            ? 'Your account and data have been deleted.'
-            : 'Account deleted. Kept for legal reasons: ${retained.join(', ')}.',
-      // This route's rejections are not translated into a typed result yet, so
-      // a wrong password and an unreachable server land here identically. Name
-      // both where a password was in play rather than sending the user off to
-      // retype one that was never the problem.
-      ErasureFailed() =>
-        hasPassword == false
-            ? "We couldn't delete your account. Nothing was changed."
-            : "We couldn't delete your account — the password may be wrong, "
-                  "or we couldn't reach the server. Nothing was changed.",
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final AsyncValue<ConsentLedger> consents = ref.watch(
@@ -518,34 +568,37 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
     final bool rewardOffered =
         ref.watch(autopayStatusProvider).value?.consistencyReward?.live == true;
 
-    return SettingsSection(
-      title: 'Your data',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            'What you have agreed to, everything we hold about you, and the '
-            'way out.',
-            style: ZaveType.caption,
-          ),
-          SizedBox(height: ZaveSpace.lg),
-          switch (consents) {
-            AsyncError<ConsentLedger>() => SectionError(
-              message: "We couldn't load your consent settings.",
-              onRetry: () => ref.invalidate(consentControllerProvider),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        SettingsSection(
+          title: 'Your data & consent',
+          lead:
+              'What you have agreed to, everything we hold about you, and the '
+              'way out.',
+          padded: false,
+          child: switch (consents) {
+            AsyncError<ConsentLedger>() => Padding(
+              padding: const EdgeInsets.all(16),
+              child: SectionError(
+                boxed: false,
+                message: "We couldn't load your consent settings.",
+                onRetry: () => ref.invalidate(consentControllerProvider),
+              ),
             ),
             AsyncData<ConsentLedger>(:final ConsentLedger value) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                for (final ConsentPurposeState p in value.purposes)
+                for (int i = 0; i < value.purposes.length; i++) ...<Widget>[
+                  if (i > 0) const SettingsDivider(),
                   _ConsentRow(
-                    purpose: p,
+                    purpose: value.purposes[i],
                     rewardOffered: rewardOffered,
-                    onWithdraw: _staleInContextGrant(p)
+                    onWithdraw: _staleInContextGrant(value.purposes[i])
                         ? () async {
                             final String? failure = await ref
                                 .read(consentControllerProvider.notifier)
-                                .set(p.purpose, false);
+                                .set(value.purposes[i].purpose, false);
                             if (failure != null) _say(failure);
                           }
                         : null,
@@ -553,59 +606,69 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
                     // only on their own cards (the link, the handle and the
                     // 18+ tick they need are given there; the server refuses
                     // a grant from here). OFF works here like any other.
-                    onChanged: p.required_ || _onlyOnItsCard(p)
+                    onChanged:
+                        value.purposes[i].required_ ||
+                            _onlyOnItsCard(value.purposes[i])
                         ? null
                         : (bool next) async {
                             final String? failure = await ref
                                 .read(consentControllerProvider.notifier)
-                                .set(p.purpose, next);
+                                .set(value.purposes[i].purpose, next);
                             if (failure != null) _say(failure);
                           },
                   ),
+                ],
               ],
             ),
-            _ => const SectionSkeleton(lines: 3),
+            _ => const Padding(
+              padding: EdgeInsets.all(16),
+              child: SectionSkeleton(lines: 3, boxed: false),
+            ),
           },
-          const SettingsDivider(),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ZaveButton(
-              label: 'Download my data',
-              icon: const Icon(AppIcons.download),
-              busy: busy,
-              onPressed: busy ? null : _export,
-            ),
+        ),
+        SizedBox(height: SettingsSection.gap),
+        SettingsSection(
+          title: 'Your rights',
+          padded: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              SettingsActionRow(
+                title: 'Download my data',
+                subtitle: 'Everything we hold about you, to read and copy.',
+                action: SettingsPillButton(
+                  label: 'Download',
+                  semanticLabel: 'Download my data',
+                  busy: busy,
+                  onPressed: busy ? null : () => exportMyData(context, ref),
+                ),
+              ),
+              const SettingsDivider(),
+              SettingsActionRow(
+                title: 'Name someone to act for me',
+                action: SettingsPillButton(
+                  label: 'Name',
+                  semanticLabel: 'Name someone to act for me',
+                  onPressed: busy ? null : _nominate,
+                ),
+              ),
+              const SettingsDivider(),
+              SettingsActionRow(
+                title: 'Raise a concern',
+                action: SettingsPillButton(
+                  label: 'Raise',
+                  semanticLabel: 'Raise a concern',
+                  onPressed: busy ? null : _raiseGrievance,
+                ),
+              ),
+            ],
           ),
-          SizedBox(height: ZaveSpace.lg),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ZaveButton(
-              label: 'Delete my account',
-              icon: const Icon(AppIcons.personRemove),
-              busy: busy,
-              onPressed: busy ? null : _confirmDelete,
-            ),
-          ),
-          const SettingsDivider(),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ZaveButton(
-              label: 'Name someone to act for me',
-              icon: const Icon(AppIcons.personAdd),
-              onPressed: busy ? null : _nominate,
-            ),
-          ),
-          SizedBox(height: ZaveSpace.lg),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ZaveButton(
-              label: 'Raise a concern',
-              icon: const Icon(AppIcons.flag),
-              onPressed: busy ? null : _raiseGrievance,
-            ),
-          ),
-        ],
-      ),
+        ),
+        SizedBox(height: SettingsSection.gap),
+        DeleteAccountButton(
+          onPressed: () => confirmDeleteAccount(context, ref),
+        ),
+      ],
     );
   }
 }
@@ -671,51 +734,33 @@ class _ConsentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: ZaveSpace.lg),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(purpose.label, style: ZaveType.body),
-                if (purpose.required_) ...<Widget>[
-                  SizedBox(height: ZaveSpace.xs),
-                  Text(
-                    'Required to run your account. To stop this, delete the '
-                    'account.',
-                    style: ZaveType.caption,
+    final String? subtitle = purpose.required_
+        ? 'Required to run your account. To stop this, delete the account.'
+        : _onlyOnItsCard(purpose)
+        ? _whereToGrant(purpose, rewardOffered: rewardOffered)
+        : null;
+    final Widget? below = _onlyOnItsCard(purpose)
+        ? (onWithdraw == null
+              ? null
+              : Align(
+                  alignment: Alignment.centerLeft,
+                  child: SettingsPillButton(
+                    label: _staleWithdrawLabel,
+                    onPressed: onWithdraw,
                   ),
-                ] else if (_onlyOnItsCard(purpose)) ...<Widget>[
-                  SizedBox(height: ZaveSpace.xs),
-                  Text(
-                    _whereToGrant(purpose, rewardOffered: rewardOffered),
-                    style: ZaveType.caption,
-                  ),
-                  if (onWithdraw != null) ...<Widget>[
-                    SizedBox(height: ZaveSpace.sm),
-                    ZaveButton(
-                      label: _staleWithdrawLabel,
-                      onPressed: onWithdraw,
-                    ),
-                  ],
-                ] else if (purpose.stale) ...<Widget>[
-                  SizedBox(height: ZaveSpace.xs),
-                  Text(
-                    'Our notice changed since you answered — please choose '
-                    'again.',
-                    style: ZaveType.caption.copyWith(color: ZaveColors.amber),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          SizedBox(width: ZaveSpace.lg),
-          ZaveSwitch(value: purpose.granted, onChanged: onChanged),
-        ],
-      ),
+                ))
+        : (!purpose.required_ && purpose.stale)
+        ? const SettingsNote(
+            'Our notice changed since you answered — please choose again.',
+            color: LandingColors.xp,
+          )
+        : null;
+    return SettingsSwitchRow(
+      title: purpose.label,
+      subtitle: subtitle,
+      value: purpose.granted,
+      onChanged: onChanged,
+      below: below,
     );
   }
 }
@@ -727,12 +772,9 @@ class _ConsentRow extends StatelessWidget {
 /// Erasure is irreversible and a phone is easy to mis-tap, so the first gate is
 /// a phrase the user has to mean. The password is the SERVER's gate, not
 /// decoration: `DELETE /user/account` bcrypt-compares it whenever the row has
-/// one and rejects the call outright when it does not arrive. Collecting it
-/// here is what makes the button work at all for a password account — sending
-/// an empty string, as this once did, failed every time and reported it as a
-/// generic "couldn't delete".
-class _DeleteAccountDialog extends StatefulWidget {
-  const _DeleteAccountDialog({required this.hasPassword});
+/// one and rejects the call outright when it does not arrive.
+class _DeleteAccountSheet extends StatefulWidget {
+  const _DeleteAccountSheet({required this.hasPassword});
 
   /// Whether this account has a password. **Null is unknown**, not false — the
   /// status read answers null on any failure, and treating that as "no
@@ -740,10 +782,10 @@ class _DeleteAccountDialog extends StatefulWidget {
   final bool? hasPassword;
 
   @override
-  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+  State<_DeleteAccountSheet> createState() => _DeleteAccountSheetState();
 }
 
-class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
   static const String _phrase = 'DELETE MY ACCOUNT';
   final TextEditingController _typed = TextEditingController();
   final TextEditingController _password = TextEditingController();
@@ -767,37 +809,44 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     final bool ready =
         _typed.text.trim() == _phrase &&
         (widget.hasPassword != true || _password.text.isNotEmpty);
-    return AlertDialog(
-      title: const Text('Delete your account?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return LandingSheet(
+      title: 'Delete your account?',
+      description:
+          'This erases your posts, schedules, connections and plans. It '
+          'cannot be undone. Some records are kept where the law requires '
+          'it, and we will tell you which.',
+      closeLabel: 'Keep my account',
+      footer: <Widget>[
+        // No value: null is how the caller tells backing out apart from a
+        // confirmed deletion that carries an empty password.
+        GhostButton(
+          label: 'Keep my account',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        PrimaryButton(
+          label: 'Delete',
+          onPressed: ready
+              ? () => Navigator.of(context).pop(_password.text)
+              : null,
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Text(
-            'This erases your posts, schedules, connections and plans. It '
-            'cannot be undone. Some records are kept where the law requires '
-            'it, and we will tell you which.',
-          ),
-          SizedBox(height: ZaveSpace.lg),
-          Text('Type $_phrase to confirm', style: ZaveType.caption),
-          SizedBox(height: ZaveSpace.sm),
-          ZaveField(
+          LandingField(
+            label: 'Type $_phrase to confirm',
             controller: _typed,
-            hint: _phrase,
+            placeholder: _phrase,
+            textCapitalization: TextCapitalization.characters,
             onChanged: (_) => setState(() {}),
           ),
           if (offerPassword) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
-            Text(
-              widget.hasPassword == true
+            const SizedBox(height: 16),
+            LandingField(
+              label: widget.hasPassword == true
                   ? 'Enter your password'
                   : 'Enter your password, if you sign in with one',
-              style: ZaveType.caption,
-            ),
-            SizedBox(height: ZaveSpace.sm),
-            ZaveField(
               controller: _password,
-              hint: '••••••••',
               obscure: true,
               // A password the user may never have typed on this device — let
               // the password manager offer it rather than making a forgotten
@@ -808,29 +857,6 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
           ],
         ],
       ),
-      actions: <Widget>[
-        TextButton(
-          // No value: null is how the caller tells backing out apart from a
-          // confirmed deletion that carries an empty password.
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            'Keep my account',
-            style: ZaveType.button.copyWith(color: ZaveColors.ink62),
-          ),
-        ),
-        TextButton(
-          onPressed: ready
-              ? () => Navigator.of(context).pop(_password.text)
-              : null,
-          child: Text(
-            'Delete',
-            // Amber, not red. Zave has no red, including here.
-            style: ZaveType.button.copyWith(
-              color: ready ? ZaveColors.amber : ZaveColors.ink35,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -844,43 +870,20 @@ class _ExportSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String pretty = const JsonEncoder.withIndent('  ').convert(json);
-    return DraggableScrollableSheet(
-      initialChildSize: 0.8,
-      expand: false,
-      builder: (BuildContext ctx, ScrollController scroll) => Container(
-        decoration: ZaveSurface.cardLg,
-        padding: EdgeInsets.all(ZaveSpace.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Text('YOUR DATA', style: ZaveType.kicker),
-                const Spacer(),
-                ZaveButton(
-                  label: 'Copy',
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: pretty));
-                    ScaffoldMessenger.of(ctx)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        SnackBar(
-                          content: Text('Copied.', style: ZaveType.body),
-                        ),
-                      );
-                  },
-                ),
-              ],
-            ),
-            SizedBox(height: ZaveSpace.lg),
-            Expanded(
-              child: SingleChildScrollView(
-                controller: scroll,
-                child: SelectableText(pretty, style: ZaveType.caption),
-              ),
-            ),
-          ],
+    return LandingSheet(
+      title: 'Your data',
+      footer: <Widget>[
+        PrimaryButton(
+          label: 'Copy',
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: pretty));
+            showLandingToast(context, 'Copied.');
+          },
         ),
+      ],
+      child: SelectableText(
+        pretty,
+        style: LandingType.mono(12, lineHeight: 18, color: LandingColors.ink88),
       ),
     );
   }
@@ -888,16 +891,16 @@ class _ExportSheet extends StatelessWidget {
 
 /// Naming a nominee. Email is validated server-side too; the check here is
 /// so the user is told before a round trip, not instead of one.
-class _NominationDialog extends StatefulWidget {
-  const _NominationDialog({required this.existing});
+class _NominationSheet extends StatefulWidget {
+  const _NominationSheet({required this.existing});
 
   final Nominee? existing;
 
   @override
-  State<_NominationDialog> createState() => _NominationDialogState();
+  State<_NominationSheet> createState() => _NominationSheetState();
 }
 
-class _NominationDialogState extends State<_NominationDialog> {
+class _NominationSheetState extends State<_NominationSheet> {
   late final TextEditingController _name = TextEditingController(
     text: widget.existing?.name ?? '',
   );
@@ -924,42 +927,19 @@ class _NominationDialogState extends State<_NominationDialog> {
         _name.text.trim().isNotEmpty &&
         _emailPattern.hasMatch(_email.text.trim());
 
-    return AlertDialog(
-      title: const Text('Name someone to act for you'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const Text(
-            'If you die or cannot act for yourself, this person may exercise '
-            'your rights over your data on your behalf.',
-          ),
-          SizedBox(height: ZaveSpace.lg),
-          ZaveField(
-            controller: _name,
-            hint: 'Their name',
-            onChanged: (_) => setState(() {}),
-          ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveField(
-            controller: _email,
-            hint: 'Their email',
-            keyboardType: TextInputType.emailAddress,
-            onChanged: (_) => setState(() {}),
-          ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveField(controller: _relationship, hint: 'Relationship (optional)'),
-        ],
-      ),
-      actions: <Widget>[
-        TextButton(
+    return LandingSheet(
+      title: 'Name someone to act for you',
+      description:
+          'If you die or cannot act for yourself, this person may exercise '
+          'your rights over your data on your behalf.',
+      closeLabel: 'Cancel',
+      footer: <Widget>[
+        GhostButton(
+          label: 'Cancel',
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            'Cancel',
-            style: ZaveType.button.copyWith(color: ZaveColors.ink62),
-          ),
         ),
-        TextButton(
+        PrimaryButton(
+          label: 'Save',
           onPressed: ready
               ? () => Navigator.of(context).pop(
                   Nominee(
@@ -971,28 +951,45 @@ class _NominationDialogState extends State<_NominationDialog> {
                   ),
                 )
               : null,
-          child: Text(
-            'Save',
-            style: ZaveType.button.copyWith(
-              color: ready ? ZaveColors.white : ZaveColors.ink35,
-            ),
-          ),
         ),
       ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          LandingField(
+            label: 'Their name',
+            controller: _name,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 14),
+          LandingField(
+            label: 'Their email',
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 14),
+          LandingField(
+            label: 'Relationship',
+            tag: LandingFieldTag.optional,
+            controller: _relationship,
+          ),
+        ],
+      ),
     );
   }
 }
 
 /// Raising a concern. The 10-character floor mirrors the server's, so the
 /// user is told while typing rather than after submitting.
-class _GrievanceDialog extends StatefulWidget {
-  const _GrievanceDialog();
+class _GrievanceSheet extends StatefulWidget {
+  const _GrievanceSheet();
 
   @override
-  State<_GrievanceDialog> createState() => _GrievanceDialogState();
+  State<_GrievanceSheet> createState() => _GrievanceSheetState();
 }
 
-class _GrievanceDialogState extends State<_GrievanceDialog> {
+class _GrievanceSheetState extends State<_GrievanceSheet> {
   /// Mirrors the server's list. An unrecognised value becomes `other` there
   /// rather than being refused, so this list going stale degrades gently.
   static const Map<String, String> _categories = <String, String>{
@@ -1016,55 +1013,47 @@ class _GrievanceDialogState extends State<_GrievanceDialog> {
   Widget build(BuildContext context) {
     final bool ready = _message.text.trim().length >= 10;
 
-    return AlertDialog(
-      title: const Text('Raise a concern'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Wrap(
-            spacing: ZaveSpace.sm,
-            runSpacing: ZaveSpace.sm,
-            children: <Widget>[
-              for (final MapEntry<String, String> e in _categories.entries)
-                ZaveChip(
-                  label: e.value,
-                  selected: _category == e.key,
-                  onTap: () => setState(() => _category = e.key),
-                ),
-            ],
-          ),
-          SizedBox(height: ZaveSpace.lg),
-          ZaveField(
-            controller: _message,
-            hint: 'What happened?',
-            maxLines: 4,
-            onChanged: (_) => setState(() {}),
-          ),
-        ],
-      ),
-      actions: <Widget>[
-        TextButton(
+    return LandingSheet(
+      title: 'Raise a concern',
+      closeLabel: 'Cancel',
+      footer: <Widget>[
+        GhostButton(
+          label: 'Cancel',
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            'Cancel',
-            style: ZaveType.button.copyWith(color: ZaveColors.ink62),
-          ),
         ),
-        TextButton(
+        PrimaryButton(
+          label: 'Send',
           onPressed: ready
               ? () => Navigator.of(
                   context,
                 ).pop((category: _category, message: _message.text.trim()))
               : null,
-          child: Text(
-            'Send',
-            style: ZaveType.button.copyWith(
-              color: ready ? ZaveColors.white : ZaveColors.ink35,
-            ),
-          ),
         ),
       ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final MapEntry<String, String> e in _categories.entries)
+                ChipToggle(
+                  label: e.value,
+                  pressed: _category == e.key,
+                  onPressed: () => setState(() => _category = e.key),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          LandingField(
+            label: 'What happened?',
+            controller: _message,
+            multiline: true,
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
     );
   }
 }

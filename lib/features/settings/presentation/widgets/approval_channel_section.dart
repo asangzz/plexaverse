@@ -1,20 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../application/settings_controllers.dart';
 import '../../application/settings_write_controller.dart';
 import '../../domain/settings_entities.dart';
 import 'settings_section.dart';
 
-/// **Approval Channel** — where the daily post goes for your sign-off.
+/// **Approvals** — where the daily post goes for your sign-off (the Posting
+/// board's "Send approvals to").
 ///
-/// The web renders two big radio cards (Slack 💬 / WhatsApp 📱) and a separate
-/// "Save Preference" button. Zave's selection language is the inverting chip,
-/// so these are chips — and since a chip tap IS the choice, it saves on tap
-/// rather than parking the decision behind a second button.
+/// The board draws a segmented pill; a tap on a segment IS the choice, so it
+/// saves on tap rather than parking the decision behind a second button.
 ///
 /// WhatsApp DOES deliver now — a number is connected under Connected
 /// Accounts and the Saturday planner notice goes to it. What this section no
@@ -42,7 +40,7 @@ class ApprovalChannelSection extends ConsumerWidget {
     if (channel == preferences.approvalChannel) return;
     final String? failure = await writes.saveApprovalChannel(channel);
     if (!context.mounted) return;
-    showSettingsMessage(context, failure ?? 'Profile updated successfully!');
+    showSettingsMessage(context, failure ?? 'Saved.');
   }
 
   @override
@@ -55,34 +53,15 @@ class ApprovalChannelSection extends ConsumerWidget {
     );
 
     return SettingsSection(
-      title: 'Approval Channel',
-      lead: 'Where Plexaverse asks you to approve tomorrow’s post.',
+      title: 'Approvals',
+      lead: 'Where Plexa asks you to approve a post before it goes out.',
+      boxed: false,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Wrap(
-            spacing: ZaveSpace.sm,
-            runSpacing: ZaveSpace.sm,
-            children: <Widget>[
-              ZaveChip(
-                label: 'Slack',
-                icon: const ZaveBrandMark(ZaveBrand.slack, onColor: true),
-                selected: current == 'slack',
-                onTap: saving ? null : () => _select(context, ref, 'slack'),
-              ),
-              ZaveChip(
-                label: 'WhatsApp',
-                icon: const Icon(AppIcons.comment),
-                selected: current == 'whatsapp',
-                onTap: saving ? null : () => _select(context, ref, 'whatsapp'),
-              ),
-              ZaveChip(
-                label: 'Email',
-                icon: const Icon(AppIcons.email),
-                selected: current == 'email',
-                onTap: saving ? null : () => _select(context, ref, 'email'),
-              ),
-            ],
+          _ChannelPicker(
+            current: current,
+            onSelect: saving ? null : (String c) => _select(context, ref, c),
           ),
           // Amber only when the choice cannot be honoured. A note that shows
           // whenever WhatsApp is picked would train people to ignore it, and
@@ -92,19 +71,92 @@ class ApprovalChannelSection extends ConsumerWidget {
               AsyncData<WhatsAppConnection>(:final WhatsAppConnection value)
                   when !value.isLive =>
                 Padding(
-                  padding: EdgeInsets.only(top: ZaveSpace.lg),
+                  padding: const EdgeInsets.only(top: 12),
                   child: UnavailableNote(
                     message: value.optedOut
                         ? 'You told WhatsApp to stop messaging you. Turn it '
-                              'back on under Connected Accounts above.'
+                              'back on under Connected accounts above.'
                         : 'No WhatsApp number is connected yet. Connect one '
-                              'under Connected Accounts above and approvals '
+                              'under Connected accounts above and approvals '
                               'will arrive there.',
                   ),
                 ),
               _ => const SizedBox.shrink(),
             },
         ],
+      ),
+    );
+  }
+}
+
+/// The board's "Send approvals to" control — one glass pill, the chosen
+/// option in white.
+class _ChannelPicker extends StatelessWidget {
+  const _ChannelPicker({required this.current, required this.onSelect});
+
+  final String current;
+  final ValueChanged<String>? onSelect;
+
+  static const List<(String, String)> _options = <(String, String)>[
+    ('whatsapp', 'WhatsApp'),
+    ('slack', 'Slack'),
+    ('email', 'Email'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Send approvals to',
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: LandingColors.glass,
+          border: Border.all(color: LandingColors.glassLine),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          children: <Widget>[
+            for (int i = 0; i < _options.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: 4),
+              Expanded(
+                child: LandingPressable(
+                  selected: current == _options[i].$1,
+                  semanticLabel: _options[i].$2,
+                  onTap: onSelect == null
+                      ? null
+                      : () => onSelect!(_options[i].$1),
+                  builder: (BuildContext context, bool pressed) {
+                    final bool on = current == _options[i].$1;
+                    return ExcludeSemantics(
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: on
+                              ? LandingColors.white
+                              : (pressed ? LandingColors.ghostHover : null),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          _options[i].$2,
+                          style: LandingType.body(
+                            15,
+                            weight: FontWeight.w700,
+                            lineHeight: 20,
+                            color: on
+                                ? LandingColors.black
+                                : LandingColors.ink88,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/engagement/top_voice_categories.dart';
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../preferences/application/preferences_controller.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import 'settings_section.dart';
 
-/// **Subjects** — what the day's curated posts are drawn from.
+/// **Comment topics** — what the day's curated posts are drawn from (the
+/// Posting board's chips).
 ///
 /// The one thing joining an imported post to a user. A post carries one of the
 /// forty ids; a user carries the handful that match their work; the morning's
@@ -35,43 +35,36 @@ class SubjectsSection extends ConsumerWidget {
         .toList(growable: false);
 
     return SettingsSection(
-      title: 'Subjects',
-      lead:
-          'Five curated posts land on the comments screen every morning, each '
-          'with a comment already written. These are the subjects they are '
-          'picked from.',
+      title: 'Comment topics',
+      lead: 'The posts you are shown to comment on.',
+      boxed: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (chosen.isEmpty)
-            Text(
-              'No subjects yet — so no curated posts. Pick the ones you work in '
+            const SettingsNote(
+              'No topics yet — so no curated posts. Pick the ones you work in '
               'and they start tomorrow morning.',
-              style: ZaveType.bodyMuted,
             )
           else
             Wrap(
-              spacing: ZaveSpace.sm,
-              runSpacing: ZaveSpace.sm,
+              spacing: 8,
+              runSpacing: 8,
               children: <Widget>[
                 for (final String id in chosen)
-                  ZaveChip(
+                  // Not individually removable here. The sheet is the one
+                  // place this is edited, so there is exactly one path that
+                  // can write an empty set and exactly one that can undo it.
+                  _TopicChip(
                     label: topVoiceCategoryLabel(id),
-                    selected: true,
-                    // Not individually removable here. The sheet is the one
-                    // place this is edited, so there is exactly one path that
-                    // can write an empty set and exactly one that can undo it.
                     onTap: () => _edit(context, ref, chosen),
                   ),
               ],
             ),
-          SizedBox(height: ZaveSpace.lg),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ZaveButton(
-              label: chosen.isEmpty ? 'Choose subjects' : 'Edit subjects',
-              onPressed: () => _edit(context, ref, chosen),
-            ),
+          const SizedBox(height: 12),
+          _SmallGhost(
+            label: chosen.isEmpty ? 'Choose topics' : 'Edit topics',
+            onTap: () => _edit(context, ref, chosen),
           ),
         ],
       ),
@@ -83,13 +76,8 @@ class SubjectsSection extends ConsumerWidget {
     WidgetRef ref,
     List<String> chosen,
   ) async {
-    final List<String>? picked = await showModalBottomSheet<List<String>>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: const Color(0xB3000000),
+    final List<String>? picked = await LandingSheet.show<List<String>>(
+      context,
       builder: (BuildContext context) => _SubjectPicker(initial: chosen),
     );
 
@@ -99,6 +87,89 @@ class SubjectsSection extends ConsumerWidget {
     await ref
         .read(preferencesControllerProvider.notifier)
         .setPostCategories(picked);
+  }
+}
+
+/// A chosen topic — the board's lavender chip, 40 tall.
+class _TopicChip extends StatelessWidget {
+  const _TopicChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LandingPressable(
+      onTap: onTap,
+      semanticLabel: '$label. Edit topics',
+      builder: (BuildContext context, bool pressed) => ExcludeSemantics(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[
+                LandingColors.lavenderTabTop,
+                LandingColors.lavenderTabBottom,
+              ],
+            ),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            label,
+            style: LandingType.body(
+              14,
+              weight: FontWeight.w700,
+              lineHeight: 18,
+              color: LandingColors.lavenderInk,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The board's 40-tall ghost pill ("Edit topics"), inside a 44 hit area.
+class _SmallGhost extends StatelessWidget {
+  const _SmallGhost({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LandingPressable(
+      onTap: onTap,
+      semanticLabel: label,
+      builder: (BuildContext context, bool pressed) => ExcludeSemantics(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: LandingSize.hit),
+          alignment: Alignment.centerLeft,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+              border: Border.all(color: LandingColors.ghostLine),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              label,
+              style: LandingType.body(
+                14,
+                weight: FontWeight.w700,
+                lineHeight: 18,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -119,99 +190,36 @@ class _SubjectPickerState extends State<_SubjectPicker> {
     final List<MapEntry<String, String>> all = topVoiceCategories.entries
         .toList(growable: false);
 
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) => SizedBox(
-        height: constraints.maxHeight.isFinite
-            ? constraints.maxHeight * 0.86
-            : null,
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            gradient: ZaveGround.base,
-            border: Border.all(color: ZaveGlass.headerBorder),
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(ZaveRadius.cardMd),
-            ),
-          ),
-          child: Column(
-            children: <Widget>[
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  ZaveSpace.gutter,
-                  ZaveSpace.lg,
-                  ZaveSpace.gutter,
-                  ZaveSpace.md,
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Text('Subjects', style: ZaveType.h3),
-                          SizedBox(height: 2),
-                          Text(
-                            _draft.isEmpty
-                                // Said plainly, because an empty set is a real
-                                // choice with a consequence the user cannot
-                                // see from here.
-                                ? 'None selected — no curated posts'
-                                : '${_draft.length} selected',
-                            style: ZaveType.caption,
-                          ),
-                        ],
-                      ),
-                    ),
-                    ZaveIconButton(
-                      icon: const Icon(AppIcons.close),
-                      tooltip: 'Close without saving',
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.symmetric(horizontal: ZaveSpace.gutter),
-                  child: Wrap(
-                    spacing: ZaveSpace.sm,
-                    runSpacing: ZaveSpace.sm,
-                    children: <Widget>[
-                      for (final MapEntry<String, String> c in all)
-                        ZaveChip(
-                          label: c.value,
-                          selected: _draft.contains(c.key),
-                          onTap: () => setState(() {
-                            if (!_draft.remove(c.key)) _draft.add(c.key);
-                          }),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              Container(
-                width: double.infinity,
-                padding: EdgeInsets.all(ZaveSpace.gutter),
-                decoration: const BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: ZaveGlass.headerBorder),
-                  ),
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: ZaveButton.primary(
-                    label: 'Save subjects',
-                    expand: true,
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).pop(_draft.toList(growable: false)),
-                  ),
-                ),
-              ),
-            ],
-          ),
+    return LandingSheet(
+      title: 'Comment topics',
+      closeLabel: 'Close without saving',
+      // Said plainly, because an empty set is a real choice with a
+      // consequence the user cannot see from here.
+      description: _draft.isEmpty
+          ? 'None selected — no curated posts'
+          : '${_draft.length} selected',
+      footer: <Widget>[
+        PrimaryButton(
+          label: 'Save topics',
+          size: LandingButtonSize.lg,
+          expand: true,
+          onPressed: () =>
+              Navigator.of(context).pop(_draft.toList(growable: false)),
         ),
+      ],
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: <Widget>[
+          for (final MapEntry<String, String> c in all)
+            ChipToggle(
+              label: c.value,
+              pressed: _draft.contains(c.key),
+              onPressed: () => setState(() {
+                if (!_draft.remove(c.key)) _draft.add(c.key);
+              }),
+            ),
+        ],
       ),
     );
   }

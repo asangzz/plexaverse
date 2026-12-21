@@ -1,113 +1,176 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 
-/// The chrome every Settings section shares: a heading, an optional lead, and
-/// a glass panel.
+/// One section of a Settings sub-page, in the Landing boards' shape
+/// (LandingSettingsPosting / LandingSettingsApp): a Manrope heading, the
+/// section's sentence in ink, and its controls on a glass card.
 ///
-/// The web renders each section as an `h2` (Manrope 800 / 24px) above a
-/// `.zv-panel` (r22). Zave's phone scale has no 24px heading and no r22 card,
-/// so this maps to the nearest tokens — [ZaveType.h3] (20px Manrope 800) and
-/// [ZaveCardSize.medium] (r24) — rather than inventing a size. Sections are
-/// separated by [SettingsSection.gap]; the web's figure is 34px and
-/// [ZaveSpace.xxl] (32) is the nearest token.
+/// The public API is unchanged since the Zave version — the profile feature's
+/// Public profile section renders through it too.
 class SettingsSection extends StatelessWidget {
   const SettingsSection({
     required this.title,
     required this.child,
     this.lead,
     this.padded = true,
+    this.boxed = true,
     super.key,
   });
 
   final String title;
 
-  /// The sentence under the heading. Renders at [ZaveType.caption] — a lead at
-  /// full [ZaveType.lead] size competes with the heading at phone width.
+  /// The section's one sentence under its heading.
   final String? lead;
 
   final Widget child;
 
-  /// False lets the section's content own its own padding — used where the
-  /// panel holds full-bleed rows with dividers between them.
+  /// The card's own padding. False for a child that draws edge to edge.
   final bool padded;
 
-  /// The vertical gap between two sections. See the class doc for why it is 32
-  /// and not the web's 34.
-  static double get gap => ZaveSpace.xxl;
+  /// On a glass card (the boards' Posting and App sections) or straight on
+  /// the page (the Profile board's fields).
+  final bool boxed;
+
+  /// The space between two sections — the boards' `gap: 22`.
+  static double get gap => 22;
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(title, style: ZaveType.h3),
+        Semantics(header: true, child: SettingsHeading(title)),
         if (lead != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          Text(lead!, style: ZaveType.caption),
+          const SizedBox(height: 10),
+          SettingsPara(lead!),
         ],
-        SizedBox(height: ZaveSpace.md),
-        ZaveCard(padding: padded ? null : EdgeInsets.zero, child: child),
+        const SizedBox(height: 10),
+        if (boxed)
+          SettingsCard(padding: padded ? null : EdgeInsets.zero, child: child)
+        else
+          child,
       ],
     );
   }
 }
 
-/// Shows [text] as a snack bar.
-///
-/// The web keeps a single `message` state pinned inside the Profile Details
-/// panel and every handler on the page writes to it, so a save at the bottom of
-/// a 1700-line form reports itself at the top where nobody is looking. A phone
-/// has a better answer, and it is the platform's: the toast comes to the user.
-/// The strings are the web's, verbatim.
-void showSettingsMessage(BuildContext context, String text) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text, style: ZaveType.body)));
+/// A section heading — Manrope 20 / 800 / −0.035em.
+class SettingsHeading extends StatelessWidget {
+  const SettingsHeading(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(text, style: LandingType.display(20, em: -0.035, lineHeight: 24));
 }
 
-/// What a connection row is currently saying.
-///
-/// Three states, and the colour is the whole message — Zave's first rule is
-/// that colour only ever names a status.
+/// A section's sentence — 15 / 1.55, ink 62.
+class SettingsPara extends StatelessWidget {
+  const SettingsPara(this.text, {this.color, super.key});
+
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: LandingType.body(
+      15,
+      height: 1.55,
+      color: color ?? LandingColors.ink62,
+    ),
+  );
+}
+
+/// A small line under a control — 13 / 1.5, ink 62.
+class SettingsNote extends StatelessWidget {
+  const SettingsNote(this.text, {this.color, this.align, super.key});
+
+  final String text;
+  final Color? color;
+  final TextAlign? align;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    textAlign: align,
+    style: LandingType.body(
+      13,
+      height: 1.5,
+      color: color ?? LandingColors.ink62,
+    ),
+  );
+}
+
+/// The boards' settings card: glass, a hairline, 26px corners.
+class SettingsCard extends StatelessWidget {
+  const SettingsCard({
+    required this.child,
+    this.padding,
+    this.dashed = false,
+    super.key,
+  });
+
+  final Widget child;
+
+  /// Default 16 all round.
+  final EdgeInsetsGeometry? padding;
+
+  /// The boards' empty box: no fill, a ghost-line border.
+  final bool dashed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: padding ?? const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: dashed ? null : LandingColors.glass,
+        border: Border.all(
+          color: dashed ? LandingColors.ghostLine : LandingColors.glassLine,
+        ),
+        borderRadius: BorderRadius.circular(26),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// A transient note at the foot of the screen.
+void showSettingsMessage(BuildContext context, String text) =>
+    showLandingToast(context, text);
+
+/// Where one connection stands.
 enum ConnectionStatus {
-  /// Connected and able to publish.
+  /// Connected and working.
   live,
 
-  /// A row exists but its token is dead. **Amber, not red: Zave has no red.**
-  /// The web paints this `orange-500`, which is the nearest thing its older
-  /// palette had to the same meaning.
+  /// Connected but needs the user (expired, opted out).
   attention,
 
-  /// Nothing connected.
+  /// Not connected.
   absent,
 }
 
 extension ConnectionStatusX on ConnectionStatus {
+  /// The status dot's colour, in the kit's palette.
   Color get color => switch (this) {
-    ConnectionStatus.live => ZaveColors.green,
-    // Zave has NO RED. A failed / expired / missed state is amber.
-    ConnectionStatus.attention => ZaveColors.amber,
-    ConnectionStatus.absent => ZaveColors.ink35,
+    ConnectionStatus.live => LandingColors.live,
+    ConnectionStatus.attention => LandingColors.xp,
+    ConnectionStatus.absent => LandingColors.ink45,
   };
 }
 
-/// One integration row: a glass tile, a name, a line of status copy, and a
-/// control.
-///
-/// **Deliberate departure from the web.** The web tints each tile with the
-/// vendor's brand colour (`#0077B5/20` for LinkedIn, `#4A154B/20` for Slack,
-/// `#4285F4/20` for Google). Zave forbids that outright — colour names a
-/// status and nothing else — so every tile here is plain glass and the status
-/// lives in the [ZaveDot] and the trailing control, which is where a user
-/// looks for it anyway.
+/// One connection row — the Posting board's account row: a 36px icon tile,
+/// the name in 16/700, one line under it in 13/1.45 ink 62, and its control.
 class ConnectionRow extends StatelessWidget {
   const ConnectionRow({
     required this.name,
     required this.status,
     required this.detail,
     required this.icon,
-    this.iconColor,
     this.badge,
     this.trailing,
     this.secondary,
@@ -116,28 +179,18 @@ class ConnectionRow extends StatelessWidget {
 
   final String name;
   final ConnectionStatus status;
-
-  /// The sub-line. The web's exact strings per state — see each caller.
   final String detail;
 
-  final IconData icon;
+  /// The row's mark, drawn at 18px in the icon tile.
+  final LandingGlyph icon;
 
-  /// A third party's own colour, for the rows where the icon IS the brand.
-  ///
-  /// Default null keeps [ZaveColors.ink85], which is right for the rows whose
-  /// icon is one of ours. On a vendor row the colour is doing identification
-  /// work, which is the one job Zave lets colour do besides naming a status —
-  /// see [ZaveBrandMark].
-  final Color? iconColor;
-
-  /// `Personal` / `Company` on the LinkedIn rows, so a user who is mid-
-  /// onboarding (and therefore sees both) can tell them apart.
+  /// "Personal" / "Company" beside the name.
   final String? badge;
 
-  /// The primary control — Connect / Reconnect / a "Connected" pill.
+  /// The row's control — Connect, Reconnect, Disconnect.
   final Widget? trailing;
 
-  /// A second control under the row, e.g. Disconnect.
+  /// A second line of controls under the row.
   final Widget? secondary;
 
   @override
@@ -145,168 +198,190 @@ class ConnectionRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Container(
-              height: ZaveSpace.minTapTarget,
-              width: ZaveSpace.minTapTarget,
-              decoration: BoxDecoration(
-                color: ZaveGlass.controlFill,
-                border: Border.all(color: ZaveGlass.controlBorder, width: 1),
-                // The web's tile is `rounded-xl` (12); r16 is the nearest token.
-                borderRadius: ZaveRadius.inputBr,
-              ),
-              child: Icon(icon, color: iconColor ?? ZaveColors.ink85, size: 20),
-            ),
-            SizedBox(width: ZaveSpace.lg),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      ZaveDot(status.color),
-                      SizedBox(width: ZaveSpace.sm),
-                      Flexible(
-                        child: Text(
-                          name,
-                          style: ZaveType.label.copyWith(
-                            color: ZaveColors.white,
-                          ),
-                          overflow: TextOverflow.ellipsis,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: <Widget>[
+                SettingsIconTile(child: LandingIcon(icon, size: 18)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: <Widget>[
+                            Text(
+                              name,
+                              style: LandingType.body(
+                                16,
+                                weight: FontWeight.w700,
+                                lineHeight: 20,
+                              ),
+                            ),
+                            if (badge != null)
+                              Text(
+                                badge!,
+                                style: LandingType.mono(
+                                  12,
+                                  color: LandingColors.ink55,
+                                ),
+                              ),
+                          ],
                         ),
-                      ),
-                      if (badge != null) ...<Widget>[
-                        SizedBox(width: ZaveSpace.sm),
-                        Text(badge!.toUpperCase(), style: ZaveType.kicker),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: <Widget>[
+                            if (status != ConnectionStatus.absent) ...<Widget>[
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: status.color,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Flexible(
+                              child: Text(
+                                detail,
+                                style: LandingType.body(
+                                  13,
+                                  height: 1.45,
+                                  color: LandingColors.ink62,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
-                    ],
-                  ),
-                  SizedBox(height: ZaveSpace.xs),
-                  Text(
-                    detail,
-                    style: ZaveType.caption.copyWith(
-                      color: status == ConnectionStatus.attention
-                          ? ZaveColors.amber
-                          : ZaveColors.ink50,
                     ),
                   ),
+                ),
+                if (trailing != null) ...<Widget>[
+                  const SizedBox(width: 12),
+                  trailing!,
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
-        if (trailing != null || secondary != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
-          // The controls wrap under the copy rather than sitting beside it.
-          // The web does the same below `md` (its rows are `flex-wrap`), and a
-          // phone is always below `md`.
-          Wrap(
-            spacing: ZaveSpace.sm,
-            runSpacing: ZaveSpace.sm,
-            children: <Widget>[?trailing, ?secondary],
           ),
+        ),
+        if (secondary != null) ...<Widget>[
+          const SizedBox(height: 8),
+          secondary!,
         ],
       ],
     );
   }
 }
 
-/// A hairline between two rows inside one panel.
+/// The boards' 36px icon tile — 12px corners on the dock's tile colour.
+class SettingsIconTile extends StatelessWidget {
+  const SettingsIconTile({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 36,
+    height: 36,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: LandingColors.dockTile,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: child,
+  );
+}
+
+/// The hairline between two rows of a card.
 class SettingsDivider extends StatelessWidget {
   const SettingsDivider({super.key});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.symmetric(vertical: ZaveSpace.lg),
-    child: const Divider(color: ZaveColors.rule, height: 1, thickness: 1),
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 4),
+    child: Divider(color: LandingColors.hairline, height: 1, thickness: 1),
   );
 }
 
-/// Says, in as many words, that a control the web has is not wired here yet —
-/// and why.
-///
-/// This exists because the alternative is worse. The previous version of this
-/// app rendered every screen against an invented endpoint map: 85 of 88 routes
-/// 404ed and every failure was swallowed, so the app looked online and was not.
-/// A row that admits it cannot do something is the honest form of that state.
-///
-/// Amber, because Zave has no red and this is a "waiting on something" state.
+/// Something the app cannot do here, said plainly — a glass note.
 class UnavailableNote extends StatelessWidget {
   const UnavailableNote({required this.message, this.title, super.key});
 
-  /// Optional heading, when the note is the whole content of a panel.
   final String? title;
-
   final String message;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Padding(
-          // Nudge the dot onto the first line's optical centre.
-          padding: EdgeInsets.only(top: ZaveSpace.xs + 2),
-          child: const ZaveDot(ZaveColors.amber),
-        ),
-        SizedBox(width: ZaveSpace.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              if (title != null) ...<Widget>[
-                Text(
-                  title!,
-                  style: ZaveType.label.copyWith(color: ZaveColors.white),
-                ),
-                SizedBox(height: ZaveSpace.xs),
-              ],
-              Text(message, style: ZaveType.caption),
-            ],
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: LandingColors.glass,
+        border: Border.all(color: LandingColors.glassLine),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (title != null) ...<Widget>[
+            Text(
+              title!,
+              style: LandingType.body(
+                15,
+                weight: FontWeight.w700,
+                lineHeight: 20,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
+          Text(
+            message,
+            style: LandingType.body(
+              14,
+              height: 1.5,
+              color: LandingColors.ink62,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// A [ZaveCard] only when the caller has no section around it.
 Widget _maybeBoxed({required bool boxed, required Widget child}) =>
-    boxed ? ZaveCard(child: child) : child;
+    boxed ? SettingsCard(child: child) : child;
 
-/// The loading placeholder for one section.
-///
-/// Dim bars under one [ZaveShimmer] sweep.
-///
-/// **No card of its own by default.** [SettingsSection] already puts its
-/// child in a [ZaveCard], and sixteen of this widget's eighteen call sites
-/// are that child — so every section in Settings drew a bordered card inside
-/// a bordered card for as long as it was loading or failing. The two
-/// page-level callers, which have no section around them, pass [boxed].
+/// A section's place while it loads — skeleton lines, never figures.
 class SectionSkeleton extends StatelessWidget {
   const SectionSkeleton({this.lines = 2, this.boxed = false, super.key});
 
   final int lines;
-
-  /// Draw the surrounding [ZaveCard]. Only for a caller with no
-  /// [SettingsSection] around it.
   final bool boxed;
 
   @override
   Widget build(BuildContext context) {
     return _maybeBoxed(
       boxed: boxed,
-      child: ZaveShimmer(
+      child: LandingSkeletonGroup(
+        label: 'Loading',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             for (int i = 0; i < lines; i++) ...<Widget>[
-              if (i > 0) SizedBox(height: ZaveSpace.md),
-              // Each bar is a little shorter than the last, so the block
-              // reads as text rather than as a table.
-              ZaveSkeleton.bar(height: ZaveSpace.lg, widthFactor: 1 - i * 0.12),
+              if (i > 0) const SizedBox(height: 12),
+              FractionallySizedBox(
+                widthFactor: (0.9 - i * 0.15).clamp(0.4, 0.9),
+                child: const LandingSkeleton(height: 16, radius: 8),
+              ),
             ],
           ],
         ),
@@ -315,10 +390,7 @@ class SectionSkeleton extends StatelessWidget {
   }
 }
 
-/// The error state for one section, with its own retry.
-///
-/// Per-section rather than per-page on purpose: Slack being unreachable must
-/// not take the profile form down with it.
+/// A read that failed, and the way to try it again.
 class SectionError extends StatelessWidget {
   const SectionError({
     required this.onRetry,
@@ -329,8 +401,6 @@ class SectionError extends StatelessWidget {
 
   final VoidCallback onRetry;
   final String? message;
-
-  /// See [SectionSkeleton.boxed].
   final bool boxed;
 
   @override
@@ -340,22 +410,88 @@ class SectionError extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              message ?? "We couldn't load this.",
+              style: LandingType.body(
+                15,
+                weight: FontWeight.w700,
+                lineHeight: 20,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SettingsPillButton(label: 'Try again', onPressed: onRetry),
+        ],
+      ),
+    );
+  }
+}
+
+/// The boards' small ghost pill — 44 tall, 0 18 padding, 14/700. The
+/// Connect / Reconnect / Change / Replay buttons. [white] is the boards'
+/// one white pill on a row ("Install").
+class SettingsPillButton extends StatelessWidget {
+  const SettingsPillButton({
+    required this.label,
+    required this.onPressed,
+    this.busy = false,
+    this.white = false,
+    this.semanticLabel,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+  final bool white;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool enabled = onPressed != null && !busy;
+    final Color fg = white ? LandingColors.lavenderInk : LandingColors.white;
+    return LandingPressable(
+      onTap: enabled ? onPressed : null,
+      semanticLabel: semanticLabel,
+      builder: (BuildContext context, bool pressed) => AnimatedOpacity(
+        duration: const Duration(milliseconds: 120),
+        opacity: enabled || busy ? 1 : 0.5,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: LandingSize.hit),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          decoration: BoxDecoration(
+            color: white
+                ? LandingColors.white
+                : (pressed ? LandingColors.ghostHover : LandingColors.glass),
+            border: white ? null : Border.all(color: LandingColors.ghostLine),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
-              // Amber: Zave has no red.
-              const ZaveDot(ZaveColors.amber),
-              SizedBox(width: ZaveSpace.md),
-              Expanded(
-                child: Text(
-                  message ?? "We couldn't load this.",
-                  style: ZaveType.body,
+              if (busy) ...<Widget>[
+                SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: fg),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Text(
+                label,
+                style: LandingType.body(
+                  14,
+                  weight: FontWeight.w700,
+                  lineHeight: 18,
+                  color: fg,
                 ),
               ),
             ],
           ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveButton(label: 'Try again', onPressed: onRetry),
-        ],
+        ),
       ),
     );
   }

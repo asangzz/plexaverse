@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../application/settings_write_controller.dart';
+import 'settings_page_kit.dart';
 import 'settings_section.dart';
 
-/// **Company Brand Details** — company-brand users only.
+/// **Company brand details** — company-brand users only.
 ///
 /// These five fields are what every company post is written *from*: without
 /// them the generator has a page name and nothing else, and the output reads
@@ -139,120 +140,119 @@ class _CompanyBrandSectionState extends ConsumerState<CompanyBrandSection> {
     );
 
     return SettingsSection(
-      title: 'Company Brand Details',
+      title: 'Company brand details',
       lead:
           'Used to write your company posts in the right voice. The more '
           'specific, the better your content.',
+      boxed: false,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          ZaveField(
+          LandingField(
             controller: _industry,
             label: 'Industry',
-            hint: 'e.g. DevOps tooling, B2B SaaS, FinTech',
+            placeholder: 'e.g. DevOps tooling, B2B SaaS, FinTech',
             textInputAction: TextInputAction.next,
           ),
-          SizedBox(height: ZaveSpace.lg),
-          ZaveField(
+          const SizedBox(height: 12),
+          LandingField(
             controller: _website,
             label: 'Website',
-            hint: 'Shown on posters, e.g. www.yourcompany.com',
+            placeholder: 'Shown on posters, e.g. www.yourcompany.com',
             keyboardType: TextInputType.url,
             textInputAction: TextInputAction.next,
           ),
-          SizedBox(height: ZaveSpace.lg),
-          ZaveField(
+          const SizedBox(height: 12),
+          LandingField(
             controller: _tagline,
-            label: 'Tagline (optional)',
-            hint: 'e.g. Ship reliable infrastructure faster',
+            label: 'Tagline',
+            tag: LandingFieldTag.optional,
+            placeholder: 'e.g. Ship reliable infrastructure faster',
             textInputAction: TextInputAction.next,
           ),
-          SizedBox(height: ZaveSpace.lg),
-          ZaveField(
+          const SizedBox(height: 12),
+          LandingField(
             controller: _description,
             label: 'What does your company do?',
-            hint:
+            placeholder:
                 'Who do you serve, and what makes you different? '
                 '(2–4 sentences)',
+            multiline: true,
             minLines: 3,
             maxLines: 6,
           ),
-          SizedBox(height: ZaveSpace.lg),
-          ZaveField(
+          const SizedBox(height: 12),
+          LandingField(
             controller: _features,
             label: 'Products & services (one per line)',
-            hint: 'PGP in Applied AI\n1:1 mentorship\nJob placement support',
+            placeholder:
+                'PGP in Applied AI\n1:1 mentorship\nJob placement support',
+            multiline: true,
             minLines: 3,
             maxLines: 8,
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 14),
           Align(
-            alignment: Alignment.centerRight,
-            child: ZaveButton(
-              label: saving ? 'Saving...' : 'Save brand details',
+            alignment: Alignment.centerLeft,
+            child: PrimaryButton(
+              label: saving ? 'Saving…' : 'Save brand details',
               busy: saving,
               onPressed: saving ? null : _save,
             ),
           ),
-          const SettingsDivider(),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  logoUrl == null
-                      ? 'No brand logo yet — posters generate without one.'
-                      : 'Brand logo set. Posters will use it.',
-                  style: ZaveType.caption,
-                ),
-              ),
-              SizedBox(width: ZaveSpace.md),
-              ZaveButton(
-                label: logoUrl == null ? 'Add logo' : 'Replace',
-                busy: uploadingLogo,
-                onPressed: uploadingLogo ? null : _pickLogo,
-              ),
-            ],
+          const SizedBox(height: 18),
+          const SettingsRule(),
+          const SizedBox(height: 12),
+          SettingsActionRow(
+            title: 'Brand logo',
+            subtitle: logoUrl == null
+                ? 'No brand logo yet — posters generate without one.'
+                : 'Brand logo set. Posters will use it.',
+            action: SettingsPillButton(
+              label: logoUrl == null ? 'Add logo' : 'Replace',
+              busy: uploadingLogo,
+              onPressed: uploadingLogo ? null : _pickLogo,
+            ),
           ),
-          const SettingsDivider(),
-          Text('POSTER STYLE', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.md),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  'Dark posters',
-                  style: ZaveType.body,
-                ),
-              ),
-              ZaveSwitch(
-                value: _posterTheme == 'dark',
-                onChanged: (bool dark) =>
-                    setState(() => _posterTheme = dark ? 'dark' : 'light'),
-              ),
-            ],
+          const SizedBox(height: 12),
+          const SettingsRule(),
+          const SizedBox(height: 18),
+          Text(
+            'Poster style',
+            style: LandingType.mono(
+              13,
+              weight: FontWeight.w500,
+              lineHeight: 19,
+              color: LandingColors.ink62,
+            ),
           ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveField(
+          SettingsSwitchRow(
+            title: 'Dark posters',
+            value: _posterTheme == 'dark',
+            onChanged: (bool dark) =>
+                setState(() => _posterTheme = dark ? 'dark' : 'light'),
+          ),
+          const SizedBox(height: 8),
+          LandingField(
             controller: _primary,
             label: 'Primary colour',
-            hint: '#7000FF',
+            placeholder: '#7000FF',
           ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveField(
+          const SizedBox(height: 12),
+          LandingField(
             controller: _secondary,
             label: 'Secondary colour',
-            hint: '#0F172A',
+            placeholder: '#0F172A',
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 8),
           // Hex rather than a colour wheel, deliberately: a brand colour is
           // a value the user already has written down somewhere, and typing
           // it is more accurate than finding it on a gradient.
-          Text(
+          const SettingsNote(
             'Six hex digits, with or without the #. Left blank, posters use '
             'the product default.',
-            style: ZaveType.caption,
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 14),
           // The TEMPLATE picker stays absent, and for a reason worth
           // stating: it needs the Studio designs list, and Studio is
           // admin-gated in v1 — there is nothing for an end user to choose.

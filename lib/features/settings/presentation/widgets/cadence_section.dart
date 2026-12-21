@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../preferences/application/preferences_controller.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../application/settings_write_controller.dart';
+import 'settings_page_kit.dart';
 import 'settings_section.dart';
 
-/// **Mission Schedule** — when the daily mission arrives, and in which zone.
+/// **Time zone** and **Daily mission time** — the App board's time zone, and
+/// when the daily mission arrives.
 ///
 /// ## Why there is no cadence here any more
 ///
@@ -67,9 +68,8 @@ class _CadenceSectionState extends ConsumerState<CadenceSection> {
       '${time.minute.toString().padLeft(2, '0')}';
 
   Future<void> _pickTime() async {
-    // Material's own picker, themed by ZaveTheme. Zave has no time-picker
-    // component and building one would be a large surface with no web
-    // counterpart to align to.
+    // Material's own picker. The kit has no time picker, and building one
+    // would be a large surface with no web counterpart to align to.
     final TimeOfDay? picked = await showTimePicker(
       context: context,
       initialTime: _time,
@@ -93,73 +93,83 @@ class _CadenceSectionState extends ConsumerState<CadenceSection> {
       ),
     );
 
-    return SettingsSection(
-      title: 'Mission Schedule',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text('DAILY MISSION TIME', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.sm),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ZaveButton(
-              label: _formatTime(_time),
-              icon: const Icon(AppIcons.schedule),
-              onPressed: _pickTime,
-            ),
-          ),
-          SizedBox(height: ZaveSpace.sm),
-          Text(
-            'When should your mission directive hit your inbox?',
-            style: ZaveType.caption,
-          ),
-
-          const SettingsDivider(),
-
-          Text('YOUR TIMEZONE', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.sm),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ZavePill(
-              label: widget.preferences.timezone,
-              leading: const Icon(
-                AppIcons.public,
-                size: 16,
-                color: ZaveColors.ink45,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        SettingsSection(
+          title: 'Time zone',
+          boxed: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                'Your time zone',
+                style: LandingType.body(
+                  14,
+                  weight: FontWeight.w700,
+                  lineHeight: 18,
+                ),
               ),
-            ),
+              const SizedBox(height: 8),
+              Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                alignment: Alignment.centerLeft,
+                decoration: BoxDecoration(
+                  color: LandingColors.glass,
+                  border: Border.all(color: LandingColors.glassLine),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Text(
+                  widget.preferences.timezone,
+                  style: LandingType.body(16, lineHeight: 22),
+                ),
+              ),
+              const SizedBox(height: 8),
+              // The web re-detects this with `Intl.DateTimeFormat()
+              // .resolvedOptions().timeZone`, which hands back an IANA name.
+              // Flutter has no IANA zone without a package —
+              // `DateTime.now().timeZoneName` is an abbreviation ("IST"), and
+              // writing that into the column would break the scheduler it
+              // feeds. So the app shows the stored zone and does not offer
+              // re-detection.
+              const SettingsNote(
+                'Detected from your device during setup. Change it from the '
+                'web app if you have moved. Your lesson reminder comes between '
+                '7 and 10 pm in this time zone.',
+              ),
+            ],
           ),
-          SizedBox(height: ZaveSpace.sm),
-          // The web re-detects this with `Intl.DateTimeFormat().resolvedOptions()
-          // .timeZone`, which hands back an IANA name. Flutter has no IANA zone
-          // without a package — `DateTime.now().timeZoneName` is an abbreviation
-          // ("IST"), and writing that into the column would break the scheduler
-          // it feeds. So the app shows the stored zone and does not offer
-          // re-detection; see the hand-off summary.
-          Text(
-            'Detected from your device during setup. Change it from the web '
-            'app if you have moved.',
-            style: ZaveType.caption,
+        ),
+        SizedBox(height: SettingsSection.gap),
+        SettingsSection(
+          title: 'Daily mission time',
+          lead: 'When should your mission directive hit your inbox?',
+          boxed: false,
+          child: Row(
+            children: <Widget>[
+              GhostButton(
+                label: _formatTime(_time),
+                icon: LandingIcons.clock,
+                semanticLabel: 'Daily mission time, ${_formatTime(_time)}',
+                onPressed: _pickTime,
+              ),
+              const Spacer(),
+              PrimaryButton(
+                label: saving ? 'Saving…' : 'Save',
+                busy: saving,
+                onPressed: saving ? null : _save,
+              ),
+            ],
           ),
-
-          SizedBox(height: ZaveSpace.xl),
-          Align(
-            alignment: Alignment.centerRight,
-            // The screen's ONE white button — the web reserves its `.zv-cta`
-            // for exactly this control too.
-            child: ZaveButton.primary(
-              label: saving ? 'Saving...' : 'Save Schedule',
-              busy: saving,
-              onPressed: saving ? null : _save,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// **Auto-Post Generation** — the daily-generation kill switch.
+/// **Auto-post** — the daily-generation kill switch (the Posting board's
+/// "Write my planned posts for me").
 ///
 /// Live, via `PATCH /user/autopost-toggle`.
 ///
@@ -179,33 +189,20 @@ class AutoPostSection extends ConsumerWidget {
     final bool enabled = preferences.autoPostEnabled;
 
     return SettingsSection(
-      title: 'Auto-Post Generation',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  'Plexaverse writes your week’s posts for approval on the days '
-                  'your plan posts — Monday, Wednesday and Friday, not every '
-                  'day. The newsletter is prepared for you to post yourself, '
-                  'and the other days rest. Disable to stop generation and stop '
-                  'incurring AI costs; you can re-enable anytime.',
-                  style: ZaveType.caption,
-                ),
-              ),
-              SizedBox(width: ZaveSpace.lg),
-              ZaveSwitch(
-                value: enabled,
-                onChanged: (bool next) => ref
-                    .read(preferencesControllerProvider.notifier)
-                    .setAutoPost(next),
-                semanticLabel: 'Auto-post generation',
-              ),
-            ],
-          ),
-        ],
+      title: 'Auto-post',
+      padded: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: SettingsSwitchRow(
+          title: 'Write my planned posts for me',
+          subtitle:
+              'Plexa writes each planned post the day before and sends it '
+              'for your approval.',
+          value: enabled,
+          onChanged: (bool next) => ref
+              .read(preferencesControllerProvider.notifier)
+              .setAutoPost(next),
+        ),
       ),
     );
   }

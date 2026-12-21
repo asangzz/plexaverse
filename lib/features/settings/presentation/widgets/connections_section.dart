@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/settings_controllers.dart';
 import '../../application/settings_write_controller.dart';
 import '../../domain/phone_number.dart';
 import '../../domain/settings_repository.dart';
+import 'settings_page_kit.dart';
 import 'settings_section.dart';
 
 /// **Connected Accounts** — LinkedIn (personal and company), Slack, Google
@@ -14,7 +14,7 @@ import 'settings_section.dart';
 ///
 /// This is the whole of the web's `/accounts` page and the third section of its
 /// `/settings` page. They duplicate each other on the web in two different
-/// visual languages; there is one of them here, in Zave, and both routes render
+/// visual languages; there is one of them here, in the Landing kit, and both routes render
 /// it (see `accounts_page.dart`).
 class ConnectionsSection extends ConsumerWidget {
   const ConnectionsSection({required this.brandType, super.key});
@@ -36,30 +36,35 @@ class ConnectionsSection extends ConsumerWidget {
     );
 
     return SettingsSection(
-      title: 'Connected Accounts',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          switch (accounts) {
-            AsyncData<List<LinkedinAccount>>() => _LinkedinRows(
-              personal: ref.watch(personalLinkedinAccountProvider),
-              company: ref.watch(companyLinkedinAccountProvider),
-              showPersonal: _showPersonal,
-              showCompany: _showCompany,
-            ),
-            AsyncError<List<LinkedinAccount>>() => SectionError(
-              message: "We couldn't load your LinkedIn connection.",
-              onRetry: () => ref.invalidate(linkedinAccountsControllerProvider),
-            ),
-            _ => const SectionSkeleton(),
-          },
-          const SettingsDivider(),
-          const _SlackRow(),
-          const SettingsDivider(),
-          const _CalendarRow(),
-          const SettingsDivider(),
-          const _WhatsAppRow(),
-        ],
+      title: 'Connected accounts',
+      padded: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            switch (accounts) {
+              AsyncData<List<LinkedinAccount>>() => _LinkedinRows(
+                personal: ref.watch(personalLinkedinAccountProvider),
+                company: ref.watch(companyLinkedinAccountProvider),
+                showPersonal: _showPersonal,
+                showCompany: _showCompany,
+              ),
+              AsyncError<List<LinkedinAccount>>() => SectionError(
+                message: "We couldn't load your LinkedIn connection.",
+                onRetry: () =>
+                    ref.invalidate(linkedinAccountsControllerProvider),
+              ),
+              _ => const SectionSkeleton(),
+            },
+            const SettingsDivider(),
+            const _SlackRow(),
+            const SettingsDivider(),
+            const _CalendarRow(),
+            const SettingsDivider(),
+            const _WhatsAppRow(),
+          ],
+        ),
       ),
     );
   }
@@ -187,17 +192,17 @@ class _LinkedinRow extends ConsumerWidget {
     };
 
     final Widget control = switch (status) {
-      ConnectionStatus.live => const ZavePill(
-        label: 'Connected',
-        color: ZaveColors.mint,
-        leading: ZaveDot(ZaveColors.green),
+      ConnectionStatus.live => SettingsPillButton(
+        label: 'Disconnect',
+        semanticLabel: 'Disconnect ${acct!.profileName}',
+        onPressed: () => _confirmDisconnectLinkedin(context, ref, acct),
       ),
-      ConnectionStatus.attention => ZaveButton(
+      ConnectionStatus.attention => SettingsPillButton(
         label: 'Reconnect',
         busy: busy,
         onPressed: onConnect,
       ),
-      ConnectionStatus.absent => ZaveButton(
+      ConnectionStatus.absent => SettingsPillButton(
         label: 'Connect',
         busy: busy,
         onPressed: onConnect,
@@ -212,22 +217,21 @@ class _LinkedinRow extends ConsumerWidget {
           badge: badge,
           status: status,
           detail: detail,
-          icon: AppIcons.linkedInIn,
-          iconColor: ZaveBrandMark.colorOf(ZaveBrand.linkedIn),
+          icon: LandingIcons.linkedin,
           trailing: control,
         ),
-        if (acct != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ZaveButton(
+        // An expired account keeps its Disconnect beside Reconnect.
+        if (acct != null && status == ConnectionStatus.attention)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: SettingsPillButton(
               label: 'Disconnect',
+              semanticLabel: 'Disconnect ${acct.profileName}',
               onPressed: () => _confirmDisconnectLinkedin(context, ref, acct),
             ),
           ),
-        ],
         if (acct != null && acct.isCompany && acct.profileSlug == null) ...[
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 8),
           const CompanyPagePicker(),
         ],
       ],
@@ -268,14 +272,13 @@ class _SlackRow extends ConsumerWidget {
             detail: value.isConnected
                 ? 'Connected to ${value.teamName ?? 'your workspace'}'
                 : 'Receive approval requests',
-            icon: AppIcons.slack,
-            iconColor: ZaveBrandMark.colorOf(ZaveBrand.slack),
+            icon: SettingsGlyphs.send,
             trailing: value.isConnected
-                ? ZaveButton(
+                ? SettingsPillButton(
                     label: 'Disconnect',
                     onPressed: () => _confirmDisconnect(context, ref),
                   )
-                : ZaveButton(
+                : SettingsPillButton(
                     label: 'Connect',
                     onPressed: () => _connect(
                       context,
@@ -292,35 +295,16 @@ class _SlackRow extends ConsumerWidget {
   }
 
   Future<void> _confirmDisconnect(BuildContext context, WidgetRef ref) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('Disconnect Slack?'),
-        content: const Text(
+    final bool confirmed = await showLandingConfirm(
+      context,
+      title: 'Disconnect Slack?',
+      description:
           'Approval requests will stop arriving in your workspace. Your posts '
           'and schedules are kept.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(
-              'Cancel',
-              style: ZaveType.button.copyWith(color: ZaveColors.ink62),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(
-              'Disconnect',
-              // Amber, not red — Zave has no red, including for a
-              // destructive confirm.
-              style: ZaveType.button.copyWith(color: ZaveColors.amber),
-            ),
-          ),
-        ],
-      ),
+      confirmLabel: 'Disconnect',
+      cancelLabel: 'Cancel',
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     try {
       await ref.read(slackControllerProvider.notifier).disconnect();
       if (context.mounted) showSettingsMessage(context, 'Slack disconnected.');
@@ -363,14 +347,13 @@ class _CalendarRow extends ConsumerWidget {
                 : (value.isConnected
                       ? 'Calendar synced'
                       : 'Sync published posts'),
-            icon: AppIcons.google,
-            iconColor: ZaveBrandMark.colorOf(ZaveBrand.google),
+            icon: SettingsGlyphs.clock,
             trailing: value.isConnected
-                ? ZaveButton(
+                ? SettingsPillButton(
                     label: 'Disconnect',
                     onPressed: () => _confirmDisconnect(context, ref),
                   )
-                : ZaveButton(
+                : SettingsPillButton(
                     label: 'Connect',
                     onPressed: () => _connect(
                       context,
@@ -388,33 +371,16 @@ class _CalendarRow extends ConsumerWidget {
   }
 
   Future<void> _confirmDisconnect(BuildContext context, WidgetRef ref) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('Disconnect Google Calendar?'),
-        content: const Text(
+    final bool confirmed = await showLandingConfirm(
+      context,
+      title: 'Disconnect Google Calendar?',
+      description:
           'Published posts will stop appearing on your calendar. Events we '
           'already created are left where they are.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(
-              'Cancel',
-              style: ZaveType.button.copyWith(color: ZaveColors.ink62),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(
-              'Disconnect',
-              style: ZaveType.button.copyWith(color: ZaveColors.amber),
-            ),
-          ),
-        ],
-      ),
+      confirmLabel: 'Disconnect',
+      cancelLabel: 'Cancel',
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     try {
       await ref.read(calendarControllerProvider.notifier).disconnect();
       if (context.mounted) {
@@ -495,12 +461,11 @@ class _CompanyPagePickerState extends ConsumerState<CompanyPagePicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
+        const SettingsNote(
           'No company page linked yet, so company posts have nowhere to go. '
           'Pick the page you want to grow.',
-          style: ZaveType.caption,
         ),
-        SizedBox(height: ZaveSpace.md),
+        const SizedBox(height: 12),
         switch (pages) {
           AsyncError<CompanyPageOptions>() => SectionError(
             message: "We couldn't reach LinkedIn for your pages.",
@@ -512,20 +477,22 @@ class _CompanyPagePickerState extends ConsumerState<CompanyPagePicker> {
               children: <Widget>[
                 for (final CompanyPage page in value.pages)
                   Padding(
-                    padding: EdgeInsets.only(bottom: ZaveSpace.sm),
+                    padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
                       children: <Widget>[
                         Expanded(
                           child: Text(
                             page.name,
-                            style: ZaveType.label.copyWith(
-                              color: ZaveColors.white,
+                            style: LandingType.body(
+                              15,
+                              weight: FontWeight.w700,
+                              lineHeight: 20,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        SizedBox(width: ZaveSpace.md),
-                        ZaveButton(
+                        const SizedBox(width: 12),
+                        SettingsPillButton(
                           label: 'Use this page',
                           busy: busy,
                           onPressed: busy ? null : () => _choose(page.id),
@@ -537,28 +504,24 @@ class _CompanyPagePickerState extends ConsumerState<CompanyPagePicker> {
                 // exactly what to paste, which a generic hint cannot.
                 if (value.message != null &&
                     value.message!.isNotEmpty) ...<Widget>[
-                  SizedBox(height: ZaveSpace.sm),
-                  Text(value.message!, style: ZaveType.caption),
+                  const SizedBox(height: 8),
+                  SettingsNote(value.message!),
                 ],
               ],
             ),
           _ => const SectionSkeleton(lines: 2),
         },
-        SizedBox(height: ZaveSpace.lg),
-        Text(
-          'Or paste your company page URL or its numeric ID',
-          style: ZaveType.caption,
-        ),
-        SizedBox(height: ZaveSpace.sm),
-        ZaveField(
+        const SizedBox(height: 16),
+        LandingField(
+          label: 'Or paste your company page URL or its numeric ID',
           controller: _manual,
-          hint: 'linkedin.com/company/… or 1234567',
+          placeholder: 'linkedin.com/company/… or 1234567',
           onSubmitted: (_) => _lookup(),
         ),
-        SizedBox(height: ZaveSpace.sm),
+        const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          child: ZaveButton(
+          child: SettingsPillButton(
             label: 'Find page',
             busy: busy,
             onPressed: busy ? null : _lookup,
@@ -581,35 +544,17 @@ Future<void> _confirmDisconnectLinkedin(
   WidgetRef ref,
   LinkedinAccount account,
 ) async {
-  final bool? confirmed = await showDialog<bool>(
-    context: context,
-    builder: (BuildContext ctx) => AlertDialog(
-      title: Text('Disconnect ${account.profileName}?'),
-      content: const Text(
+  final bool confirmed = await showLandingConfirm(
+    context,
+    title: 'Disconnect ${account.profileName}?',
+    description:
         'Your posts stay — they just stop being attached to this account. '
         'Any recurring schedules on it are removed, and nothing will publish '
         'until you connect an account again.',
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(
-            'Keep it',
-            style: ZaveType.button.copyWith(color: ZaveColors.ink62),
-          ),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(
-            'Disconnect',
-            // Amber, not red. Zave has no red, including here.
-            style: ZaveType.button.copyWith(color: ZaveColors.amber),
-          ),
-        ),
-      ],
-    ),
+    confirmLabel: 'Disconnect',
+    cancelLabel: 'Keep it',
   );
-  if (confirmed != true || !context.mounted) return;
+  if (!confirmed || !context.mounted) return;
 
   final String? failure = await ref
       .read(linkedinAccountsControllerProvider.notifier)
@@ -643,7 +588,6 @@ Future<void> _connect(
   if (note == null) return;
   showSettingsMessage(context, note);
 }
-
 
 /// WhatsApp — the one connection that is typed rather than handed off.
 ///
@@ -699,8 +643,10 @@ class _WhatsAppRowState extends ConsumerState<_WhatsAppRow> {
         message: "We couldn't load your WhatsApp connection.",
         onRetry: () => ref.invalidate(whatsAppControllerProvider),
       ),
-      AsyncData<WhatsAppConnection>(:final WhatsAppConnection value) =>
-        _row(value, ref.watch(whatsAppActionsProvider)),
+      AsyncData<WhatsAppConnection>(:final WhatsAppConnection value) => _row(
+        value,
+        ref.watch(whatsAppActionsProvider),
+      ),
       _ => const SectionSkeleton(lines: 1),
     };
   }
@@ -716,28 +662,27 @@ class _WhatsAppRowState extends ConsumerState<_WhatsAppRow> {
           status: value.isLive
               ? ConnectionStatus.live
               // Opted out is not "broken" and not "absent": the number is
-              // known and deliberately silenced. Amber is Zave's "this needs
+              // known and deliberately silenced. Amber is the kit's "this needs
               // you", which is exactly what it is.
               : value.optedOut
               ? ConnectionStatus.attention
               : ConnectionStatus.absent,
           detail: switch (value) {
             _ when value.isUnavailable => 'Not switched on yet',
-            _ when value.optedOut =>
-              'You replied STOP. Nothing is being sent.',
+            _ when value.optedOut => 'You replied STOP. Nothing is being sent.',
             _ when value.connected => 'Connected · ${value.phoneMasked ?? ''}',
             _ => 'Get the week plan on WhatsApp',
           },
-          icon: AppIcons.whatsapp,
+          icon: SettingsGlyphs.bubble,
           trailing: _control(value, control, busy),
         ),
         if (_open && !value.connected && !value.optedOut)
           _form(control, value, busy),
         if (busy.error case final String message) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          Text(
-            message,
-            style: ZaveType.caption.copyWith(color: ZaveColors.amber),
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: SettingsNote(message, color: LandingColors.error),
           ),
         ],
       ],
@@ -751,24 +696,22 @@ class _WhatsAppRowState extends ConsumerState<_WhatsAppRow> {
   ) {
     if (value.isUnavailable) return null;
     if (value.optedOut) {
-      return ZaveButton(
+      return SettingsPillButton(
         label: 'Turn back on',
         busy: busy.busy,
         onPressed: busy.busy ? null : control.resume,
       );
     }
     if (value.connected) {
-      return ZaveButton(
+      return SettingsPillButton(
         label: 'Disconnect',
         busy: busy.busy,
         onPressed: busy.busy ? null : control.disconnect,
       );
     }
-    return ZaveButton(
+    return SettingsPillButton(
       label: _open ? 'Cancel' : 'Connect',
-      onPressed: busy.busy
-          ? null
-          : () => setState(() => _open = !_open),
+      onPressed: busy.busy ? null : () => setState(() => _open = !_open),
     );
   }
 
@@ -782,19 +725,19 @@ class _WhatsAppRowState extends ConsumerState<_WhatsAppRow> {
   ) {
     if (value.awaitingCode) {
       return Padding(
-        padding: EdgeInsets.only(top: ZaveSpace.md),
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            ZaveField(
+            LandingField(
               controller: _code,
-              label: 'SIX-DIGIT CODE',
-              hint: '123456',
+              label: 'Six-digit code',
+              placeholder: '123456',
               keyboardType: TextInputType.number,
               enabled: !busy.busy,
             ),
-            SizedBox(height: ZaveSpace.md),
-            ZaveButton.primary(
+            const SizedBox(height: 12),
+            PrimaryButton(
               label: 'Verify',
               busy: busy.busy,
               onPressed: busy.busy
@@ -809,18 +752,18 @@ class _WhatsAppRowState extends ConsumerState<_WhatsAppRow> {
     final PhoneResult parsed = normalisePhone(_phone.text);
 
     return Padding(
-      padding: EdgeInsets.only(top: ZaveSpace.md),
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          ZaveField(
+          LandingField(
             controller: _phone,
-            label: 'WHATSAPP NUMBER',
-            hint: '+91 98765 43210',
+            label: 'WhatsApp number',
+            placeholder: '+91 98765 43210',
             keyboardType: TextInputType.phone,
             enabled: !busy.busy,
           ),
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 8),
           // The resolved number, shown BACK before anything is sent. A
           // mistyped country code is the one mistake here that texts a
           // stranger — someone who never signed up, cannot unsubscribe, and
@@ -831,12 +774,14 @@ class _WhatsAppRowState extends ConsumerState<_WhatsAppRow> {
                 : parsed.isOk
                 ? 'We will message ${parsed.e164}'
                 : parsed.error!,
-            style: ZaveType.caption.copyWith(
-              color: parsed.isOk ? ZaveColors.ink45 : ZaveColors.amber,
+            style: LandingType.body(
+              13,
+              height: 1.5,
+              color: parsed.isOk ? LandingColors.ink62 : LandingColors.error,
             ),
           ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveButton.primary(
+          const SizedBox(height: 12),
+          PrimaryButton(
             label: 'Send code',
             busy: busy.busy,
             // Dead until the number resolves. The server would refuse it

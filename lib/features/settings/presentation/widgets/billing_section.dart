@@ -728,7 +728,10 @@ class _RewardInBillingState extends ConsumerState<_RewardInBilling> {
     final ConsistencyRewardStatus reward = status.consistencyReward!;
     final bool fixed = status.nextChargePriceFixed;
     final bool consented =
-        ref.watch(consistencyRewardConsentControllerProvider).value?.consented ??
+        ref
+            .watch(consistencyRewardConsentControllerProvider)
+            .value
+            ?.consented ??
         reward.consented;
     // The meter, only while it can add something (an estimate before the
     // fix, with the switch on) — and never a failed re-read's stale value.

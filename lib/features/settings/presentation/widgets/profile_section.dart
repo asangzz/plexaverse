@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../application/settings_write_controller.dart';
 import 'settings_section.dart';
@@ -10,7 +10,7 @@ import 'settings_section.dart';
 ///
 /// Two fields that between them decide how every generated post introduces the
 /// user: the profession the AI writes *as*, and the headline it writes *under*.
-/// The web's labels, placeholders and result strings are reproduced verbatim.
+/// The Profile board's (LandingSettingsProfile) labels and sentence.
 class ProfileSection extends ConsumerStatefulWidget {
   const ProfileSection({required this.preferences, super.key});
 
@@ -28,6 +28,21 @@ class _ProfileSectionState extends ConsumerState<ProfileSection> {
     text: widget.preferences.headline ?? '',
   );
 
+  /// The last save went through — the board's "Saved" beside the button,
+  /// until the next edit.
+  bool _saved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    void edited() {
+      if (_saved) setState(() => _saved = false);
+    }
+
+    _profession.addListener(edited);
+    _headline.addListener(edited);
+  }
+
   @override
   void dispose() {
     _profession.dispose();
@@ -43,7 +58,11 @@ class _ProfileSectionState extends ConsumerState<ProfileSection> {
           headline: _headline.text.trim(),
         );
     if (!mounted) return;
-    showSettingsMessage(context, failure ?? 'Profile updated successfully!');
+    if (failure != null) {
+      showSettingsMessage(context, failure);
+      return;
+    }
+    setState(() => _saved = true);
   }
 
   @override
@@ -55,31 +74,58 @@ class _ProfileSectionState extends ConsumerState<ProfileSection> {
     );
 
     return SettingsSection(
-      title: 'Profile Details',
+      title: 'Profile details',
+      lead: 'Plexa writes your posts for this role and this headline.',
+      boxed: false,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          ZaveField(
+          LandingField(
             controller: _profession,
-            label: 'Profession / Title',
-            hint: 'e.g. Mobile Application Developer',
+            label: 'Profession or title',
+            placeholder: 'e.g. Mobile Application Developer',
             textInputAction: TextInputAction.next,
           ),
-          SizedBox(height: ZaveSpace.lg),
-          ZaveField(
+          const SizedBox(height: 12),
+          LandingField(
             controller: _headline,
-            label: 'LinkedIn Headline',
-            hint: 'e.g. Building next-gen apps 🚀',
+            label: 'LinkedIn headline',
+            placeholder: 'e.g. Building next-gen apps',
             textInputAction: TextInputAction.done,
           ),
-          SizedBox(height: ZaveSpace.lg),
-          Align(
-            alignment: Alignment.centerRight,
-            child: ZaveButton(
-              label: saving ? 'Saving...' : 'Save Changes',
-              busy: saving,
-              onPressed: saving ? null : _save,
-            ),
+          const SizedBox(height: 14),
+          Row(
+            children: <Widget>[
+              PrimaryButton(
+                label: saving ? 'Saving…' : 'Save changes',
+                size: LandingButtonSize.lg,
+                busy: saving,
+                onPressed: saving ? null : _save,
+              ),
+              const SizedBox(width: 14),
+              if (_saved)
+                Semantics(
+                  liveRegion: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: LandingColors.live,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Saved',
+                        style: LandingType.body(14, color: LandingColors.ink88),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -136,19 +182,20 @@ class BrandTypeSection extends ConsumerWidget {
       lead:
           'Who Plexaverse writes for. This decides your navigation, your '
           'compose screen, and which sections appear below.',
+      boxed: false,
       child: Wrap(
-        spacing: ZaveSpace.sm,
-        runSpacing: ZaveSpace.sm,
+        spacing: 8,
+        runSpacing: 8,
         children: <Widget>[
-          ZaveChip(
+          ChipToggle(
             label: 'Personal',
-            selected: current == 'personal',
-            onTap: saving ? null : () => _select(context, ref, 'personal'),
+            pressed: current == 'personal',
+            onPressed: saving ? null : () => _select(context, ref, 'personal'),
           ),
-          ZaveChip(
+          ChipToggle(
             label: 'Company',
-            selected: current == 'company',
-            onTap: saving ? null : () => _select(context, ref, 'company'),
+            pressed: current == 'company',
+            onPressed: saving ? null : () => _select(context, ref, 'company'),
           ),
         ],
       ),
