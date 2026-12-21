@@ -72,6 +72,18 @@ const List<ConsentPurposeOption> kSignUpPurposes = <ConsentPurposeOption>[
   ),
 ];
 
+/// An optional row's words: the web's sign-up words for a purpose it shows
+/// there (LoginClient and the Google "One last thing" step,
+/// ConsentStepClient), else the server's label. The server's
+/// PURPOSE_LABELS are the Settings words ("Read your existing LinkedIn posts
+/// to learn your writing voice"); the sign-up says it in the first person.
+String signUpPurposeLabel(ConsentPurposeOption p) {
+  for (final ConsentPurposeOption known in kSignUpPurposes) {
+    if (known.purpose == p.purpose) return known.label;
+  }
+  return p.label;
+}
+
 /// The line under the boxes, word for word (web `LoginClient.tsx`): the
 /// deletion clause is part of the DPDP notice, not decoration.
 const String kConsentSettingsLine =
@@ -245,13 +257,13 @@ class _ConsentBlockState extends State<ConsentBlock> {
           ),
         for (final ConsentPurposeOption p in optional)
           LandingCheckRow(
-            label: 'Optional. ${p.label}',
+            label: 'Optional. ${signUpPurposeLabel(p)}',
             labelWidget: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 _kicker('Optional'),
                 const SizedBox(height: 4),
-                Text(p.label, style: _text(LandingColors.ink88)),
+                Text(signUpPurposeLabel(p), style: _text(LandingColors.ink88)),
               ],
             ),
             value: widget.decision.consents[p.purpose] ?? false,
