@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/zave/zave_kit.dart';
 import '../../domain/engagement_repository.dart';
+import '../../../../core/ui/tour_anchor.dart';
 
 /// One drafted comment, editable, with its copy action.
 ///
@@ -108,89 +109,95 @@ class _CommentCardState extends State<CommentCard> {
     final CommentDraft draft = widget.draft;
     final int length = _text.text.length;
 
-    return ZaveCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Text('COMMENT ${widget.index + 1}', style: ZaveType.kicker),
-              const Spacer(),
-              ZaveDot(draft.isSent ? ZaveColors.green : ZaveColors.ink35),
-              SizedBox(width: ZaveSpace.sm),
-              Text(
-                draft.isSent ? 'Deployed' : 'Not yet',
-                style: ZaveType.caption.copyWith(
-                  color: draft.isSent ? ZaveColors.green : ZaveColors.ink50,
+    return TourAnchor(
+      id: 'comment-card',
+      child: ZaveCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Text('COMMENT ${widget.index + 1}', style: ZaveType.kicker),
+                const Spacer(),
+                ZaveDot(draft.isSent ? ZaveColors.green : ZaveColors.ink35),
+                SizedBox(width: ZaveSpace.sm),
+                Text(
+                  draft.isSent ? 'Deployed' : 'Not yet',
+                  style: ZaveType.caption.copyWith(
+                    color: draft.isSent ? ZaveColors.green : ZaveColors.ink50,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: ZaveSpace.md),
-
-          // The web's "Find a post about: {targetPostTitle}". This is a KIND
-          // of post, not a real one — nothing in the product knows which post
-          // the user will land on.
-          Text('FIND A POST ABOUT', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.xs),
-          Text(draft.targetPostTitle, style: ZaveType.body),
-          SizedBox(height: ZaveSpace.lg),
-
-          ZaveField(
-            controller: _text,
-            focusNode: _node,
-            maxLines: 6,
-            minLines: 3,
-            hint: 'Your comment',
-            onChanged: (String value) {
-              widget.onChanged(value);
-              // Only the counter depends on the raw length, and the field
-              // repaints itself — this keeps the counter honest without
-              // rebuilding the whole card on every keystroke elsewhere.
-              setState(() {});
-            },
-          ),
-          SizedBox(height: ZaveSpace.sm),
-          Text(
-            '$length / ${CommentDraft.charLimit}',
-            style: ZaveType.caption.copyWith(
-              // Amber past the limit, never red — Zave has no red, and an
-              // over-long comment is a warning rather than a failure.
-              color: length > CommentDraft.charLimit
-                  ? ZaveColors.amber
-                  : ZaveColors.ink45,
+              ],
             ),
-          ),
+            SizedBox(height: ZaveSpace.md),
 
-          SizedBox(height: ZaveSpace.lg),
-          // Stacked, not side by side.
-          //
-          // A ghost button spends 82 points before its label: 26 of padding
-          // each side, a 20-point icon, a 10-point gap. Two of them in a row
-          // inside a card (24 of card padding each side, 12 between) leave
-          // about 89 points each — roughly nine characters of Manrope 16.
-          //
-          // That is why the old "Copy search" rendered as "Copy s...": the
-          // secondary button has been truncating since before these labels
-          // changed. Widening the flex only moved the ellipsis. Full width
-          // gives each label ~272 points and stays correct on a 375-point
-          // iPhone SE, where a side-by-side pair cannot fit either label.
-          ZaveButton(
-            label: _justCopied ? 'Copied' : 'Copy & open LinkedIn',
-            icon: Icon(_justCopied ? AppIcons.check : AppIcons.copy),
-            expand: true,
-            onPressed: draft.hasText ? _copy : null,
-          ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveButton(
-            label: 'Find posts',
-            icon: const Icon(AppIcons.search),
-            expand: true,
-            onPressed: draft.searchKeywords.isEmpty
-                ? null
-                : widget.onOpenSearch,
-          ),
-        ],
+            // The web's "Find a post about: {targetPostTitle}". This is a KIND
+            // of post, not a real one — nothing in the product knows which post
+            // the user will land on.
+            Text('FIND A POST ABOUT', style: ZaveType.kicker),
+            SizedBox(height: ZaveSpace.xs),
+            Text(draft.targetPostTitle, style: ZaveType.body),
+            SizedBox(height: ZaveSpace.lg),
+
+            ZaveField(
+              controller: _text,
+              focusNode: _node,
+              maxLines: 6,
+              minLines: 3,
+              hint: 'Your comment',
+              onChanged: (String value) {
+                widget.onChanged(value);
+                // Only the counter depends on the raw length, and the field
+                // repaints itself — this keeps the counter honest without
+                // rebuilding the whole card on every keystroke elsewhere.
+                setState(() {});
+              },
+            ),
+            SizedBox(height: ZaveSpace.sm),
+            Text(
+              '$length / ${CommentDraft.charLimit}',
+              style: ZaveType.caption.copyWith(
+                // Amber past the limit, never red — Zave has no red, and an
+                // over-long comment is a warning rather than a failure.
+                color: length > CommentDraft.charLimit
+                    ? ZaveColors.amber
+                    : ZaveColors.ink45,
+              ),
+            ),
+
+            SizedBox(height: ZaveSpace.lg),
+            // Stacked, not side by side.
+            //
+            // A ghost button spends 82 points before its label: 26 of padding
+            // each side, a 20-point icon, a 10-point gap. Two of them in a row
+            // inside a card (24 of card padding each side, 12 between) leave
+            // about 89 points each — roughly nine characters of Manrope 16.
+            //
+            // That is why the old "Copy search" rendered as "Copy s...": the
+            // secondary button has been truncating since before these labels
+            // changed. Widening the flex only moved the ellipsis. Full width
+            // gives each label ~272 points and stays correct on a 375-point
+            // iPhone SE, where a side-by-side pair cannot fit either label.
+            TourAnchor(
+              id: 'comment-action',
+              child: ZaveButton(
+                label: _justCopied ? 'Copied' : 'Copy & open LinkedIn',
+                icon: Icon(_justCopied ? AppIcons.check : AppIcons.copy),
+                expand: true,
+                onPressed: draft.hasText ? _copy : null,
+              ),
+            ),
+            SizedBox(height: ZaveSpace.md),
+            ZaveButton(
+              label: 'Find posts',
+              icon: const Icon(AppIcons.search),
+              expand: true,
+              onPressed: draft.searchKeywords.isEmpty
+                  ? null
+                  : widget.onOpenSearch,
+            ),
+          ],
+        ),
       ),
     );
   }
