@@ -67,6 +67,8 @@ _UserPreferences _$UserPreferencesFromJson(Map<String, dynamic> json) =>
       posterTheme: json['posterTheme'] as String? ?? 'dark',
       posterPrimaryColor: json['posterPrimaryColor'] as String?,
       posterSecondaryColor: json['posterSecondaryColor'] as String?,
+      posterStyle: json['posterStyle'] as String?,
+      posterTemplateId: json['posterTemplateId'] as String?,
       approvalChannel: json['approvalChannel'] as String? ?? 'slack',
     );
 
@@ -109,5 +111,7 @@ Map<String, dynamic> _$UserPreferencesToJson(_UserPreferences instance) =>
       'posterTheme': instance.posterTheme,
       'posterPrimaryColor': instance.posterPrimaryColor,
       'posterSecondaryColor': instance.posterSecondaryColor,
+      'posterStyle': instance.posterStyle,
+      'posterTemplateId': instance.posterTemplateId,
       'approvalChannel': instance.approvalChannel,
     };

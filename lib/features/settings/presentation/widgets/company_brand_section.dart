@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../application/settings_write_controller.dart';
+import '../../../onboarding/domain/onboarding_inputs.dart';
+import 'poster_defaults_panels.dart';
 import 'settings_page_kit.dart';
 import 'settings_section.dart';
 
@@ -13,11 +15,9 @@ import 'settings_section.dart';
 /// them the generator has a page name and nothing else, and the output reads
 /// like it. The web says so in its own sub-copy, reproduced here verbatim.
 ///
-/// The web's sibling controls in this block — Brand Logo, Poster Style and
-/// Poster Template — are not ported. The logo needs an image picker, the poster
-/// style needs a colour picker, and neither package is in this app's pubspec;
-/// the template picker needs the Studio designs list. All three are reported
-/// rather than faked.
+/// Then the web's sibling controls: the brand logo, the poster theme and
+/// colours (typed, or matched from a poster), a company page's default AI
+/// poster style, and the Studio design posters are filled into.
 class CompanyBrandSection extends ConsumerStatefulWidget {
   const CompanyBrandSection({required this.preferences, super.key});
 
@@ -98,6 +98,32 @@ class _CompanyBrandSectionState extends ConsumerState<CompanyBrandSection> {
     showSettingsMessage(context, note);
   }
 
+  /// "Match from a poster": fills the theme and colours from a poster the
+  /// company already uses. Nothing is saved until Save brand details, as on
+  /// the web.
+  Future<void> _matchPoster() async {
+    final PosterMatch? found = await ref
+        .read(settingsWriteControllerProvider.notifier)
+        .matchPosterStyle();
+    if (found == null || !mounted) return;
+    final PosterStyle? style = found.style;
+    if (style == null) {
+      showSettingsMessage(context, found.error ?? 'Failed to analyse poster.');
+      return;
+    }
+    setState(() {
+      if (style.theme == 'dark' || style.theme == 'light') {
+        _posterTheme = style.theme!;
+      }
+      if (style.primaryColor != null) _primary.text = style.primaryColor!;
+      if (style.secondaryColor != null) _secondary.text = style.secondaryColor!;
+    });
+    showSettingsMessage(
+      context,
+      'Poster style detected — review and Save to apply.',
+    );
+  }
+
   Future<void> _save() async {
     final String? failure = await ref
         .read(settingsWriteControllerProvider.notifier)
@@ -136,6 +162,12 @@ class _CompanyBrandSectionState extends ConsumerState<CompanyBrandSection> {
     final bool uploadingLogo = ref.watch(
       settingsWriteControllerProvider.select(
         (Set<String> open) => open.contains(SettingsWrite.companyLogo),
+      ),
+    );
+
+    final bool matching = ref.watch(
+      settingsWriteControllerProvider.select(
+        (Set<String> open) => open.contains(SettingsWrite.posterMatch),
       ),
     );
 
@@ -252,16 +284,26 @@ class _CompanyBrandSectionState extends ConsumerState<CompanyBrandSection> {
             'Six hex digits, with or without the #. Left blank, posters use '
             'the product default.',
           ),
-          const SizedBox(height: 14),
-          // The TEMPLATE picker stays absent, and for a reason worth
-          // stating: it needs the Studio designs list, and Studio is
-          // admin-gated in v1 — there is nothing for an end user to choose.
-          const UnavailableNote(
-            title: 'Poster template',
-            message:
-                'Choosing a saved Plexa Studio design as your poster template '
-                'is web-only while Studio itself is admin-only in the app.',
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: GhostButton(
+              label: matching ? 'Analysing…' : 'Match from a poster',
+              icon: LandingIcons.image,
+              busy: matching,
+              onPressed: matching ? null : _matchPoster,
+            ),
           ),
+          if (widget.preferences.isCompanyPage) ...<Widget>[
+            const SizedBox(height: 18),
+            const SettingsRule(),
+            const SizedBox(height: 18),
+            DefaultPosterStylePanel(preferences: widget.preferences),
+          ],
+          const SizedBox(height: 18),
+          const SettingsRule(),
+          const SizedBox(height: 18),
+          PosterTemplatePanel(preferences: widget.preferences),
         ],
       ),
     );

@@ -191,6 +191,15 @@ class PreferencesController extends _$PreferencesController {
     return _patch(patch);
   }
 
+  /// A company page's default AI poster style.
+  Future<void> savePosterStyle(String style) =>
+      _patch(<String, dynamic>{'posterStyle': style});
+
+  /// The Studio design posters are filled into; null clears it (the default
+  /// AI hero and overlay).
+  Future<void> savePosterTemplate(String? designId) =>
+      _patch(<String, dynamic>{'posterTemplateId': designId});
+
   /// Who the user writes for. Lives on preferences, which is why the Persona
   /// screen's audience block is editable at all — see `features/persona`.
   Future<void> saveAudience({

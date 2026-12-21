@@ -76,7 +76,7 @@ final class PreferencesControllerProvider
 }
 
 String _$preferencesControllerHash() =>
-    r'd983f751a63d38ab2d80b36912db862014013ada';
+    r'2c3e8397a1e28e37e1427ede34be5dfeed910f47';
 
 /// The preferences row — the app's ONE reader of the keystone state.
 ///
