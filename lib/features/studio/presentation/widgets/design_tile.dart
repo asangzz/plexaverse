@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/studio_design.dart';
 import 'css_value.dart';
+import 'studio_shared.dart';
 
 /// One row in the Studio library.
 ///
@@ -38,43 +38,48 @@ class DesignTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
-      size: ZaveCardSize.medium,
+    return StudioCard(
       onTap: busy ? null : onOpen,
+      semanticLabel: busy ? '${design.name}, opening' : 'Open ${design.name}',
+      padding: const EdgeInsets.all(14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           _Thumbnail(design: design),
-          SizedBox(width: ZaveSpace.lg),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
                   design.name,
-                  style: ZaveType.h3,
+                  style: LandingType.body(
+                    17,
+                    weight: FontWeight.w700,
+                    height: 1.3,
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                SizedBox(height: ZaveSpace.sm),
-                Text(_meta(design), style: ZaveType.caption),
+                const SizedBox(height: 6),
+                Text(
+                  _meta(design),
+                  style: LandingType.mono(12, color: LandingColors.ink50),
+                ),
                 if (design.isTemplate ||
                     design.categoryLabel != null) ...<Widget>[
-                  SizedBox(height: ZaveSpace.md),
+                  const SizedBox(height: 10),
                   Wrap(
-                    spacing: ZaveSpace.sm,
-                    runSpacing: ZaveSpace.sm,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: <Widget>[
                       if (design.isTemplate)
-                        const ZavePill(
+                        const LandingChip(
                           label: 'Template',
-                          color: ZaveColors.peri,
+                          dot: LandingColors.lavender,
                         ),
                       if (design.categoryLabel != null)
-                        ZavePill(
-                          label: design.categoryLabel!,
-                          color: ZaveColors.ink62,
-                        ),
+                        LandingChip(label: design.categoryLabel!),
                     ],
                   ),
                 ],
@@ -82,24 +87,25 @@ class DesignTile extends StatelessWidget {
             ),
           ),
           if (busy)
-            SizedBox(
-              height: ZaveSpace.minTapTarget,
-              width: ZaveSpace.minTapTarget,
+            const SizedBox(
+              height: LandingSize.hit,
+              width: LandingSize.hit,
               child: Center(
                 child: SizedBox(
-                  height: ZaveSpace.lg,
-                  width: ZaveSpace.lg,
-                  child: const CircularProgressIndicator(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: ZaveColors.white,
+                    color: LandingColors.white,
                   ),
                 ),
               ),
             )
           else if (onMore != null)
-            ZaveIconButton(
-              icon: const Icon(AppIcons.more),
-              tooltip: 'Design actions',
+            LandingIconButton(
+              glyph: LandingIcons.dots,
+              label: 'Design actions',
+              tone: LandingIconButtonTone.ghost,
               onPressed: onMore,
             ),
         ],
@@ -144,9 +150,8 @@ class _Thumbnail extends StatelessWidget {
   /// stays a column. A 2480×3508 A4 poster beside a 1600×900 banner would
   /// otherwise make every row a different height.
   ///
-  /// Zave names no thumbnail size, so this is derived from tokens rather than
-  /// invented: one tap target plus one gutter step.
-  static double get _size => ZaveSpace.minTapTarget + ZaveSpace.lg;
+  /// One tap target plus one gutter step.
+  static const double _size = 72;
 
   @override
   Widget build(BuildContext context) {
@@ -155,7 +160,7 @@ class _Thumbnail extends StatelessWidget {
     );
 
     return ClipRRect(
-      borderRadius: ZaveRadius.inputBr,
+      borderRadius: BorderRadius.circular(16),
       child: SizedBox(
         height: _size,
         width: _size,
@@ -187,9 +192,16 @@ class _TilePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: ZaveGlass.now,
-      border: Border.all(color: ZaveColors.rule, width: 1),
+      color: LandingColors.glass,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: LandingColors.glassLine),
     ),
-    child: const Icon(AppIcons.image, color: ZaveColors.ink35),
+    child: const Center(
+      child: LandingIcon(
+        LandingIcons.image,
+        size: 22,
+        color: LandingColors.ink45,
+      ),
+    ),
   );
 }

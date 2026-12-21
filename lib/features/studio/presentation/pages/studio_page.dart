@@ -3,8 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/studio_controller.dart';
 import '../../domain/studio_design.dart';
 import '../widgets/canvas_presets.dart';
@@ -47,31 +46,30 @@ class StudioPage extends ConsumerWidget {
     );
 
     return access.when(
-      loading: () => ZaveScaffold(
-        largeTitle: 'Studio',
-        subtitle: 'Your creative engine',
-        body: ZaveScrollView(
-          children: <Widget>[
-            StudioSkeleton(height: _Skeleton.header),
-            SizedBox(height: ZaveSpace.xl),
-            StudioSkeleton(height: _Skeleton.card),
-          ],
-        ),
-      ),
-      error: (Object error, StackTrace _) => ZaveScaffold(
-        largeTitle: 'Studio',
-        subtitle: 'Your creative engine',
-        body: ZaveScrollView(
-          children: <Widget>[
-            StudioNotice.failure(
-              title: "Studio didn't load.",
-              body:
-                  'We could not check whether Studio is open on this '
-                  'account.',
-              onAction: () => ref.invalidate(studioAccessControllerProvider),
+      loading: () => const _StudioFrame(
+        children: <Widget>[
+          LandingSkeletonGroup(
+            label: 'Loading Studio',
+            child: Column(
+              children: <Widget>[
+                StudioSkeleton(height: _Skeleton.header),
+                SizedBox(height: 20),
+                StudioSkeleton(height: _Skeleton.card),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
+      error: (Object error, StackTrace _) => _StudioFrame(
+        children: <Widget>[
+          StudioNotice.failure(
+            title: "Studio didn't load.",
+            body:
+                'We could not check whether Studio is open on this '
+                'account.',
+            onAction: () => ref.invalidate(studioAccessControllerProvider),
+          ),
+        ],
       ),
       data: (StudioAccess status) {
         if (!status.hasAccess) return const _LockedStudio();
@@ -82,11 +80,48 @@ class StudioPage extends ConsumerWidget {
   }
 }
 
+/// The page every Studio state sits in: the kit's black scaffold, a back
+/// header, the title and its line, then [children].
+class _StudioFrame extends StatelessWidget {
+  const _StudioFrame({required this.children, this.trailing, this.onRefresh});
+
+  final List<Widget> children;
+  final Widget? trailing;
+  final Future<void> Function()? onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget list = ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+      children: <Widget>[
+        const LandingPageTitle('Studio'),
+        const SizedBox(height: 10),
+        Text(
+          'Your creative engine',
+          style: LandingType.body(16, height: 1.55, color: LandingColors.ink62),
+        ),
+        const SizedBox(height: 24),
+        ...children,
+      ],
+    );
+    return LandingScaffold(
+      header: LandingBackHeader(trailing: trailing),
+      body: onRefresh == null
+          ? list
+          : RefreshIndicator(
+              color: LandingColors.white,
+              backgroundColor: LandingColors.black,
+              onRefresh: onRefresh!,
+              child: list,
+            ),
+    );
+  }
+}
+
 /// Skeleton block heights.
 ///
-/// Zave names no skeleton sizes — these are the measured heights of the
-/// content each block stands in for, kept here rather than inline so a screen
-/// never carries a bare number.
+/// The measured heights of the content each block stands in for.
 abstract final class _Skeleton {
   static const double header = 92;
   static const double card = 180;
@@ -97,61 +132,50 @@ abstract final class _Skeleton {
 ///
 /// Studio used to be a one-time XP unlock; wallet XP is retired and Studio now
 /// comes with every plan, so the only thing this screen can offer someone
-/// without access is the way to a plan. Blue is Zave's upgrade path and the
-/// ONLY brand-coloured fill, so that button is the one correct use of
-/// [ZaveButtonKind.brand] here.
+/// without access is the way to a plan.
 class _LockedStudio extends StatelessWidget {
   const _LockedStudio();
 
   @override
   Widget build(BuildContext context) {
-    return ZaveScaffold(
-      largeTitle: 'Studio',
-      subtitle: 'Your creative engine',
-      body: ZaveScrollView(
-        children: <Widget>[
-          Text('NEEDS A PLAN', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.lg),
-          Text(
-            'The design surface behind your posters. Open a saved design, '
-            'rewrite its text, swap its images, or have the AI Designer build '
-            'one for you.',
-            style: ZaveType.lead,
+    return _StudioFrame(
+      children: <Widget>[
+        Text(
+          'The design surface behind your posters. Open a saved design, '
+          'rewrite its text, swap its images, or have the AI Designer build '
+          'one for you.',
+          style: LandingType.body(17, height: 1.55, color: LandingColors.ink88),
+        ),
+        const SizedBox(height: 20),
+        LandingPanel(
+          tone: PanelTone.night,
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const LandingChip(
+                label: 'Included in every plan',
+                dot: LandingColors.xp,
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Pick a plan or a 30-day pass and Studio opens.',
+                style: LandingType.body(
+                  16,
+                  height: 1.5,
+                  color: LandingColors.ink88,
+                ),
+              ),
+              const SizedBox(height: 18),
+              PrimaryButton(
+                label: 'See plans',
+                expand: true,
+                onPressed: () => context.push(ZaveRoutes.pricing),
+              ),
+            ],
           ),
-          SizedBox(height: ZaveSpace.xl),
-          ZaveCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    // Amber is "waiting" — on a plan, in this case.
-                    const ZaveDot(ZaveColors.amber),
-                    SizedBox(width: ZaveSpace.sm),
-                    Expanded(
-                      child: Text(
-                        'INCLUDED IN EVERY PLAN',
-                        style: ZaveType.kicker,
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: ZaveSpace.md),
-                Text(
-                  'Pick a plan or a 30-day pass and Studio opens.',
-                  style: ZaveType.bodyMuted,
-                ),
-                SizedBox(height: ZaveSpace.lg),
-                ZaveButton.brand(
-                  label: 'See plans',
-                  expand: true,
-                  onPressed: () => context.push(ZaveRoutes.pricing),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -188,84 +212,83 @@ class _StudioLibraryViewState extends ConsumerState<StudioLibraryView> {
         ? designs
         : templates;
 
-    return ZaveScaffold(
-      largeTitle: 'Studio',
-      subtitle: 'Your creative engine',
-      actions: <Widget>[
-        ZaveIconButton(
-          icon: const Icon(AppIcons.add),
-          tooltip: 'New design',
-          onPressed: _openNewDesignSheet,
-        ),
-      ],
-      body: RefreshIndicator(
-        color: ZaveColors.white,
-        backgroundColor: ZaveColors.deep,
-        onRefresh: () async {
-          ref.invalidate(studioDesignsControllerProvider);
-          ref.invalidate(studioTemplatesControllerProvider);
-          await ref.read(studioDesignsControllerProvider.future);
-        },
-        child: ZaveScrollView(
-          children: <Widget>[
-            const _TemplateGuideCard(),
-            SizedBox(height: ZaveSpace.xxl),
-            Row(
-              children: <Widget>[
-                ZaveChip(
-                  label: 'Designs',
-                  selected: _tab == _LibraryTab.designs,
-                  badge: designs.value?.length.toString(),
-                  onTap: () => setState(() => _tab = _LibraryTab.designs),
-                ),
-                SizedBox(width: ZaveSpace.sm),
-                ZaveChip(
-                  label: 'Templates',
-                  selected: _tab == _LibraryTab.templates,
-                  badge: templates.value?.length.toString(),
-                  onTap: () => setState(() => _tab = _LibraryTab.templates),
-                ),
-              ],
+    return _StudioFrame(
+      trailing: LandingIconButton(
+        glyph: LandingIcons.plus,
+        label: 'New design',
+        onPressed: _openNewDesignSheet,
+      ),
+      onRefresh: () async {
+        ref.invalidate(studioDesignsControllerProvider);
+        ref.invalidate(studioTemplatesControllerProvider);
+        await ref.read(studioDesignsControllerProvider.future);
+      },
+      children: <Widget>[
+        const _TemplateGuideCard(),
+        const SizedBox(height: 28),
+        LandingPillTabs<_LibraryTab>(
+          label: 'Studio library',
+          tabs: <LandingTab<_LibraryTab>>[
+            LandingTab<_LibraryTab>(
+              _LibraryTab.designs,
+              _countLabel('Designs', designs.value?.length),
             ),
-            SizedBox(height: ZaveSpace.lg),
-            ...shown.when(
-              loading: () => <Widget>[
-                for (int i = 0; i < 3; i++) ...<Widget>[
-                  StudioSkeleton(height: _Skeleton.tile),
-                  SizedBox(height: ZaveSpace.md),
-                ],
-              ],
-              error: (Object error, StackTrace _) => <Widget>[
-                StudioNotice.failure(
-                  title: _tab == _LibraryTab.designs
-                      ? "Your designs didn't load."
-                      : "Templates didn't load.",
-                  onAction: _reloadCurrentTab,
-                ),
-              ],
-              data: (List<StudioDesign> rows) => rows.isEmpty
-                  ? <Widget>[_emptyState()]
-                  : <Widget>[
-                      for (final StudioDesign row in rows) ...<Widget>[
-                        DesignTile(
-                          design: row,
-                          busy: busyId == row.id,
-                          onOpen: () => _tab == _LibraryTab.designs
-                              ? _open(row.id)
-                              : _useTemplate(row),
-                          onMore: _tab == _LibraryTab.designs
-                              ? () => _openActionsSheet(row)
-                              : null,
-                        ),
-                        SizedBox(height: ZaveSpace.md),
-                      ],
-                    ],
+            LandingTab<_LibraryTab>(
+              _LibraryTab.templates,
+              _countLabel('Templates', templates.value?.length),
             ),
           ],
+          selected: _tab,
+          onSelect: (_LibraryTab tab) => setState(() => _tab = tab),
         ),
-      ),
+        const SizedBox(height: 16),
+        ...shown.when(
+          loading: () => <Widget>[
+            LandingSkeletonGroup(
+              label: 'Loading',
+              child: Column(
+                children: <Widget>[
+                  for (int i = 0; i < 3; i++) ...<Widget>[
+                    const StudioSkeleton(height: _Skeleton.tile),
+                    const SizedBox(height: 12),
+                  ],
+                ],
+              ),
+            ),
+          ],
+          error: (Object error, StackTrace _) => <Widget>[
+            StudioNotice.failure(
+              title: _tab == _LibraryTab.designs
+                  ? "Your designs didn't load."
+                  : "Templates didn't load.",
+              onAction: _reloadCurrentTab,
+            ),
+          ],
+          data: (List<StudioDesign> rows) => rows.isEmpty
+              ? <Widget>[_emptyState()]
+              : <Widget>[
+                  for (final StudioDesign row in rows) ...<Widget>[
+                    DesignTile(
+                      design: row,
+                      busy: busyId == row.id,
+                      onOpen: () => _tab == _LibraryTab.designs
+                          ? _open(row.id)
+                          : _useTemplate(row),
+                      onMore: _tab == _LibraryTab.designs
+                          ? () => _openActionsSheet(row)
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                ],
+        ),
+      ],
     );
   }
+
+  /// "Designs · 4" once the count is known, the bare word before.
+  static String _countLabel(String word, int? count) =>
+      count == null ? word : '$word · $count';
 
   /// Re-reads whichever list is on screen. Written as a method rather than a
   /// ternary inside `ref.invalidate` because the two generated providers have
@@ -321,39 +344,30 @@ class _StudioLibraryViewState extends ConsumerState<StudioLibraryView> {
     _open(copy.id);
   }
 
-  void _toast(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message, style: ZaveType.body),
-        backgroundColor: ZaveColors.deep,
-      ),
-    );
-  }
+  void _toast(String message) => showLandingToast(context, message);
 
   Future<void> _openActionsSheet(StudioDesign design) async {
-    final _DesignAction? action = await showModalBottomSheet<_DesignAction>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) => StudioSheet(
+    final _DesignAction? action = await StudioSheet.show<_DesignAction>(
+      context,
+      (BuildContext sheetContext) => StudioSheet(
         children: <Widget>[
-          Text(design.name.toUpperCase(), style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.lg),
-          ZaveButton(
+          StudioHeading(label: 'Design', title: design.name),
+          const SizedBox(height: 20),
+          PrimaryButton(
             label: 'Open',
             expand: true,
-            kind: ZaveButtonKind.primarySmall,
             onPressed: () => Navigator.of(sheetContext).pop(_DesignAction.open),
           ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveButton(
+          const SizedBox(height: 10),
+          GhostButton(
             label: 'Rename',
             expand: true,
+            icon: LandingIcons.pencil,
             onPressed: () =>
                 Navigator.of(sheetContext).pop(_DesignAction.rename),
           ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveButton(
+          const SizedBox(height: 10),
+          GhostButton(
             label: 'Destroy project',
             expand: true,
             onPressed: () =>
@@ -378,25 +392,25 @@ class _StudioLibraryViewState extends ConsumerState<StudioLibraryView> {
     final TextEditingController controller = TextEditingController(
       text: design.name,
     );
-    final String? name = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) => StudioSheet(
+    final String? name = await StudioSheet.show<String>(
+      context,
+      (BuildContext sheetContext) => StudioSheet(
         padBottomInset: true,
         children: <Widget>[
-          Text('PROJECT IDENTIFIER', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.lg),
-          ZaveField(
+          const StudioHeading(label: 'Rename', title: 'Project identifier'),
+          const SizedBox(height: 18),
+          LandingField(
+            label: 'Project identifier',
+            hideLabel: true,
             controller: controller,
-            hint: 'Untitled deployment',
+            placeholder: 'Untitled deployment',
             autofocus: true,
             textInputAction: TextInputAction.done,
             onSubmitted: (String value) =>
                 Navigator.of(sheetContext).pop(value.trim()),
           ),
-          SizedBox(height: ZaveSpace.lg),
-          ZaveButton.primary(
+          const SizedBox(height: 16),
+          PrimaryButton(
             label: 'Save',
             expand: true,
             onPressed: () =>
@@ -419,38 +433,39 @@ class _StudioLibraryViewState extends ConsumerState<StudioLibraryView> {
   /// and flattening it into "Delete design?" would make the phone read like a
   /// different app.
   Future<void> _confirmDelete(StudioDesign design) async {
-    final bool? confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) => StudioSheet(
+    final bool? confirmed = await StudioSheet.show<bool>(
+      context,
+      (BuildContext sheetContext) => StudioSheet(
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              // Amber, not red — Zave has no red, and the confirmation itself
-              // is what carries the weight here.
-              const ZaveDot(ZaveColors.amber),
-              SizedBox(width: ZaveSpace.sm),
-              Expanded(
-                child: Text('THIS CANNOT BE UNDONE', style: ZaveType.kicker),
-              ),
-            ],
+          const LandingChip(
+            label: 'This cannot be undone',
+            dot: LandingColors.red,
           ),
-          SizedBox(height: ZaveSpace.md),
-          Text('Destroy project?', style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 14),
+          Semantics(
+            header: true,
+            child: Text(
+              'Destroy project?',
+              style: LandingType.display(
+                24,
+                weight: FontWeight.w700,
+                em: -0.02,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           Text(
             '${design.name} will be permanently purged from the Plexaverse.',
-            style: ZaveType.bodyMuted,
+            style: studioBodyStyle,
           ),
-          SizedBox(height: ZaveSpace.xl),
-          ZaveButton.primary(
+          const SizedBox(height: 22),
+          PrimaryButton(
             label: 'Confirm',
             expand: true,
             onPressed: () => Navigator.of(sheetContext).pop(true),
           ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveButton(
+          const SizedBox(height: 10),
+          GhostButton(
             label: 'Abort',
             expand: true,
             onPressed: () => Navigator.of(sheetContext).pop(false),
@@ -464,35 +479,25 @@ class _StudioLibraryViewState extends ConsumerState<StudioLibraryView> {
   }
 
   Future<void> _openNewDesignSheet() async {
-    final CanvasPreset? preset = await showModalBottomSheet<CanvasPreset>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) => StudioSheet(
+    final CanvasPreset? preset = await StudioSheet.show<CanvasPreset>(
+      context,
+      (BuildContext sheetContext) => StudioSheet(
         children: <Widget>[
-          Text('FRAME PRESETS', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.md),
-          Text('New design', style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.md),
+          const StudioHeading(label: 'Frame presets', title: 'New design'),
+          const SizedBox(height: 10),
           Text(
             'Pick a page size. The AI Designer fills it — there is no blank '
             'canvas to draw on here.',
-            style: ZaveType.bodyMuted,
+            style: studioBodyStyle,
           ),
-          SizedBox(height: ZaveSpace.xl),
+          const SizedBox(height: 20),
           for (final CanvasPreset option in CanvasPreset.all) ...<Widget>[
-            ZaveCard(
-              size: ZaveCardSize.small,
-              padding: ZaveSpace.rowPad,
+            LandingRow(
+              label: option.name,
+              value: option.dimensions,
               onTap: () => Navigator.of(sheetContext).pop(option),
-              child: Row(
-                children: <Widget>[
-                  Expanded(child: Text(option.name, style: ZaveType.label)),
-                  Text(option.dimensions, style: ZaveType.caption),
-                ],
-              ),
             ),
-            SizedBox(height: ZaveSpace.sm),
+            const SizedBox(height: 8),
           ],
         ],
       ),
@@ -531,26 +536,39 @@ class _TemplateGuideCard extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
+  Widget build(BuildContext context) => LandingPanel(
+    tone: PanelTone.glass,
+    radius: 24,
+    padding: const EdgeInsets.all(20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('CUSTOMIZABLE TEMPLATES GUIDE', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
-        for (final String rule in _rules) ...<Widget>[
+        const LandingLabel('Customizable templates guide', size: 13),
+        const SizedBox(height: 14),
+        for (int i = 0; i < _rules.length; i++) ...<Widget>[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Padding(
-                // Nudges the dot onto the first line's optical centre.
-                padding: EdgeInsets.only(top: ZaveSpace.sm),
-                child: const ZaveDot(ZaveColors.peri),
+              SizedBox(
+                width: 22,
+                child: Text(
+                  '${i + 1}',
+                  style: LandingType.mono(13, color: LandingColors.lavender),
+                ),
               ),
-              SizedBox(width: ZaveSpace.md),
-              Expanded(child: Text(rule, style: ZaveType.bodyMuted)),
+              Expanded(
+                child: Text(
+                  _rules[i],
+                  style: LandingType.body(
+                    15,
+                    height: 1.5,
+                    color: LandingColors.ink88,
+                  ),
+                ),
+              ),
             ],
           ),
-          SizedBox(height: ZaveSpace.sm),
+          if (i != _rules.length - 1) const SizedBox(height: 10),
         ],
       ],
     ),
