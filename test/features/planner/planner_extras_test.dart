@@ -206,4 +206,21 @@ void main() {
       isFalse,
     );
   });
+
+  testWidgets('the ChatGPT panel walks a new user through set-up', (
+    WidgetTester t,
+  ) async {
+    await t.pumpWidget(
+      _host(const ChatGptPanel(), [
+        plannerExtrasRepositoryProvider.overrideWithValue(
+          FakePlannerExtrasRepository(),
+        ),
+      ]),
+    );
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('Not connected'), findsOneWidget);
+    expect(find.textContaining('Settings → Apps & Connectors'), findsOneWidget);
+    expect(find.text('Open ChatGPT'), findsOneWidget);
+    expect(find.text('Disconnect'), findsNothing);
+  });
 }

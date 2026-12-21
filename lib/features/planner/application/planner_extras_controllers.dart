@@ -208,6 +208,7 @@ class McpConnectionController extends _$McpConnectionController {
 
   /// Revokes every token. Throws [PlannerActionFailure].
   Future<void> disconnect() async {
+    state = const AsyncLoading<McpConnection>();
     try {
       await ref.read(plannerExtrasRepositoryProvider).disconnectMcp();
     } on Object catch (e) {

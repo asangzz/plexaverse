@@ -402,3 +402,303 @@ class HookPickerPanel extends ConsumerWidget {
     );
   }
 }
+
+/// The set-up steps (the web's `CHATGPT_SETUP_STEPS`, one copy there).
+/// ChatGPT moves these screens now and then — fix them with the web's.
+const List<({String title, String body})> kChatGptSetupSteps =
+    <({String title, String body})>[
+      (
+        title: 'Open ChatGPT on the web or the desktop app',
+        body:
+            'Go to chatgpt.com (or open the desktop app) and sign in. A '
+            'custom connector can only be added there — not from the phone '
+            'app.',
+      ),
+      (
+        title: 'Settings → Apps & Connectors',
+        body:
+            'Click your name, open Settings, then Apps & Connectors. (Some '
+            'versions call it Connectors, or Plugins.)',
+      ),
+      (
+        title: 'Create',
+        body:
+            'On Apps & Connectors, click Create. (Newer versions: Add → Add '
+            'custom MCP server.)',
+      ),
+      (
+        title: 'Name it Plexaverse, paste the URL, choose OAuth',
+        body:
+            'Name: Plexaverse. MCP server URL: the one below. '
+            'Authentication: OAuth. Confirm you trust it, then click Create.',
+      ),
+      (
+        title: 'Connect, then sign in and approve',
+        body:
+            'Click Connect. ChatGPT sends you to Plexaverse — sign in and '
+            'approve. That is the only sign-in.',
+      ),
+      (
+        title: 'Use it in a chat',
+        body:
+            'Start a new chat, open the tools (+) menu and choose Plexaverse. '
+            'Then ask it to write a day of your week.',
+      ),
+    ];
+
+/// The prompt that fills the week (the web's `WEEK_PROMPT`, word for word).
+const String kChatGptWeekPrompt =
+    'Use my Plexaverse connector to fill this week.\n'
+    '\n'
+    'Start by calling get_weekly_planner_slots to see which days are still '
+    'open and what each one expects,\n'
+    'then get_brand_context_and_framework so everything sounds like me '
+    'rather than like generic advice.\n'
+    '\n'
+    'The week has a fixed shape: Monday, Wednesday and Friday are written '
+    'posts. Monday teaches, Wednesday\n'
+    'tells a real story of mine, Friday takes a position, and each follows '
+    'the format its day names —\n'
+    'write it to that day\'s format brief. Thursday is the long-form '
+    'newsletter. Tuesday and the weekend\n'
+    'are rest. No hashtags and no links.\n'
+    '\n'
+    'Do them ONE DAY AT A TIME, in order, and stop after each one so I can '
+    'redirect you before you save it.\n'
+    'Show each written post with render_post_preview and the newsletter '
+    'with render_article_preview —\n'
+    'those cards are how I want to see a draft. Do not summarise the week. '
+    'If a save is refused, fix exactly\n'
+    'what the refusal lists and save again.\n'
+    '\n'
+    'Do NOT draw a picture of the plan, a calendar, a dashboard or an '
+    'overview of my week. The only images\n'
+    'in this whole job go ON a post, one per post, as its format says: a '
+    'poster only on a day whose\n'
+    'image_kind is ai_poster. Photo and card days get their picture in '
+    'Plexaverse, so make none for them.\n'
+    'Nothing on an image carries any brand name or logo, mine or '
+    'Plexaverse\'s.';
+
+/// "Fill this week from ChatGPT" (the web's `ConnectChatGptPanel`): the
+/// connector's state, the set-up steps, the server URL and the prompt.
+Future<void> showChatGptSheet(BuildContext context) => LandingSheet.show<void>(
+  context,
+  builder: (BuildContext _) => const LandingSheet(
+    title: 'Fill this week from ChatGPT',
+    description:
+        'Optional. Connect Plexaverse to ChatGPT and it writes straight '
+        'into your planner in your voice and your week’s shape. Write '
+        'in the planner does the same without it.',
+    child: ChatGptPanel(),
+  ),
+);
+
+class ChatGptPanel extends ConsumerStatefulWidget {
+  const ChatGptPanel({super.key});
+
+  @override
+  ConsumerState<ChatGptPanel> createState() => _ChatGptPanelState();
+}
+
+class _ChatGptPanelState extends ConsumerState<ChatGptPanel> {
+  /// Which value was just copied ('url' | 'prompt'), for the button's word.
+  String? _copied;
+  Timer? _reset;
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copy(String what, String value) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: value));
+    } on Object {
+      // The value is on screen and selectable; not a dead end.
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _copied = what);
+    _reset?.cancel();
+    _reset = Timer(const Duration(milliseconds: 1800), () {
+      if (mounted) setState(() => _copied = null);
+    });
+  }
+
+  Future<void> _disconnect() async {
+    try {
+      await ref.read(mcpConnectionControllerProvider.notifier).disconnect();
+    } on PlannerActionFailure catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Couldn’t disconnect. Try again.')),
+      );
+    }
+  }
+
+  static String _date(DateTime d) {
+    const List<String> months = <String>[
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final DateTime l = d.toLocal();
+    return '${l.day} ${months[l.month - 1]}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AsyncValue<McpConnection> conn = ref.watch(
+      mcpConnectionControllerProvider,
+    );
+    final McpConnection? data = conn.value;
+    final bool connected = data?.connected ?? false;
+    final String serverUrl = data?.serverUrl ?? '';
+    final TextStyle label = LandingType.mono(12, color: LandingColors.ink55);
+    final TextStyle quiet = LandingType.body(
+      13,
+      height: 1.5,
+      color: LandingColors.ink62,
+    );
+    final McpClientConnection? first = data?.connections.firstOrNull;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Align(
+          alignment: Alignment.centerLeft,
+          child: conn.isLoading
+              ? Text('Checking the connection…', style: quiet)
+              : LandingChip(
+                  label: connected ? 'Connected' : 'Not connected',
+                  dot: connected ? LandingColors.live : LandingColors.ink45,
+                ),
+        ),
+        if (conn.hasError && !conn.isLoading) ...<Widget>[
+          const SizedBox(height: 8),
+          Text('Couldn’t check the connection.', style: quiet),
+        ],
+        const SizedBox(height: 16),
+        if (!connected && !conn.isLoading) ...<Widget>[
+          for (final (int i, ({String title, String body}) step)
+              in kChatGptSetupSteps.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text.rich(
+                TextSpan(
+                  children: <InlineSpan>[
+                    TextSpan(
+                      text: '${i + 1}. ${step.title}. ',
+                      style: LandingType.body(
+                        13.5,
+                        weight: FontWeight.w700,
+                        height: 1.5,
+                      ),
+                    ),
+                    TextSpan(text: step.body, style: quiet),
+                  ],
+                ),
+              ),
+            ),
+          Text(
+            'The exact labels may differ slightly as ChatGPT updates. Once '
+            'added, it also works in the ChatGPT mobile app on the same '
+            'account.',
+            style: LandingType.body(
+              12.5,
+              height: 1.45,
+              color: LandingColors.ink55,
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        Text('Server URL', style: label),
+        const SizedBox(height: 6),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: SelectableText(
+                serverUrl.isEmpty ? '…' : serverUrl,
+                maxLines: 1,
+                style: LandingType.mono(13, color: LandingColors.ink62),
+              ),
+            ),
+            if (serverUrl.isNotEmpty)
+              GhostButton(
+                label: _copied == 'url' ? 'Copied' : 'Copy',
+                icon: _copied == 'url' ? LandingIcons.check : LandingIcons.copy,
+                onPressed: () => _copy('url', serverUrl),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text('Prompt to send', style: label),
+        const SizedBox(height: 6),
+        Container(
+          constraints: const BoxConstraints(maxHeight: 144),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: LandingColors.glass,
+            border: Border.all(color: LandingColors.glassLine),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: SingleChildScrollView(
+            child: SelectableText(
+              kChatGptWeekPrompt,
+              style: LandingType.body(
+                13,
+                height: 1.5,
+                color: LandingColors.ink62,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            PrimaryButton(
+              label: connected ? 'Plan my week in ChatGPT' : 'Open ChatGPT',
+              onPressed: () => openLinkOrCopy(
+                ref,
+                connected
+                    ? 'https://chatgpt.com/?q=${Uri.encodeComponent(kChatGptWeekPrompt)}'
+                    : 'https://chatgpt.com',
+              ),
+            ),
+            GhostButton(
+              label: _copied == 'prompt' ? 'Copied' : 'Copy prompt',
+              icon: _copied == 'prompt'
+                  ? LandingIcons.check
+                  : LandingIcons.copy,
+              onPressed: () => _copy('prompt', kChatGptWeekPrompt),
+            ),
+            if (connected)
+              GhostButton(
+                label: 'Disconnect',
+                busy: conn.isLoading,
+                onPressed: conn.isLoading ? null : _disconnect,
+              ),
+          ],
+        ),
+        if (connected && first != null) ...<Widget>[
+          const SizedBox(height: 12),
+          Text(
+            '${first.clientName} connected'
+            '${first.connectedAt == null ? '' : ' ${_date(first.connectedAt!)}'}'
+            '${first.lastUsedAt == null ? ' · not used yet' : ' · last used ${_date(first.lastUsedAt!)}'}'
+            '. It can fill your planner, and nothing else — it cannot publish '
+            'to LinkedIn.',
+            style: LandingType.body(
+              12.5,
+              height: 1.45,
+              color: LandingColors.ink55,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

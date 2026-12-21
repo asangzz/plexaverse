@@ -17,6 +17,7 @@ import '../../../plexa/presentation/widgets/plexa_moment.dart';
 import '../../application/planner_controller.dart';
 import '../../application/planner_extras_controllers.dart';
 import '../../application/planner_month.dart';
+import '../widgets/planner_extras_panels.dart' show showChatGptSheet;
 import '../../domain/display_phase.dart';
 import '../../domain/plan_slot.dart';
 import '../../domain/planner_repository.dart';
@@ -1323,6 +1324,13 @@ class _WeekTools extends ConsumerWidget {
               ],
               const SizedBox(height: 10),
               Text(_stats(p), style: muted),
+              if (thisWeek) ...<Widget>[
+                const SizedBox(height: 8),
+                QuietButton(
+                  label: 'Fill this week with ChatGPT',
+                  onPressed: () => showChatGptSheet(context),
+                ),
+              ],
             ],
           ],
         ),
