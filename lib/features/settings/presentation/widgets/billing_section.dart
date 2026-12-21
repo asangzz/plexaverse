@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../../core/ui/widgets/open_link.dart';
 import '../../../../core/ui/zave/zave_kit.dart' show ZaveButtonKind;
 import '../../../contest/application/contest_controllers.dart'
     show contestConsistencyProvider;
@@ -241,10 +242,16 @@ class BillingSection extends ConsumerWidget {
           const SettingsSection(
             title: 'Other ways to stop',
             boxed: false,
-            child: SettingsPara(
-              'You can also stop AutoPay in your UPI app, at your bank, or by '
-              'writing to us — see the refund and cancellation policy on '
-              'plexaverse.com.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SettingsPara(
+                  'You can also stop AutoPay in your UPI app, at your bank, or '
+                  'by writing to us. Stopping it in your UPI app or at your '
+                  'bank ends it here too.',
+                ),
+                _RefundPolicyLink(),
+              ],
             ),
           ),
         ],
@@ -957,4 +964,41 @@ class _StatusPill extends StatelessWidget {
     }
     return LandingChip(label: label, dot: LandingColors.xp);
   }
+}
+
+/// The refund & cancellation policy, which names every way to stop AutoPay.
+const String _refundPolicyUrl = 'https://www.plexaverse.com/refund-policy';
+
+/// The web's "Refund & Cancellation Policy" link under "Other ways to stop":
+/// 15 semibold white, underlined, a 44px target; opens the policy.
+class _RefundPolicyLink extends ConsumerWidget {
+  const _RefundPolicyLink();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Semantics(
+    link: true,
+    child: LandingPressable(
+      isButton: false,
+      onTap: () => openLinkAndReport(context, ref, _refundPolicyUrl),
+      builder: (BuildContext context, bool pressed) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: 1,
+          child: Text(
+            'Refund & Cancellation Policy',
+            style:
+                LandingType.body(
+                  15,
+                  weight: FontWeight.w600,
+                  color: LandingColors.white,
+                ).copyWith(
+                  decoration: TextDecoration.underline,
+                  decorationColor: LandingColors.white.withValues(alpha: 0.4),
+                ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
