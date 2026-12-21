@@ -5,12 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:plexaverse/core/router/zave_routes.dart';
 import 'package:plexaverse/features/contest/domain/contest_repository.dart';
 import 'package:plexaverse/features/contest/domain/contest_words.dart';
-import 'package:plexaverse/features/contest/domain/levels_words.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/contest_kit.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/path/node_card.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/path/path_node.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/path/path_view.dart';
-import 'package:plexaverse/features/contest/presentation/widgets/path/sunday_tags.dart';
 
 import 'contest_home_harness.dart';
 
@@ -118,7 +116,7 @@ void main() {
         body: ContestGround(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
-            child: PathView(path: path, title: 'Levels'),
+            child: PathView(path: path),
           ),
         ),
       ),
@@ -139,29 +137,8 @@ void main() {
     (Widget w) => w is PathNodeButton && w.node.id == id,
   );
 
-  testWidgets('the tags sit above the title of the day that holds the Sunday '
-      'levels, and nowhere else', (WidgetTester tester) async {
-    await pumpPath(tester, week());
-    expect(find.byType(SundayLevelTags), findsOneWidget);
-    for (final String tag in kSundayLevelTags) {
-      expect(find.text(tag.toUpperCase()), findsOneWidget);
-    }
-    expect(find.bySemanticsLabel(kSundayLevelTagsLabel), findsOneWidget);
-    // Directly above Sunday's title, below nothing of the Wednesday's.
-    final Rect tags = tester.getRect(find.byType(SundayLevelTags));
-    final Rect sunday = tester.getRect(find.text('SUN · DAY 8'));
-    final Rect wednesday = tester.getRect(find.text('WED · DAY 11 · TODAY'));
-    expect(tags.bottom, lessThanOrEqualTo(sunday.top));
-    expect(sunday.top - tags.bottom, lessThan(40));
-    expect(tags.bottom, lessThan(wednesday.top));
-
-    // A week whose Sunday holds no Sunday level has no tags at all.
-    await pumpPath(tester, week(sunday: <PathNode>[comment(day: sundayKey)]));
-    expect(find.byType(SundayLevelTags), findsNothing);
-  });
-
-  testWidgets('numbered on from the day’s own levels; open is orange and '
-      'says "Open all week"', (WidgetTester tester) async {
+  testWidgets('numbered on from the day’s own levels; open says "Open all '
+      'week"', (WidgetTester tester) async {
     await pumpPath(tester, week());
     final PathNodeButton open = buttonFor(
       tester,
@@ -170,25 +147,20 @@ void main() {
     expect(open.level, 4, reason: 'after the comment and Monday’s two');
     expect(
       open.semanticsLabel,
-      'Sun, day 8: Level 4, Write Wednesday’s post. Open all week.',
-    );
-    expect(isOrange(open.node), isTrue);
-    expect(
-      isOrange(buttonFor(tester, '$sundayKey:plan_week:post:0').node),
-      isTrue,
+      'Sun, day 8: Level 4, Write Wednesday’s post, open all week',
     );
     // An image waiting for its post is locked, and says what it waits for.
     expect(
       buttonFor(tester, '$sundayKey:plan_week:image:2').semanticsLabel,
-      'Sun, day 8: Level 5, Add Wednesday’s image. Locked. Unlocks after '
-      'Write Wednesday’s post.',
+      'Sun, day 8: Level 5, Add Wednesday’s image, locked. Unlocks after '
+      'Write Wednesday’s post',
     );
   });
 
   testWidgets('START stays on today’s own level while it is open; the Sunday '
       'levels on a past Sunday are never START', (WidgetTester tester) async {
     await pumpPath(tester, week());
-    expect(find.text('START'), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
     expect(buttonFor(tester, '2026-11-11:comment').current, isTrue);
     for (final PathNode n in sundayLevels) {
       expect(buttonFor(tester, n.id).current, isFalse, reason: n.id);
@@ -218,8 +190,8 @@ void main() {
     expect(buttonFor(tester, '$sundayKey:plan_week:post:2').current, isFalse);
   });
 
-  testWidgets('a Sunday level never offers Skip, and its card is orange and '
-      'opens the Planner on its day', (WidgetTester tester) async {
+  testWidgets('a Sunday level never offers Skip, and its card opens the '
+      'Planner on its day', (WidgetTester tester) async {
     // Even were the server to mark one, the card leaves Skip out.
     final GoRouter router = await pumpPath(
       tester,
@@ -233,26 +205,10 @@ void main() {
     await tapVisible(tester, nodeFinder('$sundayKey:plan_week:post:2'));
     expect(find.byType(NodeCard), findsOneWidget);
     expect(find.text(kSkipLabel), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byType(NodeCard),
-        matching: find.text('Open all week'),
-      ),
-      findsOneWidget,
-    );
-    final Container card = tester.widget<Container>(
-      find
-          .descendant(
-            of: find.byType(NodeCard),
-            matching: find.byType(Container),
-          )
-          .first,
-    );
-    expect((card.decoration! as BoxDecoration).color, ContestColors.sundayCard);
 
     await tapVisible(
       tester,
-      find.descendant(of: find.byType(NodeCard), matching: find.text('START')),
+      find.descendant(of: find.byType(NodeCard), matching: find.text('Start')),
     );
     // That day's sheet of this week: Wednesday is planner day 2.
     expect(locationOf(router).path, ZaveRoutes.planner);
@@ -267,15 +223,13 @@ void main() {
     expect(passed.disabled, isTrue);
     expect(
       passed.semanticsLabel,
-      'Sun, day 8: Level 3, Add Monday’s image. Day passed. Monday’s image '
-      'was not added.',
+      'Sun, day 8: Level 3, Add Monday’s image, day passed. Monday’s image '
+      'was not added',
     );
     expect(
       tester.getSemantics(nodeFinder(id)),
       isSemantics(isButton: true, isEnabled: false, hasEnabledState: true),
     );
-    // "Day passed" under the node, as the web's phone draws it.
-    expect(find.text(kSundayLevelDayPassed), findsOneWidget);
 
     await tapVisible(tester, nodeFinder(id));
     expect(find.byType(NodeCard), findsNothing);

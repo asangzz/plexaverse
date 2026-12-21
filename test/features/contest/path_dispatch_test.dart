@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:plexaverse/core/ui/app_icons.dart';
 import 'package:plexaverse/features/contest/data/contest_repositories.dart';
 import 'package:plexaverse/features/contest/domain/contest_repository.dart';
 import 'package:plexaverse/features/contest/domain/contest_words.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/contest_kit.dart';
+import 'package:plexaverse/features/contest/presentation/widgets/levels_page_words.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/path/node_card.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/path/path_node.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/path/path_view.dart';
@@ -53,7 +53,7 @@ void main() {
         body: ContestGround(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
-            child: PathView(path: path, title: 'Business English Contest'),
+            child: PathView(path: path),
           ),
         ),
       ),
@@ -74,7 +74,7 @@ void main() {
   /// Open [node]'s card, then press its button.
   Future<void> openThroughCard(WidgetTester tester, String button) async {
     await tapVisible(tester, find.byType(PathNodeButton).first);
-    // In the card: a lesson's button and the START bubble both say START.
+    // In the card: a lesson's button and the Start bubble both say Start.
     await tapVisible(
       tester,
       find.descendant(of: find.byType(NodeCard), matching: find.text(button)),
@@ -197,7 +197,7 @@ void main() {
     testWidgets('${c.key.kind.wire} (${c.key.state.name}) opens '
         '${c.value.path}, not its href', (WidgetTester tester) async {
       final GoRouter router = await pumpPath(tester, weekOf(<PathNode>[c.key]));
-      await openThroughCard(tester, actionWord(c.key).toUpperCase());
+      await openThroughCard(tester, actionWord(c.key));
       final Uri at = locationOf(router);
       expect(at.path, c.value.path);
       expect(at.queryParameters, c.value.queryParameters);
@@ -216,33 +216,33 @@ void main() {
       points: 40,
       href: webOnly,
       detail: 'Unlocks after Lesson part 3 of 3',
-    ): 'LOCKED',
+    ): 'Locked',
     const PathNode(
       id: '2026-11-10:feed_comments',
       kind: PathNodeKind.feedComments,
       state: PathNodeState.missed,
       title: 'Post 5 valuable comments',
-    ): 'NOTHING TO OPEN',
+    ): 'Nothing to open',
     const PathNode(
       id: '2026-11-11:comment-unavailable',
       kind: PathNodeKind.comment,
       state: PathNodeState.unavailable,
       title: 'Comment on a top voice',
-    ): 'NOTHING TO OPEN',
+    ): 'Nothing to open',
     const PathNode(
       id: '2026-11-09:feed_comments',
       kind: PathNodeKind.feedComments,
       state: PathNodeState.revoked,
       title: 'Post 5 valuable comments',
       detail: 'Removed: Two of the links were the same comment — −110 XP',
-    ): 'NOTHING TO OPEN',
+    ): 'Nothing to open',
     // A level this build has never heard of opens nothing, href or not.
     const PathNode(
       id: '2026-11-11:new_level',
       state: PathNodeState.today,
       title: 'A level from the future',
       href: webOnly,
-    ): 'NOTHING TO OPEN',
+    ): 'Nothing to open',
     // A claim that lost its piece has nothing to send the link against.
     const PathNode(
       id: '2026-11-11:video',
@@ -250,7 +250,7 @@ void main() {
       state: PathNodeState.today,
       title: 'Share your video’s link',
       href: webOnly,
-    ): 'NOTHING TO OPEN',
+    ): 'Nothing to open',
   };
 
   for (final MapEntry<PathNode, String> c in closed.entries) {
@@ -261,18 +261,14 @@ void main() {
       expect(locationOf(router).path, '/');
       expect(find.text(c.key.title), findsWidgets, reason: 'the card stays');
       expect(
-        tester.getSemantics(
-          find.bySemanticsLabel(
-            c.value == 'LOCKED' ? 'Locked' : 'Nothing to open',
-          ),
-        ),
+        tester.getSemantics(find.bySemanticsLabel(c.value)),
         isSemantics(isButton: true, isEnabled: false),
       );
     });
   }
 
-  testWidgets('one card at a time: another node switches it, the same node '
-      'and a press outside close it', (WidgetTester tester) async {
+  testWidgets('one card at a time: the same node and a press outside close '
+      'it', (WidgetTester tester) async {
     const PathNode lesson = PathNode(
       id: '2026-11-11:lesson:1',
       kind: PathNodeKind.lesson,
@@ -293,9 +289,15 @@ void main() {
 
     await tapVisible(tester, nodes.at(0));
     expect(find.text('5 questions'), findsOneWidget);
+    expect(find.byType(NodeCard), findsOneWidget);
+    // The same node closes it. (The card lies over the levels below it, as
+    // the web's does, so the next level is reached once it is closed.)
+    await tapVisible(tester, nodes.at(0));
+    expect(find.text('5 questions'), findsNothing);
     await tapVisible(tester, nodes.at(1));
     expect(find.text('5 questions'), findsNothing);
     expect(find.text('Unlocks after Lesson part 3 of 3'), findsOneWidget);
+    expect(find.byType(NodeCard), findsOneWidget);
     await tapVisible(tester, nodes.at(1));
     expect(find.text('Unlocks after Lesson part 3 of 3'), findsNothing);
 
@@ -335,8 +337,8 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
-  testWidgets('the week trophy says what the server decided, and a missed '
-      'week wears its red tag under the trophy', (WidgetTester tester) async {
+  testWidgets('the week trophy says what the server decided, missed or '
+      'earned', (WidgetTester tester) async {
     const PathNode lesson = PathNode(
       id: '2026-11-11:lesson:1',
       kind: PathNodeKind.lesson,
@@ -350,21 +352,18 @@ void main() {
         lesson,
       ]).copyWith(weekReward: const WeekReward(points: 500, missedDay: true)),
     );
-    const String missed = '−500 XP missed · incomplete week';
-    expect(find.bySemanticsLabel(missed), findsOneWidget);
-    final Rect tag = tester.getRect(find.text(missed));
-    final Rect cup = tester.getRect(find.byIcon(AppIcons.trophy));
-    expect(tag.top, greaterThan(cup.bottom), reason: 'under the trophy');
-    expect((tag.center.dx - cup.center.dx).abs(), lessThan(1));
+    const WeekReward missedWeek = WeekReward(points: 500, missedDay: true);
+    expect(find.bySemanticsLabel(trophySpoken(missedWeek)), findsOneWidget);
+    expect(find.text('A day’s lesson was missed'), findsOneWidget);
 
+    const WeekReward earned = WeekReward(points: 500, earned: true, paid: 500);
     await pumpPath(
       tester,
-      weekOf(const <PathNode>[lesson]).copyWith(
-        weekReward: const WeekReward(points: 500, earned: true, paid: 500),
-      ),
+      weekOf(const <PathNode>[lesson]).copyWith(weekReward: earned),
     );
-    expect(find.bySemanticsLabel('Week complete · +500 XP'), findsOneWidget);
-    expect(find.text(missed), findsNothing);
+    expect(find.bySemanticsLabel(trophySpoken(earned)), findsOneWidget);
+    expect(find.text('Every lesson finished'), findsOneWidget);
+    expect(find.text('A day’s lesson was missed'), findsNothing);
   });
 
   testWidgets('START sits on today’s first level still to do, and its card '
@@ -389,7 +388,7 @@ void main() {
         ),
       ]),
     );
-    expect(find.text('START'), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
     final PathNodeButton current = tester.widget<PathNodeButton>(
       find.byType(PathNodeButton).at(1),
     );
@@ -397,11 +396,12 @@ void main() {
     expect(
       current.semanticsLabel,
       // Its number in the day (24 Nov 2026: a Duolingo-style level path).
-      'Wed, day 11: Level 2, Lesson · part 2 of 3. Open today.',
+      'Wed, day 11: Level 2, Lesson · part 2 of 3, plus 50 XP, open today. '
+      'Start',
     );
     await tapVisible(tester, find.byType(PathNodeButton).at(1));
-    expect(find.text('WED · DAY 11 · LEVEL 2 · LESSON'), findsOneWidget);
-    expect(find.text('START +50 XP'), findsOneWidget);
+    expect(find.text('Wed · Day 11 · Level 2 · Lesson'), findsOneWidget);
+    expect(find.text('Start +50 XP'), findsOneWidget);
   });
 
   testWidgets('the open level’s card offers Skip; a skip closes the card '
@@ -424,6 +424,15 @@ void main() {
     );
     expect(skip, findsOneWidget);
     await tapVisible(tester, skip);
+    // The card asks first, saying what a skip costs (LandingLevelsSkips).
+    expect(repo.skipped, isEmpty);
+    await tapVisible(
+      tester,
+      find.descendant(
+        of: find.byType(NodeCard),
+        matching: find.text('Skip for now'),
+      ),
+    );
     expect(repo.skipped, <String>['2026-11-11:comment']);
     expect(find.byType(NodeCard), findsNothing);
     // The guard's window passes.
@@ -473,11 +482,11 @@ void main() {
     expect(node.current, isTrue);
     expect(
       node.semanticsLabel,
-      'Wed, day 11: Level 1, Comment on a top voice. Skipped, still open today.',
+      'Wed, day 11: Level 1, Comment on a top voice, plus 40 XP, skipped, '
+      'still open today. Start',
     );
-    expect(find.byIcon(AppIcons.skip), findsOneWidget);
     await tapVisible(tester, find.byType(PathNodeButton).first);
-    expect(find.text('START +40 XP'), findsWidgets);
+    expect(find.text('Start +40 XP'), findsWidgets);
   });
 }
 

@@ -1,249 +1,300 @@
 import 'dart:math' as math;
-import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import '../../../../../core/ui/app_icons.dart';
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../domain/contest_repository.dart';
 import '../../../domain/contest_words.dart';
-import '../../../domain/levels_words.dart';
-import '../contest_kit.dart';
+import '../levels_page_words.dart';
+import 'chain.dart';
+import 'level_glyphs.dart';
 
-/// A level's node: the web's 76×70 ellipse. Logical pixels, not scaled: the
-/// path is a drawing whose swing is measured against these, and the web
-/// draws it the same size on every phone.
-const double kPathNodeWidth = 76;
-const double kPathNodeHeight = 70;
-
-/// Drawn on the dark slab, its icon dimmed: a level with nothing to open —
-/// not reached, missed, nothing to do, or removed after review.
-bool isDarkState(PathNodeState state) => switch (state) {
-  PathNodeState.locked ||
-  PathNodeState.missed ||
-  PathNodeState.unavailable ||
-  PathNodeState.revoked => true,
-  _ => false,
-};
-
-/// The node's fill and its two shadows: the glow, then the 8px ledge it
-/// stands on (CSS lists the ledge first; Flutter paints the list in order,
-/// so the glow goes underneath here).
-class _Skin {
-  const _Skin({required this.shadows, this.light, this.dark});
-
-  /// The radial gradient's two stops; null for the flat slab.
-  final Color? light;
-  final Color? dark;
-  final List<BoxShadow> shadows;
+/// How a disc is drawn (the web's `lookOf`).
+enum DiscLook {
+  current,
+  done,
+  locked,
+  open,
+  pending,
+  rejected,
+  revoked,
+  skipped,
+  none,
 }
 
-_Skin _kindSkin(Color light, Color dark, Color ledge, Color glow) => _Skin(
-  light: light,
-  dark: dark,
-  shadows: <BoxShadow>[
-    BoxShadow(color: glow, blurRadius: 26),
-    BoxShadow(color: ledge, offset: const Offset(0, 8)),
-  ],
-);
-
-final _Skin _lessonSkin = _kindSkin(
-  const Color(0xFF6C75FF),
-  ContestColors.lesson,
-  const Color(0xFF1A1F9A),
-  const Color(0x8C2F3AF7),
-);
-
-final _Skin _linkedInSkin = _kindSkin(
-  const Color(0xFF3AA0FF),
-  ContestColors.linkedIn,
-  const Color(0xFF06417D),
-  const Color(0x8C0A66C2),
-);
-
-/// The top learners' level: gold, the shoutout's colour.
-final _Skin _followSkin = _kindSkin(
-  const Color(0xFFFFD166),
-  const Color(0xFFF5A623),
-  const Color(0xFFB9770E),
-  const Color(0x73FFD166),
-);
-
-/// The Sunday levels, open or done: orange, so they stay recognisable as
-/// the levels that are open all week.
-final _Skin _sundaySkin = _kindSkin(
-  ContestColors.sundayLight,
-  ContestColors.sunday,
-  ContestColors.sundayLedge,
-  ContestColors.sundayNodeGlow,
-);
-
-final _Skin _planSkin = _kindSkin(
-  const Color(0xFF34D399),
-  const Color(0xFF0F9F6E),
-  const Color(0xFF0A6B4A),
-  const Color(0x8010A37F),
-);
-
-const _Skin _doneSkin = _Skin(
-  light: Color(0xFF5CF2B2),
-  dark: ContestColors.green,
-  shadows: <BoxShadow>[
-    BoxShadow(color: Color(0x6600DC82), blurRadius: 22),
-    BoxShadow(color: Color(0xFF00905A), offset: Offset(0, 8)),
-  ],
-);
-
-const _Skin _darkSkin = _Skin(
-  shadows: <BoxShadow>[
-    BoxShadow(color: Color(0xFF10163A), offset: Offset(0, 8)),
-  ],
-);
-
-/// The KIND is the base colour, so a glance down the week tells lesson from
-/// task; the STATE then overrides it — green once finished, the dark slab
-/// while there is nothing to open. An unknown kind arrives locked, and draws
-/// as the slab. A Sunday level open or done is orange ([isOrange]), done
-/// keeping its check.
-_Skin _skinFor(PathNode node) {
-  if (isOrange(node)) return _sundaySkin;
-  if (isFinished(node.state)) return _doneSkin;
-  if (isDarkState(node.state)) return _darkSkin;
-  return switch (node.kind) {
-    PathNodeKind.lesson => _lessonSkin,
-    PathNodeKind.planWeek => _planSkin,
-    PathNodeKind.followWinners => _followSkin,
-    PathNodeKind.unknown => _darkSkin,
-    _ => _linkedInSkin,
+/// The look for [node]: the current level first, then its state.
+DiscLook lookOf(PathNode node, {required bool current}) {
+  if (current) return DiscLook.current;
+  if (isFinished(node.state)) return DiscLook.done;
+  return switch (node.state) {
+    PathNodeState.pending => DiscLook.pending,
+    PathNodeState.rejected => DiscLook.rejected,
+    PathNodeState.revoked => DiscLook.revoked,
+    PathNodeState.skipped => DiscLook.skipped,
+    PathNodeState.unavailable => DiscLook.none,
+    PathNodeState.today => DiscLook.open,
+    _ => DiscLook.locked,
   };
 }
 
-const BorderRadius _ellipse = BorderRadius.all(
-  Radius.elliptical(kPathNodeWidth / 2, kPathNodeHeight / 2),
-);
+const Color _wrong = Color(0xFFFF9592);
+const Color _icon36 = Color(0x5CFFFFFF);
+const Color _doneFill = Color(0x14FFFFFF);
+const Color _doneLine = Color(0xBFFFFFFF);
 
-/// One level on the path: the round, raised button the design draws. A port
-/// of the web's `PathNode.tsx`.
+/// One disc's border, fill and icon colour (the web's `DISC`).
+({Color? line, double width, bool dashed, Color fill, Color icon}) _discOf(
+  DiscLook look,
+) => switch (look) {
+  DiscLook.current => (
+    line: null,
+    width: 0,
+    dashed: false,
+    fill: LandingColors.black,
+    icon: LandingColors.lavenderInk,
+  ),
+  DiscLook.done => (
+    line: _doneLine,
+    width: 1.5,
+    dashed: false,
+    fill: _doneFill,
+    icon: LandingColors.white,
+  ),
+  DiscLook.locked => (
+    line: LandingColors.glassLine,
+    width: 1,
+    dashed: false,
+    fill: LandingColors.glass,
+    icon: _icon36,
+  ),
+  DiscLook.open => (
+    line: const Color(0x99B8B0FF),
+    width: 1.5,
+    dashed: false,
+    fill: LandingColors.glass,
+    icon: LandingColors.ink88,
+  ),
+  DiscLook.pending => (
+    line: const Color(0xD9FFD166),
+    width: 1.5,
+    dashed: false,
+    fill: LandingColors.glass,
+    icon: LandingColors.xp,
+  ),
+  DiscLook.rejected => (
+    line: const Color(0xE6FF9592),
+    width: 1.5,
+    dashed: false,
+    fill: LandingColors.glass,
+    icon: _wrong,
+  ),
+  DiscLook.revoked => (
+    line: const Color(0x80FF9592),
+    width: 1,
+    dashed: false,
+    fill: LandingColors.glass,
+    icon: _icon36,
+  ),
+  DiscLook.skipped => (
+    line: const Color(0xBFB8B0FF),
+    width: 1.5,
+    dashed: true,
+    fill: LandingColors.glass,
+    icon: LandingColors.ink62,
+  ),
+  DiscLook.none => (
+    line: const Color(0x4DFFFFFF),
+    width: 1,
+    dashed: true,
+    fill: LandingColors.glass,
+    icon: _icon36,
+  ),
+};
+
+/// One level on the chain: the 52px disc the Landing-style boards draw, its
+/// label beside it (on the side the chain swings away from), the white
+/// "Start" bubble over the current one and its lavender ring. The web's
+/// `LevelChain.tsx` `ChainNode`.
 ///
-/// ## What the colour says
+/// ## What the look says
 ///
-/// See [_skinFor]. On top of it: an amber ring and dot while an admin has
-/// the level, a red ring when they sent it back or an audit removed it, and
-/// for a level skipped today (still open) the kind's own skin with a dashed
-/// periwinkle ring, a dimmed icon and a skip badge.
-/// Colour is never the only signal — the label carries the state in words,
-/// and the card spells it out.
+/// Current: the lavender disc with its glow. Done: a white ring and a check.
+/// Open: a lavender ring. Locked: glass. Waiting for review: an amber ring and
+/// dot; sent back: red. Skipped (still open today): a dashed lavender ring and
+/// a lavender dot. Colour is never the only signal — the kicker says the state
+/// in words, and the disc's name says it to a screen reader.
 ///
-/// ## The Sunday levels are orange (25 Nov 2026)
+/// ## Nothing moves on its own
 ///
-/// This planner week's set-up levels (`openAllWeek`) sit in the week's
-/// Sunday and stay open all week: orange while open, orange with the check
-/// once done; an image waiting for its post has the locked slab like any
-/// locked level. One whose post day has gone undone is DISABLED: the dark
-/// slab, no press, "Day passed" under it and the reason in its semantics.
-///
-/// ## The press, and nothing else
-///
-/// [ZavePress]'s short scale-down, and nothing moves on its own: no pulse
-/// and no idle bob. Infinite ambient animations were the root cause of the
-/// jank fixed in July 2026, on the web and here, and a path of forty nodes
-/// is the last place to bring one back.
+/// No pulse and no idle bob: infinite ambient animations were the root cause
+/// of the jank fixed in July 2026, and a path of forty discs is the last
+/// place to bring one back.
 class PathNodeButton extends StatelessWidget {
   const PathNodeButton({
     required this.node,
-    required this.dayName,
+    required this.level,
     required this.onPressed,
+    this.day,
+    this.week = false,
+    this.future = false,
     this.current = false,
     this.progress = 0,
     this.expanded = false,
-    this.level,
+    this.side = LabelSide.right,
+    this.labelWidth = ChainLane.labelCapLevel,
     super.key,
   });
 
   final PathNode node;
 
-  /// Said before the level's name: "Wed, day 17".
-  final String dayName;
+  /// Its number in the day — Level 1, Level 2 …
+  final int level;
 
-  /// Its number in the day — Level 1, Level 2 … (owner, 24 Nov 2026: the
-  /// home is a Duolingo-style level path). Null leaves it unsaid.
-  final int? level;
+  /// Its day: the week view's spoken names start with it.
+  final PathDay? day;
+
+  /// Drawn in the week view.
+  final bool week;
+
+  /// On a day after today.
+  final bool future;
+
   final VoidCallback onPressed;
 
-  /// The level the START bubble sits on.
+  /// The level the Start bubble sits on.
   final bool current;
 
-  /// 0–1, drawn on the current level's ring.
+  /// 0–1, drawn on the current lesson part's ring.
   final double progress;
 
   /// Its card is open.
   final bool expanded;
 
-  /// A Sunday level whose post day has gone: no card, no press.
+  /// Which side its label sits on.
+  final LabelSide side;
+
+  /// The label's widest.
+  final double labelWidth;
+
+  /// A Sunday level whose post day has passed: no card.
   bool get disabled => isDayPassed(node);
 
-  /// "Wed, day 17: Lesson part 2 of 3. Open today." — and, for a level of
-  /// today waiting on an earlier one, what it waits for, so a screen reader
-  /// hears why without opening the card; for a Sunday level whose day has
-  /// passed, why it is closed.
-  String get semanticsLabel {
-    final String? detail = node.detail;
-    final String waits =
-        node.state == PathNodeState.locked &&
-            detail != null &&
-            detail.startsWith('Unlocks after ')
-        ? ' $detail.'
-        : '';
-    final String? reason = disabled ? dayPassedReason(node) : null;
-    final String why = reason == null ? '' : ' $reason.';
-    final String number = level == null ? '' : 'Level $level, ';
-    return '$dayName: $number${levelName(node)}. '
-        '${nodeStateWord(node)}.$waits$why';
-  }
+  /// "Wed, day 17: Level 2, Add Wednesday’s image, locked. Unlocks after
+  /// Write Wednesday’s post".
+  String get semanticsLabel => levelAriaLabel(
+    node,
+    level,
+    day: day,
+    current: current,
+    future: future,
+    week: week,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final _Skin skin = _skinFor(node);
-    final Color? light = skin.light;
-    final Color? dark = skin.dark;
-    final Color? ring = switch (node.state) {
-      PathNodeState.pending => const Color(0xD9FFD166),
-      PathNodeState.rejected ||
-      PathNodeState.revoked => const Color(0xE6E5484D),
-      _ => null,
+    final DiscLook look = lookOf(node, current: current);
+    final ({Color? line, double width, bool dashed, Color fill, Color icon})
+    disc = _discOf(look);
+    final ({String level, String? xp, String? state}) k = kickerParts(
+      node,
+      level,
+    );
+    final bool earned = isFinished(node.state);
+    final ChainLabelTone tone = switch (look) {
+      DiscLook.current => ChainLabelTone.current,
+      DiscLook.done => ChainLabelTone.done,
+      DiscLook.open => ChainLabelTone.open,
+      _ => ChainLabelTone.quiet,
     };
 
-    final bool skipped = node.state == PathNodeState.skipped;
-    final Widget face = isFinished(node.state)
-        ? const Icon(AppIcons.check, size: 30, color: ContestColors.ink)
-        : Opacity(
-            opacity: isDarkState(node.state) ? 0.4 : (skipped ? 0.6 : 1),
-            child: Icon(
-              contestKindIcon(node.kind),
-              size: 28,
-              color: ZaveColors.white,
-            ),
-          );
-
-    final Widget body = Container(
-      width: kPathNodeWidth,
-      height: kPathNodeHeight,
+    final Widget face = Container(
+      width: ChainLane.disc,
+      height: ChainLane.disc,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: light == null ? ContestColors.slab : null,
-        gradient: light == null || dark == null
+        shape: BoxShape.circle,
+        // Glass over black, so the connector never shows through a disc.
+        color: look == DiscLook.current
             ? null
-            : RadialGradient(
-                center: const Alignment(-0.3, -0.4),
-                radius: 1,
-                colors: <Color>[light, dark],
-                stops: const <double>[0, 0.7],
-              ),
-        borderRadius: _ellipse,
-        boxShadow: skin.shadows,
+            : Color.alphaBlend(disc.fill, LandingColors.black),
+        gradient: look == DiscLook.current ? LandingSurfaces.lavender : null,
+        boxShadow: look == DiscLook.current
+            ? LandingSurfaces.lavenderGlow
+            : null,
       ),
-      child: face,
+      foregroundDecoration: disc.line == null || disc.dashed
+          ? null
+          : BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: disc.line!, width: disc.width),
+            ),
+      child: LandingIcon(
+        look == DiscLook.done ? LevelGlyphs.check : levelGlyph(node),
+        size: 22,
+        color: disc.icon,
+      ),
+    );
+
+    final Widget body = Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        if (current)
+          Positioned(
+            left: -8,
+            top: -8,
+            child: CustomPaint(
+              size: const Size(68, 68),
+              painter: _CurrentRing(
+                node.kind == PathNodeKind.lesson ? progress : 0,
+              ),
+            ),
+          ),
+        face,
+        if (disc.dashed && disc.line != null)
+          CustomPaint(
+            size: const Size(ChainLane.disc, ChainLane.disc),
+            painter: _DashedCircle(disc.line!, disc.width),
+          ),
+        if (node.state == PathNodeState.skipped)
+          const Positioned(
+            right: -4,
+            top: -4,
+            child: _Badge(LandingColors.lavender),
+          ),
+        if (node.state == PathNodeState.pending)
+          const Positioned(right: -4, top: -4, child: _Badge(LandingColors.xp)),
+        if (current)
+          Positioned(
+            left: -100,
+            right: -100,
+            bottom: ChainLane.disc + 10,
+            child: Center(
+              child: _StartBubble(node.started ? 'Continue' : 'Start'),
+            ),
+          ),
+        _placeLabel(
+          side: side,
+          child: ChainLabel(
+            width: labelWidth,
+            side: side,
+            tone: tone,
+            name: levelName(node),
+            kicker: <InlineSpan>[
+              TextSpan(text: k.level),
+              if (k.xp case final String xp) ...<InlineSpan>[
+                const TextSpan(text: ' · '),
+                TextSpan(
+                  text: xp,
+                  style: earned
+                      ? const TextStyle(color: LandingColors.xp)
+                      : null,
+                ),
+              ],
+              if (k.state case final String s) TextSpan(text: ' · $s'),
+            ],
+          ),
+        ),
+      ],
     );
 
     final bool off = disabled;
@@ -255,103 +306,113 @@ class PathNodeButton extends StatelessWidget {
       excludeSemantics: true,
       onTap: off ? null : onPressed,
       child: GestureDetector(
-        onTap: off ? null : onPressed,
+        // A passed level opens no card, but pressing it still closes any
+        // other (the web's rule).
+        onTap: onPressed,
         behavior: HitTestBehavior.opaque,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
+        child: SizedBox(
+          width: ChainLane.disc,
+          height: ChainLane.disc,
+          child: body,
+        ),
+      ),
+    );
+  }
+}
+
+/// A label placed beside a 52px tile or disc, centred on it vertically.
+Widget _placeLabel({required LabelSide side, required Widget child}) =>
+    side == LabelSide.right
+    ? Positioned(
+        left: ChainLane.labelOffset,
+        top: -100,
+        bottom: -100,
+        child: Align(alignment: Alignment.centerLeft, child: child),
+      )
+    : Positioned(
+        right: ChainLane.labelOffset,
+        top: -100,
+        bottom: -100,
+        child: Align(alignment: Alignment.centerRight, child: child),
+      );
+
+/// How loudly a label speaks: the current level, a done one, an open one,
+/// or the rest.
+enum ChainLabelTone { current, done, open, quiet }
+
+/// A level's label: the mono kicker over the name (the web's `Label`).
+/// Decorative — the disc's own name says it all to a screen reader.
+class ChainLabel extends StatelessWidget {
+  const ChainLabel({
+    required this.width,
+    required this.side,
+    required this.kicker,
+    required this.name,
+    this.tone = ChainLabelTone.quiet,
+    super.key,
+  });
+
+  /// A tile's label (the lesson chest, the week trophy): done or quiet.
+  const ChainLabel.tile({
+    required this.width,
+    required this.side,
+    required this.kicker,
+    required this.name,
+    required bool lit,
+    super.key,
+  }) : tone = lit ? ChainLabelTone.done : ChainLabelTone.quiet;
+
+  final double width;
+  final LabelSide side;
+  final List<InlineSpan> kicker;
+  final String name;
+  final ChainLabelTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextAlign align = side == LabelSide.right
+        ? TextAlign.left
+        : TextAlign.right;
+    return ExcludeSemantics(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: width),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: side == LabelSide.right
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.end,
           children: <Widget>[
-            if (current)
-              Positioned(
-                left: -13,
-                top: -13,
-                right: -13,
-                bottom: -13,
-                child: CustomPaint(painter: _ProgressRing(progress)),
+            Text.rich(
+              TextSpan(children: kicker),
+              textAlign: align,
+              style: LandingType.mono(
+                12,
+                lineHeight: 16,
+                color: tone == ChainLabelTone.current
+                    ? LandingColors.lavender
+                    : LandingColors.ink50,
               ),
-            if (ring != null)
-              Positioned(
-                left: -8,
-                top: -8,
-                right: -8,
-                bottom: -8,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: ring, width: 4),
-                    borderRadius: const BorderRadius.all(
-                      Radius.elliptical(
-                        kPathNodeWidth / 2 + 8,
-                        kPathNodeHeight / 2 + 8,
-                      ),
-                    ),
-                  ),
-                ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              name,
+              textAlign: align,
+              style: LandingType.body(
+                14,
+                lineHeight: 18,
+                weight: switch (tone) {
+                  ChainLabelTone.current ||
+                  ChainLabelTone.open => FontWeight.w600,
+                  _ => FontWeight.w500,
+                },
+                color: switch (tone) {
+                  ChainLabelTone.current => LandingColors.white,
+                  ChainLabelTone.open => LandingColors.ink88,
+                  ChainLabelTone.done => LandingColors.ink62,
+                  ChainLabelTone.quiet => LandingColors.ink50,
+                },
               ),
-            if (skipped)
-              const Positioned(
-                left: -7,
-                top: -7,
-                right: -7,
-                bottom: -7,
-                child: CustomPaint(painter: _DashedRing()),
-              ),
-            if (off) body else ZavePress(child: body),
-            // The label beside a node is the web's desktop only; on a phone
-            // "Day passed" sits under it, clear of the node's ledge.
-            if (off)
-              const Positioned(
-                top: kPathNodeHeight + 12,
-                left: -40,
-                right: -40,
-                child: Center(child: _DayPassedTag()),
-              ),
-            if (skipped)
-              Positioned(
-                top: -4,
-                right: -4,
-                child: Container(
-                  width: 16,
-                  height: 16,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: ContestColors.peri,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: ContestColors.groundTop,
-                      width: 2,
-                    ),
-                  ),
-                  child: const Icon(
-                    AppIcons.skip,
-                    size: 9,
-                    color: ContestColors.groundTop,
-                  ),
-                ),
-              ),
-            if (node.state == PathNodeState.pending)
-              Positioned(
-                top: -4,
-                right: -4,
-                child: Container(
-                  width: 16,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: ContestColors.amber,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: ContestColors.groundTop,
-                      width: 2,
-                    ),
-                  ),
-                ),
-              ),
-            if (current)
-              const Positioned(
-                top: -54,
-                left: -60,
-                right: -60,
-                child: Center(child: _StartBubble()),
-              ),
+            ),
           ],
         ),
       ),
@@ -359,150 +420,222 @@ class PathNodeButton extends StatelessWidget {
   }
 }
 
-/// "Day passed", under a Sunday level whose post day has gone: muted, as
-/// the web's phone draws it. Its words are in the node's semantics already.
-class _DayPassedTag extends StatelessWidget {
-  const _DayPassedTag();
+/// A square glass tile on the chain: the lesson chest and the week trophy
+/// (the web's `Tile`), with its label.
+class ChainTile extends StatelessWidget {
+  const ChainTile({
+    required this.glyph,
+    required this.lit,
+    required this.side,
+    required this.labelWidth,
+    required this.kicker,
+    required this.name,
+    this.missed = false,
+    super.key,
+  });
+
+  final LandingGlyph glyph;
+  final bool lit;
+  final bool missed;
+  final LabelSide side;
+  final double labelWidth;
+  final List<InlineSpan> kicker;
+  final String name;
 
   @override
   Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        decoration: BoxDecoration(
-          color: const Color(0x0DFFFFFF),
-          borderRadius: ZaveRadius.pillBr,
-          border: Border.all(color: const Color(0x1AFFFFFF)),
-        ),
-        child: Text(
-          kSundayLevelDayPassed,
-          maxLines: 1,
-          style: GoogleFonts.manrope(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            color: const Color(0x99FFFFFF),
+    return SizedBox(
+      width: ChainLane.disc,
+      height: ChainLane.disc,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Container(
+            width: ChainLane.disc,
+            height: ChainLane.disc,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Color.alphaBlend(
+                lit ? _doneFill : LandingColors.glass,
+                LandingColors.black,
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: lit ? _doneLine : LandingColors.glassLine,
+                width: lit ? 1.5 : 1,
+              ),
+            ),
+            child: LandingIcon(
+              glyph,
+              size: 22,
+              color: lit
+                  ? LandingColors.xp
+                  : missed
+                  ? _icon36
+                  : LandingColors.ink62,
+            ),
           ),
-        ),
+          _placeLabel(
+            side: side,
+            child: ChainLabel.tile(
+              width: labelWidth,
+              side: side,
+              lit: lit,
+              kicker: kicker,
+              name: name,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// The skipped level's ring: 3px, dashed, periwinkle at 75% — the web's
-/// `outline: 3px dashed rgba(174,180,255,0.75)` 4px off the node. A
-/// [BoxDecoration] has no dashes, so it is painted.
-class _DashedRing extends CustomPainter {
-  const _DashedRing();
+class _Badge extends StatelessWidget {
+  const _Badge(this.color);
 
-  static const Color _colour = Color(0xBFAEB4FF);
+  final Color color;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final Paint stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..color = _colour;
-    final Rect oval = (Offset.zero & size).deflate(1.5);
-    final Path ring = Path()..addOval(oval);
-    const double dash = 7;
-    const double gap = 5;
-    for (final PathMetric m in ring.computeMetrics()) {
-      for (double d = 0; d < m.length; d += dash + gap) {
-        canvas.drawPath(m.extractPath(d, math.min(d + dash, m.length)), stroke);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedRing oldDelegate) => false;
+  Widget build(BuildContext context) => Container(
+    width: 14,
+    height: 14,
+    decoration: BoxDecoration(
+      color: color,
+      shape: BoxShape.circle,
+      border: Border.all(color: LandingColors.black, width: 2),
+    ),
+  );
 }
 
-/// "START", over the level to do now: a white bubble on its own ledge, with
-/// a tail pointing at the node.
+/// The white "Start" bubble over the current disc, with its tail.
 class _StartBubble extends StatelessWidget {
-  const _StartBubble();
+  const _StartBubble(this.word);
 
-  static const Color _blue = Color(0xFF2F3AF7);
+  final String word;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-          decoration: const BoxDecoration(
-            color: ZaveColors.white,
-            borderRadius: BorderRadius.all(Radius.circular(12)),
-            boxShadow: <BoxShadow>[
-              BoxShadow(color: Color(0xFFC7CBF5), offset: Offset(0, 4)),
-            ],
-          ),
-          child: Text(
-            'START',
-            style: GoogleFonts.manrope(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.4,
-              height: 1.2,
-              color: _blue,
+    return ExcludeSemantics(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: LandingColors.white,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              word,
+              maxLines: 1,
+              softWrap: false,
+              style: LandingType.body(
+                14,
+                weight: FontWeight.w700,
+                height: 1,
+                color: LandingColors.lavenderInk,
+              ),
             ),
           ),
-        ),
-        const CustomPaint(size: Size(14, 7), painter: _Tail()),
-      ],
+          CustomPaint(size: const Size(10, 6), painter: _Tail()),
+        ],
+      ),
     );
   }
 }
 
 class _Tail extends CustomPainter {
-  const _Tail();
-
   @override
   void paint(Canvas canvas, Size size) {
-    final Path tail = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width / 2, size.height)
-      ..close();
-    canvas.drawPath(tail, Paint()..color = ZaveColors.white);
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, 0)
+        ..lineTo(size.width, 0)
+        ..lineTo(size.width / 2, size.height)
+        ..close(),
+      Paint()..color = LandingColors.white,
+    );
   }
 
   @override
   bool shouldRepaint(_Tail oldDelegate) => false;
 }
 
-/// The ring round the current level: the part's progress as an arc from 12
-/// o'clock over a faint track. The web's SVG — r 46 in a 100 box, stroke 5 —
-/// scaled to the box it is given.
-class _ProgressRing extends CustomPainter {
-  const _ProgressRing(this.progress);
+/// The lavender ring round the current disc — with the lesson part's
+/// progress drawn on it once it has begun.
+class _CurrentRing extends CustomPainter {
+  const _CurrentRing(this.progress);
 
   final double progress;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double scale = math.min(size.width, size.height) / 100;
-    final Offset centre = size.center(Offset.zero);
-    final double radius = 46 * scale;
-    final Paint stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5 * scale;
-    canvas.drawCircle(centre, radius, stroke..color = const Color(0x59AEB4FF));
     final double p = progress.clamp(0, 1).toDouble();
-    if (p <= 0) return;
-    canvas.drawArc(
-      Rect.fromCircle(center: centre, radius: radius),
-      -math.pi / 2,
-      2 * math.pi * p,
-      false,
-      stroke
-        ..color = ContestColors.peri
-        ..strokeCap = StrokeCap.round,
+    final Offset c = size.center(Offset.zero);
+    const double r = 33;
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = LandingColors.lavender.withValues(alpha: p > 0 ? 0.35 : 1),
     );
+    if (p > 0) {
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: r),
+        -math.pi / 2,
+        2 * math.pi * p,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..strokeCap = StrokeCap.round
+          ..color = LandingColors.lavender,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(_ProgressRing oldDelegate) =>
+  bool shouldRepaint(_CurrentRing oldDelegate) =>
       oldDelegate.progress != progress;
+}
+
+/// A dashed ring (skipped, and nothing to do today).
+class _DashedCircle extends CustomPainter {
+  const _DashedCircle(this.color, this.width);
+
+  final Color color;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Offset c = size.center(Offset.zero);
+    final double r = size.width / 2 - width / 2;
+    final Paint paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..color = color;
+    const int dashes = 24;
+    const double sweep = 2 * math.pi / dashes;
+    for (int i = 0; i < dashes; i++) {
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: r),
+        i * sweep,
+        sweep * 0.55,
+        false,
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedCircle oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.width != width;
 }
