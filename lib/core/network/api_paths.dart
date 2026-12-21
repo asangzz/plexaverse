@@ -179,6 +179,7 @@ class ApiPaths {
   /// and today that has a figure. A row with no figure is absent — draw
   /// nothing, never 0%. `day` is the journey day (as `currentDay`).
   static const String roadmapLevelsFinished = '/roadmap/levels-finished';
+  static const String roadmapDays = '/roadmap/days';
 
   /// The roadmap's weekly connections check-in. GET answers
   /// `{reading, growth, history}`; POST `{count}` answers `{id}`.
