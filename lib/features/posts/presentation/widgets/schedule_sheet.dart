@@ -42,6 +42,7 @@ Future<ScheduleChoice?> pickSchedule(
   String heading = 'When should this go out?',
   String? description,
   String confirmLabel = 'Schedule post',
+  String Function(DateTime at)? confirmLabelFor,
   bool offerPublishNow = false,
   bool offerRemove = true,
 }) => LandingSheet.show<ScheduleChoice>(
@@ -51,6 +52,7 @@ Future<ScheduleChoice?> pickSchedule(
     heading: heading,
     description: description,
     confirmLabel: confirmLabel,
+    confirmLabelFor: confirmLabelFor,
     offerPublishNow: offerPublishNow,
     offerRemove: offerRemove,
   ),
@@ -60,6 +62,7 @@ class _ScheduleSheet extends StatefulWidget {
   const _ScheduleSheet({
     required this.heading,
     required this.confirmLabel,
+    this.confirmLabelFor,
     this.initial,
     this.description,
     this.offerPublishNow = false,
@@ -70,6 +73,10 @@ class _ScheduleSheet extends StatefulWidget {
   final String heading;
   final String? description;
   final String confirmLabel;
+
+  /// The confirm button naming the chosen time, as the web's TimeSheet does
+  /// ("Approve for today, 8:00 pm"). Wins over [confirmLabel].
+  final String Function(DateTime at)? confirmLabelFor;
 
   /// The web's TimeSheet for a post whose time went by: "Publish now" first,
   /// then "Or pick a time".
@@ -147,14 +154,18 @@ class _ScheduleSheetState extends State<_ScheduleSheet> {
   @override
   Widget build(BuildContext context) {
     final List<DateTime> days = _days;
-    final bool past = !_chosen.isAfter(DateTime.now());
+    // At least 15 minutes ahead, as the web's timeChoices: a task booked for
+    // a moment already gone would publish at once — that is "Publish now".
+    final bool past = !_chosen.isAfter(
+      DateTime.now().add(const Duration(minutes: 15)),
+    );
 
     return LandingSheet(
       title: widget.heading,
       description: widget.description,
       footer: <Widget>[
         PrimaryButton(
-          label: widget.confirmLabel,
+          label: widget.confirmLabelFor?.call(_chosen) ?? widget.confirmLabel,
           size: LandingButtonSize.lg,
           expand: true,
           onPressed: past

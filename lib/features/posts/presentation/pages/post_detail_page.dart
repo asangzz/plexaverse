@@ -664,6 +664,9 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       confirmLabel: kind == _Sheet.move
           ? 'Move it here'
           : 'Approve for this time',
+      confirmLabelFor: kind == _Sheet.move
+          ? (DateTime at) => moveToChoice(at)
+          : (DateTime at) => approveForChoice(at),
       offerPublishNow: kind == _Sheet.passed,
       offerRemove: false,
     );

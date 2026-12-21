@@ -164,6 +164,31 @@ String whenPhrase(DateTime? at, {DateTime? now}) {
   return '${_shortDayOf(d, n)}, ${_clockOf(d)}';
 }
 
+/// A time choice's label: "Today, 8:00 pm", "Tomorrow, 9:00 am", "Thu 26,
+/// 9:00 am" — the web's `choiceLabel`.
+String choiceLabel(DateTime at, {DateTime? now}) {
+  final DateTime d = AccountClock.wall(at);
+  final DateTime n = AccountClock.nowWall(now);
+  if (_sameDay(d, n)) return 'Today, ${_clockOf(d)}';
+  if (_sameDay(d, DateTime(n.year, n.month, n.day + 1))) {
+    return 'Tomorrow, ${_clockOf(d)}';
+  }
+  return '${_shortDayOf(d, n)}, ${_clockOf(d)}';
+}
+
+String _lowerDayWord(String label) => label.replaceFirstMapped(
+  RegExp(r'^(Today|Tomorrow)'),
+  (Match m) => m.group(0)!.toLowerCase(),
+);
+
+/// "Approve for today, 8:00 pm" — the web's `approveForChoice`.
+String approveForChoice(DateTime at, {DateTime? now}) =>
+    'Approve for ${_lowerDayWord(choiceLabel(at, now: now))}';
+
+/// "Move it to tomorrow, 9:00 am" — the web's TimeSheet move label.
+String moveToChoice(DateTime at, {DateTime? now}) =>
+    'Move it to ${_lowerDayWord(choiceLabel(at, now: now))}';
+
 /// Monday, Wednesday … for "Wednesday’s post".
 String weekdayLong(DateTime? at) =>
     at == null ? '' : _weekdaysLong[AccountClock.wall(at).weekday - 1];
