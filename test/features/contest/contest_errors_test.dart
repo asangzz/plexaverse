@@ -89,6 +89,14 @@ Future<Object> _thrown(Future<Object?> Function() call) async {
   fail('expected a refusal');
 }
 
+/// Sends a call for its request alone: whatever the canned body parses to
+/// (or fails to) is not what the test is about.
+Future<void> _sent(Future<Object?> Function() call) async {
+  try {
+    await call();
+  } on Object catch (_) {}
+}
+
 void main() {
   // The code, the web's sentence for it, the statuses it is sent with, and
   // the refusal it must become.
@@ -486,6 +494,55 @@ void main() {
         'setupLevels': '1',
         'laraLevels': '1',
       });
+    });
+
+    // From 30 Nov 2026 every level task decides its lock on the layout the
+    // caller draws; without the flag the server falls back to anyLayout,
+    // which the web never does.
+    test('the level tasks carry the layout the path was read with', () async {
+      const Map<String, dynamic> layout = <String, dynamic>{
+        'setupLevels': '1',
+        'laraLevels': '1',
+      };
+      final (ApiContestRepository connect, _Canned connectWire) = _stack(
+        200,
+        _ok(<String, dynamic>{
+          'result': <String, dynamic>{'taskId': 't', 'status': 'done'},
+        }),
+      );
+      await _sent(connect.completeConnect);
+      expect(connectWire.seen.single.path, '/contest/tasks/connect');
+      expect(connectWire.seen.single.queryParameters, layout);
+
+      final (ApiContestRepository comment, _Canned commentWire) = _stack(
+        200,
+        _ok(<String, dynamic>{'result': <String, dynamic>{}}),
+      );
+      await _sent(() => comment.submitComment(<String>['a']));
+      expect(commentWire.seen.single.queryParameters, layout);
+
+      final (ApiContestRepository feed, _Canned feedWire) = _stack(
+        200,
+        _ok(<String, dynamic>{'result': <String, dynamic>{}}),
+      );
+      await _sent(() => feed.submitFeedComment('https://x'));
+      expect(feedWire.seen.single.queryParameters, <String, dynamic>{
+        'halves': '1',
+        ...layout,
+      });
+
+      final (ApiContestRepository claim, _Canned claimWire) = _stack(
+        200,
+        _ok(<String, dynamic>{'result': <String, dynamic>{}}),
+      );
+      await _sent(
+        () => claim.claimPostLink(
+          kind: ClaimKind.article,
+          occurrence: '2026-12-17',
+          postUrl: 'https://www.linkedin.com/pulse/x',
+        ),
+      );
+      expect(claimWire.seen.single.queryParameters, layout);
     });
 
     test('the follow level reads its view and sends one step', () async {

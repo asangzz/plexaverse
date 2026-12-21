@@ -505,9 +505,10 @@ class _RunningState extends ConsumerState<_Running> {
             onRetry: retryPath,
           ),
         if (_view == _LevelsView.today) ...<Widget>[
+          // The web's order: the missed day first, then Discover's way in.
+          MissedDayNotice(path: ready),
           if (discoverShortcutShows(feedComments))
             DiscoverShortcut(view: feedComments!),
-          MissedDayNotice(path: ready),
           if (bankEnded) NoLessonNotice(band: quiz?.band ?? entry.level),
         ],
       ];

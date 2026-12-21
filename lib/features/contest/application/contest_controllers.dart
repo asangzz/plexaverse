@@ -8,6 +8,7 @@ import '../../home/application/home_controllers.dart'
     show levelsFinishedProvider;
 import '../../placement/application/placement_controllers.dart';
 import '../data/contest_repositories.dart';
+import '../data/lesson_rules_repository.dart';
 import '../domain/contest_repository.dart';
 import '../domain/contest_words.dart';
 
@@ -75,6 +76,14 @@ Future<BoardResult> contestBoard(Ref ref, int limit) {
 @riverpod
 Future<TodayQuiz> todayQuiz(Ref ref) =>
     ref.watch(contestRepositoryProvider).fetchTodayQuiz();
+
+/// `GET /contest/lesson?rules=1` — the round's scoring rules the lesson's
+/// screens say (what a right answer pays, the day credit, the chest, the
+/// round's timezone). Null when there is none or the read failed; the
+/// screens then leave those lines out, as the web does.
+@riverpod
+Future<LessonRules?> lessonRules(Ref ref) =>
+    ref.watch(lessonRulesRepositoryProvider).fetchLessonRules();
 
 /// `GET /contest/consistency` — the consistency meter (owner, 17 Nov 2026).
 /// A pure read: contest XP earned ÷ XP on offer this billing month.

@@ -198,6 +198,12 @@ abstract class TodayQuiz with _$TodayQuiz {
     @Default(<QuizAnswerView>[]) List<QuizAnswerView> answered,
     @Default(false) bool completed,
     QuizScore? score,
+
+    /// What the ledger paid for finishing today's lesson — the day credit
+    /// (dayComplete plus the streak bonus) — kept apart from [score]'s
+    /// points. Null while it holds nothing (not finished, or finished while
+    /// scoring was paused).
+    int? dayCredit,
     FinishBonus? finishBonus,
 
     /// An answer given NOW earns nothing, ever. Says nothing about answers

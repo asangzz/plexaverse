@@ -142,7 +142,8 @@ class ContestFeedCommentsPage extends ConsumerWidget {
               onPressed: () => openLinkAndReport(context, ref, kFeedUrl),
             ),
           ),
-        if (open) const WatchHow(guide: GuideId.commentLink),
+        if (open && !setupDue && !ownFull)
+          const WatchHow(guide: GuideId.commentLink),
         body,
         if (open && halves == null) const FeedDiscoverBox(),
         if (open) const ContestSkipLevel(kind: PathNodeKind.feedComments),

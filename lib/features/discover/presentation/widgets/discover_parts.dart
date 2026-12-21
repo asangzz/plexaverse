@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
 import '../../application/discover_controllers.dart';
 
 /// Discover's compass — a private glyph: the kit has none, and this is the
@@ -167,6 +169,11 @@ class DiscoverHowItWorks extends StatelessWidget {
           ),
         const SizedBox(height: 10),
         Text(kDiscoverCountsLine, style: LandingType.small),
+        const SizedBox(height: 12),
+        const WatchHow(
+          guide: GuideId.discoverComment,
+          variant: WatchHowVariant.pill,
+        ),
       ],
     ),
   );

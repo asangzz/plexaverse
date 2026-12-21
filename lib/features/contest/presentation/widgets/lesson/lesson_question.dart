@@ -6,6 +6,7 @@ import '../../../application/lesson_controllers.dart';
 import '../../../domain/contest_repository.dart';
 import '../../../domain/contest_words.dart';
 import '../../../domain/lesson_parts.dart';
+import '../../../domain/lesson_rules.dart';
 import 'choice_view.dart';
 import 'lesson_shell.dart';
 import 'lesson_ui.dart';
@@ -34,8 +35,13 @@ class LessonQuestion extends StatefulWidget {
     required this.onNext,
     required this.onQuit,
     this.onSkipPart,
+    this.rules,
     super.key,
   });
+
+  /// The round's rules, when they are in and are this lesson's round's: the
+  /// helper's "A right answer earns 12 XP." and a wrong answer's cost line.
+  final LessonRules? rules;
 
   final LessonRunState run;
 
@@ -57,6 +63,27 @@ class LessonQuestion extends StatefulWidget {
 
 class _LessonQuestionState extends State<LessonQuestion> {
   final ScrollController _scroll = ScrollController();
+
+  /// Under a wrong verdict: only the first try counts — and, when the
+  /// ledger's figure IS the rule (a penalty clamped at a zero total paid 0,
+  /// and an answer that finished the day carries its finishing pay), why a
+  /// question written for their work cost what it did.
+  String _costLine(LessonAnswer answer, PublicQuizItem item) {
+    const String first = 'Only your first try counts.';
+    final LessonRules? r = widget.rules;
+    final int? own = r?.wrongOwn;
+    final int? set = r?.wrongSet;
+    if (answer.pointsApplied == null || r == null) return first;
+    if (item.isOwn &&
+        own != null &&
+        set != null &&
+        own != set &&
+        answer.pointsApplied == own) {
+      return '$first This one was written for your work, so it costs '
+          '${formatCount(own.abs())}, not ${formatCount(set.abs())}.';
+    }
+    return first;
+  }
 
   @override
   void didUpdateWidget(LessonQuestion old) {
@@ -172,15 +199,22 @@ class _LessonQuestionState extends State<LessonQuestion> {
       ],
     );
 
-    final String helper = parts > 1
-        ? 'This part stays open $kUntilDayEnd.'
-        : 'This lesson stays open $kUntilDayEnd.';
+    // The board's helper line over Check: what a right answer pays and how
+    // long the part stays open. While scoring is paused the paused card says
+    // the rest, so no figure is given.
+    final String? band = run.quiz?.band;
+    final int? perRight = band == null ? null : widget.rules?.byBand[band];
+    final bool paused = run.quiz?.scoringPaused ?? false;
+    final String helper =
+        '${!paused && perRight != null && perRight > 0 ? 'A right answer earns ${formatCount(perRight)} XP. ' : ''}'
+        '${parts > 1 ? 'This part stays open $kUntilDayEnd.' : 'This lesson stays open $kUntilDayEnd.'}';
 
     Widget? foot;
     if (answer != null) {
       final int? paid = answer.pointsApplied;
       final FinishOutcome? bonus = answer.bonus;
       foot = LessonVerdictSheet(
+        costLine: answer.correct ? null : _costLine(answer, item),
         // Each question's card starts unfolded.
         key: ValueKey<int>(widget.index),
         verdict: LessonVerdict(

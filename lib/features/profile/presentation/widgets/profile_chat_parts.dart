@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/security/clipboard_policy.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../../core/ui/motion/app_haptics.dart';
 import '../../../onboarding/presentation/widgets/chat_lane.dart';
 import '../../domain/profile_steps.dart';
 
@@ -83,7 +84,9 @@ class PlexaAsks extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _ReplyTick(child: _column(context));
+
+  Widget _column(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -118,7 +121,9 @@ class PlexaNote extends StatelessWidget {
   final Widget? after;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _ReplyTick(child: _note());
+
+  Widget _note() {
     return Semantics(
       liveRegion: true,
       child: LandingPanel(
@@ -443,4 +448,27 @@ class StepLoading extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Plexa replied: one tick, only soon after the learner's own tap and once
+/// per run of bubbles (the web's `usePlexaReplyHaptic` in PlexaAsks and
+/// PlexaBubble).
+class _ReplyTick extends StatefulWidget {
+  const _ReplyTick({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ReplyTick> createState() => _ReplyTickState();
+}
+
+class _ReplyTickState extends State<_ReplyTick> {
+  @override
+  void initState() {
+    super.initState();
+    AppHaptics.reply();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../domain/contest_words.dart';
+import '../../../domain/lesson_rules.dart';
 import 'lesson_shell.dart';
 import 'lesson_ui.dart';
 
@@ -39,8 +40,21 @@ class CheckpointView extends StatelessWidget {
     required this.onQuit,
     required this.onSkipNext,
     required this.skipping,
+    this.nextUpTo,
+    this.finishUpTo,
+    this.timezone,
     super.key,
   });
+
+  /// The most the next part can pay ("· up to 60 XP"), when the round's
+  /// rules are in and scoring runs.
+  final int? nextUpTo;
+
+  /// The most finishing the lesson can still add, when the rules are in.
+  final int? finishUpTo;
+
+  /// The round's timezone: "by 12:00 am IST".
+  final String? timezone;
 
   /// The part just finished, 1-based.
   final int part;
@@ -74,8 +88,11 @@ class CheckpointView extends StatelessWidget {
     final int next = part + 1;
     final int? s = streak;
     final String keepLine =
-        '${s != null && s > 0 ? 'Your ${formatCount(s)} ${s == 1 ? 'day' : 'days'} in a row need every part $kByDayEnd.' : 'A day in a row needs every part $kByDayEnd.'}'
-        ' Part $next stays open $kUntilDayEnd.';
+        '${s != null && s > 0 ? 'Your ${formatCount(s)} ${s == 1 ? 'day' : 'days'} in a row need every part ${byDayEnd(timezone)}.' : 'A day in a row needs every part ${byDayEnd(timezone)}.'}'
+        ' Part $next stays open ${dayEndLabel(timezone) != null ? 'until then' : 'until the day ends'}.';
+    final int? upTo = nextUpTo;
+    final int? finish = finishUpTo;
+    final int? streakAfter = s == null ? null : s + 1;
     final int totalRight = soFar.fold(
       0,
       (int a, CheckpointPart p) => a + p.right,
@@ -93,33 +110,46 @@ class CheckpointView extends StatelessWidget {
         segments: List<LessonSegment>.filled(size, LessonSegment.done),
         progressLabel: 'Questions answered in this part',
       ),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+      // The board's main: 24 over the heading block, whose three lines sit
+      // 8 apart.
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
       content: <Widget>[
-        Text('Checkpoint · part $part of $parts', style: _kicker),
-        Semantics(
-          header: true,
-          child: Text(
-            'Part $part done',
-            style: LandingType.display(30, em: -0.04, height: 1.08),
-          ),
-        ),
-        Text.rich(
-          TextSpan(
-            text: '${formatCount(right)} of ${formatCount(size)} right',
-            children: <InlineSpan>[
-              if (xp != 0) ...<InlineSpan>[
-                const TextSpan(text: ' · '),
-                TextSpan(
-                  text: contestXp(xp),
-                  style: const TextStyle(
-                    color: LandingColors.xp,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ],
-          ),
-          style: LandingType.body(17, height: 1.5, color: LandingColors.ink88),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('Checkpoint · part $part of $parts', style: _kicker),
+            const SizedBox(height: 8),
+            Semantics(
+              header: true,
+              child: Text(
+                'Part $part done',
+                style: LandingType.display(30, em: -0.04, height: 1.08),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text.rich(
+              TextSpan(
+                text: '${formatCount(right)} of ${formatCount(size)} right',
+                children: <InlineSpan>[
+                  if (xp != 0) ...<InlineSpan>[
+                    const TextSpan(text: ' · '),
+                    TextSpan(
+                      text: contestXp(xp),
+                      style: const TextStyle(
+                        color: LandingColors.xp,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              style: LandingType.body(
+                17,
+                height: 1.5,
+                color: LandingColors.ink88,
+              ),
+            ),
+          ],
         ),
         if (soFar.length > 1)
           Semantics(
@@ -166,36 +196,99 @@ class CheckpointView extends StatelessWidget {
                 style: LandingType.display(22, em: -0.035, height: 1.1),
               ),
               const SizedBox(height: 8),
-              Text(
-                '${formatCount(nextLeft)} ${nextLeft == 1 ? 'question' : 'questions'}',
+              Text.rich(
+                TextSpan(
+                  text:
+                      '${formatCount(nextLeft)} ${nextLeft == 1 ? 'question' : 'questions'}',
+                  children: <InlineSpan>[
+                    if (upTo != null && upTo > 0) ...<InlineSpan>[
+                      const TextSpan(text: ' · up to '),
+                      TextSpan(
+                        text: '${formatCount(upTo)} XP',
+                        style: const TextStyle(
+                          color: LandingColors.xp,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
                 style: LandingType.body(
                   15,
                   height: 1.55,
                   color: LandingColors.ink88,
                 ),
               ),
-              const SizedBox(height: 14),
-              const _DashedRule(),
-              const SizedBox(height: 12),
-              Text(
-                keepLine,
-                style: LandingType.body(
-                  13,
-                  height: 1.55,
-                  color: LandingColors.ink62,
-                ),
-              ),
-              if (onSkipNext != null || skipping)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: LessonQuietLink(
-                    label: skipping ? 'Skipping…' : 'Skip part $next',
-                    size: 14,
-                    onTap: skipping ? null : onSkipNext,
+              if (finish != null &&
+                  finish > 0 &&
+                  streakAfter != null) ...<Widget>[
+                const SizedBox(height: 8),
+                Text.rich(
+                  TextSpan(
+                    text: 'Finishing the lesson adds up to ',
+                    children: <InlineSpan>[
+                      TextSpan(
+                        text: '${formatCount(finish)} XP',
+                        style: const TextStyle(
+                          color: LandingColors.xp,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      TextSpan(
+                        text:
+                            ' and makes it ${formatCount(streakAfter)} ${streakAfter == 1 ? 'day' : 'days'} in a row.',
+                      ),
+                    ],
+                  ),
+                  style: LandingType.body(
+                    13,
+                    height: 1.6,
+                    color: LandingColors.ink62,
                   ),
                 ),
+              ],
             ],
           ),
+        ),
+        // The board's dashed row under the panel: what the streak needs, and
+        // "Skip part n" beside it.
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const _DashedRule(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Text(
+                        keepLine,
+                        style: LandingType.body(
+                          13,
+                          height: 1.55,
+                          color: LandingColors.ink62,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (onSkipNext != null || skipping) ...<Widget>[
+                    const SizedBox(width: 12),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: LessonQuietLink(
+                        label: skipping ? 'Skipping…' : 'Skip part $next',
+                        size: 14,
+                        onTap: skipping ? null : onSkipNext,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ],
       end: <Widget>[

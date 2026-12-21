@@ -39,14 +39,10 @@ void main() {
     );
 
     test('every guide is offered somewhere outside the library', () {
-      // A guide nobody can open quietly rots. These five belong to screens
-      // the app does not have yet (Discover, the numbers import, the first
-      // comment level, the profile steps' Featured, the CV upload); until
-      // they exist, the library is where they are offered.
+      // A guide nobody can open quietly rots. These belong to screens the
+      // app does not have yet (the profile steps' Featured, the CV upload);
+      // until they exist, the library is where they are offered.
       const Set<GuideId> libraryOnly = <GuideId>{
-        GuideId.discoverComment,
-        GuideId.exportNumbers,
-        GuideId.firstComment,
         GuideId.featuredGuide,
         GuideId.profilePdf,
       };

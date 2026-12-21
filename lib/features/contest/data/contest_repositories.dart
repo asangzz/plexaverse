@@ -37,7 +37,8 @@ class ApiContestRepository implements ContestRepository {
   final DioClient _client;
 
   /// The layout this build draws: the open-all-week Sunday levels. Sent on
-  /// the path, the skip and both plan calls alike — the server decides a
+  /// the path, the skip, both plan calls and every level task (connect, the
+  /// comment answer, a feed comment, the invites screenshot, a claim) alike — the server decides a
   /// lock or a skip on the layout the caller says it draws.
   ///
   /// With `laraLevels=1` (3 Dec 2026): this build draws the habit levels —
@@ -143,6 +144,7 @@ class ApiContestRepository implements ContestRepository {
             .post<Map<String, dynamic>>(
               ApiPaths.contestTaskCommentAnswer,
               data: <String, dynamic>{'words': words},
+              queryParameters: _setupLevels,
             );
         return CommentSubmitResult.fromJson(_inner(_body(r), 'result'));
       });
@@ -155,18 +157,19 @@ class ApiContestRepository implements ContestRepository {
   });
 
   @override
-  Future<FeedCommentSubmitResult> submitFeedComment(String link) =>
-      _call(() async {
-        final Response<Map<String, dynamic>> r = await _client
-            .post<Map<String, dynamic>>(
-              ApiPaths.contestTaskFeedComments,
-              data: <String, dynamic>{'link': link},
-              // This build has Discover, so it keeps the web's two halves:
-              // the server refuses a link past the own half (409 HALF_FULL).
-              queryParameters: <String, dynamic>{'halves': '1'},
-            );
-        return FeedCommentSubmitResult.fromJson(_inner(_body(r), 'result'));
-      });
+  Future<FeedCommentSubmitResult> submitFeedComment(String link) => _call(
+    () async {
+      final Response<Map<String, dynamic>> r = await _client
+          .post<Map<String, dynamic>>(
+            ApiPaths.contestTaskFeedComments,
+            data: <String, dynamic>{'link': link},
+            // This build has Discover, so it keeps the web's two halves:
+            // the server refuses a link past the own half (409 HALF_FULL).
+            queryParameters: <String, dynamic>{'halves': '1', ..._setupLevels},
+          );
+      return FeedCommentSubmitResult.fromJson(_inner(_body(r), 'result'));
+    },
+  );
 
   /// Bare inside `data`, unlike its neighbours: the same body as
   /// `ai/connections`, so the one [ConnectionBatch] reads both.
@@ -180,7 +183,10 @@ class ApiContestRepository implements ContestRepository {
   @override
   Future<ConnectTaskResult> completeConnect() => _call(() async {
     final Response<Map<String, dynamic>> r = await _client
-        .post<Map<String, dynamic>>(ApiPaths.contestTaskConnect);
+        .post<Map<String, dynamic>>(
+          ApiPaths.contestTaskConnect,
+          queryParameters: _setupLevels,
+        );
     return ConnectTaskResult.fromJson(_inner(_body(r), 'result'));
   });
 
@@ -208,7 +214,9 @@ class ApiContestRepository implements ContestRepository {
       });
       final Response<Map<String, dynamic>> r = await _client
           .sendMultipart<Map<String, dynamic>>(
-            ApiPaths.contestTaskInvites,
+            // The multipart helper takes no query map: the layout rides in
+            // the path, as the web's own layout is decided server-side.
+            '${ApiPaths.contestTaskInvites}?setupLevels=1&laraLevels=1',
             form,
           );
       return InvitesSubmitResult.fromJson(_inner(_body(r), 'result'));
@@ -265,6 +273,7 @@ class ApiContestRepository implements ContestRepository {
               'occurrence': occurrence,
               'postUrl': postUrl,
             },
+            queryParameters: _setupLevels,
           );
       return ClaimResult.fromJson(_inner(_body(r), 'result'));
     });

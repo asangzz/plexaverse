@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
 import '../../application/contest_controllers.dart';
 import '../../application/habit_level_controllers.dart';
 import '../../domain/habit_level_repository.dart';
@@ -46,6 +48,7 @@ class ContestFirstCommentPage extends ConsumerWidget {
               'starts the conversation. Plexa wrote it; you post it on '
               'LinkedIn.',
         ),
+        if (named) const WatchHow(guide: GuideId.firstComment),
         if (!named)
           Text(
             'This link does not name a post. Open the level from your path.',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../domain/contest_words.dart';
+import '../../../domain/lesson_rules.dart';
 import 'lesson_ui.dart';
 
 /// "Skip part k for now?" — the web's `SkipSheet.tsx`: what a skip costs,
@@ -17,8 +18,12 @@ class LessonSkipSheet extends StatelessWidget {
     required this.busy,
     required this.onSkip,
     required this.onCancel,
+    this.timezone,
     super.key,
   });
+
+  /// The round's timezone: "stays open until 12:00 am IST".
+  final String? timezone;
 
   /// 1-based.
   final int part;
@@ -99,7 +104,7 @@ class LessonSkipSheet extends StatelessWidget {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Part $part stays open $kUntilDayEnd.'
+                            'Part $part stays open ${untilDayEnd(timezone)}.'
                             '${keptAnswers ? ' The answers you gave in it are kept.' : ''}',
                             style: LandingType.body(
                               15,

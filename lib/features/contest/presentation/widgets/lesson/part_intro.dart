@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../domain/contest_words.dart';
+import '../../../domain/lesson_rules.dart';
 import 'checkpoint_view.dart';
 import 'lesson_shell.dart';
 import 'lesson_ui.dart';
@@ -10,9 +11,9 @@ import 'lesson_ui.dart';
 /// LandingLessonStart board: where the part sits on today's path, how many
 /// questions it holds, how it works, and Start.
 ///
-/// The round's figures ("A right answer: +12 XP") are not drawn: the app's
-/// lesson read carries no round rules, and the web leaves them out too when
-/// it has none.
+/// The round's figures ("A right answer: +12 XP", the day's end in the
+/// round's zone) come from its rules ([LessonRules]); a figure the rules do
+/// not carry is left out, as the web leaves it.
 class PartIntro extends StatelessWidget {
   const PartIntro({
     required this.part,
@@ -29,8 +30,24 @@ class PartIntro extends StatelessWidget {
     required this.onQuit,
     required this.onSkip,
     required this.skipping,
+    this.right,
+    this.wrongSet,
+    this.wrongOwn,
+    this.timezone,
     super.key,
   });
+
+  /// What a right answer pays at today's band, when the round's rules are in.
+  final int? right;
+
+  /// A wrong first try on a set question (≤ 0).
+  final int? wrongSet;
+
+  /// A wrong first try on a question written for the learner (≤ 0).
+  final int? wrongOwn;
+
+  /// The round's timezone: the clock line names its midnight.
+  final String? timezone;
 
   /// 1-based.
   final int part;
@@ -96,8 +113,13 @@ class PartIntro extends StatelessWidget {
         : 'Finish the lesson';
     final int? s = streak;
     final String clock = s != null && !paused
-        ? '$finishWord $kByDayEnd to make it ${formatCount(s + 1)} ${s + 1 == 1 ? 'day' : 'days'} in a row.'
-        : '$finishWord $kByDayEnd.';
+        ? '$finishWord ${byDayEnd(timezone)} to make it ${formatCount(s + 1)} ${s + 1 == 1 ? 'day' : 'days'} in a row.'
+        : '$finishWord ${byDayEnd(timezone)}.';
+    final int? r = right;
+    final int? ws = wrongSet;
+    final int? wo = wrongOwn;
+    final bool figures = !paused && r != null && r > 0;
+    final bool plainRules = setOnly || ownInPart == 0;
 
     return LessonFrame(
       header: LessonQuizHeader(
@@ -113,7 +135,8 @@ class PartIntro extends StatelessWidget {
               )
             : null,
       ),
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+      // The board's main: 28 over the heading block.
+      padding: const EdgeInsets.fromLTRB(16, 28, 16, 20),
       gap: 16,
       content: <Widget>[
         Column(
@@ -213,6 +236,48 @@ class PartIntro extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               const _Rule(glyph: _one, text: 'Only your first try counts.'),
+              if (figures && plainRules) ...<Widget>[
+                const SizedBox(height: 12),
+                _Rule(
+                  glyph: _tick,
+                  spans: <InlineSpan>[
+                    const TextSpan(text: 'Right: '),
+                    _xp(contestXp(r)),
+                    const TextSpan(text: '.'),
+                    if (ws != null && ws < 0) ...<InlineSpan>[
+                      const TextSpan(text: ' Wrong first try: '),
+                      _xp(contestXp(ws)),
+                      const TextSpan(text: '.'),
+                    ],
+                  ],
+                ),
+              ],
+              if (figures && !plainRules) ...<Widget>[
+                const SizedBox(height: 12),
+                _Rule(
+                  glyph: _tick,
+                  spans: <InlineSpan>[
+                    const TextSpan(text: 'A right answer: '),
+                    _xp(contestXp(r)),
+                    const TextSpan(text: '.'),
+                  ],
+                ),
+                if (ws != null && wo != null && (ws < 0 || wo < 0)) ...<Widget>[
+                  const SizedBox(height: 12),
+                  _Rule(
+                    glyph: _minus,
+                    spans: <InlineSpan>[
+                      const TextSpan(text: 'A wrong first try: '),
+                      _xp(contestXp(ws)),
+                      const TextSpan(text: ', or '),
+                      _xp(contestXp(wo)),
+                      const TextSpan(
+                        text: ' on a question marked “For your work”.',
+                      ),
+                    ],
+                  ),
+                ],
+              ],
               if (!setOnly && ownInPart > 0) ...<Widget>[
                 const SizedBox(height: 12),
                 _Rule(glyph: _case, text: '$ownPhrase written for your work.'),
@@ -240,7 +305,21 @@ class PartIntro extends StatelessWidget {
   }
 }
 
-const LandingGlyph _one = LandingGlyph('<path d="M12 5v14M8 9l4-4"/>');
+const LandingGlyph _one = LandingGlyph(
+  '<path d="M12 5v14M8 9l4-4"/>',
+  stroke: 2.2,
+);
+const LandingGlyph _tick = LandingGlyph(
+  '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  stroke: 2.4,
+);
+const LandingGlyph _minus = LandingGlyph('<path d="M6 12h12"/>', stroke: 2.2);
+
+/// An XP figure inside a rule, in the XP colour (the web's `Xp`).
+TextSpan _xp(String figure) => TextSpan(
+  text: figure,
+  style: const TextStyle(color: LandingColors.xp, fontWeight: FontWeight.w700),
+);
 const LandingGlyph _case = LandingGlyph(
   '<rect x="3.5" y="7" width="17" height="12.5" rx="2.5"/>'
   '<path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/>',
@@ -248,10 +327,11 @@ const LandingGlyph _case = LandingGlyph(
 );
 
 class _Rule extends StatelessWidget {
-  const _Rule({required this.glyph, required this.text});
+  const _Rule({required this.glyph, this.text, this.spans});
 
   final LandingGlyph glyph;
-  final String text;
+  final String? text;
+  final List<InlineSpan>? spans;
 
   @override
   Widget build(BuildContext context) {
@@ -272,8 +352,8 @@ class _Rule extends StatelessWidget {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.only(top: 3),
-            child: Text(
-              text,
+            child: Text.rich(
+              TextSpan(text: text, children: spans),
               style: LandingType.body(
                 15,
                 height: 1.55,

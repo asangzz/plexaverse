@@ -345,6 +345,59 @@ final class TodayQuizProvider
 
 String _$todayQuizHash() => r'0e7056617430f814b15f7faa1509f86ba9da7663';
 
+/// `GET /contest/lesson?rules=1` — the round's scoring rules the lesson's
+/// screens say (what a right answer pays, the day credit, the chest, the
+/// round's timezone). Null when there is none or the read failed; the
+/// screens then leave those lines out, as the web does.
+
+@ProviderFor(lessonRules)
+final lessonRulesProvider = LessonRulesProvider._();
+
+/// `GET /contest/lesson?rules=1` — the round's scoring rules the lesson's
+/// screens say (what a right answer pays, the day credit, the chest, the
+/// round's timezone). Null when there is none or the read failed; the
+/// screens then leave those lines out, as the web does.
+
+final class LessonRulesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<LessonRules?>,
+          LessonRules?,
+          FutureOr<LessonRules?>
+        >
+    with $FutureModifier<LessonRules?>, $FutureProvider<LessonRules?> {
+  /// `GET /contest/lesson?rules=1` — the round's scoring rules the lesson's
+  /// screens say (what a right answer pays, the day credit, the chest, the
+  /// round's timezone). Null when there is none or the read failed; the
+  /// screens then leave those lines out, as the web does.
+  LessonRulesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'lessonRulesProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$lessonRulesHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<LessonRules?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<LessonRules?> create(Ref ref) {
+    return lessonRules(ref);
+  }
+}
+
+String _$lessonRulesHash() => r'8238737ffb8c5fe6cd09242857b4f49a8dc1f661';
+
 /// `GET /contest/consistency` — the consistency meter (owner, 17 Nov 2026).
 /// A pure read: contest XP earned ÷ XP on offer this billing month.
 ///
