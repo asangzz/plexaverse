@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:plexaverse/core/theme/landing/landing_tokens.dart';
 import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 
 /// The kit measured against the boards' CSS (kit audit, 21 Dec 2026).
@@ -201,6 +200,44 @@ void main() {
       expect(find.text('Cannot reach Plexaverse.'), findsOneWidget);
       expect(find.text('Add a photo'), findsOneWidget);
       expect(find.text('Level 3'), findsOneWidget);
+    });
+  });
+
+  group('sheet', () {
+    testWidgets('the boards\' sheet: handle closes, action first', (
+      WidgetTester t,
+    ) async {
+      bool? answer;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (BuildContext context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () async {
+                    answer = await showLandingConfirm(
+                      context,
+                      title: 'Stop autopay?',
+                      confirmLabel: 'Stop autopay',
+                      cancelLabel: 'Keep autopay',
+                    );
+                  },
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+      final double primaryY = t.getTopLeft(find.text('Stop autopay')).dy;
+      final double ghostY = t.getTopLeft(find.text('Keep autopay')).dy;
+      expect(primaryY, lessThan(ghostY));
+      await t.tap(find.bySemanticsLabel('Close'));
+      await t.pumpAndSettle();
+      expect(find.text('Stop autopay?'), findsNothing);
+      expect(answer, isFalse);
     });
   });
 
