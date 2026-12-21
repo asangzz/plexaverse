@@ -1,3 +1,6 @@
+import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
 import 'contest_words.dart';
 
 /// The round's scoring rules the lesson's screens say — the web's
@@ -64,8 +67,9 @@ class LessonRules {
   final String? timezone;
 }
 
-/// The short names of the zones a round runs in. Flutter has no IANA
-/// abbreviations; a zone not listed reads as "the day ends", never a guess.
+/// The short names the web's `Intl` (en-IN) prints for the zones a round
+/// runs in. Any other real zone is named by its offset, as en-IN names a
+/// zone it has no short name for ("GMT+1", "GMT-5", "GMT+5:30").
 const Map<String, String> _zoneNames = <String, String>{
   'Asia/Kolkata': 'IST',
   'Asia/Calcutta': 'IST',
@@ -73,10 +77,36 @@ const Map<String, String> _zoneNames = <String, String>{
   'Etc/UTC': 'UTC',
 };
 
+bool _tzReady = false;
+
+/// "GMT", "GMT+1", "GMT-5", "GMT+5:30" for [timezone] at [now]; null when
+/// the name is not a zone (the web's `Intl` throws there and says nothing).
+String? _offsetName(String timezone, DateTime now) {
+  if (!_tzReady) {
+    tzdata.initializeTimeZones();
+    _tzReady = true;
+  }
+  final tz.Location loc;
+  try {
+    loc = tz.getLocation(timezone);
+  } on Object {
+    return null;
+  }
+  final int minutes = loc.timeZone(now.millisecondsSinceEpoch).offset.inMinutes;
+  if (minutes == 0) return 'GMT';
+  final String sign = minutes < 0 ? '-' : '+';
+  final int abs = minutes.abs();
+  final int h = abs ~/ 60;
+  final int m = abs % 60;
+  return m == 0 ? 'GMT$sign$h' : 'GMT$sign$h:${m.toString().padLeft(2, '0')}';
+}
+
 /// When the lesson's day ends, as the boards say it: "12:00 am IST". Null
-/// with no zone, or one this build cannot name.
-String? dayEndLabel(String? timezone) {
-  final String? zone = timezone == null ? null : _zoneNames[timezone];
+/// with no zone, or a name that is not a zone.
+String? dayEndLabel(String? timezone, {DateTime? now}) {
+  if (timezone == null || timezone.isEmpty) return null;
+  final String? zone =
+      _zoneNames[timezone] ?? _offsetName(timezone, now ?? DateTime.now());
   return zone == null ? null : '12:00 am $zone';
 }
 

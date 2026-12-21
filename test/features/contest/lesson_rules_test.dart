@@ -37,7 +37,19 @@ void main() {
       expect(byDayEnd('Asia/Kolkata'), 'by 12:00 am IST');
       expect(untilDayEnd('Asia/Kolkata'), 'until 12:00 am IST');
       expect(byDayEnd(null), 'before the day ends');
-      expect(untilDayEnd('Europe/Lisbon'), 'until the day ends');
+      expect(
+        dayEndLabel('Europe/Lisbon', now: DateTime.utc(2026, 12, 22)),
+        '12:00 am GMT',
+      );
+      expect(
+        dayEndLabel('America/New_York', now: DateTime.utc(2026, 12, 22)),
+        '12:00 am GMT-5',
+      );
+      expect(
+        dayEndLabel('Asia/Kathmandu', now: DateTime.utc(2026, 12, 22)),
+        '12:00 am GMT+5:45',
+      );
+      expect(untilDayEnd('Not/AZone'), 'until the day ends');
     });
 
     test('finishing adds the reachable bonus and the day credit', () {
