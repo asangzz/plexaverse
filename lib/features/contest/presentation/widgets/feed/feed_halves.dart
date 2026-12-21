@@ -5,6 +5,8 @@ import '../../../../../core/router/zave_routes.dart';
 import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../../discover/presentation/widgets/discover_parts.dart'
     show kDiscoverGlyph;
+import '../../../../guides/domain/linkedin_guides.dart';
+import '../../../../guides/presentation/widgets/watch_how.dart';
 import '../../../domain/contest_tasks.dart';
 
 const LandingGlyph _chatGlyph = LandingGlyph(
@@ -231,6 +233,11 @@ class FeedDiscoverCard extends StatelessWidget {
           PrimaryButton(
             label: 'Open Discover',
             onPressed: () => context.push(ZaveRoutes.discover),
+          ),
+          const SizedBox(height: 12),
+          const WatchHow(
+            guide: GuideId.discoverComment,
+            variant: WatchHowVariant.pill,
           ),
         ],
       ),

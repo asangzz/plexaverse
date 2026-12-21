@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../posts/domain/library_post.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
 import '../../application/habit_level_controllers.dart';
 import '../../domain/habit_level_repository.dart';
 import '../../domain/contest_failures.dart';
@@ -129,6 +131,11 @@ class _Body extends ConsumerWidget {
               const SizedBox(height: 12),
               const HabitSteps(steps: kImportSteps),
               Text(kImportPhoneLine, style: LevelType.meta),
+              const SizedBox(height: 12),
+              const WatchHow(
+                guide: GuideId.exportNumbers,
+                variant: WatchHowVariant.pill,
+              ),
             ],
           ),
         ),
