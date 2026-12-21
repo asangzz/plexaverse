@@ -1,7 +1,10 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/platform/file_picking.dart' show PickedFile;
 import '../../../core/platform/image_sharing.dart';
 import '../../contest/application/contest_controllers.dart';
+import '../../preferences/application/preferences_controller.dart';
+import '../../preferences/data/preferences_repositories.dart';
 import '../data/profile_repositories.dart';
 import '../domain/public_profile.dart';
 
@@ -160,4 +163,85 @@ class CvDownloadActions extends _$CvDownloadActions {
       );
     }
   }
+}
+
+/// `GET /profile/<handle>` — the owner's own page, for its follower COUNT
+/// (Edit my page, "Your public page"). Asked only while the page is
+/// published; who follows is never sent.
+@riverpod
+Future<PageSummary> ownPage(Ref ref, String handle) =>
+    ref.watch(profileRepositoryProvider).fetchPage(handle);
+
+/// `GET /dashboard` → the posts LinkedIn confirmed: the Profile hero's
+/// "posts". An unreadable count is left out, never drawn as 0.
+@riverpod
+Future<int> publishedPostCount(Ref ref) =>
+    ref.watch(profileRepositoryProvider).fetchPublishedPostCount();
+
+/// `GET /user/preferences` → `positions`: Edit my page's Experience.
+@riverpod
+Future<List<ProfilePosition>> profilePositions(Ref ref) =>
+    ref.watch(profileRepositoryProvider).fetchPositions();
+
+/// After a write to the details the page, the CV and the posts read: the
+/// preferences, the experience, and whether a CV can be made now.
+void _refreshDetails(Ref ref) {
+  ref
+    ..invalidate(preferencesControllerProvider)
+    ..invalidate(profilePositionsProvider)
+    ..invalidate(publicProfileSettingsControllerProvider);
+}
+
+/// "Add your LinkedIn PDF" (the web's `useImportCvToProfile`): the PDF is
+/// read by `POST /ai/parse-cv`, and what it held — only the fields the page
+/// and the CV show, and only those it had — is saved to the preferences.
+/// True once saved; an error is the reason (the sheet says it).
+@riverpod
+class LinkedInPdfImport extends _$LinkedInPdfImport {
+  @override
+  FutureOr<bool> build() => false;
+
+  Future<bool> read(PickedFile pdf) async {
+    if (state.isLoading) return false;
+    state = const AsyncLoading<bool>();
+    final AsyncValue<bool> next = await AsyncValue.guard<bool>(() async {
+      final LinkedInPdfDetails details = await ref
+          .read(profileRepositoryProvider)
+          .readLinkedInPdf(pdf);
+      await ref.read(preferencesRepositoryProvider).patch(details.patch);
+      return true;
+    });
+    if (!ref.mounted) return next.value ?? false;
+    state = next;
+    if (next.value == true) _refreshDetails(ref);
+    return next.value ?? false;
+  }
+
+  /// Back to the two steps — a reopened sheet shows no old error.
+  void reset() => state = const AsyncData<bool>(false);
+}
+
+/// Saving the details on Edit my page and in "Your background": only the
+/// fields that changed, as a partial `PATCH /user/preferences`. True once
+/// saved.
+@riverpod
+class ProfileDetailsSave extends _$ProfileDetailsSave {
+  @override
+  FutureOr<bool> build() => false;
+
+  Future<bool> save(Map<String, dynamic> changes) async {
+    if (state.isLoading) return false;
+    if (changes.isEmpty) return true;
+    state = const AsyncLoading<bool>();
+    final AsyncValue<bool> next = await AsyncValue.guard<bool>(() async {
+      await ref.read(preferencesRepositoryProvider).patch(changes);
+      return true;
+    });
+    if (!ref.mounted) return next.value ?? false;
+    state = next;
+    if (next.value == true) _refreshDetails(ref);
+    return next.value ?? false;
+  }
+
+  void reset() => state = const AsyncData<bool>(false);
 }

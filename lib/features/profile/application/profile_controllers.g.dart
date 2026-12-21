@@ -298,3 +298,306 @@ abstract class _$CvDownloadActions extends $Notifier<CvDownload> {
     element.handleCreate(ref, build);
   }
 }
+
+/// `GET /profile/<handle>` — the owner's own page, for its follower COUNT
+/// (Edit my page, "Your public page"). Asked only while the page is
+/// published; who follows is never sent.
+
+@ProviderFor(ownPage)
+final ownPageProvider = OwnPageFamily._();
+
+/// `GET /profile/<handle>` — the owner's own page, for its follower COUNT
+/// (Edit my page, "Your public page"). Asked only while the page is
+/// published; who follows is never sent.
+
+final class OwnPageProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<PageSummary>,
+          PageSummary,
+          FutureOr<PageSummary>
+        >
+    with $FutureModifier<PageSummary>, $FutureProvider<PageSummary> {
+  /// `GET /profile/<handle>` — the owner's own page, for its follower COUNT
+  /// (Edit my page, "Your public page"). Asked only while the page is
+  /// published; who follows is never sent.
+  OwnPageProvider._({
+    required OwnPageFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'ownPageProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$ownPageHash();
+
+  @override
+  String toString() {
+    return r'ownPageProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<PageSummary> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<PageSummary> create(Ref ref) {
+    final argument = this.argument as String;
+    return ownPage(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is OwnPageProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$ownPageHash() => r'f2018d1b0e6bf490a2534caa573222052e60058a';
+
+/// `GET /profile/<handle>` — the owner's own page, for its follower COUNT
+/// (Edit my page, "Your public page"). Asked only while the page is
+/// published; who follows is never sent.
+
+final class OwnPageFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<PageSummary>, String> {
+  OwnPageFamily._()
+    : super(
+        retry: null,
+        name: r'ownPageProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// `GET /profile/<handle>` — the owner's own page, for its follower COUNT
+  /// (Edit my page, "Your public page"). Asked only while the page is
+  /// published; who follows is never sent.
+
+  OwnPageProvider call(String handle) =>
+      OwnPageProvider._(argument: handle, from: this);
+
+  @override
+  String toString() => r'ownPageProvider';
+}
+
+/// `GET /dashboard` → the posts LinkedIn confirmed: the Profile hero's
+/// "posts". An unreadable count is left out, never drawn as 0.
+
+@ProviderFor(publishedPostCount)
+final publishedPostCountProvider = PublishedPostCountProvider._();
+
+/// `GET /dashboard` → the posts LinkedIn confirmed: the Profile hero's
+/// "posts". An unreadable count is left out, never drawn as 0.
+
+final class PublishedPostCountProvider
+    extends $FunctionalProvider<AsyncValue<int>, int, FutureOr<int>>
+    with $FutureModifier<int>, $FutureProvider<int> {
+  /// `GET /dashboard` → the posts LinkedIn confirmed: the Profile hero's
+  /// "posts". An unreadable count is left out, never drawn as 0.
+  PublishedPostCountProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'publishedPostCountProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$publishedPostCountHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<int> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<int> create(Ref ref) {
+    return publishedPostCount(ref);
+  }
+}
+
+String _$publishedPostCountHash() =>
+    r'd9cf706ca7272047f91e7ad840130805b9acc0fc';
+
+/// `GET /user/preferences` → `positions`: Edit my page's Experience.
+
+@ProviderFor(profilePositions)
+final profilePositionsProvider = ProfilePositionsProvider._();
+
+/// `GET /user/preferences` → `positions`: Edit my page's Experience.
+
+final class ProfilePositionsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<ProfilePosition>>,
+          List<ProfilePosition>,
+          FutureOr<List<ProfilePosition>>
+        >
+    with
+        $FutureModifier<List<ProfilePosition>>,
+        $FutureProvider<List<ProfilePosition>> {
+  /// `GET /user/preferences` → `positions`: Edit my page's Experience.
+  ProfilePositionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'profilePositionsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$profilePositionsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<ProfilePosition>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<ProfilePosition>> create(Ref ref) {
+    return profilePositions(ref);
+  }
+}
+
+String _$profilePositionsHash() => r'5df6a395e1fe9bf39ffe44414eddf4b38f0aac29';
+
+/// "Add your LinkedIn PDF" (the web's `useImportCvToProfile`): the PDF is
+/// read by `POST /ai/parse-cv`, and what it held — only the fields the page
+/// and the CV show, and only those it had — is saved to the preferences.
+/// True once saved; an error is the reason (the sheet says it).
+
+@ProviderFor(LinkedInPdfImport)
+final linkedInPdfImportProvider = LinkedInPdfImportProvider._();
+
+/// "Add your LinkedIn PDF" (the web's `useImportCvToProfile`): the PDF is
+/// read by `POST /ai/parse-cv`, and what it held — only the fields the page
+/// and the CV show, and only those it had — is saved to the preferences.
+/// True once saved; an error is the reason (the sheet says it).
+final class LinkedInPdfImportProvider
+    extends $AsyncNotifierProvider<LinkedInPdfImport, bool> {
+  /// "Add your LinkedIn PDF" (the web's `useImportCvToProfile`): the PDF is
+  /// read by `POST /ai/parse-cv`, and what it held — only the fields the page
+  /// and the CV show, and only those it had — is saved to the preferences.
+  /// True once saved; an error is the reason (the sheet says it).
+  LinkedInPdfImportProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'linkedInPdfImportProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$linkedInPdfImportHash();
+
+  @$internal
+  @override
+  LinkedInPdfImport create() => LinkedInPdfImport();
+}
+
+String _$linkedInPdfImportHash() => r'b091525cec0f9e821b31bc5c44034e9a32266e1f';
+
+/// "Add your LinkedIn PDF" (the web's `useImportCvToProfile`): the PDF is
+/// read by `POST /ai/parse-cv`, and what it held — only the fields the page
+/// and the CV show, and only those it had — is saved to the preferences.
+/// True once saved; an error is the reason (the sheet says it).
+
+abstract class _$LinkedInPdfImport extends $AsyncNotifier<bool> {
+  FutureOr<bool> build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<AsyncValue<bool>, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<bool>, bool>,
+              AsyncValue<bool>,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
+/// Saving the details on Edit my page and in "Your background": only the
+/// fields that changed, as a partial `PATCH /user/preferences`. True once
+/// saved.
+
+@ProviderFor(ProfileDetailsSave)
+final profileDetailsSaveProvider = ProfileDetailsSaveProvider._();
+
+/// Saving the details on Edit my page and in "Your background": only the
+/// fields that changed, as a partial `PATCH /user/preferences`. True once
+/// saved.
+final class ProfileDetailsSaveProvider
+    extends $AsyncNotifierProvider<ProfileDetailsSave, bool> {
+  /// Saving the details on Edit my page and in "Your background": only the
+  /// fields that changed, as a partial `PATCH /user/preferences`. True once
+  /// saved.
+  ProfileDetailsSaveProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'profileDetailsSaveProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$profileDetailsSaveHash();
+
+  @$internal
+  @override
+  ProfileDetailsSave create() => ProfileDetailsSave();
+}
+
+String _$profileDetailsSaveHash() =>
+    r'a5a4392f488cdddfd9ddc32770047bb685fd4747';
+
+/// Saving the details on Edit my page and in "Your background": only the
+/// fields that changed, as a partial `PATCH /user/preferences`. True once
+/// saved.
+
+abstract class _$ProfileDetailsSave extends $AsyncNotifier<bool> {
+  FutureOr<bool> build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<AsyncValue<bool>, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<bool>, bool>,
+              AsyncValue<bool>,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}

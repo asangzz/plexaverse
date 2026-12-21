@@ -2,7 +2,14 @@ import 'dart:convert' show utf8;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart'
-    show DioException, Options, Response, ResponseType;
+    show
+        DioException,
+        DioMediaType,
+        FormData,
+        MultipartFile,
+        Options,
+        Response,
+        ResponseType;
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +17,7 @@ import '../../../core/config/env.dart';
 import '../../../core/network/api_paths.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/failure.dart';
+import '../../../core/platform/file_picking.dart' show PickedFile;
 import '../domain/profile_handle.dart';
 import '../domain/public_profile.dart';
 import '../domain/public_profile_words.dart';
@@ -128,6 +136,75 @@ class ApiProfileRepository implements ProfileRepository {
     }
   }
 
+  @override
+  Future<PageSummary> fetchPage(String handle) => _call(() async {
+    final Response<Map<String, dynamic>> r = await _client
+        .get<Map<String, dynamic>>(
+          '${ApiPaths.profile}/${Uri.encodeComponent(normaliseHandle(handle))}',
+        );
+    return PageSummary.fromJson(_body(r));
+  });
+
+  @override
+  Future<int> fetchPublishedPostCount() => _call(() async {
+    final Response<Map<String, dynamic>> r = await _client
+        .get<Map<String, dynamic>>(ApiPaths.dashboard);
+    final Object? stats = _body(r)['stats'];
+    final Object? n = stats is Map ? stats['publishedPosts'] : null;
+    if (n is! num || !n.isFinite) throw const ProfileUnavailable();
+    return n.toInt();
+  });
+
+  @override
+  Future<List<ProfilePosition>> fetchPositions() => _call(() async {
+    final Response<Map<String, dynamic>> r = await _client
+        .get<Map<String, dynamic>>(ApiPaths.userPreferences);
+    final Object? list = _body(r)['positions'];
+    if (list is! List) return const <ProfilePosition>[];
+    return <ProfilePosition>[
+      for (final Object? p in list)
+        if (p is Map) ProfilePosition(Map<String, dynamic>.from(p)),
+    ];
+  });
+
+  @override
+  Future<LinkedInPdfDetails> readLinkedInPdf(PickedFile pdf) async {
+    try {
+      final FormData form = FormData.fromMap(<String, dynamic>{
+        'file': MultipartFile.fromBytes(
+          pdf.bytes,
+          filename: pdf.name,
+          contentType: DioMediaType('application', 'pdf'),
+        ),
+      });
+      final Response<Map<String, dynamic>> r = await _client
+          .sendMultipart<Map<String, dynamic>>(ApiPaths.aiParseCv, form);
+      // `{ success, data: {...} }` — the route keeps the web's inner wrapper.
+      final Object? data = r.data?['data'];
+      if (data is! Map) throw const ProfileUnavailable();
+      final LinkedInPdfDetails details = LinkedInPdfDetails.fromParsed(
+        Map<String, dynamic>.from(data),
+      );
+      if (details.isEmpty) throw const ProfilePdfEmpty();
+      return details;
+    } on ProfileFailure {
+      rethrow;
+    } on DioException catch (e) {
+      final int? status = e.response?.statusCode;
+      if (status == 429) throw const ProfileTooManyTries();
+      if (status == 422) {
+        final Object? error = e.error;
+        final String? said = error is Failure ? error.message?.trim() : null;
+        throw said == null || said.isEmpty
+            ? const ProfilePdfEmpty()
+            : ProfilePdfEmpty(said);
+      }
+      throw const ProfileUnavailable();
+    } on Object {
+      throw const ProfileUnavailable();
+    }
+  }
+
   static bool _isPdf(List<int> b) =>
       utf8.decode(b.sublist(0, 5), allowMalformed: true) == '%PDF-';
 
@@ -204,15 +281,35 @@ class FakeProfileRepository implements ProfileRepository {
     String? handle,
     this.adultDeclared = true,
     this.cvReady = true,
+    this.followers = 23,
+    this.publishedPosts = 38,
+    List<ProfilePosition>? positions,
+    this.pdfRead = const LinkedInPdfDetails(<String, dynamic>{
+      'headline': 'Product designer',
+      'skills': <String>['Research', 'Prototyping'],
+    }),
     Set<String>? takenHandles,
     Set<String>? publicHandles,
-  }) : _handle = handle,
+  }) : positions = positions ?? <ProfilePosition>[],
+       _handle = handle,
        _taken = takenHandles ?? <String>{'asha-rao', 'admin'},
        _public = publicHandles ?? <String>{'asha-rao', 'vikram-shah'};
 
   final Duration latency;
   bool adultDeclared;
   final bool cvReady;
+
+  /// The owner's page's follower count.
+  int followers;
+
+  /// The posts LinkedIn confirmed.
+  int publishedPosts;
+
+  /// The experience on record.
+  final List<ProfilePosition> positions;
+
+  /// What reading any PDF gives back; null or empty reads as nothing found.
+  LinkedInPdfDetails? pdfRead;
   String? _handle;
   final Set<String> _taken;
   final Set<String> _public;
@@ -321,6 +418,35 @@ class FakeProfileRepository implements ProfileRepository {
       bytes: Uint8List.fromList(utf8.encode('%PDF-1.4\n% fake CV\n')),
       fileName: 'Priya-Sharma-CV.pdf',
     );
+  }
+
+  @override
+  Future<PageSummary> fetchPage(String handle) async {
+    await _wait();
+    final String h = normaliseHandle(handle);
+    if (h != _handle && !_public.contains(h)) throw const ProfileNotFound();
+    return PageSummary(handle: h, followers: h == _handle ? followers : 11);
+  }
+
+  @override
+  Future<int> fetchPublishedPostCount() async {
+    await _wait();
+    return publishedPosts;
+  }
+
+  @override
+  Future<List<ProfilePosition>> fetchPositions() async {
+    await _wait();
+    return List<ProfilePosition>.of(positions);
+  }
+
+  @override
+  Future<LinkedInPdfDetails> readLinkedInPdf(PickedFile pdf) async {
+    await _wait();
+    writes.add('pdf:${pdf.name}');
+    final LinkedInPdfDetails? read = pdfRead;
+    if (read == null || read.isEmpty) throw const ProfilePdfEmpty();
+    return read;
   }
 }
 

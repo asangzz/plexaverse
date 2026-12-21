@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import '../../../core/platform/file_picking.dart' show PickedFile;
+
 /// The public profile's wire shapes and seam — the bodies of the web's
 /// `GET/PUT /api/mobile/v1/profile`, `/profile/follow`, `/profile/cv` and
 /// `/profile/<handle>` (owner, 24 Nov 2026).
@@ -98,6 +100,78 @@ class CvFile {
   final String fileName;
 }
 
+/// `GET /profile/<handle>` → the card of one public page. The Profile page
+/// reads the owner's own for its follower COUNT — who follows is never sent.
+class PageSummary {
+  const PageSummary({required this.handle, this.followers = 0});
+
+  factory PageSummary.fromJson(Map<String, dynamic> json) => PageSummary(
+    handle: _string(json['handle']) ?? '',
+    followers: (json['followers'] as num?)?.toInt() ?? 0,
+  );
+
+  final String handle;
+  final int followers;
+}
+
+/// One role of the experience on record (`user_preferences.positions`) — the
+/// web's `Position`. Kept WHOLE: a role the LinkedIn PDF filled in carries
+/// more than the three fields shown, and a save sends the list back exactly
+/// as it was read, less what the person removed.
+class ProfilePosition {
+  const ProfilePosition(this.raw);
+
+  /// A role typed on Edit my page ("Type it").
+  factory ProfilePosition.typed({
+    required String title,
+    required String company,
+    String? duration,
+  }) => ProfilePosition(<String, dynamic>{
+    'title': title,
+    'company': company,
+    if (duration != null && duration.trim().isNotEmpty)
+      'duration': duration.trim(),
+  });
+
+  final Map<String, dynamic> raw;
+
+  String get title => _string(raw['title']) ?? '';
+  String get company => _string(raw['company']) ?? '';
+  String? get duration => _string(raw['duration']);
+
+  /// Readable at all: a role with neither a title nor a company is not shown.
+  bool get shown => title.isNotEmpty || company.isNotEmpty;
+}
+
+/// What the LinkedIn PDF filled in — the fields of `POST /ai/parse-cv` that
+/// the page and the CV show, and only those the PDF had (the web's
+/// `useImportCvToProfile`): the partial `PATCH /user/preferences` body.
+class LinkedInPdfDetails {
+  const LinkedInPdfDetails(this.patch);
+
+  factory LinkedInPdfDetails.fromParsed(Map<String, dynamic> d) {
+    final Map<String, dynamic> patch = <String, dynamic>{};
+    final String? headline = _string(d['headline']);
+    final String? summary = _string(d['summary']);
+    if (headline != null) patch['headline'] = headline.trim();
+    if (summary != null) patch['summary'] = summary.trim();
+    for (final String key in const <String>['positions', 'education']) {
+      final Object? list = d[key];
+      if (list is List && list.isNotEmpty) patch[key] = list;
+    }
+    final Object? skills = d['skills'];
+    if (skills is List) {
+      final List<String> named = skills.whereType<String>().toList();
+      if (named.isNotEmpty) patch['skills'] = named;
+    }
+    return LinkedInPdfDetails(patch);
+  }
+
+  final Map<String, dynamic> patch;
+
+  bool get isEmpty => patch.isEmpty;
+}
+
 /// A refused write, with the server's sentence.
 sealed class ProfileFailure implements Exception {
   const ProfileFailure(this.message);
@@ -142,6 +216,22 @@ final class ProfileCvEmpty extends ProfileFailure {
   const ProfileCvEmpty(super.message);
 }
 
+/// The LinkedIn PDF was read and held nothing to fill in, or the reader
+/// refused it (422) — with its sentence.
+final class ProfilePdfEmpty extends ProfileFailure {
+  const ProfilePdfEmpty([
+    super.message =
+        'That PDF had no experience, education or skills we could read.',
+  ]);
+}
+
+/// 429: too many reads of a PDF just now.
+final class ProfileTooManyTries extends ProfileFailure {
+  const ProfileTooManyTries([
+    super.message = 'Too many tries just now. Wait a minute.',
+  ]);
+}
+
 /// Anything else: the network, the server.
 final class ProfileUnavailable extends ProfileFailure {
   const ProfileUnavailable([
@@ -183,6 +273,23 @@ abstract class ProfileRepository {
   /// `GET /profile/cv` — the caller's own ATS CV as a PDF. Made on request,
   /// never stored. [ProfileCvEmpty] when there is nothing to put in it.
   Future<CvFile> downloadCv();
+
+  /// `GET /profile/<handle>` — one public page's card; the Profile page reads
+  /// its owner's own for the follower count. [ProfileNotFound] when it is not
+  /// public.
+  Future<PageSummary> fetchPage(String handle);
+
+  /// `GET /dashboard` → `stats.publishedPosts`: the posts LinkedIn confirmed
+  /// (`status 'published'`) — the hero's "posts".
+  Future<int> fetchPublishedPostCount();
+
+  /// `GET /user/preferences` → `positions`: the experience on record, which
+  /// the app's preferences model does not carry.
+  Future<List<ProfilePosition>> fetchPositions();
+
+  /// `POST /ai/parse-cv` — the LinkedIn PDF, read. Saves nothing: the caller
+  /// writes what came back. [ProfilePdfEmpty], [ProfileTooManyTries].
+  Future<LinkedInPdfDetails> readLinkedInPdf(PickedFile pdf);
 }
 
 String? _string(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
