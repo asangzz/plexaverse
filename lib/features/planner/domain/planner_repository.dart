@@ -188,6 +188,36 @@ abstract class PlannerRepository {
     required int dayIndex,
     required SlotImageMode mode,
     bool consent = false,
+
+    /// "Try another design" on the designed card (mode card; 1–1000).
+    int? variant,
+
+    /// A company page's poster style for this poster (mode poster).
+    String? posterStyle,
+  });
+
+  /// "No image · Text only" on the image step, or back (PUT /planner/image).
+  /// Calls no model and counts nothing. Throws [PlannerActionFailure].
+  Future<bool> setSlotTextOnly({
+    required int weekNumber,
+    required int season,
+    required int dayIndex,
+    required bool textOnly,
+  });
+
+  /// Builds this week's first plan (POST /ai/init-week-plan) — a new user
+  /// whose week has none yet. Idempotent on the server. Throws
+  /// [PlannerActionFailure] with the server's sentence.
+  Future<void> initWeekPlan();
+
+  /// "Write it now" / "Pick another post" on the newsletter card (POST
+  /// /write/article). Gated and counted as a post only when an article is
+  /// written. Throws [PlannerActionFailure] (refusal set for the plan gate).
+  Future<ArticleWritten> writeArticle({
+    required int weekNumber,
+    required int season,
+    bool force = false,
+    String? sourcePostId,
   });
 
   /// Whether the news search is on, and whether the system searches for
@@ -249,6 +279,21 @@ abstract class PlannerRepository {
     required int season,
     String? publishedUrl,
   });
+}
+
+/// What "Write it now" came to.
+class ArticleWritten {
+  const ArticleWritten({
+    required this.article,
+    this.firstComment,
+    this.written = false,
+  });
+
+  final WeeklyArticle article;
+  final String? firstComment;
+
+  /// False when the stored article came back untouched.
+  final bool written;
 }
 
 /// The server refused a reminder, and said why.

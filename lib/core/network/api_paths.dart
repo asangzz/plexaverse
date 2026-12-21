@@ -283,6 +283,10 @@ class ApiPaths {
   /// picks one while the day is open. 409 DAY_PASSED / TOO_EARLY / …
   static const String plannerNews = '/planner/news';
 
+  /// POST — the newsletter card's "Write it now" / "Pick another post"
+  /// (`{ weekNumber, season, force?, sourcePostId? }`).
+  static const String writeArticle = '/write/article';
+
   // ── Contest ─────────────────────────────────────────────────────────────
   // The Business English contest: the daily path, its lesson and its LinkedIn
   // tasks. Each is the twin of the web's `/api/contest/**` route of the same

@@ -99,6 +99,8 @@ class _Recording extends FakePlannerRepository {
     required int dayIndex,
     required SlotImageMode mode,
     bool consent = false,
+    int? variant,
+    String? posterStyle,
   }) async {
     calls.add('image:${mode.wire}:$dayIndex:consent=$consent');
     return const SlotImageMade(imageUrl: 'https://example.test/i.jpg');
@@ -128,15 +130,21 @@ void main() {
         .generate(day, force: true);
   }
 
-  test('an AI-poster playbook day is made through /planner/image, auto', () async {
-    await generate(4); // Friday: industry_take, ai_poster
-    expect(repo.calls, <String>['image:auto:4:consent=false']);
-  });
+  test(
+    'an AI-poster playbook day is made through /planner/image, auto',
+    () async {
+      await generate(4); // Friday: industry_take, ai_poster
+      expect(repo.calls, <String>['image:auto:4:consent=false']);
+    },
+  );
 
-  test('a photo day with no photo makes no image — the step asks for one', () async {
-    await generate(2); // Wednesday: mistake_lesson, photo, no photo yet
-    expect(repo.calls, isEmpty);
-  });
+  test(
+    'a photo day with no photo makes no image — the step asks for one',
+    () async {
+      await generate(2); // Wednesday: mistake_lesson, photo, no photo yet
+      expect(repo.calls, isEmpty);
+    },
+  );
 
   test('never the old poster on a playbook day', () async {
     await generate(0); // Monday: numbered_steps, ai_poster
@@ -157,13 +165,16 @@ void main() {
     expect(repo.calls, <String>['image:auto:2:consent=false']);
   });
 
-  test('a poster day that fell back to a photo format waits for a photo', () async {
-    // Friday was planned as the news post (AI poster); the pick went stale
-    // and the server wrote it as a photo format. No fallback card is drawn.
-    repo.fellBackTo[4] = 'repetition';
-    await generate(4);
-    expect(repo.calls, isEmpty);
-  });
+  test(
+    'a poster day that fell back to a photo format waits for a photo',
+    () async {
+      // Friday was planned as the news post (AI poster); the pick went stale
+      // and the server wrote it as a photo format. No fallback card is drawn.
+      repo.fellBackTo[4] = 'repetition';
+      await generate(4);
+      expect(repo.calls, isEmpty);
+    },
+  );
 
   test('consent is never sent unless the user ticked the box', () async {
     // The auto image after generation carries no consent of its own.

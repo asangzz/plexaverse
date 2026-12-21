@@ -5,11 +5,17 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/plan/plan_limit_sheet.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../pricing/application/pricing_controller.dart'
+    show planAllowancesProvider;
+import '../../../pricing/domain/allowance.dart';
 import '../../../posts/application/post_library_controllers.dart'
     show postDetailProvider;
 import '../../../posts/domain/library_post.dart';
+import '../../application/planner_extras_controllers.dart';
 import '../../domain/plan_slot.dart';
+import '../../domain/planner_repository.dart';
 import '../../domain/post_formats.dart';
 import '../../domain/weekly_article.dart';
 import 'month_model.dart';
@@ -18,6 +24,19 @@ import 'month_parts.dart';
 /// The month's cards (LandingPlanner; the web's `MonthCards.tsx`): one
 /// 326 × 584 panel per working day — a post, the week's newsletter, or a
 /// video day of an older week.
+
+/// "3 of 14 posts left this week" — the web's PlannerClient `allowanceLine`.
+/// Null without a live, metered post row.
+String? postAllowanceLine(AllowanceTable? table) {
+  if (table == null || !table.live) return null;
+  final Allowance? a = table.rows
+      .where((Allowance r) => r.key == 'ai_generate_post' && r.enabled)
+      .firstOrNull;
+  final int? left = a?.remaining;
+  if (a == null || left == null) return null;
+  return '${left < 0 ? 0 : left} of ${a.limit} ${a.label.toLowerCase()} '
+      '${a.period.leftSuffix}';
+}
 
 /// A card's chip: its words, its dot and the card's tone.
 class MonthChip {
@@ -199,6 +218,12 @@ class MonthPostCard extends ConsumerWidget {
         ? 'Ready · $fixes to fix'
         : monthChipLabel(state);
     final Color chipDot = fixes > 0 ? LandingColors.xp : chip.dot;
+
+    // "N of 14 posts left this week" on a card still to be written (the
+    // web's allowanceLine): only from the live table, never the fallback.
+    final String? allowanceLine = state == MonthState.planned
+        ? postAllowanceLine(ref.watch(planAllowancesProvider).value)
+        : null;
 
     final bool slay = slot?.isSlay ?? false;
     final bool askStory =
@@ -417,6 +442,14 @@ class MonthPostCard extends ConsumerWidget {
         Expanded(
           child: Align(alignment: Alignment.topCenter, child: body),
         ),
+        if (allowanceLine != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              allowanceLine,
+              style: LandingType.body(13, color: LandingColors.ink55),
+            ),
+          ),
         _PostActions(
           day: day,
           result: result,
@@ -1089,6 +1122,32 @@ class _MonthNewsletterCardState extends ConsumerState<MonthNewsletterCard> {
   _CopyState _copy = _CopyState.idle;
   Timer? _reset;
 
+  /// "Pick another post" is open.
+  bool _picking = false;
+
+  int get _season => widget.day.plan?.season ?? widget.article?.season ?? 1;
+
+  /// "Write it now" / a pick: the write runs on [articleWriteProvider]; a
+  /// plan refusal opens the plan sheet, any other failure shows its line.
+  Future<void> _write({String? sourcePostId}) async {
+    final ArticleWrite write = ref.read(
+      articleWriteProvider(widget.day.week.weekNumber, _season).notifier,
+    );
+    final ArticleWritten? r = await write.write(sourcePostId: sourcePostId);
+    if (!mounted) return;
+    if (r != null) {
+      setState(() => _picking = false);
+      return;
+    }
+    final Object? e = ref
+        .read(articleWriteProvider(widget.day.week.weekNumber, _season))
+        .error;
+    if (e is PlannerActionFailure && e.refusal != null) {
+      write.clear();
+      await PlanLimitSheet.show(context, e.refusal!);
+    }
+  }
+
   @override
   void dispose() {
     _reset?.cancel();
@@ -1175,6 +1234,25 @@ class _MonthNewsletterCardState extends ConsumerState<MonthNewsletterCard> {
     final DateTime eve = addDays(day.date, -1);
 
     final ({int done, int total})? bulk = widget.approvingWeek;
+    final ArticleState? state = widget.article;
+    final ArticleSourceOption? source = state?.source;
+    final List<ArticleSourceOption> choices = <ArticleSourceOption>[
+      for (final ArticleSourceOption o
+          in state?.sourceOptions ?? const <ArticleSourceOption>[])
+        if (o.postId != article?.sourcePostId) o,
+    ];
+    final AsyncValue<ArticleWritten?> writing = ref.watch(
+      articleWriteProvider(day.week.weekNumber, _season),
+    );
+    final bool writeBusy = writing.isLoading;
+    final Object? writeError = writing.error;
+    final String? writeMessage =
+        writeError is PlannerActionFailure && writeError.refusal == null
+        ? (writeError.message ?? 'Couldn’t write the article. Try again.')
+        : null;
+    final bool canWriteNow = planned && !noPlan && !dayPassed;
+    final bool canPick =
+        !noPlan && planned && !posted && !dayPassed && choices.isNotEmpty;
 
     TextStyle ink(double size, {FontWeight weight = FontWeight.w400}) =>
         LandingType.body(size, weight: weight, height: 1.4, color: _ink);
@@ -1268,6 +1346,27 @@ class _MonthNewsletterCardState extends ConsumerState<MonthNewsletterCard> {
                   ),
                   style: ink(13.5),
                 ),
+                if (hasArticle &&
+                    !noPlan &&
+                    article.sourcePostId != null &&
+                    source != null) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    expandsLine(source, day.week.weekNumber),
+                    style: ink(13.5),
+                  ),
+                ],
+                if (canPick) ...<Widget>[
+                  const SizedBox(height: 4),
+                  _pickSource(choices, hasArticle: hasArticle, busy: writeBusy),
+                ],
+                if (writeMessage != null) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(writeMessage, style: ink(13)),
+                  ),
+                ],
                 if (!noPlan &&
                     planned &&
                     !hasArticle &&
@@ -1374,31 +1473,129 @@ class _MonthNewsletterCardState extends ConsumerState<MonthNewsletterCard> {
             ),
           ),
         const SizedBox(height: 12),
-        Row(
-          children: <Widget>[
-            Flexible(
-              child: InkPill(
-                label: 'Read it',
-                glyph: MonthGlyphs.book,
-                onPressed: hasArticle ? widget.onRead : null,
+        if (!hasArticle && canWriteNow)
+          InkPill(
+            label: writeBusy ? 'Writing it…' : 'Write it now',
+            glyph: MonthGlyphs.book,
+            semanticLabel: writeBusy
+                ? 'Writing the newsletter'
+                : 'Write the newsletter now',
+            onPressed: writeBusy ? null : () => _write(),
+          )
+        else
+          Row(
+            children: <Widget>[
+              Flexible(
+                child: InkPill(
+                  label: 'Read it',
+                  glyph: MonthGlyphs.book,
+                  onPressed: hasArticle ? widget.onRead : null,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: InkPill(
+                  label: switch (_copy) {
+                    _CopyState.copied => 'Copied',
+                    _CopyState.failed => 'Copy blocked',
+                    _CopyState.idle => 'Copy text',
+                  },
+                  glyph: _copy == _CopyState.copied
+                      ? MonthGlyphs.check
+                      : MonthGlyphs.copy,
+                  onPressed: hasArticle ? _onCopy : null,
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  /// "Pick another post" / "Pick the post to expand" (the web's
+  /// `PickSourcePost`): this week's and last week's posts that went out or
+  /// are approved; a pick rewrites the article from that post.
+  Widget _pickSource(
+    List<ArticleSourceOption> choices, {
+    required bool hasArticle,
+    required bool busy,
+  }) {
+    final int week = widget.day.week.weekNumber;
+    final TextStyle link = LandingType.body(
+      13.5,
+      weight: FontWeight.w700,
+      lineHeight: 18,
+      color: _ink,
+    ).copyWith(decoration: TextDecoration.underline, decorationColor: _ink);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        LandingPressable(
+          onTap: busy ? null : () => setState(() => _picking = !_picking),
+          enabled: !busy,
+          semanticLabel: busy
+              ? 'Writing it from that post'
+              : hasArticle
+              ? 'Pick another post'
+              : 'Pick the post to expand',
+          builder: (BuildContext context, bool pressed) => ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: LandingSize.hit),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ExcludeSemantics(
+                child: Text(
+                  busy
+                      ? 'Writing it from that post…'
+                      : hasArticle
+                      ? 'Pick another post'
+                      : 'Pick the post to expand',
+                  style: link,
+                ),
               ),
             ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: InkPill(
-                label: switch (_copy) {
-                  _CopyState.copied => 'Copied',
-                  _CopyState.failed => 'Copy blocked',
-                  _CopyState.idle => 'Copy text',
-                },
-                glyph: _copy == _CopyState.copied
-                    ? MonthGlyphs.check
-                    : MonthGlyphs.copy,
-                onPressed: hasArticle ? _onCopy : null,
-              ),
-            ),
-          ],
+          ),
         ),
+        if (_picking && !busy)
+          Semantics(
+            label: 'Posts the article can expand',
+            container: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (final ArticleSourceOption o in choices)
+                  LandingPressable(
+                    onTap: () => _write(sourcePostId: o.postId),
+                    semanticLabel: sourceOptionLabel(o, week),
+                    builder: (BuildContext context, bool pressed) => Container(
+                      constraints: const BoxConstraints(
+                        minHeight: LandingSize.hit,
+                      ),
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: pressed
+                            ? const Color(0x140B0830)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: ExcludeSemantics(
+                        child: Text(
+                          sourceOptionLabel(o, week),
+                          style: LandingType.body(
+                            13,
+                            height: 1.35,
+                            color: _ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }

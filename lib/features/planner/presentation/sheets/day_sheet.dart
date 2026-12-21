@@ -11,11 +11,13 @@ import '../../../posts/application/post_library_controllers.dart'
     show postDetailProvider;
 import '../../../posts/domain/library_post.dart';
 import '../../application/planner_controller.dart';
+import '../../domain/planner_extras.dart' show FirstCommentTarget;
 import '../../domain/plan_slot.dart';
 import '../../domain/planner_repository.dart';
 import '../../domain/post_formats.dart' show ImageKind;
 import '../../domain/video_script.dart';
 import '../month/month_model.dart' show dayMonth;
+import '../widgets/planner_extras_panels.dart';
 import '../widgets/playbook_panels.dart';
 import '../widgets/slot_signal.dart';
 import 'planner_sheet_frame.dart';
@@ -384,6 +386,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
 
     final String? poster =
         slot.fullImageUrl ?? post?.value?.imageUrl ?? slot.previewImageUrl;
+    final List<String> slides = post?.value?.imageUrls ?? const <String>[];
     final bool editable = slot.status != SlotStatus.published;
 
     return PlannerSheetFrame(
@@ -466,8 +469,62 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               ),
             ],
 
-            // ── The image ────────────────────────────────────────────────
-            if (poster case final String src when src.isNotEmpty) ...<Widget>[
+            // ── The image: a carousel's slides, else the one image ───────
+            if (slides.length > 1) ...<Widget>[
+              const SizedBox(height: 24),
+              Text('Carousel · ${slides.length} slides', style: _label),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 300,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: slides.length,
+                  separatorBuilder: (BuildContext _, int _) =>
+                      const SizedBox(width: 10),
+                  itemBuilder: (BuildContext context, int i) =>
+                      LandingPressable(
+                        onTap: () => showPosterSheet(
+                          context,
+                          imageUrl: slides[i],
+                          title: 'Slide ${i + 1} of ${slides.length}',
+                        ),
+                        semanticLabel:
+                            'Slide ${i + 1} of ${slides.length}. Open it whole',
+                        builder: (BuildContext context, bool pressed) =>
+                            ExcludeSemantics(
+                              child: Container(
+                                clipBehavior: Clip.antiAlias,
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: LandingColors.glassLine,
+                                  ),
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: AspectRatio(
+                                  aspectRatio: 4 / 5,
+                                  child: CachedNetworkImage(
+                                    imageUrl: slides[i],
+                                    fit: BoxFit.cover,
+                                    errorWidget:
+                                        (
+                                          BuildContext _,
+                                          String _,
+                                          Object _,
+                                        ) => Center(
+                                          child: Text(
+                                            'That slide could not be loaded.',
+                                            style: _muted,
+                                          ),
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                      ),
+                ),
+              ),
+            ] else if (poster case final String src
+                when src.isNotEmpty) ...<Widget>[
               const SizedBox(height: 24),
               LandingPressable(
                 onTap: () =>
@@ -523,6 +580,31 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                 ),
                 _ => Text('Loading the post…', style: _muted),
               },
+              // Five other openings (a post still to go out), then the first
+              // comment the user posts under it by hand.
+              if (editable &&
+                  post.hasValue &&
+                  slot.format != 'carousel' &&
+                  postId != null) ...<Widget>[
+                const SizedBox(height: 12),
+                HookPickerPanel(
+                  postId: postId,
+                  currentContent: _body.text,
+                  onApplied: (String content) {
+                    _body.text = content;
+                    _bodyLoadedText = content;
+                    _bodyDirty.value = false;
+                  },
+                ),
+              ],
+              if (postId != null) ...<Widget>[
+                const SizedBox(height: 12),
+                FirstCommentFold(
+                  kind: FirstCommentTarget.post,
+                  id: postId,
+                  canDraft: editable,
+                ),
+              ],
             ],
 
             // ── The review and the image step (a playbook day) ───────────
