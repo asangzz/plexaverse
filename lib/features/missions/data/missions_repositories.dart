@@ -183,6 +183,24 @@ class ApiMissionsRepository implements MissionsRepository {
 
   @override
   Future<SeasonRecap> fetchSeasonRecap() async {
+    // The finish line's own read (the web page's facts, counted to the
+    // finish line). An older server has no such route: fall back to the
+    // count read off the posts list below.
+    try {
+      final response = await _client.get<Map<String, dynamic>?>(
+        ApiPaths.journeyRecap,
+      );
+      final Map<String, dynamic>? data = response.data;
+      if (data != null) {
+        return SeasonRecap(
+          roadmapDay: (data['totalDays'] as num?)?.toInt() ?? roadmapTotalDays,
+          postsPublished: (data['postsPublished'] as num?)?.toInt() ?? 0,
+          articlesWritten: (data['articlesWritten'] as num?)?.toInt(),
+        );
+      }
+    } on Object {
+      // Fall through to the older read.
+    }
     try {
       final response = await _client.get<Map<String, dynamic>>(
         ApiPaths.roadmapProgress,
@@ -386,7 +404,11 @@ class FakeMissionsRepository implements MissionsRepository {
     // A finished JOURNEY, on the arc the product actually runs: 1000 days
     // at two posts a week is ~286 posts. A recap that can only show a number
     // the product cannot produce cannot be checked against one that it can.
-    return const SeasonRecap(roadmapDay: roadmapTotalDays, postsPublished: 286);
+    return const SeasonRecap(
+      roadmapDay: roadmapTotalDays,
+      postsPublished: 286,
+      articlesWritten: 142,
+    );
   }
 }
 

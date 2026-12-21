@@ -56,6 +56,7 @@ void main() {
     ),
     bool deepLink = false,
     ConnectionSummary? connections,
+    SeasonRecap? recap,
   }) async {
     tester.view.physicalSize = const Size(375, 667) * 3;
     tester.view.devicePixelRatio = 3;
@@ -86,11 +87,13 @@ void main() {
         envProvider.overrideWithValue(Env.mock),
         preferencesControllerProvider.overrideWith(() => _FixedPrefs(prefs)),
         seasonRecapProvider.overrideWith(
-          (Ref ref) async => const SeasonRecap(
-            roadmapDay: 1000,
-            postsPublished: 100,
-            postsAtLeast: true,
-          ),
+          (Ref ref) async =>
+              recap ??
+              const SeasonRecap(
+                roadmapDay: 1000,
+                postsPublished: 100,
+                postsAtLeast: true,
+              ),
         ),
         journeyStartControllerProvider.overrideWith(() => start),
         if (connections != null)
@@ -146,10 +149,28 @@ void main() {
     expect(find.text('Days'), findsOneWidget);
     expect(find.text('1,000'), findsOneWidget);
     expect(find.text('Posts published'), findsOneWidget);
-    // No read for the newsletter count: the tile is left out, never a 0.
+    // The older read has no newsletter count: the tile is left out, never a 0.
     expect(find.text('Newsletter articles'), findsNothing);
     // No connections logged: no panel.
     expect(find.text('LinkedIn connections'), findsNothing);
+  });
+
+  testWidgets('the recap read adds the newsletter articles tile', (
+    WidgetTester tester,
+  ) async {
+    await pump(
+      tester,
+      finished,
+      connections: const ConnectionSummary(),
+      recap: const SeasonRecap(
+        roadmapDay: 1000,
+        postsPublished: 286,
+        articlesWritten: 142,
+      ),
+    );
+    expect(find.text('286'), findsOneWidget);
+    expect(find.text('Newsletter articles'), findsOneWidget);
+    expect(find.text('142'), findsOneWidget);
   });
 
   testWidgets('shows the first and last connection counts of the journey', (

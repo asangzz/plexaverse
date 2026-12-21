@@ -379,10 +379,9 @@ class _Reading extends StatelessWidget {
   }
 }
 
-/// The glass tiles: the days, and the posts LinkedIn confirmed.
-///
-/// The board's third tile, "Newsletter articles", needs a count the app has
-/// no read for, so it is left out rather than guessed. The posts are a
+/// The glass tiles: the days, the posts LinkedIn confirmed and the
+/// newsletter articles (`GET /journey/recap`; left out, never guessed, when
+/// only the older read answered). The posts and articles are a
 /// nice-to-have: while they load their tile is a skeleton, and a failed read
 /// drops it rather than putting an error between the user and the decision
 /// this screen is for.
@@ -409,6 +408,7 @@ class _Facts extends StatelessWidget {
         child: LandingSkeleton(height: 82, radius: 32),
       ),
     };
+    final int? articles = recap.value?.articlesWritten;
 
     return Semantics(
       container: true,
@@ -423,6 +423,15 @@ class _Facts extends StatelessWidget {
             if (posts != null) ...<Widget>[
               const SizedBox(width: 8),
               Expanded(child: posts),
+            ],
+            if (articles != null) ...<Widget>[
+              const SizedBox(width: 8),
+              Expanded(
+                child: _Tile(
+                  value: _count(articles),
+                  label: 'Newsletter articles',
+                ),
+              ),
             ],
           ],
         ),

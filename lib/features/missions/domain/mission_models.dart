@@ -99,6 +99,11 @@ abstract class SeasonRecap with _$SeasonRecap {
     /// app cannot stand behind.
     @Default(false) bool postsAtLeast,
     @Default(0) int xpBalance,
+
+    /// Newsletter articles written in the journey, up to the finish line —
+    /// from `GET /journey/recap`. Null when that read is not available (an
+    /// older server): the tile is then left out, never guessed.
+    int? articlesWritten,
   }) = _SeasonRecap;
 }
 

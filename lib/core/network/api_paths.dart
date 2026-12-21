@@ -180,6 +180,7 @@ class ApiPaths {
   /// nothing, never 0%. `day` is the journey day (as `currentDay`).
   static const String roadmapLevelsFinished = '/roadmap/levels-finished';
   static const String roadmapDays = '/roadmap/days';
+  static const String journeyRecap = '/journey/recap';
 
   /// The roadmap's weekly connections check-in. GET answers
   /// `{reading, growth, history}`; POST `{count}` answers `{id}`.
