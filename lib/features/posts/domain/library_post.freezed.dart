@@ -1103,6 +1103,828 @@ as DateTime?,
 
 
 /// @nodoc
+mixin _$PostReview {
+
+ bool get ok; List<String> get errors; List<String> get warnings;@JsonKey(fromJson: _trueOnly) bool get refined;
+/// Create a copy of PostReview
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PostReviewCopyWith<PostReview> get copyWith => _$PostReviewCopyWithImpl<PostReview>(this as PostReview, _$identity);
+
+  /// Serializes this PostReview to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostReview&&(identical(other.ok, ok) || other.ok == ok)&&const DeepCollectionEquality().equals(other.errors, errors)&&const DeepCollectionEquality().equals(other.warnings, warnings)&&(identical(other.refined, refined) || other.refined == refined));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,ok,const DeepCollectionEquality().hash(errors),const DeepCollectionEquality().hash(warnings),refined);
+
+@override
+String toString() {
+  return 'PostReview(ok: $ok, errors: $errors, warnings: $warnings, refined: $refined)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PostReviewCopyWith<$Res>  {
+  factory $PostReviewCopyWith(PostReview value, $Res Function(PostReview) _then) = _$PostReviewCopyWithImpl;
+@useResult
+$Res call({
+ bool ok, List<String> errors, List<String> warnings,@JsonKey(fromJson: _trueOnly) bool refined
+});
+
+
+
+
+}
+/// @nodoc
+class _$PostReviewCopyWithImpl<$Res>
+    implements $PostReviewCopyWith<$Res> {
+  _$PostReviewCopyWithImpl(this._self, this._then);
+
+  final PostReview _self;
+  final $Res Function(PostReview) _then;
+
+/// Create a copy of PostReview
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? ok = null,Object? errors = null,Object? warnings = null,Object? refined = null,}) {
+  return _then(_self.copyWith(
+ok: null == ok ? _self.ok : ok // ignore: cast_nullable_to_non_nullable
+as bool,errors: null == errors ? _self.errors : errors // ignore: cast_nullable_to_non_nullable
+as List<String>,warnings: null == warnings ? _self.warnings : warnings // ignore: cast_nullable_to_non_nullable
+as List<String>,refined: null == refined ? _self.refined : refined // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [PostReview].
+extension PostReviewPatterns on PostReview {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _PostReview value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _PostReview() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _PostReview value)  $default,){
+final _that = this;
+switch (_that) {
+case _PostReview():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _PostReview value)?  $default,){
+final _that = this;
+switch (_that) {
+case _PostReview() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool ok,  List<String> errors,  List<String> warnings, @JsonKey(fromJson: _trueOnly)  bool refined)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _PostReview() when $default != null:
+return $default(_that.ok,_that.errors,_that.warnings,_that.refined);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool ok,  List<String> errors,  List<String> warnings, @JsonKey(fromJson: _trueOnly)  bool refined)  $default,) {final _that = this;
+switch (_that) {
+case _PostReview():
+return $default(_that.ok,_that.errors,_that.warnings,_that.refined);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool ok,  List<String> errors,  List<String> warnings, @JsonKey(fromJson: _trueOnly)  bool refined)?  $default,) {final _that = this;
+switch (_that) {
+case _PostReview() when $default != null:
+return $default(_that.ok,_that.errors,_that.warnings,_that.refined);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _PostReview implements PostReview {
+  const _PostReview({this.ok = false, final  List<String> errors = const <String>[], final  List<String> warnings = const <String>[], @JsonKey(fromJson: _trueOnly) this.refined = false}): _errors = errors,_warnings = warnings;
+  factory _PostReview.fromJson(Map<String, dynamic> json) => _$PostReviewFromJson(json);
+
+@override@JsonKey() final  bool ok;
+ final  List<String> _errors;
+@override@JsonKey() List<String> get errors {
+  if (_errors is EqualUnmodifiableListView) return _errors;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_errors);
+}
+
+ final  List<String> _warnings;
+@override@JsonKey() List<String> get warnings {
+  if (_warnings is EqualUnmodifiableListView) return _warnings;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_warnings);
+}
+
+@override@JsonKey(fromJson: _trueOnly) final  bool refined;
+
+/// Create a copy of PostReview
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PostReviewCopyWith<_PostReview> get copyWith => __$PostReviewCopyWithImpl<_PostReview>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PostReviewToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostReview&&(identical(other.ok, ok) || other.ok == ok)&&const DeepCollectionEquality().equals(other._errors, _errors)&&const DeepCollectionEquality().equals(other._warnings, _warnings)&&(identical(other.refined, refined) || other.refined == refined));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,ok,const DeepCollectionEquality().hash(_errors),const DeepCollectionEquality().hash(_warnings),refined);
+
+@override
+String toString() {
+  return 'PostReview(ok: $ok, errors: $errors, warnings: $warnings, refined: $refined)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PostReviewCopyWith<$Res> implements $PostReviewCopyWith<$Res> {
+  factory _$PostReviewCopyWith(_PostReview value, $Res Function(_PostReview) _then) = __$PostReviewCopyWithImpl;
+@override @useResult
+$Res call({
+ bool ok, List<String> errors, List<String> warnings,@JsonKey(fromJson: _trueOnly) bool refined
+});
+
+
+
+
+}
+/// @nodoc
+class __$PostReviewCopyWithImpl<$Res>
+    implements _$PostReviewCopyWith<$Res> {
+  __$PostReviewCopyWithImpl(this._self, this._then);
+
+  final _PostReview _self;
+  final $Res Function(_PostReview) _then;
+
+/// Create a copy of PostReview
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? ok = null,Object? errors = null,Object? warnings = null,Object? refined = null,}) {
+  return _then(_PostReview(
+ok: null == ok ? _self.ok : ok // ignore: cast_nullable_to_non_nullable
+as bool,errors: null == errors ? _self._errors : errors // ignore: cast_nullable_to_non_nullable
+as List<String>,warnings: null == warnings ? _self._warnings : warnings // ignore: cast_nullable_to_non_nullable
+as List<String>,refined: null == refined ? _self.refined : refined // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$PostPlannedSlot {
+
+ int get weekNumber; int get dayIndex;
+/// Create a copy of PostPlannedSlot
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PostPlannedSlotCopyWith<PostPlannedSlot> get copyWith => _$PostPlannedSlotCopyWithImpl<PostPlannedSlot>(this as PostPlannedSlot, _$identity);
+
+  /// Serializes this PostPlannedSlot to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostPlannedSlot&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&(identical(other.dayIndex, dayIndex) || other.dayIndex == dayIndex));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,weekNumber,dayIndex);
+
+@override
+String toString() {
+  return 'PostPlannedSlot(weekNumber: $weekNumber, dayIndex: $dayIndex)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PostPlannedSlotCopyWith<$Res>  {
+  factory $PostPlannedSlotCopyWith(PostPlannedSlot value, $Res Function(PostPlannedSlot) _then) = _$PostPlannedSlotCopyWithImpl;
+@useResult
+$Res call({
+ int weekNumber, int dayIndex
+});
+
+
+
+
+}
+/// @nodoc
+class _$PostPlannedSlotCopyWithImpl<$Res>
+    implements $PostPlannedSlotCopyWith<$Res> {
+  _$PostPlannedSlotCopyWithImpl(this._self, this._then);
+
+  final PostPlannedSlot _self;
+  final $Res Function(PostPlannedSlot) _then;
+
+/// Create a copy of PostPlannedSlot
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? weekNumber = null,Object? dayIndex = null,}) {
+  return _then(_self.copyWith(
+weekNumber: null == weekNumber ? _self.weekNumber : weekNumber // ignore: cast_nullable_to_non_nullable
+as int,dayIndex: null == dayIndex ? _self.dayIndex : dayIndex // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [PostPlannedSlot].
+extension PostPlannedSlotPatterns on PostPlannedSlot {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _PostPlannedSlot value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _PostPlannedSlot() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _PostPlannedSlot value)  $default,){
+final _that = this;
+switch (_that) {
+case _PostPlannedSlot():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _PostPlannedSlot value)?  $default,){
+final _that = this;
+switch (_that) {
+case _PostPlannedSlot() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int weekNumber,  int dayIndex)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _PostPlannedSlot() when $default != null:
+return $default(_that.weekNumber,_that.dayIndex);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int weekNumber,  int dayIndex)  $default,) {final _that = this;
+switch (_that) {
+case _PostPlannedSlot():
+return $default(_that.weekNumber,_that.dayIndex);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int weekNumber,  int dayIndex)?  $default,) {final _that = this;
+switch (_that) {
+case _PostPlannedSlot() when $default != null:
+return $default(_that.weekNumber,_that.dayIndex);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _PostPlannedSlot implements PostPlannedSlot {
+  const _PostPlannedSlot({required this.weekNumber, required this.dayIndex});
+  factory _PostPlannedSlot.fromJson(Map<String, dynamic> json) => _$PostPlannedSlotFromJson(json);
+
+@override final  int weekNumber;
+@override final  int dayIndex;
+
+/// Create a copy of PostPlannedSlot
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PostPlannedSlotCopyWith<_PostPlannedSlot> get copyWith => __$PostPlannedSlotCopyWithImpl<_PostPlannedSlot>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PostPlannedSlotToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostPlannedSlot&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&(identical(other.dayIndex, dayIndex) || other.dayIndex == dayIndex));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,weekNumber,dayIndex);
+
+@override
+String toString() {
+  return 'PostPlannedSlot(weekNumber: $weekNumber, dayIndex: $dayIndex)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PostPlannedSlotCopyWith<$Res> implements $PostPlannedSlotCopyWith<$Res> {
+  factory _$PostPlannedSlotCopyWith(_PostPlannedSlot value, $Res Function(_PostPlannedSlot) _then) = __$PostPlannedSlotCopyWithImpl;
+@override @useResult
+$Res call({
+ int weekNumber, int dayIndex
+});
+
+
+
+
+}
+/// @nodoc
+class __$PostPlannedSlotCopyWithImpl<$Res>
+    implements _$PostPlannedSlotCopyWith<$Res> {
+  __$PostPlannedSlotCopyWithImpl(this._self, this._then);
+
+  final _PostPlannedSlot _self;
+  final $Res Function(_PostPlannedSlot) _then;
+
+/// Create a copy of PostPlannedSlot
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? weekNumber = null,Object? dayIndex = null,}) {
+  return _then(_PostPlannedSlot(
+weekNumber: null == weekNumber ? _self.weekNumber : weekNumber // ignore: cast_nullable_to_non_nullable
+as int,dayIndex: null == dayIndex ? _self.dayIndex : dayIndex // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$PostReach {
+
+ int? get impressions; int? get reactions; int? get comments; int? get reposts;
+/// Create a copy of PostReach
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PostReachCopyWith<PostReach> get copyWith => _$PostReachCopyWithImpl<PostReach>(this as PostReach, _$identity);
+
+  /// Serializes this PostReach to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostReach&&(identical(other.impressions, impressions) || other.impressions == impressions)&&(identical(other.reactions, reactions) || other.reactions == reactions)&&(identical(other.comments, comments) || other.comments == comments)&&(identical(other.reposts, reposts) || other.reposts == reposts));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,impressions,reactions,comments,reposts);
+
+@override
+String toString() {
+  return 'PostReach(impressions: $impressions, reactions: $reactions, comments: $comments, reposts: $reposts)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PostReachCopyWith<$Res>  {
+  factory $PostReachCopyWith(PostReach value, $Res Function(PostReach) _then) = _$PostReachCopyWithImpl;
+@useResult
+$Res call({
+ int? impressions, int? reactions, int? comments, int? reposts
+});
+
+
+
+
+}
+/// @nodoc
+class _$PostReachCopyWithImpl<$Res>
+    implements $PostReachCopyWith<$Res> {
+  _$PostReachCopyWithImpl(this._self, this._then);
+
+  final PostReach _self;
+  final $Res Function(PostReach) _then;
+
+/// Create a copy of PostReach
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? impressions = freezed,Object? reactions = freezed,Object? comments = freezed,Object? reposts = freezed,}) {
+  return _then(_self.copyWith(
+impressions: freezed == impressions ? _self.impressions : impressions // ignore: cast_nullable_to_non_nullable
+as int?,reactions: freezed == reactions ? _self.reactions : reactions // ignore: cast_nullable_to_non_nullable
+as int?,comments: freezed == comments ? _self.comments : comments // ignore: cast_nullable_to_non_nullable
+as int?,reposts: freezed == reposts ? _self.reposts : reposts // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [PostReach].
+extension PostReachPatterns on PostReach {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _PostReach value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _PostReach() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _PostReach value)  $default,){
+final _that = this;
+switch (_that) {
+case _PostReach():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _PostReach value)?  $default,){
+final _that = this;
+switch (_that) {
+case _PostReach() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? impressions,  int? reactions,  int? comments,  int? reposts)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _PostReach() when $default != null:
+return $default(_that.impressions,_that.reactions,_that.comments,_that.reposts);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? impressions,  int? reactions,  int? comments,  int? reposts)  $default,) {final _that = this;
+switch (_that) {
+case _PostReach():
+return $default(_that.impressions,_that.reactions,_that.comments,_that.reposts);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? impressions,  int? reactions,  int? comments,  int? reposts)?  $default,) {final _that = this;
+switch (_that) {
+case _PostReach() when $default != null:
+return $default(_that.impressions,_that.reactions,_that.comments,_that.reposts);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _PostReach implements PostReach {
+  const _PostReach({this.impressions, this.reactions, this.comments, this.reposts});
+  factory _PostReach.fromJson(Map<String, dynamic> json) => _$PostReachFromJson(json);
+
+@override final  int? impressions;
+@override final  int? reactions;
+@override final  int? comments;
+@override final  int? reposts;
+
+/// Create a copy of PostReach
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PostReachCopyWith<_PostReach> get copyWith => __$PostReachCopyWithImpl<_PostReach>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PostReachToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostReach&&(identical(other.impressions, impressions) || other.impressions == impressions)&&(identical(other.reactions, reactions) || other.reactions == reactions)&&(identical(other.comments, comments) || other.comments == comments)&&(identical(other.reposts, reposts) || other.reposts == reposts));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,impressions,reactions,comments,reposts);
+
+@override
+String toString() {
+  return 'PostReach(impressions: $impressions, reactions: $reactions, comments: $comments, reposts: $reposts)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PostReachCopyWith<$Res> implements $PostReachCopyWith<$Res> {
+  factory _$PostReachCopyWith(_PostReach value, $Res Function(_PostReach) _then) = __$PostReachCopyWithImpl;
+@override @useResult
+$Res call({
+ int? impressions, int? reactions, int? comments, int? reposts
+});
+
+
+
+
+}
+/// @nodoc
+class __$PostReachCopyWithImpl<$Res>
+    implements _$PostReachCopyWith<$Res> {
+  __$PostReachCopyWithImpl(this._self, this._then);
+
+  final _PostReach _self;
+  final $Res Function(_PostReach) _then;
+
+/// Create a copy of PostReach
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? impressions = freezed,Object? reactions = freezed,Object? comments = freezed,Object? reposts = freezed,}) {
+  return _then(_PostReach(
+impressions: freezed == impressions ? _self.impressions : impressions // ignore: cast_nullable_to_non_nullable
+as int?,reactions: freezed == reactions ? _self.reactions : reactions // ignore: cast_nullable_to_non_nullable
+as int?,comments: freezed == comments ? _self.comments : comments // ignore: cast_nullable_to_non_nullable
+as int?,reposts: freezed == reposts ? _self.reposts : reposts // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$LibraryPost {
 
  String get id; String? get title; String get content; String? get imageUrl;/// The ~5–15 KB thumbnail the upload pipeline writes. Prefer it in a list;
@@ -1113,7 +1935,11 @@ mixin _$LibraryPost {
 /// not a hold — and "Fix with AI" would rewrite the user's own words.
 @JsonKey(fromJson: _trueOnly) bool get contentEdited;/// Detail payload only: why a `failed` post did not go out.
  PostFailure? get failure;/// Detail payload only: the material it was written from.
- List<PostMaterial> get writtenFrom;
+ List<PostMaterial> get writtenFrom;/// Detail payload only: the stored review of the text it holds.
+ PostReview? get review;/// Detail payload only: the planner day it fills, if any.
+ PostPlannedSlot? get plannedSlot;/// Detail payload only: the figures the user typed, and when they were
+/// true (null when none were typed).
+ PostReach? get reach; DateTime? get reachMeasuredAt;
 /// Create a copy of LibraryPost
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1126,16 +1952,16 @@ $LibraryPostCopyWith<LibraryPost> get copyWith => _$LibraryPostCopyWithImpl<Libr
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&const DeepCollectionEquality().equals(other.imageUrls, imageUrls)&&(identical(other.status, status) || other.status == status)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.metrics, metrics) || other.metrics == metrics)&&(identical(other.account, account) || other.account == account)&&(identical(other.contentEdited, contentEdited) || other.contentEdited == contentEdited)&&(identical(other.failure, failure) || other.failure == failure)&&const DeepCollectionEquality().equals(other.writtenFrom, writtenFrom));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&const DeepCollectionEquality().equals(other.imageUrls, imageUrls)&&(identical(other.status, status) || other.status == status)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.metrics, metrics) || other.metrics == metrics)&&(identical(other.account, account) || other.account == account)&&(identical(other.contentEdited, contentEdited) || other.contentEdited == contentEdited)&&(identical(other.failure, failure) || other.failure == failure)&&const DeepCollectionEquality().equals(other.writtenFrom, writtenFrom)&&(identical(other.review, review) || other.review == review)&&(identical(other.plannedSlot, plannedSlot) || other.plannedSlot == plannedSlot)&&(identical(other.reach, reach) || other.reach == reach)&&(identical(other.reachMeasuredAt, reachMeasuredAt) || other.reachMeasuredAt == reachMeasuredAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,title,content,imageUrl,imageThumbUrl,const DeepCollectionEquality().hash(imageUrls),status,linkedinUrl,createdAt,updatedAt,publishedAt,scheduledFor,metrics,account,contentEdited,failure,const DeepCollectionEquality().hash(writtenFrom));
+int get hashCode => Object.hashAll([runtimeType,id,title,content,imageUrl,imageThumbUrl,const DeepCollectionEquality().hash(imageUrls),status,linkedinUrl,createdAt,updatedAt,publishedAt,scheduledFor,metrics,account,contentEdited,failure,const DeepCollectionEquality().hash(writtenFrom),review,plannedSlot,reach,reachMeasuredAt]);
 
 @override
 String toString() {
-  return 'LibraryPost(id: $id, title: $title, content: $content, imageUrl: $imageUrl, imageThumbUrl: $imageThumbUrl, imageUrls: $imageUrls, status: $status, linkedinUrl: $linkedinUrl, createdAt: $createdAt, updatedAt: $updatedAt, publishedAt: $publishedAt, scheduledFor: $scheduledFor, metrics: $metrics, account: $account, contentEdited: $contentEdited, failure: $failure, writtenFrom: $writtenFrom)';
+  return 'LibraryPost(id: $id, title: $title, content: $content, imageUrl: $imageUrl, imageThumbUrl: $imageThumbUrl, imageUrls: $imageUrls, status: $status, linkedinUrl: $linkedinUrl, createdAt: $createdAt, updatedAt: $updatedAt, publishedAt: $publishedAt, scheduledFor: $scheduledFor, metrics: $metrics, account: $account, contentEdited: $contentEdited, failure: $failure, writtenFrom: $writtenFrom, review: $review, plannedSlot: $plannedSlot, reach: $reach, reachMeasuredAt: $reachMeasuredAt)';
 }
 
 
@@ -1146,11 +1972,11 @@ abstract mixin class $LibraryPostCopyWith<$Res>  {
   factory $LibraryPostCopyWith(LibraryPost value, $Res Function(LibraryPost) _then) = _$LibraryPostCopyWithImpl;
 @useResult
 $Res call({
- String id, String? title, String content, String? imageUrl, String? imageThumbUrl, List<String> imageUrls,@JsonKey(unknownEnumValue: PostLibraryStatus.draft) PostLibraryStatus status, String? linkedinUrl, DateTime createdAt, DateTime? updatedAt, DateTime? publishedAt, DateTime? scheduledFor, PostMetrics? metrics, PostAuthor? account,@JsonKey(fromJson: _trueOnly) bool contentEdited, PostFailure? failure, List<PostMaterial> writtenFrom
+ String id, String? title, String content, String? imageUrl, String? imageThumbUrl, List<String> imageUrls,@JsonKey(unknownEnumValue: PostLibraryStatus.draft) PostLibraryStatus status, String? linkedinUrl, DateTime createdAt, DateTime? updatedAt, DateTime? publishedAt, DateTime? scheduledFor, PostMetrics? metrics, PostAuthor? account,@JsonKey(fromJson: _trueOnly) bool contentEdited, PostFailure? failure, List<PostMaterial> writtenFrom, PostReview? review, PostPlannedSlot? plannedSlot, PostReach? reach, DateTime? reachMeasuredAt
 });
 
 
-$PostMetricsCopyWith<$Res>? get metrics;$PostAuthorCopyWith<$Res>? get account;$PostFailureCopyWith<$Res>? get failure;
+$PostMetricsCopyWith<$Res>? get metrics;$PostAuthorCopyWith<$Res>? get account;$PostFailureCopyWith<$Res>? get failure;$PostReviewCopyWith<$Res>? get review;$PostPlannedSlotCopyWith<$Res>? get plannedSlot;$PostReachCopyWith<$Res>? get reach;
 
 }
 /// @nodoc
@@ -1163,7 +1989,7 @@ class _$LibraryPostCopyWithImpl<$Res>
 
 /// Create a copy of LibraryPost
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageUrl = freezed,Object? imageThumbUrl = freezed,Object? imageUrls = null,Object? status = null,Object? linkedinUrl = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? publishedAt = freezed,Object? scheduledFor = freezed,Object? metrics = freezed,Object? account = freezed,Object? contentEdited = null,Object? failure = freezed,Object? writtenFrom = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageUrl = freezed,Object? imageThumbUrl = freezed,Object? imageUrls = null,Object? status = null,Object? linkedinUrl = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? publishedAt = freezed,Object? scheduledFor = freezed,Object? metrics = freezed,Object? account = freezed,Object? contentEdited = null,Object? failure = freezed,Object? writtenFrom = null,Object? review = freezed,Object? plannedSlot = freezed,Object? reach = freezed,Object? reachMeasuredAt = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -1182,7 +2008,11 @@ as PostMetrics?,account: freezed == account ? _self.account : account // ignore:
 as PostAuthor?,contentEdited: null == contentEdited ? _self.contentEdited : contentEdited // ignore: cast_nullable_to_non_nullable
 as bool,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
 as PostFailure?,writtenFrom: null == writtenFrom ? _self.writtenFrom : writtenFrom // ignore: cast_nullable_to_non_nullable
-as List<PostMaterial>,
+as List<PostMaterial>,review: freezed == review ? _self.review : review // ignore: cast_nullable_to_non_nullable
+as PostReview?,plannedSlot: freezed == plannedSlot ? _self.plannedSlot : plannedSlot // ignore: cast_nullable_to_non_nullable
+as PostPlannedSlot?,reach: freezed == reach ? _self.reach : reach // ignore: cast_nullable_to_non_nullable
+as PostReach?,reachMeasuredAt: freezed == reachMeasuredAt ? _self.reachMeasuredAt : reachMeasuredAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 /// Create a copy of LibraryPost
@@ -1220,6 +2050,42 @@ $PostFailureCopyWith<$Res>? get failure {
 
   return $PostFailureCopyWith<$Res>(_self.failure!, (value) {
     return _then(_self.copyWith(failure: value));
+  });
+}/// Create a copy of LibraryPost
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PostReviewCopyWith<$Res>? get review {
+    if (_self.review == null) {
+    return null;
+  }
+
+  return $PostReviewCopyWith<$Res>(_self.review!, (value) {
+    return _then(_self.copyWith(review: value));
+  });
+}/// Create a copy of LibraryPost
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PostPlannedSlotCopyWith<$Res>? get plannedSlot {
+    if (_self.plannedSlot == null) {
+    return null;
+  }
+
+  return $PostPlannedSlotCopyWith<$Res>(_self.plannedSlot!, (value) {
+    return _then(_self.copyWith(plannedSlot: value));
+  });
+}/// Create a copy of LibraryPost
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PostReachCopyWith<$Res>? get reach {
+    if (_self.reach == null) {
+    return null;
+  }
+
+  return $PostReachCopyWith<$Res>(_self.reach!, (value) {
+    return _then(_self.copyWith(reach: value));
   });
 }
 }
@@ -1303,10 +2169,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom,  PostReview? review,  PostPlannedSlot? plannedSlot,  PostReach? reach,  DateTime? reachMeasuredAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _LibraryPost() when $default != null:
-return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom);case _:
+return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom,_that.review,_that.plannedSlot,_that.reach,_that.reachMeasuredAt);case _:
   return orElse();
 
 }
@@ -1324,10 +2190,10 @@ return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThu
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom,  PostReview? review,  PostPlannedSlot? plannedSlot,  PostReach? reach,  DateTime? reachMeasuredAt)  $default,) {final _that = this;
 switch (_that) {
 case _LibraryPost():
-return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom);case _:
+return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom,_that.review,_that.plannedSlot,_that.reach,_that.reachMeasuredAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1344,10 +2210,10 @@ return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThu
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom,  PostReview? review,  PostPlannedSlot? plannedSlot,  PostReach? reach,  DateTime? reachMeasuredAt)?  $default,) {final _that = this;
 switch (_that) {
 case _LibraryPost() when $default != null:
-return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom);case _:
+return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom,_that.review,_that.plannedSlot,_that.reach,_that.reachMeasuredAt);case _:
   return null;
 
 }
@@ -1359,7 +2225,7 @@ return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThu
 @JsonSerializable()
 
 class _LibraryPost extends LibraryPost {
-  const _LibraryPost({required this.id, this.title, this.content = '', this.imageUrl, this.imageThumbUrl, final  List<String> imageUrls = const <String>[], @JsonKey(unknownEnumValue: PostLibraryStatus.draft) this.status = PostLibraryStatus.draft, this.linkedinUrl, required this.createdAt, this.updatedAt, this.publishedAt, this.scheduledFor, this.metrics, this.account, @JsonKey(fromJson: _trueOnly) this.contentEdited = false, this.failure, final  List<PostMaterial> writtenFrom = const <PostMaterial>[]}): _imageUrls = imageUrls,_writtenFrom = writtenFrom,super._();
+  const _LibraryPost({required this.id, this.title, this.content = '', this.imageUrl, this.imageThumbUrl, final  List<String> imageUrls = const <String>[], @JsonKey(unknownEnumValue: PostLibraryStatus.draft) this.status = PostLibraryStatus.draft, this.linkedinUrl, required this.createdAt, this.updatedAt, this.publishedAt, this.scheduledFor, this.metrics, this.account, @JsonKey(fromJson: _trueOnly) this.contentEdited = false, this.failure, final  List<PostMaterial> writtenFrom = const <PostMaterial>[], this.review, this.plannedSlot, this.reach, this.reachMeasuredAt}): _imageUrls = imageUrls,_writtenFrom = writtenFrom,super._();
   factory _LibraryPost.fromJson(Map<String, dynamic> json) => _$LibraryPostFromJson(json);
 
 @override final  String id;
@@ -1400,6 +2266,14 @@ class _LibraryPost extends LibraryPost {
   return EqualUnmodifiableListView(_writtenFrom);
 }
 
+/// Detail payload only: the stored review of the text it holds.
+@override final  PostReview? review;
+/// Detail payload only: the planner day it fills, if any.
+@override final  PostPlannedSlot? plannedSlot;
+/// Detail payload only: the figures the user typed, and when they were
+/// true (null when none were typed).
+@override final  PostReach? reach;
+@override final  DateTime? reachMeasuredAt;
 
 /// Create a copy of LibraryPost
 /// with the given fields replaced by the non-null parameter values.
@@ -1414,16 +2288,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LibraryPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&const DeepCollectionEquality().equals(other._imageUrls, _imageUrls)&&(identical(other.status, status) || other.status == status)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.metrics, metrics) || other.metrics == metrics)&&(identical(other.account, account) || other.account == account)&&(identical(other.contentEdited, contentEdited) || other.contentEdited == contentEdited)&&(identical(other.failure, failure) || other.failure == failure)&&const DeepCollectionEquality().equals(other._writtenFrom, _writtenFrom));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LibraryPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&const DeepCollectionEquality().equals(other._imageUrls, _imageUrls)&&(identical(other.status, status) || other.status == status)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.metrics, metrics) || other.metrics == metrics)&&(identical(other.account, account) || other.account == account)&&(identical(other.contentEdited, contentEdited) || other.contentEdited == contentEdited)&&(identical(other.failure, failure) || other.failure == failure)&&const DeepCollectionEquality().equals(other._writtenFrom, _writtenFrom)&&(identical(other.review, review) || other.review == review)&&(identical(other.plannedSlot, plannedSlot) || other.plannedSlot == plannedSlot)&&(identical(other.reach, reach) || other.reach == reach)&&(identical(other.reachMeasuredAt, reachMeasuredAt) || other.reachMeasuredAt == reachMeasuredAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,title,content,imageUrl,imageThumbUrl,const DeepCollectionEquality().hash(_imageUrls),status,linkedinUrl,createdAt,updatedAt,publishedAt,scheduledFor,metrics,account,contentEdited,failure,const DeepCollectionEquality().hash(_writtenFrom));
+int get hashCode => Object.hashAll([runtimeType,id,title,content,imageUrl,imageThumbUrl,const DeepCollectionEquality().hash(_imageUrls),status,linkedinUrl,createdAt,updatedAt,publishedAt,scheduledFor,metrics,account,contentEdited,failure,const DeepCollectionEquality().hash(_writtenFrom),review,plannedSlot,reach,reachMeasuredAt]);
 
 @override
 String toString() {
-  return 'LibraryPost(id: $id, title: $title, content: $content, imageUrl: $imageUrl, imageThumbUrl: $imageThumbUrl, imageUrls: $imageUrls, status: $status, linkedinUrl: $linkedinUrl, createdAt: $createdAt, updatedAt: $updatedAt, publishedAt: $publishedAt, scheduledFor: $scheduledFor, metrics: $metrics, account: $account, contentEdited: $contentEdited, failure: $failure, writtenFrom: $writtenFrom)';
+  return 'LibraryPost(id: $id, title: $title, content: $content, imageUrl: $imageUrl, imageThumbUrl: $imageThumbUrl, imageUrls: $imageUrls, status: $status, linkedinUrl: $linkedinUrl, createdAt: $createdAt, updatedAt: $updatedAt, publishedAt: $publishedAt, scheduledFor: $scheduledFor, metrics: $metrics, account: $account, contentEdited: $contentEdited, failure: $failure, writtenFrom: $writtenFrom, review: $review, plannedSlot: $plannedSlot, reach: $reach, reachMeasuredAt: $reachMeasuredAt)';
 }
 
 
@@ -1434,11 +2308,11 @@ abstract mixin class _$LibraryPostCopyWith<$Res> implements $LibraryPostCopyWith
   factory _$LibraryPostCopyWith(_LibraryPost value, $Res Function(_LibraryPost) _then) = __$LibraryPostCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String? title, String content, String? imageUrl, String? imageThumbUrl, List<String> imageUrls,@JsonKey(unknownEnumValue: PostLibraryStatus.draft) PostLibraryStatus status, String? linkedinUrl, DateTime createdAt, DateTime? updatedAt, DateTime? publishedAt, DateTime? scheduledFor, PostMetrics? metrics, PostAuthor? account,@JsonKey(fromJson: _trueOnly) bool contentEdited, PostFailure? failure, List<PostMaterial> writtenFrom
+ String id, String? title, String content, String? imageUrl, String? imageThumbUrl, List<String> imageUrls,@JsonKey(unknownEnumValue: PostLibraryStatus.draft) PostLibraryStatus status, String? linkedinUrl, DateTime createdAt, DateTime? updatedAt, DateTime? publishedAt, DateTime? scheduledFor, PostMetrics? metrics, PostAuthor? account,@JsonKey(fromJson: _trueOnly) bool contentEdited, PostFailure? failure, List<PostMaterial> writtenFrom, PostReview? review, PostPlannedSlot? plannedSlot, PostReach? reach, DateTime? reachMeasuredAt
 });
 
 
-@override $PostMetricsCopyWith<$Res>? get metrics;@override $PostAuthorCopyWith<$Res>? get account;@override $PostFailureCopyWith<$Res>? get failure;
+@override $PostMetricsCopyWith<$Res>? get metrics;@override $PostAuthorCopyWith<$Res>? get account;@override $PostFailureCopyWith<$Res>? get failure;@override $PostReviewCopyWith<$Res>? get review;@override $PostPlannedSlotCopyWith<$Res>? get plannedSlot;@override $PostReachCopyWith<$Res>? get reach;
 
 }
 /// @nodoc
@@ -1451,7 +2325,7 @@ class __$LibraryPostCopyWithImpl<$Res>
 
 /// Create a copy of LibraryPost
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageUrl = freezed,Object? imageThumbUrl = freezed,Object? imageUrls = null,Object? status = null,Object? linkedinUrl = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? publishedAt = freezed,Object? scheduledFor = freezed,Object? metrics = freezed,Object? account = freezed,Object? contentEdited = null,Object? failure = freezed,Object? writtenFrom = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageUrl = freezed,Object? imageThumbUrl = freezed,Object? imageUrls = null,Object? status = null,Object? linkedinUrl = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? publishedAt = freezed,Object? scheduledFor = freezed,Object? metrics = freezed,Object? account = freezed,Object? contentEdited = null,Object? failure = freezed,Object? writtenFrom = null,Object? review = freezed,Object? plannedSlot = freezed,Object? reach = freezed,Object? reachMeasuredAt = freezed,}) {
   return _then(_LibraryPost(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -1470,7 +2344,11 @@ as PostMetrics?,account: freezed == account ? _self.account : account // ignore:
 as PostAuthor?,contentEdited: null == contentEdited ? _self.contentEdited : contentEdited // ignore: cast_nullable_to_non_nullable
 as bool,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
 as PostFailure?,writtenFrom: null == writtenFrom ? _self._writtenFrom : writtenFrom // ignore: cast_nullable_to_non_nullable
-as List<PostMaterial>,
+as List<PostMaterial>,review: freezed == review ? _self.review : review // ignore: cast_nullable_to_non_nullable
+as PostReview?,plannedSlot: freezed == plannedSlot ? _self.plannedSlot : plannedSlot // ignore: cast_nullable_to_non_nullable
+as PostPlannedSlot?,reach: freezed == reach ? _self.reach : reach // ignore: cast_nullable_to_non_nullable
+as PostReach?,reachMeasuredAt: freezed == reachMeasuredAt ? _self.reachMeasuredAt : reachMeasuredAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 
@@ -1509,6 +2387,42 @@ $PostFailureCopyWith<$Res>? get failure {
 
   return $PostFailureCopyWith<$Res>(_self.failure!, (value) {
     return _then(_self.copyWith(failure: value));
+  });
+}/// Create a copy of LibraryPost
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PostReviewCopyWith<$Res>? get review {
+    if (_self.review == null) {
+    return null;
+  }
+
+  return $PostReviewCopyWith<$Res>(_self.review!, (value) {
+    return _then(_self.copyWith(review: value));
+  });
+}/// Create a copy of LibraryPost
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PostPlannedSlotCopyWith<$Res>? get plannedSlot {
+    if (_self.plannedSlot == null) {
+    return null;
+  }
+
+  return $PostPlannedSlotCopyWith<$Res>(_self.plannedSlot!, (value) {
+    return _then(_self.copyWith(plannedSlot: value));
+  });
+}/// Create a copy of LibraryPost
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PostReachCopyWith<$Res>? get reach {
+    if (_self.reach == null) {
+    return null;
+  }
+
+  return $PostReachCopyWith<$Res>(_self.reach!, (value) {
+    return _then(_self.copyWith(reach: value));
   });
 }
 }

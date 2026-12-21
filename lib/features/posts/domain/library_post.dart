@@ -151,6 +151,49 @@ abstract class PostMaterial with _$PostMaterial {
       _$PostMaterialFromJson(json);
 }
 
+/// The stored playbook review of a post's text — `SlotReview` in
+/// `lib/services/post.service.ts` (`storedSlotReview`). Detail payload only.
+@freezed
+abstract class PostReview with _$PostReview {
+  const factory PostReview({
+    @Default(false) bool ok,
+    @Default(<String>[]) List<String> errors,
+    @Default(<String>[]) List<String> warnings,
+    @JsonKey(fromJson: _trueOnly) @Default(false) bool refined,
+  }) = _PostReview;
+
+  factory PostReview.fromJson(Map<String, dynamic> json) =>
+      _$PostReviewFromJson(json);
+}
+
+/// The planner day a post fills (`plannedSlot`). Detail payload only; null
+/// for a post no planner day points at — "Fix with AI" needs one.
+@freezed
+abstract class PostPlannedSlot with _$PostPlannedSlot {
+  const factory PostPlannedSlot({
+    required int weekNumber,
+    required int dayIndex,
+  }) = _PostPlannedSlot;
+
+  factory PostPlannedSlot.fromJson(Map<String, dynamic> json) =>
+      _$PostPlannedSlotFromJson(json);
+}
+
+/// The figures the user typed for a published post (`reach`): LinkedIn
+/// shares none with apps. A figure nobody reported stays null, never 0.
+@freezed
+abstract class PostReach with _$PostReach {
+  const factory PostReach({
+    int? impressions,
+    int? reactions,
+    int? comments,
+    int? reposts,
+  }) = _PostReach;
+
+  factory PostReach.fromJson(Map<String, dynamic> json) =>
+      _$PostReachFromJson(json);
+}
+
 /// A post as the mobile API serves it — `ListedPost` / `DetailedPost` in
 /// `lib/services/post.service.ts`.
 ///
@@ -197,6 +240,17 @@ abstract class LibraryPost with _$LibraryPost {
 
     /// Detail payload only: the material it was written from.
     @Default(<PostMaterial>[]) List<PostMaterial> writtenFrom,
+
+    /// Detail payload only: the stored review of the text it holds.
+    PostReview? review,
+
+    /// Detail payload only: the planner day it fills, if any.
+    PostPlannedSlot? plannedSlot,
+
+    /// Detail payload only: the figures the user typed, and when they were
+    /// true (null when none were typed).
+    PostReach? reach,
+    DateTime? reachMeasuredAt,
   }) = _LibraryPost;
 
   factory LibraryPost.fromJson(Map<String, dynamic> json) =>
@@ -243,6 +297,10 @@ abstract class LibraryPost with _$LibraryPost {
   }
 
   bool get isPublished => status == PostLibraryStatus.published;
+
+  /// A held post that is fixed now: the user rewrote it, or its review
+  /// passes (the web's `heldFixed`).
+  bool get heldFixed => contentEdited || (review?.ok ?? false);
 
   /// The web shows Approve for anything not already published or approved.
   bool get canApprove =>

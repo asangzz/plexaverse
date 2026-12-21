@@ -113,7 +113,7 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     // The card leaves the tree once the post is no longer failed, so the
     // ref may already be gone.
     if (!mounted) return;
-    ref.invalidate(postTabCountProvider);
+    ref.invalidate(postCountsProvider);
     setState(
       () => _message = outcome.error == null
           ? (ok: true, text: 'Published to LinkedIn.')
@@ -137,7 +137,7 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     // The card leaves the tree once the post is no longer failed, so the
     // ref may already be gone.
     if (!mounted) return;
-    ref.invalidate(postTabCountProvider);
+    ref.invalidate(postCountsProvider);
     setState(
       () => _message = problem == null
           ? (ok: true, text: 'Approved. It goes out at the time you picked.')

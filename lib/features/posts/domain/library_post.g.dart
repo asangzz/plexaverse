@@ -62,6 +62,52 @@ Map<String, dynamic> _$PostMaterialToJson(_PostMaterial instance) =>
       'addedAt': instance.addedAt?.toIso8601String(),
     };
 
+_PostReview _$PostReviewFromJson(Map<String, dynamic> json) => _PostReview(
+  ok: json['ok'] as bool? ?? false,
+  errors:
+      (json['errors'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
+  warnings:
+      (json['warnings'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
+  refined: json['refined'] == null ? false : _trueOnly(json['refined']),
+);
+
+Map<String, dynamic> _$PostReviewToJson(_PostReview instance) =>
+    <String, dynamic>{
+      'ok': instance.ok,
+      'errors': instance.errors,
+      'warnings': instance.warnings,
+      'refined': instance.refined,
+    };
+
+_PostPlannedSlot _$PostPlannedSlotFromJson(Map<String, dynamic> json) =>
+    _PostPlannedSlot(
+      weekNumber: (json['weekNumber'] as num).toInt(),
+      dayIndex: (json['dayIndex'] as num).toInt(),
+    );
+
+Map<String, dynamic> _$PostPlannedSlotToJson(_PostPlannedSlot instance) =>
+    <String, dynamic>{
+      'weekNumber': instance.weekNumber,
+      'dayIndex': instance.dayIndex,
+    };
+
+_PostReach _$PostReachFromJson(Map<String, dynamic> json) => _PostReach(
+  impressions: (json['impressions'] as num?)?.toInt(),
+  reactions: (json['reactions'] as num?)?.toInt(),
+  comments: (json['comments'] as num?)?.toInt(),
+  reposts: (json['reposts'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PostReachToJson(_PostReach instance) =>
+    <String, dynamic>{
+      'impressions': instance.impressions,
+      'reactions': instance.reactions,
+      'comments': instance.comments,
+      'reposts': instance.reposts,
+    };
+
 _LibraryPost _$LibraryPostFromJson(Map<String, dynamic> json) => _LibraryPost(
   id: json['id'] as String,
   title: json['title'] as String?,
@@ -106,6 +152,18 @@ _LibraryPost _$LibraryPostFromJson(Map<String, dynamic> json) => _LibraryPost(
           ?.map((e) => PostMaterial.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const <PostMaterial>[],
+  review: json['review'] == null
+      ? null
+      : PostReview.fromJson(json['review'] as Map<String, dynamic>),
+  plannedSlot: json['plannedSlot'] == null
+      ? null
+      : PostPlannedSlot.fromJson(json['plannedSlot'] as Map<String, dynamic>),
+  reach: json['reach'] == null
+      ? null
+      : PostReach.fromJson(json['reach'] as Map<String, dynamic>),
+  reachMeasuredAt: json['reachMeasuredAt'] == null
+      ? null
+      : DateTime.parse(json['reachMeasuredAt'] as String),
 );
 
 Map<String, dynamic> _$LibraryPostToJson(_LibraryPost instance) =>
@@ -127,6 +185,10 @@ Map<String, dynamic> _$LibraryPostToJson(_LibraryPost instance) =>
       'contentEdited': instance.contentEdited,
       'failure': instance.failure?.toJson(),
       'writtenFrom': instance.writtenFrom.map((e) => e.toJson()).toList(),
+      'review': instance.review?.toJson(),
+      'plannedSlot': instance.plannedSlot?.toJson(),
+      'reach': instance.reach?.toJson(),
+      'reachMeasuredAt': instance.reachMeasuredAt?.toIso8601String(),
     };
 
 const _$PostLibraryStatusEnumMap = {

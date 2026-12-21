@@ -117,7 +117,7 @@ final class PostLibraryProvider
   PostLibrary create() => PostLibrary();
 }
 
-String _$postLibraryHash() => r'6cac989f09480b6d6329475efaab096c5f5cb10b';
+String _$postLibraryHash() => r'2f4c6d6ee44ad1511f5c545b71991825a20bc68d';
 
 /// The post library — the web's `/posts`.
 ///
@@ -202,7 +202,7 @@ final class PostDetailProvider
   }
 }
 
-String _$postDetailHash() => r'b4fe01bb93bfca019e4af6b2badc334283397d59';
+String _$postDetailHash() => r'35efa98abd0d76171f87f9408d721a7905a8ffaf';
 
 /// One post — the web's `/posts/[id]`.
 ///
@@ -360,7 +360,7 @@ final class PostDetailActionProvider
   }
 }
 
-String _$postDetailActionHash() => r'97ad8b9b3dda9735159064bb4dbe38cdd8a4d97a';
+String _$postDetailActionHash() => r'db4fd180724f25128ab52bd9d6daa77ec928e1c3';
 
 /// Which action a post currently has running — null when none does.
 ///
@@ -453,105 +453,54 @@ abstract class _$PostDetailAction extends $Notifier<PostDetailOp?> {
   }
 }
 
-/// A tab's count for its pill ("Needs you · 2"): the first page of that
-/// status, as the web counts it — "10+" while more pages exist. Null while
-/// unknown; a failed read is unknown, never 0.
-///
-/// [upcomingOnly] counts only posts whose time is still ahead: an approved
-/// post with no time, or whose time has gone, is not "scheduled".
+/// The library's figures (`GET /posts/counts`): the kicker's
+/// "N published · N scheduled" and each tab's pill ("Needs you · 2"), exact
+/// — never "10+". A failed read is unknown, never 0: the screen then shows
+/// no figure.
 
-@ProviderFor(postTabCount)
-final postTabCountProvider = PostTabCountFamily._();
+@ProviderFor(postCounts)
+final postCountsProvider = PostCountsProvider._();
 
-/// A tab's count for its pill ("Needs you · 2"): the first page of that
-/// status, as the web counts it — "10+" while more pages exist. Null while
-/// unknown; a failed read is unknown, never 0.
-///
-/// [upcomingOnly] counts only posts whose time is still ahead: an approved
-/// post with no time, or whose time has gone, is not "scheduled".
+/// The library's figures (`GET /posts/counts`): the kicker's
+/// "N published · N scheduled" and each tab's pill ("Needs you · 2"), exact
+/// — never "10+". A failed read is unknown, never 0: the screen then shows
+/// no figure.
 
-final class PostTabCountProvider
-    extends $FunctionalProvider<AsyncValue<String?>, String?, FutureOr<String?>>
-    with $FutureModifier<String?>, $FutureProvider<String?> {
-  /// A tab's count for its pill ("Needs you · 2"): the first page of that
-  /// status, as the web counts it — "10+" while more pages exist. Null while
-  /// unknown; a failed read is unknown, never 0.
-  ///
-  /// [upcomingOnly] counts only posts whose time is still ahead: an approved
-  /// post with no time, or whose time has gone, is not "scheduled".
-  PostTabCountProvider._({
-    required PostTabCountFamily super.from,
-    required PostLibraryFilter super.argument,
-  }) : super(
-         retry: null,
-         name: r'postTabCountProvider',
-         isAutoDispose: true,
-         dependencies: null,
-         $allTransitiveDependencies: null,
-       );
-
-  @override
-  String debugGetCreateSourceHash() => _$postTabCountHash();
+final class PostCountsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<PostCounts>,
+          PostCounts,
+          FutureOr<PostCounts>
+        >
+    with $FutureModifier<PostCounts>, $FutureProvider<PostCounts> {
+  /// The library's figures (`GET /posts/counts`): the kicker's
+  /// "N published · N scheduled" and each tab's pill ("Needs you · 2"), exact
+  /// — never "10+". A failed read is unknown, never 0: the screen then shows
+  /// no figure.
+  PostCountsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'postCountsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
-  String toString() {
-    return r'postTabCountProvider'
-        ''
-        '($argument)';
-  }
+  String debugGetCreateSourceHash() => _$postCountsHash();
 
   @$internal
   @override
-  $FutureProviderElement<String?> $createElement($ProviderPointer pointer) =>
+  $FutureProviderElement<PostCounts> $createElement($ProviderPointer pointer) =>
       $FutureProviderElement(pointer);
 
   @override
-  FutureOr<String?> create(Ref ref) {
-    final argument = this.argument as PostLibraryFilter;
-    return postTabCount(ref, argument);
-  }
-
-  @override
-  bool operator ==(Object other) {
-    return other is PostTabCountProvider && other.argument == argument;
-  }
-
-  @override
-  int get hashCode {
-    return argument.hashCode;
+  FutureOr<PostCounts> create(Ref ref) {
+    return postCounts(ref);
   }
 }
 
-String _$postTabCountHash() => r'056185bf7cb6908d030fd805d834933a1284915e';
-
-/// A tab's count for its pill ("Needs you · 2"): the first page of that
-/// status, as the web counts it — "10+" while more pages exist. Null while
-/// unknown; a failed read is unknown, never 0.
-///
-/// [upcomingOnly] counts only posts whose time is still ahead: an approved
-/// post with no time, or whose time has gone, is not "scheduled".
-
-final class PostTabCountFamily extends $Family
-    with $FunctionalFamilyOverride<FutureOr<String?>, PostLibraryFilter> {
-  PostTabCountFamily._()
-    : super(
-        retry: null,
-        name: r'postTabCountProvider',
-        dependencies: null,
-        $allTransitiveDependencies: null,
-        isAutoDispose: true,
-      );
-
-  /// A tab's count for its pill ("Needs you · 2"): the first page of that
-  /// status, as the web counts it — "10+" while more pages exist. Null while
-  /// unknown; a failed read is unknown, never 0.
-  ///
-  /// [upcomingOnly] counts only posts whose time is still ahead: an approved
-  /// post with no time, or whose time has gone, is not "scheduled".
-
-  PostTabCountProvider call(PostLibraryFilter filter) =>
-      PostTabCountProvider._(argument: filter, from: this);
-
-  @override
-  String toString() => r'postTabCountProvider';
-}
+String _$postCountsHash() => r'a732966598268a5ce120a2613e45d7c3ee66be28';

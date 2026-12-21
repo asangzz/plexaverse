@@ -1,7 +1,9 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../data/post_counts_reader.dart';
 import '../data/post_library_repositories.dart';
+import '../domain/post_counts.dart';
 import '../domain/post_library_repository.dart';
 
 part 'post_library_controllers.freezed.dart';
@@ -465,28 +467,10 @@ class PostDetailAction extends _$PostDetailAction {
   }
 }
 
-/// A tab's count for its pill ("Needs you · 2"): the first page of that
-/// status, as the web counts it — "10+" while more pages exist. Null while
-/// unknown; a failed read is unknown, never 0.
-///
-/// [upcomingOnly] counts only posts whose time is still ahead: an approved
-/// post with no time, or whose time has gone, is not "scheduled".
+/// The library's figures (`GET /posts/counts`): the kicker's
+/// "N published · N scheduled" and each tab's pill ("Needs you · 2"), exact
+/// — never "10+". A failed read is unknown, never 0: the screen then shows
+/// no figure.
 @riverpod
-Future<String?> postTabCount(Ref ref, PostLibraryFilter filter) async {
-  final PostLibraryStatus? status = filter.status;
-  if (status == null) return null;
-  try {
-    final PostPage page = await ref
-        .watch(postLibraryRepositoryProvider)
-        .fetchPage(status: status.wire);
-    final DateTime now = DateTime.now();
-    final int n = filter == PostLibraryFilter.scheduled
-        ? page.posts
-              .where((LibraryPost p) => p.scheduledFor?.isAfter(now) ?? false)
-              .length
-        : page.posts.length;
-    return '$n${page.hasMore ? '+' : ''}';
-  } on Object {
-    return null;
-  }
-}
+Future<PostCounts> postCounts(Ref ref) =>
+    ref.watch(postCountsReaderProvider).fetchCounts();

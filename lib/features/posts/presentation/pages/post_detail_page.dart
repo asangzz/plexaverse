@@ -86,7 +86,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
 
   Future<void> _approve() async {
     final Object? problem = await _actions.approve();
-    ref.invalidate(postTabCountProvider);
+    ref.invalidate(postCountsProvider);
     _toast(
       problem == null
           ? 'Post approved. It will go out on schedule.'
@@ -101,7 +101,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       content: post.content,
       status: PostLibraryStatus.pendingApproval,
     );
-    ref.invalidate(postTabCountProvider);
+    ref.invalidate(postCountsProvider);
     _toast(
       problem == null
           ? 'It won\u2019t go out until you approve it again.'
@@ -117,7 +117,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       _toast('Could not publish that post.');
       return;
     }
-    ref.invalidate(postTabCountProvider);
+    ref.invalidate(postCountsProvider);
     final String? url = result.url;
     if (url == null || !mounted) {
       _toast('Published to LinkedIn.');
@@ -172,7 +172,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       _toast('Could not delete that post.');
       return;
     }
-    ref.invalidate(postTabCountProvider);
+    ref.invalidate(postCountsProvider);
     if (!mounted) return;
     _back();
   }
@@ -546,7 +546,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     // library list behind this page was ever loaded.
     final Object? problem = await _actions.approveAt(at);
     if (!mounted) return;
-    ref.invalidate(postTabCountProvider);
+    ref.invalidate(postCountsProvider);
     _toast(
       problem == null
           ? 'Approved. It goes out at the time you picked.'

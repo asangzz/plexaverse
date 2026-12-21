@@ -76,6 +76,8 @@ void main() {
     expect(find.text('Your posts'), findsOneWidget);
     expect(find.text('Published'), findsWidgets);
     expect(find.text('Needs you · 1'), findsOneWidget);
+    // The kicker: the library's exact figures (GET /posts/counts).
+    expect(find.text('1 published · 0 scheduled'), findsOneWidget);
     expect(find.text('Ask me'), findsOneWidget);
     expect(find.text('Poll'), findsOneWidget);
     expect(find.text('Wait for me'), findsNothing);

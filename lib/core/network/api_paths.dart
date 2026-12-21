@@ -521,6 +521,10 @@ class ApiPaths {
   /// `data:` image inline. A five-row page is 2 KB here against 1.6 MB there.
   static const String postsFeed = '/posts/feed';
 
+  /// The library's figures in one light read: `{ total, published,
+  /// scheduled, pendingApproval, failed }` — the kicker and the tab counts.
+  static const String postsCounts = '/posts/counts';
+
   /// The calendar's two buckets in one call, date-windowed and pre-split.
   ///
   /// Wraps the same `getCalendarBuckets` the web has always used: no
