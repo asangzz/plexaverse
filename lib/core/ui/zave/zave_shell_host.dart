@@ -17,7 +17,6 @@ import '../../../features/home/domain/roadmap_planets.dart'
     show roadmapTotalDays;
 import '../../../features/notifications/application/notification_controllers.dart'
     show unreadNotificationCountProvider;
-import '../../../features/notifications/presentation/notification_drawer.dart';
 import '../../../features/preferences/application/preferences_controller.dart';
 import '../../../features/preferences/domain/user_preferences.dart';
 import '../../../features/settings/application/settings_controllers.dart';
@@ -133,8 +132,6 @@ class ZaveShellHost extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: LandingColors.black,
-      // The inbox, until it is its own page (LandingNotifications).
-      endDrawer: const NotificationDrawer(),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -145,7 +142,7 @@ class ZaveShellHost extends ConsumerWidget {
               child: Builder(
                 builder: (BuildContext ctx) => LandingAppHeader(
                   unread: unread,
-                  onBell: () => openNotificationDrawer(ctx),
+                  onBell: () => context.push(ZaveRoutes.notifications),
                   onMenu: () => openMenu(ctx),
                   extras: <Widget>[
                     _LevelsChip(onTap: () => navigate(ZaveRoutes.contest)),

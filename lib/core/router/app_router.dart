@@ -21,6 +21,7 @@ import '../../features/aitools/presentation/pages/festive_page.dart';
 import '../../features/aitools/presentation/pages/headshots_page.dart';
 import '../../features/aitools/presentation/pages/reimagine_page.dart';
 import '../../features/calendar/presentation/pages/calendar_page.dart';
+import '../../features/notifications/presentation/pages/notifications_page.dart';
 import '../../features/calendar/presentation/pages/schedules_page.dart';
 import '../../features/company/presentation/pages/company_advocacy_page.dart';
 import '../../features/company/presentation/pages/company_analytics_page.dart';
@@ -318,6 +319,7 @@ GoRouter appRouter(Ref ref) {
       // shell, as every page the dock does not carry.
       _fullScreen(ZaveRoutes.posts, const PostsPage()),
       _fullScreen(ZaveRoutes.calendar, const CalendarPage()),
+      _fullScreen(ZaveRoutes.notifications, const NotificationsPage()),
       _fullScreen(ZaveRoutes.persona, const PersonaPage()),
       _fullScreen(ZaveRoutes.settings, const SettingsPage()),
       _fullScreen(

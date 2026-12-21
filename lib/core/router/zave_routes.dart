@@ -114,6 +114,9 @@ class ZaveRoutes {
   /// `www.plexaverse.com/<handle>` on the web.
   static const String profile = '/profile';
 
+  /// The inbox page (LandingNotifications) the header's bell opens.
+  static const String notifications = '/notifications';
+
   // ── Reached contextually, not from the nav ────────────────────────────────
   // These have no sidebar entry on the web either; they are opened from inside
   // another screen (a daily habit, a roadmap task, an upsell).

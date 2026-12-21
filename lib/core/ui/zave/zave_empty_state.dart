@@ -68,8 +68,8 @@ class ZaveEmptyState extends StatelessWidget {
   /// inbox you have cleared and a list you have never filled is worth a word.
   ///
   /// **Null omits the dot and the kicker row entirely.** For a tight sheet
-  /// that already carries a kicker of its own: the calendar day sheet opens
-  /// with `CalendarSheetTitle(kicker: 'Pick a post')`, and a second uppercase
+  /// that already carries a kicker of its own (a sheet with its own titled
+  /// header), where a second uppercase
   /// label four rows under the first reads as a nested section rather than as
   /// one empty list.
   ///
