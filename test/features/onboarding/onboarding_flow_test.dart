@@ -52,11 +52,13 @@ class _Images implements ImagePickingService {
       PickedImage(bytes: Uint8List(16), name: 'shot.png');
 
   @override
-  Future<List<PickedImage>> pickMany({required int limit}) async =>
-      <PickedImage>[
-        PickedImage(bytes: Uint8List(16), name: 'a.png'),
-        PickedImage(bytes: Uint8List(16), name: 'b.png'),
-      ];
+  Future<List<PickedImage>> pickMany({
+    required int limit,
+    double? maxEdge,
+  }) async => <PickedImage>[
+    PickedImage(bytes: Uint8List(16), name: 'a.png'),
+    PickedImage(bytes: Uint8List(16), name: 'b.png'),
+  ];
 }
 
 /// The payment sheet, scripted: answers [next], and records what it opened.

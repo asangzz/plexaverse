@@ -469,8 +469,10 @@ class _Picker implements ImagePickingService {
   Future<ImagePickResult> pick(ImageSourceKind source) async => next;
 
   @override
-  Future<List<PickedImage>> pickMany({required int limit}) async =>
-      const <PickedImage>[];
+  Future<List<PickedImage>> pickMany({
+    required int limit,
+    double? maxEdge,
+  }) async => const <PickedImage>[];
 }
 
 /// The mock flavor's contest, with the path this test draws and a record of

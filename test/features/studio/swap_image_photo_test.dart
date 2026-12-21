@@ -18,8 +18,10 @@ class _Picker implements ImagePickingService {
   Future<ImagePickResult> pick(ImageSourceKind source) async => result;
 
   @override
-  Future<List<PickedImage>> pickMany({required int limit}) async =>
-      const <PickedImage>[];
+  Future<List<PickedImage>> pickMany({
+    required int limit,
+    double? maxEdge,
+  }) async => const <PickedImage>[];
 }
 
 /// A photo from this phone goes on the layer as a data URL, as the web's

@@ -11,14 +11,19 @@ import 'package:plexaverse/features/studio/domain/studio_design.dart';
 
 class _Picker implements ImagePickingService {
   int asked = 0;
+  double? edge;
 
   @override
   Future<ImagePickResult> pick(ImageSourceKind source) async =>
       const ImagePickCancelled();
 
   @override
-  Future<List<PickedImage>> pickMany({required int limit}) async {
+  Future<List<PickedImage>> pickMany({
+    required int limit,
+    double? maxEdge,
+  }) async {
     asked = limit;
+    edge = maxEdge;
     return List<PickedImage>.generate(
       limit < 3 ? limit : 3,
       (int i) =>
@@ -64,6 +69,8 @@ void main() {
     );
     await tray.pick();
     expect(picker.asked, 4);
+    // The web compresses references to 1024px; so does the app.
+    expect(picker.edge, 1024);
     await tray.pick();
     expect(picker.asked, 1);
     expect(c.read(aiDesignerAttachmentsProvider(design)), hasLength(4));

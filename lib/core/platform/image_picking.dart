@@ -62,7 +62,11 @@ abstract class ImagePickingService {
   /// Several images from the gallery, at most [limit]. Empty when the picker
   /// was dismissed or failed — the callers have nothing different to say about
   /// the two, so they are not told apart.
-  Future<List<PickedImage>> pickMany({required int limit});
+  ///
+  /// [maxEdge] caps the long edge in pixels (default 2048). A caller that
+  /// sends the images to a model rather than storing them passes less — the
+  /// web's AI Designer compresses its references to 1024px.
+  Future<List<PickedImage>> pickMany({required int limit, double? maxEdge});
 }
 
 /// `image_picker`-backed implementation.
@@ -99,11 +103,14 @@ class PluginImagePickingService implements ImagePickingService {
   }
 
   @override
-  Future<List<PickedImage>> pickMany({required int limit}) async {
+  Future<List<PickedImage>> pickMany({
+    required int limit,
+    double? maxEdge,
+  }) async {
     try {
       final List<XFile> files = await ImagePicker().pickMultiImage(
-        maxWidth: _maxEdge,
-        maxHeight: _maxEdge,
+        maxWidth: maxEdge ?? _maxEdge,
+        maxHeight: maxEdge ?? _maxEdge,
         imageQuality: _quality,
         limit: limit,
       );

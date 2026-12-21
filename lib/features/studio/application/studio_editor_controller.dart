@@ -349,6 +349,11 @@ class AiDesignerAttachments extends _$AiDesignerAttachments {
   /// The web's soft cap.
   static const int maxAttachments = 4;
 
+  /// The web compresses each reference to 1024px before sending it; every
+  /// turn resends the whole conversation, images included, so a larger edge
+  /// grows the request fast.
+  static const double maxEdge = 1024;
+
   @override
   List<String> build(String designId) => const <String>[];
 
@@ -360,7 +365,7 @@ class AiDesignerAttachments extends _$AiDesignerAttachments {
     if (isFull) return;
     final List<PickedImage> picked = await ref
         .read(imagePickingProvider)
-        .pickMany(limit: maxAttachments - state.length);
+        .pickMany(limit: maxAttachments - state.length, maxEdge: maxEdge);
     if (!ref.mounted || picked.isEmpty) return;
     state = <String>[
       ...state,
