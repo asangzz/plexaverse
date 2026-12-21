@@ -708,8 +708,6 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   }
 }
 
-/// The stored review's line (the web's `ReviewLine`): a dot and whether the
-/// post keeps the writing rules, then up to three it breaks.
 /// "It goes out with this image" and, while the post can still change,
 /// "Change image" (the web's PostImage).
 class _ImageLine extends StatelessWidget {
@@ -738,6 +736,8 @@ class _ImageLine extends StatelessWidget {
   }
 }
 
+/// The stored review's line (the web's `ReviewLine`): a dot and whether the
+/// post keeps the writing rules, then up to three it breaks.
 class _ReviewLine extends StatelessWidget {
   const _ReviewLine({required this.review});
 

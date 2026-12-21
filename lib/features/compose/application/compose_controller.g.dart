@@ -455,7 +455,7 @@ final class ComposeActionsProvider
   }
 }
 
-String _$composeActionsHash() => r'e5891db606aba80b19e060192b955f0b73606bb4';
+String _$composeActionsHash() => r'9269bffc1178f1f6c17c2eb7bd26e3fc9dbbb41b';
 
 /// Everything the composer does that can fail or take time.
 ///

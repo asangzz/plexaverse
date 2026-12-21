@@ -49,6 +49,9 @@ class ComposeContextController extends _$ComposeContextController {
 Future<List<PosterTagOption>> posterTagOptions(Ref ref) =>
     ref.watch(composeRepositoryProvider).fetchPosterTags();
 
+/// The "Written by Plexa" marker a save sends (`aiWrittenMarker`).
+typedef AiWrittenMark = ({bool aiWritten, bool aiEdited});
+
 /// A post opened in the composer from Posts (`/create?postId=`).
 @riverpod
 Future<ExistingPost> composeExistingPost(Ref ref, String postId) =>
@@ -428,10 +431,14 @@ class ComposeActions extends _$ComposeActions {
   }
 
   /// "Save as Draft" — never needs a LinkedIn connection.
-  Future<void> saveDraft() => _submit(
+  ///
+  /// [marker] is the "Written by Plexa" marker the page works out from what
+  /// Plexa wrote (the web's `aiWrittenMarker`); null sends none.
+  Future<void> saveDraft({AiWrittenMark? marker}) => _submit(
     wireStatus: 'draft',
     outcome: ComposeOutcome.draftSaved,
     requiresConnection: false,
+    marker: marker,
   );
 
   /// "Submit for Approval" / "Schedule Post".
@@ -439,12 +446,13 @@ class ComposeActions extends _$ComposeActions {
   /// One action, two labels, exactly as on the web: the presence of a schedule
   /// decides the wording, not the wire status. Both go out as
   /// `pending_approval` and the server's Slack flow takes it from there.
-  Future<void> submitForApproval() => _submit(
+  Future<void> submitForApproval({AiWrittenMark? marker}) => _submit(
     wireStatus: 'pending_approval',
     outcome: _draft.scheduledFor != null
         ? ComposeOutcome.scheduled
         : ComposeOutcome.submitted,
     requiresConnection: true,
+    marker: marker,
   );
 
   /// Company mode only — save the row, then push it to the page now.
@@ -526,6 +534,7 @@ class ComposeActions extends _$ComposeActions {
     required ComposeOutcome outcome,
     required bool requiresConnection,
     bool resetOnSuccess = true,
+    AiWrittenMark? marker,
   }) async {
     if (state.isBusy) return null;
 
@@ -591,7 +600,9 @@ class ComposeActions extends _$ComposeActions {
       final CreatedPost created = editing
           ? await _repo.updatePost(
               draft.postId!,
-              content: draft.content.trim(),
+              // Untrimmed, as the web's PUT: a trimmed copy of an unchanged
+              // post would read to the server as the person's own rewrite.
+              content: draft.content,
               status: wireStatus,
               title: draft.title.trim().isEmpty ? null : draft.title.trim(),
               imageChanged: imageChanged,
@@ -599,6 +610,7 @@ class ComposeActions extends _$ComposeActions {
               imageThumbUrl: imageThumbUrl,
               accountId: context?.activeAccount(draft.accountId)?.id,
               scheduledFor: scheduledFor,
+              aiWritten: marker?.aiWritten,
             )
           : await _repo.createPost(
               content: draft.content.trim(),
@@ -609,6 +621,8 @@ class ComposeActions extends _$ComposeActions {
               accountId: context?.activeAccount(draft.accountId)?.id,
               // The draft's time is the account's wall clock; this is its instant.
               scheduledFor: scheduledFor,
+              aiWritten: marker?.aiWritten,
+              aiEdited: marker?.aiEdited ?? false,
             );
       if (resetOnSuccess) {
         _drafts.reset();

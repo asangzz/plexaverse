@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/platform/image_picking.dart';
+import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/compose_controller.dart';
 import '../../domain/compose_context.dart';
@@ -9,6 +11,7 @@ import '../../domain/compose_draft.dart';
 import '../../domain/compose_models.dart';
 import '../../domain/compose_status.dart';
 import '../../domain/linkedin_account.dart';
+import '../../domain/write_chat_rules.dart' show aiWrittenMarker;
 import '../compose_words.dart';
 import '../widgets/company_poster_style_picker.dart';
 import '../widgets/compose_bits.dart';
@@ -95,6 +98,11 @@ class _ComposePageState extends ConsumerState<ComposePage> {
   /// first — it would replace the user's own words.
   String? _aiBaseline;
 
+  /// A post opened from Posts that Plexa wrote and the person had already
+  /// edited: the text as opened stands in for Plexa's (the web's
+  /// `openedAiText`), so "Edited by you" holds while some of it survives.
+  String? _openedAiText;
+
   /// The text step failed: "Plexa couldn't write the post" shows above the
   /// kept draft until the next write.
   bool _writeFailed = false;
@@ -139,12 +147,13 @@ class _ComposePageState extends ConsumerState<ComposePage> {
     _drafts.loadExisting(post);
     _body.text = post.content;
     _title.text = post.title ?? '';
-    // "AI draft" only while the text is still Plexa's, as the server says.
-    setState(
-      () => _aiBaseline = post.aiWritten && !post.contentEdited
-          ? post.content
-          : null,
-    );
+    // "AI draft" only while the text is still Plexa's, as the server says;
+    // "Edited by you" while some of an edited one survives.
+    final bool plexas = post.aiWritten && post.content.isNotEmpty;
+    setState(() {
+      _aiBaseline = plexas && !post.contentEdited ? post.content : null;
+      _openedAiText = plexas && post.contentEdited ? post.content : null;
+    });
   }
 
   void _onFocus() {
@@ -208,7 +217,13 @@ class _ComposePageState extends ConsumerState<ComposePage> {
             ? 'Saved as draft.'
             : 'Submitted for approval.',
       );
-      Navigator.of(context).maybePop();
+      // Opened straight from a link (nothing under it), go to the post.
+      final NavigatorState nav = Navigator.of(context);
+      if (nav.canPop()) {
+        nav.pop();
+      } else {
+        context.go(ZaveRoutes.post(widget.postId!));
+      }
       return;
     }
     if (next.outcome != null && prev?.outcome == null) {
@@ -365,11 +380,17 @@ class _ComposePageState extends ConsumerState<ComposePage> {
     final bool showProblem =
         (status.error != null || status.insufficientXp) &&
         !(_writeFailed && !status.insufficientXp);
-    final DraftOrigin origin = _aiBaseline == null
+    // The web's draftOriginOf: the same rule as the marker a save sends.
+    final AiWrittenMark marker = aiWrittenMarker(
+      draft.content,
+      _aiBaseline,
+      openedAiText: _openedAiText,
+    );
+    final DraftOrigin origin = !marker.aiWritten
         ? DraftOrigin.hand
-        : draft.content == _aiBaseline
-        ? DraftOrigin.ai
-        : DraftOrigin.edited;
+        : marker.aiEdited
+        ? DraftOrigin.edited
+        : DraftOrigin.ai;
 
     final String? postId = widget.postId;
     if (postId != null && !_seeded) {
@@ -589,10 +610,10 @@ class _ComposePageState extends ConsumerState<ComposePage> {
                   ? 'Write or paste your post first.'
                   : null,
               onSaveDraft: draft.canSubmit && !status.isBusy
-                  ? _actions.saveDraft
+                  ? () => _actions.saveDraft(marker: marker)
                   : null,
               onSubmit: draft.canSubmit && !status.isBusy
-                  ? _actions.submitForApproval
+                  ? () => _actions.submitForApproval(marker: marker)
                   : null,
             ),
     );

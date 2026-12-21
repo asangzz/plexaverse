@@ -191,6 +191,19 @@ class _GoesOutState extends State<GoesOut> {
             ],
           ),
         ],
+        // The web's zoneNote, under the choice while a time is set.
+        if (at != null)
+          if (AccountClock.note() case final String note) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              note,
+              style: LandingType.body(
+                13,
+                height: 20 / 13,
+                color: LandingColors.ink55,
+              ),
+            ),
+          ],
       ],
     );
   }

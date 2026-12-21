@@ -34,9 +34,15 @@ class _Context extends ComposeContextController {
 
 /// The fake, recording what a save sends.
 class _Repo extends FakeComposeRepository {
-  _Repo({this.image});
+  _Repo({
+    this.image,
+    this.content = 'We hired three people this quarter.',
+    this.edited = false,
+  });
 
   final String? image;
+  final String content;
+  final bool edited;
   final List<Map<String, Object?>> updates = <Map<String, Object?>>[];
   final List<String> created = <String>[];
 
@@ -44,9 +50,10 @@ class _Repo extends FakeComposeRepository {
   Future<ExistingPost> fetchPost(String id) async => ExistingPost(
     id: id,
     title: 'Hiring notes',
-    content: 'We hired three people this quarter.',
+    content: content,
     imageUrl: image,
     aiWritten: true,
+    contentEdited: edited,
   );
 
   @override
@@ -60,6 +67,7 @@ class _Repo extends FakeComposeRepository {
     String? imageThumbUrl,
     String? accountId,
     DateTime? scheduledFor,
+    bool? aiWritten,
   }) async {
     updates.add(<String, Object?>{
       'id': id,
@@ -67,6 +75,7 @@ class _Repo extends FakeComposeRepository {
       'status': status,
       'imageChanged': imageChanged,
       'imageUrl': imageUrl,
+      'aiWritten': aiWritten,
     });
     return CreatedPost(id: id, status: status, imageUrl: imageUrl);
   }
@@ -80,6 +89,8 @@ class _Repo extends FakeComposeRepository {
     String? imageThumbUrl,
     String? accountId,
     DateTime? scheduledFor,
+    bool? aiWritten,
+    bool aiEdited = false,
   }) async {
     created.add(content);
     return CreatedPost(id: 'new', status: status, imageUrl: imageUrl);
@@ -172,6 +183,8 @@ void main() {
     expect(repo.updates.single['status'], 'draft');
     // The image was not touched, so none is sent.
     expect(repo.updates.single['imageChanged'], isFalse);
+    // Still Plexa's words: "Written by Plexa" is kept.
+    expect(repo.updates.single['aiWritten'], isTrue);
     await tester.pumpAndSettle();
     expect(find.text('Posts'), findsOneWidget);
   });
@@ -221,5 +234,24 @@ void main() {
     expect(find.text('What happened?'), findsOneWidget);
     expect(find.text('A template'), findsOneWidget);
     expect(find.text('Happy Diwali'), findsWidgets);
+  });
+
+  testWidgets('an opened post Plexa wrote and the person edited keeps '
+      '"Edited by you" and is sent as it was, untrimmed', (
+    WidgetTester tester,
+  ) async {
+    const String text =
+        'We hired three people this quarter and kept all of them.\n';
+    final _Repo repo = _Repo(content: text, edited: true);
+    await _pump(tester, repo, postId: 'p1');
+
+    expect(find.text('AI draft'), findsNothing);
+    expect(find.text('Edited by you'), findsOneWidget);
+    await tester.tap(find.text('Save draft'));
+    for (int i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(repo.updates.single['content'], text);
+    expect(repo.updates.single['aiWritten'], isTrue);
   });
 }

@@ -195,6 +195,8 @@ class ApiComposeRepository implements ComposeRepository {
     String? imageThumbUrl,
     String? accountId,
     DateTime? scheduledFor,
+    bool? aiWritten,
+    bool aiEdited = false,
   }) => _guard(() async {
     final Map<String, dynamic> body = <String, dynamic>{
       'content': content,
@@ -204,6 +206,9 @@ class ApiComposeRepository implements ComposeRepository {
     if (imageUrl != null) body['imageUrl'] = imageUrl;
     if (imageThumbUrl != null) body['imageThumbUrl'] = imageThumbUrl;
     if (accountId != null) body['accountId'] = accountId;
+    // "Written by Plexa" (the web's aiWrittenMarker); absent leaves it.
+    if (aiWritten != null) body['aiWritten'] = aiWritten;
+    if (aiEdited) body['aiEdited'] = true;
     if (scheduledFor != null) {
       // Local wall-clock → UTC ISO at the boundary. The user picked their own
       // 9am; the server stores an instant.
@@ -239,10 +244,12 @@ class ApiComposeRepository implements ComposeRepository {
     String? imageThumbUrl,
     String? accountId,
     DateTime? scheduledFor,
+    bool? aiWritten,
   }) => _guard(() async {
     final Map<String, dynamic> body = <String, dynamic>{
       'content': content,
       'status': status,
+      'aiWritten': ?aiWritten,
       'title': title == null || title.isEmpty ? null : title,
       'scheduledFor': scheduledFor?.toUtc().toIso8601String(),
       if (imageChanged) 'imageUrl': imageUrl,
@@ -425,6 +432,8 @@ class FakeComposeRepository implements ComposeRepository {
     String? imageThumbUrl,
     String? accountId,
     DateTime? scheduledFor,
+    bool? aiWritten,
+    bool aiEdited = false,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     // A fresh id per draft. This used to be the constant 'mock-post-1', which
@@ -468,6 +477,7 @@ class FakeComposeRepository implements ComposeRepository {
     String? imageThumbUrl,
     String? accountId,
     DateTime? scheduledFor,
+    bool? aiWritten,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     return CreatedPost(

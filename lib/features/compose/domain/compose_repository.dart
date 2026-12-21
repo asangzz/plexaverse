@@ -106,6 +106,8 @@ abstract class ComposeRepository {
     String? imageThumbUrl,
     String? accountId,
     DateTime? scheduledFor,
+    bool? aiWritten,
+    bool aiEdited = false,
   });
 
   /// `GET /posts/{id}` — a post opened in the composer from Posts.
@@ -127,6 +129,7 @@ abstract class ComposeRepository {
     String? imageThumbUrl,
     String? accountId,
     DateTime? scheduledFor,
+    bool? aiWritten,
   });
 
   /// `GET /studio/templates` — the templates a post's image can be made from.
