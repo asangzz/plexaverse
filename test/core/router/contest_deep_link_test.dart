@@ -13,10 +13,16 @@ import 'package:plexaverse/core/router/zave_routes.dart';
 import 'package:plexaverse/features/auth/application/app_lock_controller.dart';
 import 'package:plexaverse/features/contest/application/contest_controllers.dart';
 import 'package:plexaverse/features/contest/domain/contest_repository.dart';
+import 'package:plexaverse/features/contest/presentation/pages/contest_appeals_page.dart';
 import 'package:plexaverse/features/contest/presentation/pages/contest_claim_page.dart';
+import 'package:plexaverse/features/contest/presentation/pages/contest_first_comment_page.dart';
 import 'package:plexaverse/features/contest/presentation/pages/contest_follow_page.dart';
+import 'package:plexaverse/features/contest/presentation/pages/contest_import_page.dart';
 import 'package:plexaverse/features/contest/presentation/pages/contest_lesson_page.dart';
 import 'package:plexaverse/features/contest/presentation/pages/contest_page.dart';
+import 'package:plexaverse/features/contest/presentation/pages/contest_profile_page.dart';
+import 'package:plexaverse/features/contest/presentation/pages/contest_steal_page.dart';
+import 'package:plexaverse/features/contest/presentation/pages/contest_stories_page.dart';
 import 'package:plexaverse/features/engagement/presentation/pages/connections_page.dart';
 import 'package:plexaverse/features/home/presentation/pages/home_page.dart';
 import 'package:plexaverse/features/onboarding/application/onboarding_controller.dart';
@@ -142,13 +148,19 @@ void main() {
       expect((page as ContestClaimPage).occurrence, '6:1:2');
     });
 
-    test(
-      'a web-only page (the appeals, the rules) lands on the levels page',
-      () {
-        expect(resolve('/levels/appeals').uri.path, ZaveRoutes.contest);
-        expect(resolve('/levels/rules').uri.path, ZaveRoutes.contest);
-      },
-    );
+    test('a web-only page (the rules) lands on the levels page; the appeals '
+        'and the habit levels have their own', () {
+      expect(resolve('/levels/rules').uri.path, ZaveRoutes.contest);
+      expect(resolve('/levels/appeals').uri.path, ZaveRoutes.contestAppeals);
+      expect(pageAt('/levels/appeals'), isA<ContestAppealsPage>());
+      expect(pageAt('/levels/stories'), isA<ContestStoriesPage>());
+      expect(pageAt('/levels/steal'), isA<ContestStealPage>());
+      expect(pageAt('/levels/import'), isA<ContestImportPage>());
+      final Widget fc = pageAt('/levels/first-comment?postId=p1');
+      expect((fc as ContestFirstCommentPage).postId, 'p1');
+      final Widget pr = pageAt('/levels/profile?step=about');
+      expect((pr as ContestProfilePage).step, 'about');
+    });
   });
 
   test('the roadmap is the journey screen that used to be home', () {
@@ -159,12 +171,18 @@ void main() {
     // contestLevelRoute dispatches on the node's kind, never its href — so
     // what has to be registered is exactly what it returns, kind by kind.
     for (final PathNodeKind kind in PathNodeKind.values) {
-      if (kind == PathNodeKind.unknown) continue;
+      // Unknown opens nothing; the day chest is collected where it is.
+      if (kind == PathNodeKind.unknown || kind == PathNodeKind.dayReward) {
+        continue;
+      }
       final PathNode node = PathNode(
         id: 'probe',
         kind: kind,
         state: PathNodeState.today,
         href: '/the-web-path',
+        firstComment: kind == PathNodeKind.firstComment
+            ? const NodeFirstComment(occurrence: 'post:p1', postId: 'p1')
+            : null,
         claim: kind.isClaim
             ? NodeClaim(
                 kind: kind == PathNodeKind.article
