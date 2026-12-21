@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/plan/plan_refusal.dart';
+import '../../../core/platform/image_picking.dart';
 import '../data/studio_repositories.dart';
 import '../domain/ai_designer.dart';
 import '../domain/studio_design.dart';
@@ -77,6 +78,31 @@ class StudioEditor extends _$StudioEditor {
     }
     swapImage(elementId, trimmed);
     return true;
+  }
+
+  /// Points an image layer at a photo from this phone. Returns true when one
+  /// was applied.
+  ///
+  /// The web's Studio reads the chosen file as a data URL and puts it on the
+  /// layer as it is (`readAsDataURL`); this does the same, so a design saved
+  /// here and opened on the web draws the same picture. A dismissed picker is
+  /// a decision, not a failure, and says nothing.
+  Future<bool> swapImageFromPhone(String elementId) async {
+    if (state.value == null) return false;
+    final ImagePickResult picked = await ref
+        .read(imagePickingProvider)
+        .pick(ImageSourceKind.gallery);
+    if (!ref.mounted) return false;
+    switch (picked) {
+      case PickedImage(:final String dataUri):
+        swapImage(elementId, dataUri);
+        return true;
+      case ImagePickCancelled():
+        return false;
+      case ImagePickFailure(:final String? message):
+        _setSwapError(message ?? 'Could not open your photos.');
+        return false;
+    }
   }
 
   /// Generates a replacement image for [elementId] and applies it. Returns
