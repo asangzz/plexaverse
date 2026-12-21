@@ -54,6 +54,24 @@ class _Repo extends FakeAccountExtrasRepository {
 }
 
 void main() {
+  test('a past concern reads the grievance row, and an odd row is skipped', () {
+    final PastConcern? c = PastConcern.fromJson(<String, dynamic>{
+      'id': 'g1',
+      'category': 'data_erasure',
+      'status': 'resolved',
+      'message': 'Delete my old posts.',
+      'response': ' ',
+    });
+    expect(c, isNotNull);
+    expect(c!.categoryLabel, 'Deleting my data');
+    expect(c.statusLabel, 'Resolved');
+    expect(c.isOpen, isFalse);
+    expect(c.response, isNull);
+    expect(PastConcern.fromJson(<String, dynamic>{'id': 'g2'}), isNull);
+    expect(PastConcern.fromJson('nope'), isNull);
+  });
+
+
   late _Repo repo;
   List<Override> overrides() => <Override>[
     envProvider.overrideWithValue(Env.mock),

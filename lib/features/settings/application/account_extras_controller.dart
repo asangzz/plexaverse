@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/platform/image_picking.dart';
@@ -70,6 +71,11 @@ Future<BuyerGstin?> buyerGstin(Ref ref) =>
 Future<PlanFacts> planFacts(Ref ref) =>
     ref.watch(accountExtrasRepositoryProvider).planFacts();
 
+/// The concerns the user raised, newest first (Your data & consent).
+@riverpod
+Future<List<PastConcern>> pastConcerns(Ref ref) =>
+    ref.watch(accountExtrasRepositoryProvider).concerns();
+
 /// Every write of the account extras, and which are open.
 @riverpod
 class AccountExtrasWrite extends _$AccountExtrasWrite {
@@ -114,9 +120,17 @@ class AccountExtrasWrite extends _$AccountExtrasWrite {
             :final String name,
             :final String mimeType,
           ):
-            await ref
+            final String url = await ref
                 .read(accountExtrasRepositoryProvider)
                 .savePhoto(bytes, name, mimeType);
+            // The new photo is stored at the same address as the old one
+            // (avatars/<id>.jpg), so the cached copy must go or the old face
+            // stays on screen.
+            try {
+              await CachedNetworkImage.evictFromCache(url);
+            } on Object {
+              // A cache that cannot be cleared only costs a stale face.
+            }
             ref.invalidate(accountSnapshotProvider);
             return const AccountWriteResult('Photo saved.', ok: true);
           case ImagePickCancelled():

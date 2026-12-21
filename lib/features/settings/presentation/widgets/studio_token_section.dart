@@ -44,8 +44,8 @@ class _StudioTokenSectionState extends ConsumerState<StudioTokenSection> {
     return SettingsSection(
       title: 'Studio API token',
       lead:
-          'The Plexa Studio Figma plugin signs in with this. Keep it to '
-          'yourself.',
+          'Paste it into the Plexa Studio Figma plugin. Keep it to yourself: '
+          'anyone with it can use Studio as you.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -69,7 +69,7 @@ class _StudioTokenSectionState extends ConsumerState<StudioTokenSection> {
                 liveRegion: true,
                 child: SettingsNote(
                   token.error.toString(),
-                  color: LandingColors.ink62,
+                  color: LandingColors.error,
                 ),
               ),
             ],

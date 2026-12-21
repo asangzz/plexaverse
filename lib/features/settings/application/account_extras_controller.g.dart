@@ -194,6 +194,52 @@ final class PlanFactsProvider
 
 String _$planFactsHash() => r'766d3849815e1b56c9cb20677ca05f165ad01852';
 
+/// The concerns the user raised, newest first (Your data & consent).
+
+@ProviderFor(pastConcerns)
+final pastConcernsProvider = PastConcernsProvider._();
+
+/// The concerns the user raised, newest first (Your data & consent).
+
+final class PastConcernsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<PastConcern>>,
+          List<PastConcern>,
+          FutureOr<List<PastConcern>>
+        >
+    with
+        $FutureModifier<List<PastConcern>>,
+        $FutureProvider<List<PastConcern>> {
+  /// The concerns the user raised, newest first (Your data & consent).
+  PastConcernsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'pastConcernsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$pastConcernsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<PastConcern>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<PastConcern>> create(Ref ref) {
+    return pastConcerns(ref);
+  }
+}
+
+String _$pastConcernsHash() => r'3f555410860794a6c37fa599806310569a6a88d6';
+
 /// Every write of the account extras, and which are open.
 
 @ProviderFor(AccountExtrasWrite)
@@ -231,7 +277,7 @@ final class AccountExtrasWriteProvider
 }
 
 String _$accountExtrasWriteHash() =>
-    r'22f46befd9c7885769a645a17fca27dc91ce083b';
+    r'ded65b29183504a46319c0e6ce1a31b838f00694';
 
 /// Every write of the account extras, and which are open.
 

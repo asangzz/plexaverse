@@ -18,6 +18,7 @@ import '../../../pricing/domain/consistency_reward.dart'
         kRewardNotOfferedLine;
 import '../../../profile/domain/public_profile_words.dart';
 import '../../application/account_extras_controller.dart';
+import '../../domain/account_extras.dart' show PastConcern;
 import '../../application/privacy_controller.dart';
 import '../../application/settings_controllers.dart';
 import '../../application/settings_write_controller.dart';
@@ -625,6 +626,7 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
     final int? days = await ref
         .read(privacyControllerProvider.notifier)
         .raiseGrievance(category: entry.category, message: entry.message);
+    if (days != null) ref.invalidate(pastConcernsProvider);
     // The deadline comes from the server — it is stamped on the row, and
     // quoting a constant here could promise a date the record disagrees with.
     _say(
@@ -752,11 +754,105 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
             ],
           ),
         ),
+        const _PastConcerns(),
         SizedBox(height: SettingsSection.gap),
         DeleteAccountButton(
           onPressed: () => confirmDeleteAccount(context, ref),
         ),
       ],
+    );
+  }
+}
+
+/// The web's "Your concerns": each concern raised, its kind, whether it is
+/// open, and our reply once there is one. Nothing while none, loading, or
+/// unreadable — the Raise row above still works.
+class _PastConcerns extends ConsumerWidget {
+  const _PastConcerns();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<PastConcern> list =
+        ref.watch(pastConcernsProvider).value ?? const <PastConcern>[];
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(top: SettingsSection.gap),
+      child: SettingsSection(
+        title: 'Your concerns',
+        boxed: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (final PastConcern c in list)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _ConcernCard(concern: c),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConcernCard extends StatelessWidget {
+  const _ConcernCard({required this.concern});
+
+  final PastConcern concern;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: LandingColors.glass,
+        border: Border.all(color: LandingColors.glassLine),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                concern.categoryLabel,
+                style: LandingType.body(13, color: LandingColors.ink62),
+              ),
+              LandingChip(
+                label: concern.statusLabel,
+                dot: concern.isOpen ? LandingColors.xp : LandingColors.live,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            concern.message,
+            style: LandingType.body(
+              15,
+              height: 1.55,
+              color: LandingColors.ink88,
+            ),
+          ),
+          if (concern.response != null) ...<Widget>[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.only(left: 12),
+              decoration: const BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: LandingColors.ghostLine, width: 2),
+                ),
+              ),
+              child: Text(
+                concern.response!,
+                style: LandingType.body(15, height: 1.55),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

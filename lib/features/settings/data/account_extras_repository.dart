@@ -18,6 +18,7 @@ abstract final class AccountExtrasPaths {
   static const String billingState = '/user/billing-state';
   static const String billingGstin = '/user/billing-gstin';
   static const String planFacts = '/billing/plan-facts';
+  static const String grievance = '/user/grievance';
 }
 
 /// Dio-backed [AccountExtrasRepository]. [DioClient] unwraps the envelope.
@@ -164,6 +165,17 @@ class ApiAccountExtrasRepository implements AccountExtrasRepository {
         .get<Map<String, dynamic>>(AccountExtrasPaths.planFacts);
     return PlanFacts.fromJson(_map(r.data));
   }, 'Could not load your plan.');
+
+  @override
+  Future<List<PastConcern>> concerns() => _call(() async {
+    final Response<Map<String, dynamic>> r = await _client
+        .get<Map<String, dynamic>>(AccountExtrasPaths.grievance);
+    final Object? rows = _map(r.data)['grievances'];
+    return <PastConcern>[
+      if (rows is List)
+        for (final Object? row in rows) ?PastConcern.fromJson(row),
+    ];
+  }, 'Could not load your concerns.');
 }
 
 /// The mock flavor's stand-in: obviously-sample data, held in memory.
@@ -263,6 +275,20 @@ class FakeAccountExtrasRepository implements AccountExtrasRepository {
   Future<PlanFacts> planFacts() async {
     await Future<void>.delayed(_latency);
     return const PlanFacts(testAccount: false);
+  }
+
+  @override
+  Future<List<PastConcern>> concerns() async {
+    await Future<void>.delayed(_latency);
+    return const <PastConcern>[
+      PastConcern(
+        id: 'sample-concern',
+        category: 'data_access',
+        status: 'resolved',
+        message: 'Sample concern: please send me a copy of my data.',
+        response: 'Sample reply: your export is ready under Download my data.',
+      ),
+    ];
   }
 }
 

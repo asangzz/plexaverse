@@ -97,6 +97,63 @@ class PlanFacts {
   bool get dollarPass => passCurrency != null && passCurrency != 'INR';
 }
 
+/// A concern the user raised (DPDP s13), as `GET /user/grievance` lists it —
+/// the web's "Your concerns" under Raise a concern.
+class PastConcern {
+  const PastConcern({
+    required this.id,
+    required this.category,
+    required this.status,
+    required this.message,
+    this.response,
+  });
+
+  /// Null when the row is not the expected shape.
+  static PastConcern? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final Object? id = json['id'];
+    final Object? message = json['message'];
+    if (id is! String || message is! String) return null;
+    final Object? category = json['category'];
+    final Object? status = json['status'];
+    final Object? response = json['response'];
+    return PastConcern(
+      id: id,
+      category: category is String ? category : 'other',
+      status: status is String ? status : 'open',
+      message: message,
+      response: response is String && response.trim().isNotEmpty
+          ? response
+          : null,
+    );
+  }
+
+  final String id;
+  final String category;
+  final String status;
+  final String message;
+  final String? response;
+
+  /// The web's CATEGORY_LABELS.
+  String get categoryLabel => switch (category) {
+    'data_access' => 'Access to my data',
+    'data_correction' => 'Correcting my data',
+    'data_erasure' => 'Deleting my data',
+    'consent' => 'Consent',
+    'other' => 'Something else',
+    _ => category,
+  };
+
+  bool get isOpen => status == 'open';
+
+  /// The status as the web prints it ("open", "resolved"), in sentence case.
+  String get statusLabel {
+    final String words = status.replaceAll('_', ' ').trim();
+    if (words.isEmpty) return 'Open';
+    return words[0].toUpperCase() + words.substring(1);
+  }
+}
+
 /// A write the server refused, with the words to show and any field errors.
 class AccountExtrasRefusal implements Exception {
   const AccountExtrasRefusal(
@@ -134,4 +191,5 @@ abstract interface class AccountExtrasRepository {
   });
   Future<void> removeGstin();
   Future<PlanFacts> planFacts();
+  Future<List<PastConcern>> concerns();
 }
