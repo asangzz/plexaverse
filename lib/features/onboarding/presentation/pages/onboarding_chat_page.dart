@@ -242,7 +242,7 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
           // First person, because it answers the greeting's "Ready?" — and
           // because it is echoed verbatim as the user's own bubble.
           ReplyChip(
-            label: "I'm ready",
+            label: 'I’m ready',
             icon: OnboardingGlyphs.rocket,
             onTap: controller.acknowledgeWelcome,
           ),
@@ -267,27 +267,6 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
         hint: hint,
         face: laneFace,
         onPick: (String role) => controller.pickRole(role),
-      ),
-      OnboardingStep.styleChoice => ReplyLane(
-        hint: hint,
-        face: laneFace,
-        chips: <Widget>[
-          ReplyChip(
-            label: 'Upload screenshots',
-            icon: OnboardingGlyphs.image,
-            onTap: () => controller.chooseScreenshots(),
-          ),
-          ReplyChip(
-            label: 'Write a sample',
-            icon: OnboardingGlyphs.pen,
-            onTap: () => controller.chooseWrite(),
-          ),
-          ReplySkipChip(
-            label: 'No screenshots handy',
-            icon: OnboardingGlyphs.skip,
-            onTap: () => controller.skipScreenshots(),
-          ),
-        ],
       ),
       // How the levels work has been said (the web's LEVELS_INTRO, word for
       // word); the one reply goes to Level 1, and the published rules open
@@ -472,12 +451,13 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
         doc: chat.answers.companyDoc,
         onSubmit: controller.submitCompanyDetails,
       ),
-      OnboardingStep.styleScreenshots => UploadPanel(
-        icon: OnboardingGlyphs.image,
-        title: 'Choose screenshots',
-        hint: 'PNG / JPG · up to 5 images',
-        onPick: () => controller.uploadScreenshots(),
-        skipLabel: 'Skip',
+      OnboardingStep.styleScreenshots => ScreenshotsPanel(
+        shots: chat.styleShots,
+        onPick: () => controller.pickScreenshots(),
+        onRemove: controller.removeScreenshot,
+        onAnalyse: chat.isBotTyping
+            ? null
+            : () => controller.analyseScreenshots(),
         onSkip: () => controller.skipScreenshots(),
       ),
       // Still no skip — deliberate. This is the last place the user's own
@@ -516,6 +496,7 @@ List<String> _askLines(OnboardingChatState chat) => switch (chat.step) {
   _ => chat.step.botLines(
     firstName: chat.firstName ?? 'there',
     company: chat.answers.isCompany,
+    learnsFromPosts: chat.learnsFromPosts,
   ),
 };
 

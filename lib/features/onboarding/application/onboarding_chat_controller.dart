@@ -97,6 +97,7 @@ class OnboardingChatController extends _$OnboardingChatController {
   bool _current(int generation) => !_disposed && generation == _generation;
 
   Future<void> _open() async {
+    unawaited(_readStyleLearning());
     final (String? name, String? accountId) = await (
       _repo.fetchDisplayName(),
       _repo.fetchAccountId(),
@@ -109,6 +110,23 @@ class OnboardingChatController extends _$OnboardingChatController {
     if (await _resume()) return;
     if (_disposed) return;
     await _enter(OnboardingStep.welcome);
+  }
+
+  /// Whether the connect line may promise to learn from existing posts. Never
+  /// awaited: the hello does not wait on the consent ledger, and a ledger
+  /// that cannot be read keeps the shorter line.
+  Future<void> _readStyleLearning() async {
+    try {
+      final ConsentLedger ledger = await _settings.fetchConsents();
+      if (_disposed) return;
+      final bool yes = ledger.purposes.any(
+        (ConsentPurposeState p) =>
+            p.purpose == 'style_learning' && p.granted && !p.stale,
+      );
+      if (yes) state = state.copyWith(learnsFromPosts: true);
+    } on Object {
+      // Unreadable: the shorter line.
+    }
   }
 
   /// The signed-in account, which keys the answers kept on this phone.
@@ -294,6 +312,7 @@ class OnboardingChatController extends _$OnboardingChatController {
         : next.botLines(
             firstName: state.firstName ?? 'there',
             company: state.answers.isCompany,
+            learnsFromPosts: state.learnsFromPosts,
           );
     await _sendBotSequence(lines);
     if (next == OnboardingStep.finish && !_disposed) await _finalise();
@@ -346,7 +365,7 @@ class OnboardingChatController extends _$OnboardingChatController {
   /// "I'm ready" — the user's own line, answering the greeting's "Ready?".
   Future<void> acknowledgeWelcome() async {
     if (state.step != OnboardingStep.welcome) return;
-    _echoUser("I'm ready");
+    _echoUser('I’m ready');
     // The brand question is only asked while the company brand is open to new
     // signups. Closed, there is nothing to choose — and the answer is set here
     // rather than left to the default, as on the web, so the finish writes
@@ -1038,7 +1057,7 @@ class OnboardingChatController extends _$OnboardingChatController {
                   'sure everything sounds like you.'
             : "All read — I've absorbed your background and experience.",
       );
-      await _enter(OnboardingStep.styleChoice);
+      await _enter(OnboardingStep.styleWrite);
     } on OnboardingUnavailable {
       if (_disposed) return;
       state = state.copyWith(
@@ -1090,7 +1109,7 @@ class OnboardingChatController extends _$OnboardingChatController {
         ),
       ),
     );
-    await _enter(OnboardingStep.styleChoice);
+    await _enter(OnboardingStep.styleWrite);
   }
 
   // ── Company document & details ────────────────────────────────────────────
@@ -1124,7 +1143,7 @@ class OnboardingChatController extends _$OnboardingChatController {
           'Got it — "${doc.description}". I\'ll use this to keep every post '
           'on-brand.',
         );
-        await _enter(OnboardingStep.styleChoice);
+        await _enter(OnboardingStep.styleWrite);
       } else {
         // Not enough to write from — ask for the gaps rather than fall back to
         // generic content.
@@ -1178,22 +1197,10 @@ class OnboardingChatController extends _$OnboardingChatController {
     );
     state = state.copyWith(answers: state.answers.copyWith(companyDoc: merged));
     _echoUser('Company details added', badge: 'Saved');
-    await _enter(OnboardingStep.styleChoice);
+    await _enter(OnboardingStep.styleWrite);
   }
 
   // ── Voice ─────────────────────────────────────────────────────────────────
-
-  Future<void> chooseScreenshots() async {
-    if (state.step != OnboardingStep.styleChoice) return;
-    _echoUser('Upload screenshots');
-    await _enter(OnboardingStep.styleScreenshots);
-  }
-
-  Future<void> chooseWrite() async {
-    if (state.step != OnboardingStep.styleChoice) return;
-    _echoUser('Write a sample');
-    await _enter(OnboardingStep.styleWrite);
-  }
 
   /// The write-your-own step's quiet "Upload screenshots instead": the web's
   /// `handleChooseScreenshots` — the same echo, then the screenshot step.
@@ -1207,21 +1214,47 @@ class OnboardingChatController extends _$OnboardingChatController {
   /// through to the written sample, never past it: learning a voice from
   /// someone's LinkedIn history needs a scope the product does not hold.
   Future<void> skipScreenshots() async {
-    if (state.step != OnboardingStep.styleChoice &&
-        state.step != OnboardingStep.styleScreenshots) {
-      return;
-    }
+    if (state.step != OnboardingStep.styleScreenshots) return;
     _echoUser("I'll type a sample instead", badge: 'Skipped screenshots');
     await _enter(OnboardingStep.styleWrite);
   }
 
-  /// Up to five screenshots of the user's own posts.
-  Future<void> uploadScreenshots() async {
+  /// "Choose files": adds screenshots of the user's own posts, up to five in
+  /// all (the web's ImageDropzone). Nothing is sent until "Analyse my style".
+  Future<void> pickScreenshots() async {
     if (state.step != OnboardingStep.styleScreenshots) return;
+    final int room = 5 - state.styleShots.length;
+    if (room <= 0) return;
     final List<PickedImage> images = await ref
         .read(imagePickingProvider)
-        .pickMany(limit: 5);
+        .pickMany(limit: room);
     if (images.isEmpty || _disposed) return;
+    if (state.step != OnboardingStep.styleScreenshots) return;
+    state = state.copyWith(
+      styleShots: <PickedImage>[
+        ...state.styleShots,
+        ...images,
+      ].take(5).toList(growable: false),
+    );
+  }
+
+  /// The × on one chosen screenshot.
+  void removeScreenshot(int index) {
+    final List<PickedImage> shots = state.styleShots;
+    if (index < 0 || index >= shots.length) return;
+    state = state.copyWith(
+      styleShots: <PickedImage>[
+        for (int i = 0; i < shots.length; i++)
+          if (i != index) shots[i],
+      ],
+    );
+  }
+
+  /// "Analyse my style": reads the chosen screenshots.
+  Future<void> analyseScreenshots() async {
+    if (state.step != OnboardingStep.styleScreenshots) return;
+    final List<PickedImage> images = state.styleShots;
+    if (images.isEmpty || state.isBotTyping) return;
     _echoUser(
       '${images.length} screenshot${images.length > 1 ? 's' : ''}',
       badge: 'Uploaded',
@@ -1229,7 +1262,10 @@ class OnboardingChatController extends _$OnboardingChatController {
     state = state.copyWith(isBotTyping: true);
     final String? read = await _repo.analyzeStyleScreenshots(images);
     if (_disposed) return;
-    state = state.copyWith(isBotTyping: false);
+    state = state.copyWith(
+      isBotTyping: false,
+      styleShots: const <PickedImage>[],
+    );
     if (read == null) {
       await _sendBot(
         'Hmm, I had trouble reading those — Analysis failed. Want to write a '

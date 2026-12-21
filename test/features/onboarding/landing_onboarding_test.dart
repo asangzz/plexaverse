@@ -51,9 +51,8 @@ void main() {
         OnboardingStep.plan,
         OnboardingStep.cvUpload,
         OnboardingStep.currentRole,
-        OnboardingStep.styleChoice,
-        OnboardingStep.styleScreenshots,
         OnboardingStep.styleWrite,
+        OnboardingStep.styleScreenshots,
         OnboardingStep.discover,
         OnboardingStep.finish,
         OnboardingStep.levelsIntro,
@@ -66,7 +65,7 @@ void main() {
         OnboardingStep.posterStyle,
         OnboardingStep.companyDoc,
         OnboardingStep.companyDetails,
-        OnboardingStep.styleChoice,
+        OnboardingStep.styleWrite,
         OnboardingStep.finish,
       ];
       for (final List<OnboardingStep> path in <List<OnboardingStep>>[
@@ -87,10 +86,10 @@ void main() {
   group('splitAsk', () {
     test('splits at the first sentence and loses nothing', () {
       const String line =
-          "Hey Asang — I'm Plexa. A few questions, then I write and publish "
+          'Hey Asang — I’m Plexa. A few questions, then I write and publish '
           'your LinkedIn posts. Ready?';
       final ({String title, String? detail}) s = splitAsk(line);
-      expect(s.title, "Hey Asang — I'm Plexa.");
+      expect(s.title, 'Hey Asang — I’m Plexa.');
       expect('${s.title} ${s.detail}', line);
     });
 
@@ -135,13 +134,13 @@ void main() {
     id: 'b1',
     role: ChatRole.bot,
     text:
-        'Your LinkedIn PDF gives me your headline, skills and experience — '
-        'so the posts sound like you.',
+        'Your LinkedIn PDF (or your CV) gives me your headline, skills and '
+        'experience — so the posts sound like you.',
   );
   const ChatMessage cvHow = ChatMessage(
     id: 'b2',
     role: ChatRole.bot,
-    text: 'On LinkedIn: your profile → "More" → "Save to PDF".',
+    text: 'On LinkedIn: your profile → “More” → “Save to PDF”.',
   );
 
   testWidgets('the question is the page’s heading, its second line the '
@@ -186,12 +185,12 @@ void main() {
           ChatMessage(
             id: 'b3',
             role: ChatRole.bot,
-            text: "What's your current role? It sets the plan I build for you.",
+            text: 'What’s your current role? It sets the plan I build for you.',
           ),
         ],
       ),
     );
-    expect(find.text("What's your current role?"), findsOneWidget);
+    expect(find.text('What’s your current role?'), findsOneWidget);
     expect(find.text('It sets the plan I build for you.'), findsOneWidget);
     // The profile question is history now: a bubble.
     expect(find.byType(ChatMessageRow), findsNWidgets(2));
@@ -208,7 +207,7 @@ void main() {
     const ChatMessage ask = ChatMessage(
       id: 'b1',
       role: ChatRole.bot,
-      text: "I'll publish on your behalf and learn from your existing posts.",
+      text: 'I’ll publish on your behalf and learn from your existing posts.',
     );
     await pump(
       tester,
@@ -232,7 +231,7 @@ void main() {
     const ChatMessage ask = ChatMessage(
       id: 'b1',
       role: ChatRole.bot,
-      text: "I'll publish on your behalf and learn from your existing posts.",
+      text: 'I’ll publish on your behalf and learn from your existing posts.',
     );
     await pump(
       tester,
@@ -340,7 +339,7 @@ void main() {
           ChatMessage(
             id: 'b1',
             role: ChatRole.bot,
-            text: "That's everything, there. Building your roadmap now…",
+            text: 'That’s everything, there. Building your roadmap now…',
           ),
         ],
       ),

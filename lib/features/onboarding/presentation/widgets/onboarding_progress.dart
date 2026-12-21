@@ -41,7 +41,6 @@ OnboardingProgressPart onboardingProgress(
   OnboardingStep.posterStyle => const OnboardingProgressPart(5, 'Poster style'),
   OnboardingStep.companyDoc || OnboardingStep.companyDetails =>
     const OnboardingProgressPart(5, 'Company details'),
-  OnboardingStep.styleChoice ||
   OnboardingStep.styleScreenshots ||
   OnboardingStep.styleWrite => const OnboardingProgressPart(6, 'Writing voice'),
   OnboardingStep.discover => const OnboardingProgressPart(6, 'Discover'),

@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../../core/platform/image_picking.dart';
 import '../../pricing/domain/plan_offer.dart';
 import '../domain/cv_read_failure.dart';
 import '../domain/onboarding_repository.dart';
@@ -33,6 +34,10 @@ abstract class OnboardingChatState with _$OnboardingChatState {
     /// swaps the composer for the typing hint — wiping what the user typed and
     /// asking them to retry into an emptied box.
     @Default('') String voiceDraft,
+
+    /// The screenshots chosen on the screenshot step, not yet sent — shown
+    /// as thumbnails with a remove button until "Analyse my style".
+    @Default(<PickedImage>[]) List<PickedImage> styleShots,
     @Default(false) bool isFinalising,
 
     /// The 18+ step: the declaration is being saved.
@@ -60,6 +65,12 @@ abstract class OnboardingChatState with _$OnboardingChatState {
     /// whose browser hand-off fails (the app's LinkedIn redirect depends on a
     /// portal setting the web does not) behind a step they cannot pass.
     @Default(false) bool connectFailed,
+
+    /// The user said yes to Plexa reading their existing LinkedIn posts
+    /// (`style_learning`, asked at sign-up). The connect line promises that
+    /// learning only then; while the ledger loads, or cannot be read, it says
+    /// the shorter line — the web's `learnsFromPosts`.
+    @Default(false) bool learnsFromPosts,
 
     /// The connected LinkedIn profile's name, for the web's
     /// "Connected as {name}" line.
