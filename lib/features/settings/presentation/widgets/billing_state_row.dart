@@ -6,6 +6,7 @@ import '../../../pricing/application/billing_state_controller.dart';
 import '../../../pricing/domain/pricing_repository.dart';
 import '../../../pricing/presentation/widgets/billing_state_picker.dart';
 import 'gstin_section.dart';
+import 'plan_billing_parts.dart' show BillingGlassPill, BillingMonoTitle;
 import 'settings_section.dart';
 
 /// Settings → Billing → **Your State** — the buyer's GST State, shown and
@@ -56,62 +57,69 @@ class _BillingStateRowState extends ConsumerState<BillingStateRow> {
   }
 
   Widget _stateSection(BillingState data) {
-    return SettingsSection(
-      title: 'GST State',
-      boxed: false,
-      child: _editing
-          ? BillingStateForm(
-              source: BillingStateSource.settings,
-              onSaved: (SavedBillingState _) => setState(() {
-                _editing = false;
-                _justSaved = true;
-              }),
-              onCancel: () => setState(() => _editing = false),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    final String? label = data.stateName;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const BillingMonoTitle('GST State'),
+        const SizedBox(height: 12),
+        if (_editing)
+          BillingStateForm(
+            source: BillingStateSource.settings,
+            onSaved: (SavedBillingState _) => setState(() {
+              _editing = false;
+              _justSaved = true;
+            }),
+            onCancel: () => setState(() => _editing = false),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            decoration: BoxDecoration(
+              color: LandingColors.glass,
+              border: Border.all(color: LandingColors.glassLine),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Row(
               children: <Widget>[
-                Container(
-                  constraints: const BoxConstraints(minHeight: 52),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  alignment: Alignment.centerLeft,
-                  decoration: BoxDecoration(
-                    color: LandingColors.glass,
-                    border: Border.all(color: LandingColors.glassLine),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    data.stateName ?? 'Not set yet',
-                    style: LandingType.body(
-                      16,
-                      weight: FontWeight.w700,
-                      lineHeight: 22,
-                      color: data.stateName == null
-                          ? LandingColors.ink62
-                          : LandingColors.white,
-                    ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        label ?? 'Not set yet',
+                        style: LandingType.body(17, weight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 4),
+                      SettingsNote(
+                        label != null
+                            ? 'Printed on your invoices. A change applies to '
+                                  'future invoices only.'
+                            : kBillingStateReason,
+                      ),
+                      if (_justSaved) ...<Widget>[
+                        const SizedBox(height: 4),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            'Saved. Invoices from now on show '
+                            '${label ?? 'it'}.',
+                            style: LandingType.body(
+                              13,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                SettingsNote('$kBillingStateReason $kBillingStateChangeNote'),
-                if (_justSaved) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      'Saved.',
-                      style: LandingType.body(
-                        14,
-                        weight: FontWeight.w700,
-                        lineHeight: 20,
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                GhostButton(
-                  label: data.declared ? 'Change State' : 'Add your State',
-                  expand: true,
+                const SizedBox(width: 12),
+                BillingGlassPill(
+                  label: label != null ? 'Change' : 'Add your State',
+                  semanticLabel: label != null
+                      ? 'Change your GST State'
+                      : 'Add your GST State',
                   onPressed: () {
                     ref
                         .read(
@@ -128,6 +136,8 @@ class _BillingStateRowState extends ConsumerState<BillingStateRow> {
                 ),
               ],
             ),
+          ),
+      ],
     );
   }
 }

@@ -7,6 +7,8 @@ import '../../../pricing/application/pricing_controller.dart';
 import '../../../pricing/domain/pricing_repository.dart';
 import '../../application/account_extras_controller.dart';
 import '../../domain/account_extras.dart';
+import 'plan_billing_parts.dart'
+    show BillingGlassPill, BillingMonoTitle, GlassBox;
 import 'settings_page_kit.dart';
 import 'settings_section.dart';
 
@@ -23,7 +25,12 @@ import 'settings_section.dart';
 /// the bearer token, so a URL handed to a browser could only 401. The page is
 /// fetched through the app's client and shown on [showTaxDocumentSheet].
 class TaxDocumentsList extends ConsumerWidget {
-  const TaxDocumentsList({super.key});
+  const TaxDocumentsList({this.fromNotice = false, super.key});
+
+  /// Opened from an invoice's notice (`?section=invoices`, the web's
+  /// `#invoices`): the newest document carries "From your notice" on the
+  /// highlighted box.
+  final bool fromNotice;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,115 +38,152 @@ class TaxDocumentsList extends ConsumerWidget {
       taxDocumentsProvider,
     );
 
-    if (documents.hasError && !documents.isLoading) {
-      return Padding(
-        padding: EdgeInsets.only(top: SettingsSection.gap),
-        child: SettingsSection(
-          title: 'Invoices',
-          boxed: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              const UnavailableNote(
-                message: 'We could not load your invoices.',
-              ),
-              const SizedBox(height: 8),
-              SettingsPillButton(
-                label: 'Try again',
-                onPressed: () => ref.invalidate(taxDocumentsProvider),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (!documents.hasValue) return const SizedBox.shrink();
-    final List<TaxDocument> list = documents.value!;
-    if (list.isEmpty) return const _NoInvoicesYet();
-
-    return Padding(
-      padding: EdgeInsets.only(top: SettingsSection.gap),
-      child: SettingsSection(
-        title: 'Invoices',
-        padded: false,
+    final Widget body;
+    if (documents.hasError && !documents.hasValue && !documents.isLoading) {
+      body = Semantics(
+        liveRegion: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            for (int i = 0; i < list.length; i++) ...<Widget>[
-              if (i > 0) const SettingsDivider(),
-              _DocumentRow(document: list[i]),
-            ],
+            Text(
+              'We could not load your invoices',
+              style: LandingType.body(17, weight: FontWeight.w700, height: 1.4),
+            ),
+            const SizedBox(height: 8),
+            const SettingsNote(
+              'Nothing about your plan or AutoPay has changed. Your invoices '
+              'are also in the emails we sent for each payment.',
+            ),
+            const SizedBox(height: 16),
+            PrimaryButton(
+              label: 'Try again',
+              expand: true,
+              onPressed: () => ref.invalidate(taxDocumentsProvider),
+            ),
           ],
         ),
+      );
+    } else if (!documents.hasValue) {
+      body = const ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            LandingSkeleton(width: 160, height: 20),
+            SizedBox(height: 8),
+            LandingSkeleton(height: 16),
+          ],
+        ),
+      );
+    } else if (documents.value!.isEmpty) {
+      body = const _NoInvoicesYet();
+    } else {
+      final List<TaxDocument> list = documents.value!;
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (int i = 0; i < list.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(height: 10),
+            _DocumentCard(document: list[i], fromNotice: fromNotice && i == 0),
+          ],
+        ],
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(top: SettingsSection.gap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const BillingMonoTitle('Invoices'),
+          const SizedBox(height: 14),
+          body,
+        ],
       ),
     );
   }
 }
 
-class _DocumentRow extends StatelessWidget {
-  const _DocumentRow({required this.document});
+/// "GST invoice. Pays for 9 Dec – 8 Jan, including GST." — the web's
+/// `invoiceLine`, with the period's ends as the document prints them.
+String invoiceLine(TaxDocument doc) {
+  final String kind = switch (doc.kind) {
+    TaxDocumentKind.invoice => 'GST invoice',
+    TaxDocumentKind.creditNote => 'Credit note',
+    TaxDocumentKind.refundVoucher => 'Refund voucher',
+    TaxDocumentKind.other => 'Tax document',
+  };
+  final DateTime? from = doc.periodFrom;
+  final DateTime? to = doc.periodTo;
+  if (doc.kind == TaxDocumentKind.invoice && from != null && to != null) {
+    return '$kind. Pays for ${istDay(from)} – ${istDay(to)}, including GST.';
+  }
+  return '$kind.';
+}
+
+/// One document — the web's `InvoiceDoc`: its date and number, the amount,
+/// what it is, and View or print / Download.
+class _DocumentCard extends StatelessWidget {
+  const _DocumentCard({required this.document, required this.fromNotice});
 
   final TaxDocument document;
+  final bool fromNotice;
 
   @override
   Widget build(BuildContext context) {
-    final String label = document.kind.label;
-    final String amount = documentRupees(document.totalPaise);
-    final String issued = istDay(document.issuedAt);
-    final TextStyle strong = LandingType.body(
-      16,
-      weight: FontWeight.w700,
-      lineHeight: 22,
-    );
-    final TextStyle quiet = LandingType.body(
-      14,
-      lineHeight: 20,
-      color: LandingColors.ink62,
-    );
-
-    return LandingPressable(
-      onTap: () => showTaxDocumentSheet(context, document),
-      semanticLabel: '$label ${document.number}, $issued, $amount. Open',
-      builder: (BuildContext context, bool pressed) => ExcludeSemantics(
-        child: Container(
-          color: pressed ? LandingColors.ghostHover : null,
-          constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
+    final String number = document.number;
+    return GlassBox(
+      highlight: fromNotice,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (fromNotice) ...<Widget>[
+            const LandingChip(label: 'From your notice', dot: LandingColors.xp),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: <Widget>[
-              const SettingsIconTile(
-                child: LandingIcon(SettingsGlyphs.receipt, size: 18),
-              ),
-              const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(label, style: strong),
-                    const SizedBox(height: 2),
-                    Text(document.number, style: quiet),
-                  ],
+                child: Text(
+                  '${istDay(document.issuedAt)} · $number',
+                  style: LandingType.body(
+                    15,
+                    weight: FontWeight.w700,
+                    height: 1.45,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: <Widget>[
-                  Text(amount, style: strong),
-                  const SizedBox(height: 2),
-                  Text(issued, style: quiet),
-                ],
-              ),
-              const SizedBox(width: 8),
-              const LandingIcon(
-                SettingsGlyphs.chevron,
-                size: 18,
-                color: LandingColors.ink45,
+              Text(
+                rupeesFromPaise(document.totalPaise),
+                style: LandingType.display(24, em: -0.02, height: 1.1),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 10),
+          SettingsNote(invoiceLine(document)),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              BillingGlassPill(
+                label: 'View or print',
+                glyph: SettingsGlyphs.document,
+                semanticLabel: 'View or print $number',
+                onPressed: () => showTaxDocumentSheet(context, document),
+              ),
+              BillingGlassPill(
+                label: 'Download',
+                glyph: SettingsGlyphs.download,
+                semanticLabel: 'Download $number',
+                onPressed: () =>
+                    showTaxDocumentSheet(context, document, download: true),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -147,15 +191,22 @@ class _DocumentRow extends StatelessWidget {
 
 /// Opens [document] on a sheet: fetched with the user's token, read as text,
 /// and offered whole to the share sheet.
-Future<void> showTaxDocumentSheet(BuildContext context, TaxDocument document) =>
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0x00000000),
-      barrierColor: const Color(0xB3000000),
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (BuildContext _) => TaxDocumentSheet(document: document),
-    );
+///
+/// [download] is the web's Download link: once the page has loaded it goes
+/// straight to the share sheet (Save to Files / Drive), as a download would.
+Future<void> showTaxDocumentSheet(
+  BuildContext context,
+  TaxDocument document, {
+  bool download = false,
+}) => showModalBottomSheet<void>(
+  context: context,
+  backgroundColor: const Color(0x00000000),
+  barrierColor: const Color(0xB3000000),
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (BuildContext _) =>
+      TaxDocumentSheet(document: document, download: download),
+);
 
 /// One tax document, in the app.
 ///
@@ -165,9 +216,16 @@ Future<void> showTaxDocumentSheet(BuildContext context, TaxDocument document) =>
 /// the one that prints or saves as PDF — leaves through **Save or share**, as
 /// the `.html` file the web's Download link gives.
 class TaxDocumentSheet extends ConsumerStatefulWidget {
-  const TaxDocumentSheet({required this.document, super.key});
+  const TaxDocumentSheet({
+    required this.document,
+    this.download = false,
+    super.key,
+  });
 
   final TaxDocument document;
+
+  /// Opened by Download: hand the page to the share sheet once it loads.
+  final bool download;
 
   @override
   ConsumerState<TaxDocumentSheet> createState() => _TaxDocumentSheetState();
@@ -176,6 +234,9 @@ class TaxDocumentSheet extends ConsumerStatefulWidget {
 class _TaxDocumentSheetState extends ConsumerState<TaxDocumentSheet> {
   bool _sharing = false;
   String? _shareError;
+
+  /// Download has already handed the page over once.
+  bool _downloaded = false;
 
   Future<void> _share(String html) async {
     setState(() {
@@ -205,6 +266,12 @@ class _TaxDocumentSheetState extends ConsumerState<TaxDocumentSheet> {
       taxDocumentHtmlProvider(document.id),
     );
     final String? html = page.hasValue && !page.hasError ? page.value : null;
+    if (widget.download && html != null && !_downloaded) {
+      _downloaded = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _share(html);
+      });
+    }
 
     return DraggableScrollableSheet(
       initialChildSize: 0.85,
@@ -364,28 +431,17 @@ class _NoInvoicesYet extends ConsumerWidget {
               'to you as well.'
         : 'Your GST invoices appear here after each payment, to view, print '
               'or download. We email them to you as well.';
-    return Padding(
-      padding: EdgeInsets.only(top: SettingsSection.gap),
-      child: SettingsSection(
-        title: 'Invoices',
-        boxed: false,
-        child: _EmptyBox(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                'No invoices yet',
-                style: LandingType.body(
-                  15,
-                  weight: FontWeight.w700,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 6),
-              SettingsNote(line),
-            ],
+    return _EmptyBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'No invoices yet',
+            style: LandingType.body(15, weight: FontWeight.w700, height: 1.45),
           ),
-        ),
+          const SizedBox(height: 6),
+          SettingsNote(line),
+        ],
       ),
     );
   }

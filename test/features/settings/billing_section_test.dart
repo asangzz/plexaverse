@@ -1053,14 +1053,8 @@ void main() {
       );
       expect(text, contains('GST State'));
       expect(text, contains('Not set yet'));
-      expect(
-        text,
-        contains(
-          'It is printed on your GST invoices. Changing it applies to '
-          'invoices issued from now on; invoices already issued keep the '
-          'State they were issued with.',
-        ),
-      );
+      // The web's GstDetailsPanel: the reason while none is on record.
+      expect(text, contains('It is printed on your GST invoices.'));
 
       // The invoices' empty state and the GSTIN card sit below it now.
       await tester.ensureVisible(find.text('Add your State'));
@@ -1077,6 +1071,7 @@ void main() {
       await step(tester);
       await tester.tap(find.text('Bihar'));
       await step(tester);
+      await tester.ensureVisible(find.text('Save'));
       await tester.tap(find.text('Save'));
       await step(tester);
 
@@ -1085,8 +1080,15 @@ void main() {
       expect(saved.source, BillingStateSource.settings);
       text = texts(tester);
       expect(text, contains('Bihar'));
-      expect(text, contains('Saved.'));
-      expect(text, contains('Change State'));
+      expect(
+        text,
+        contains(
+          'Printed on your invoices. A change applies to future invoices '
+          'only.',
+        ),
+      );
+      expect(text, contains('Saved. Invoices from now on show Bihar.'));
+      expect(text, contains('Change'));
     });
 
     testWidgets('a buyer abroad with no State is shown none', (

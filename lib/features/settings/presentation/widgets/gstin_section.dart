@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/account_extras_controller.dart';
 import '../../domain/account_extras.dart';
+import 'plan_billing_parts.dart' show BillingGlassPill, BillingMonoTitle;
 import 'settings_section.dart';
 
 /// The web's GSTIN_COPY (lib/gstin.ts), word for word.
@@ -58,78 +59,84 @@ class _GstinSectionState extends ConsumerState<GstinSection> {
     if (gstin.hasError && !gstin.hasValue) return const SizedBox.shrink();
     if (!gstin.hasValue) return const SectionSkeleton(lines: 2);
     final BuyerGstin? value = gstin.value;
-    return SettingsSection(
-      title: 'GSTIN',
-      boxed: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-            decoration: BoxDecoration(
-              color: LandingColors.glass,
-              border: Border.all(color: LandingColors.glassLine),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      if (value != null) ...<Widget>[
-                        Text(
-                          value.gstin,
-                          style: LandingType.mono(
-                            16,
-                            weight: FontWeight.w700,
-                            em: 0.04,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(value.legalName, style: LandingType.body(14)),
-                        const SizedBox(height: 4),
-                        const SettingsNote(
-                          'Printed on your invoices with the registered '
-                          'address. A change applies to future invoices only.',
-                        ),
-                      ] else ...<Widget>[
-                        Text(
-                          'None',
-                          style: LandingType.body(17, weight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 4),
-                        const SettingsNote(GstinCopy.reason),
-                      ],
-                      if (_status != null) ...<Widget>[
-                        const SizedBox(height: 6),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            _status!,
-                            style: LandingType.body(
-                              13,
-                              weight: FontWeight.w600,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const BillingMonoTitle('GSTIN'),
+        const SizedBox(height: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              decoration: BoxDecoration(
+                color: LandingColors.glass,
+                border: Border.all(color: LandingColors.glassLine),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        if (value != null) ...<Widget>[
+                          Text(
+                            value.gstin,
+                            style: LandingType.mono(
+                              16,
+                              weight: FontWeight.w700,
+                              em: 0.04,
                             ),
                           ),
-                        ),
+                          const SizedBox(height: 4),
+                          Text(value.legalName, style: LandingType.body(14)),
+                          const SizedBox(height: 4),
+                          const SettingsNote(
+                            'Printed on your invoices with the registered '
+                            'address. A change applies to future invoices only.',
+                          ),
+                        ] else ...<Widget>[
+                          Text(
+                            'None',
+                            style: LandingType.body(
+                              17,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const SettingsNote(GstinCopy.reason),
+                        ],
+                        if (_status != null) ...<Widget>[
+                          const SizedBox(height: 6),
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              _status!,
+                              style: LandingType.body(
+                                13,
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                GhostButton(
-                  label: value == null ? 'Add GSTIN' : 'Change',
-                  semanticLabel: value == null
-                      ? 'Add your GSTIN'
-                      : 'Change or remove your GSTIN',
-                  onPressed: () => _edit(value),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  BillingGlassPill(
+                    label: value == null ? 'Add GSTIN' : 'Change',
+                    semanticLabel: value == null
+                        ? 'Add your GSTIN'
+                        : 'Change or remove your GSTIN',
+                    onPressed: () => _edit(value),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }

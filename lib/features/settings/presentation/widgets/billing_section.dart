@@ -15,7 +15,8 @@ import '../../../pricing/application/plan_checkout.dart';
 import '../../../pricing/application/pricing_controller.dart';
 import '../../../pricing/domain/consistency_reward.dart';
 import '../../../pricing/domain/pricing_repository.dart';
-import '../../../pricing/presentation/widgets/allowances_card.dart';
+import '../../../business_english/application/business_english_controllers.dart';
+import '../../../business_english/domain/practice.dart';
 import '../../../pricing/presentation/widgets/billing_state_picker.dart';
 import '../../../pricing/presentation/widgets/consistency_reward_section.dart';
 import '../../application/settings_controllers.dart';
@@ -71,10 +72,20 @@ class BillingSection extends ConsumerWidget {
     this.showAllowances = false,
     this.anchors = const <String, GlobalKey>{},
     this.fromNotice = false,
+    this.invoicesFromNotice = false,
+    this.focusNodes = const <String, FocusNode>{},
     super.key,
   });
 
   final UserPreferences preferences;
+
+  /// Opened from an invoice's notice (`?section=invoices`): the newest
+  /// document is marked "From your notice".
+  final bool invoicesFromNotice;
+
+  /// Focus nodes on the cards a notice can open the page at; the page moves
+  /// focus to the named one once it is drawn (the web's `focus()`).
+  final Map<String, FocusNode> focusNodes;
 
   /// Opened from the debit's notice (`?section=debit`, the web's `#debit`):
   /// the next debit is marked "From your notice".
@@ -87,7 +98,11 @@ class BillingSection extends ConsumerWidget {
 
   Widget _anchor(String name, Widget child) {
     final GlobalKey? key = anchors[name];
-    return key == null ? child : KeyedSubtree(key: key, child: child);
+    final FocusNode? node = focusNodes[name];
+    final Widget focused = node == null
+        ? child
+        : Focus(focusNode: node, child: child);
+    return key == null ? focused : KeyedSubtree(key: key, child: focused);
   }
 
   /// Draws the board's "What's left" list (a read of the plan's live
@@ -295,27 +310,30 @@ class BillingSection extends ConsumerWidget {
         ],
 
         // The GST documents — nothing at all until there is one.
-        _anchor('invoices', const TaxDocumentsList()),
+        _anchor('invoices', TaxDocumentsList(fromNotice: invoicesFromNotice)),
 
         // The State every GST invoice names — India only.
         _anchor('gst', const BillingStateRow()),
 
         if (mandate != null && onToken) ...<Widget>[
           SizedBox(height: SettingsSection.gap),
-          const SettingsSection(
-            title: 'Other ways to stop',
-            boxed: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                SettingsPara(
-                  'You can also stop AutoPay in your UPI app, at your bank, or '
-                  'by writing to us. Stopping it in your UPI app or at your '
-                  'bank ends it here too.',
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const BillingMonoTitle('Other ways to stop'),
+              const SizedBox(height: 8),
+              Text(
+                'You can also stop AutoPay in your UPI app, at your bank, or '
+                'by writing to us. Stopping it in your UPI app or at your '
+                'bank ends it here too.',
+                style: LandingType.body(
+                  14,
+                  height: 1.6,
+                  color: LandingColors.ink62,
                 ),
-                _RefundPolicyLink(),
-              ],
-            ),
+              ),
+              const _RefundPolicyLink(),
+            ],
           ),
         ],
       ],
@@ -323,78 +341,286 @@ class BillingSection extends ConsumerWidget {
   }
 }
 
-/// The board's "What's left today": the first rows of the plan's live
-/// allowances with what is left, and every row on a sheet.
-class _AllowancesLeft extends ConsumerWidget {
+/// The board's "What's left" — the web's `AllowancesCard`: the leading
+/// allowances with what is left in each one's own period ("2 of 14 left this
+/// week"), and, opened in place, every allowance grouped by when it resets,
+/// with the Business English calls (their own cap, any 24 hours).
+///
+/// Limits count on India time for everyone, so the card says "India time".
+/// A feature an admin set to unmetered says "No limit".
+class _AllowancesLeft extends ConsumerStatefulWidget {
   const _AllowancesLeft();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AllowanceTable? table = ref.watch(planAllowancesProvider).value;
-    if (table == null || !table.live || table.rows.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    final List<Allowance> shown = table.rows.take(3).toList();
-    return Padding(
-      padding: EdgeInsets.only(top: SettingsSection.gap),
-      child: SettingsSection(
-        title: "What's left",
-        padded: false,
+  ConsumerState<_AllowancesLeft> createState() => _AllowancesLeftState();
+}
+
+/// The web's `LEADING_ALLOWANCES`, in the board's order.
+const List<String> _leadingAllowances = <String>[
+  'ai_generate_post',
+  'ai_generate_image',
+  'ai_refine_post',
+  'ai_news_search',
+];
+
+class _AllowancesLeftState extends ConsumerState<_AllowancesLeft> {
+  /// "Show all N allowances" is open (UI only).
+  bool _all = false;
+
+  static String _left(Allowance a, {required bool withLeft}) {
+    if (!a.enabled) return 'No limit';
+    final int left = (a.remaining ?? a.limit).clamp(0, a.limit);
+    if (!withLeft) return '$left of ${a.limit}';
+    final String phrase = switch (a.period) {
+      AllowancePeriod.month => 'this month',
+      AllowancePeriod.week => 'this week',
+      AllowancePeriod.day => 'today',
+    };
+    return '$left of ${a.limit} left $phrase';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AsyncValue<AllowanceTable> read = ref.watch(planAllowancesProvider);
+    final PracticeOverview? english = ref
+        .watch(practiceOverviewControllerProvider)
+        .value;
+    final PracticeOverview? calls = english != null && english.configured
+        ? english
+        : null;
+
+    final AllowanceTable? table = read.value;
+    final Widget body;
+    if (table != null && !table.live) {
+      // The read failed (the static fallback stands in on Pricing): never a
+      // count the server did not give.
+      body = Semantics(
+        liveRegion: true,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            for (int i = 0; i < shown.length; i++) ...<Widget>[
-              if (i > 0) const SettingsDivider(),
-              MergeSemantics(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          shown[i].label,
-                          style: LandingType.body(
-                            16,
-                            weight: FontWeight.w700,
-                            lineHeight: 22,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        shown[i].remainingLabel ?? shown[i].amountLabel,
-                        style: LandingType.body(
-                          14,
-                          lineHeight: 20,
-                          color: LandingColors.ink62,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-            const SettingsDivider(),
+            const SettingsNote('We could not load what is left.'),
+            QuietButton(
+              label: 'Try again',
+              onPressed: () => ref.invalidate(planAllowancesProvider),
+            ),
+          ],
+        ),
+      );
+    } else if (table == null) {
+      body = const ExcludeSemantics(
+        child: _AllowanceBox(
+          children: <Widget>[
             Padding(
-              padding: const EdgeInsets.all(12),
-              child: QuietButton(
-                label: 'Show all ${table.rows.length} allowances',
-                onPressed: () => LandingSheet.show<void>(
-                  context,
-                  builder: (BuildContext ctx) => LandingSheet(
-                    title: 'What your plan includes',
-                    child: AllowancesCard(table: table),
-                  ),
-                ),
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  LandingSkeleton(height: 16),
+                  SizedBox(height: 8),
+                  LandingSkeleton(height: 16),
+                  SizedBox(height: 8),
+                  LandingSkeleton(width: 180, height: 16),
+                ],
               ),
             ),
           ],
         ),
+      );
+    } else if (!_all) {
+      final Map<String, Allowance> byKey = <String, Allowance>{
+        for (final Allowance a in table.rows) a.key: a,
+      };
+      final List<Allowance> lead = <Allowance>[
+        for (final String k in _leadingAllowances) ?byKey[k],
+      ];
+      final int total = table.rows.length + (calls != null ? 1 : 0);
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _AllowanceBox(
+            label: "What's left",
+            children: <Widget>[
+              for (final Allowance a in lead)
+                _AllowanceLine(label: a.label, value: _left(a, withLeft: true)),
+            ],
+          ),
+          if (total > lead.length)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: QuietButton(
+                label: 'Show all $total allowances',
+                onPressed: () => setState(() => _all = true),
+              ),
+            ),
+        ],
+      );
+    } else {
+      final List<Allowance> rows = table.rows;
+      List<Allowance> of(AllowancePeriod p) => <Allowance>[
+        for (final Allowance a in rows)
+          if (a.period == p) a,
+      ];
+      final List<Allowance> day = of(AllowancePeriod.day);
+      final List<Allowance> week = of(AllowancePeriod.week);
+      final List<Allowance> month = of(AllowancePeriod.month);
+      final DateTime? monthReset = month.isEmpty ? null : month.first.resetsAt;
+      Widget group(String title) => Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 10),
+        child: Text(
+          title,
+          style: LandingType.mono(13, height: 1.45, color: LandingColors.ink62),
+        ),
+      );
+      Widget box(String label, List<Allowance> list) => _AllowanceBox(
+        label: label,
+        children: <Widget>[
+          for (final Allowance a in list)
+            _AllowanceLine(label: a.label, value: _left(a, withLeft: false)),
+        ],
+      );
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (day.isNotEmpty) ...<Widget>[
+            group('Every day · resets 12:00 am'),
+            box('Every day', day),
+          ],
+          if (week.isNotEmpty) ...<Widget>[
+            group('Every week · resets Sunday 12:00 am'),
+            box('Every week', week),
+          ],
+          if (month.isNotEmpty) ...<Widget>[
+            group(
+              'Every month'
+              '${monthReset != null ? ' · resets ${istDay(monthReset)}' : ''}',
+            ),
+            box('Every month', month),
+          ],
+          if (calls != null) ...<Widget>[
+            group('Business English · any 24 hours'),
+            _AllowanceBox(
+              label: 'Business English',
+              children: <Widget>[
+                _AllowanceLine(
+                  label: 'Calls with Plexa',
+                  value: '${calls.callsLeft} of ${calls.dailyLimit}',
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          const SettingsNote(
+            'Counts show what is left. A try that fails is never counted.',
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: QuietButton(
+              label: 'Show fewer',
+              onPressed: () => setState(() => _all = false),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(top: SettingsSection.gap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: <Widget>[
+              BillingMonoTitle(
+                _all ? 'What your plan includes' : "What's left",
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'India time',
+                  textAlign: TextAlign.right,
+                  style: LandingType.mono(
+                    13,
+                    height: 1.45,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          body,
+        ],
       ),
     );
   }
+}
+
+/// The rows' glass box: 20px radius, 16 in, rows split by a hairline.
+class _AllowanceBox extends StatelessWidget {
+  const _AllowanceBox({required this.children, this.label});
+
+  final List<Widget> children;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    container: label != null,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: LandingColors.glass,
+        border: Border.all(color: LandingColors.glassLine),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (int i = 0; i < children.length; i++)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: i == 0
+                    ? null
+                    : const Border(
+                        top: BorderSide(color: LandingColors.hairline),
+                      ),
+              ),
+              child: children[i],
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// One allowance: its name (15, ink 88) and what is left (15 / 700).
+class _AllowanceLine extends StatelessWidget {
+  const _AllowanceLine({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              label,
+              style: LandingType.body(15, color: LandingColors.ink88),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(value, style: LandingType.body(15, weight: FontWeight.w700)),
+        ],
+      ),
+    ),
+  );
 }
 
 /// The account's UPI AutoPay mandate — the web's `BillingPanel`. Its invoice

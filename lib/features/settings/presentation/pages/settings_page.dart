@@ -653,7 +653,9 @@ class SettingsAccountPage extends ConsumerWidget {
 ///
 /// Opened from a notice at one of its cards ([section]: `debit`,
 /// `invoices`, `gst`, `allowances` — the web's `#debit` …): that card is
-/// scrolled into view once it is drawn. Each card loads on its own, so the
+/// scrolled to the middle of the screen and focused once it is drawn; the
+/// next debit (`debit`) or the newest document (`invoices`) is marked "From
+/// your notice" on the highlighted box. Each card loads on its own, so the
 /// page waits for the card itself, for up to 10 s, as the web does.
 class SettingsBillingPage extends ConsumerStatefulWidget {
   const SettingsBillingPage({this.section, super.key});
@@ -678,6 +680,10 @@ class _SettingsBillingPageState extends ConsumerState<SettingsBillingPage> {
     for (final String s in SettingsBillingPage.sections)
       s: GlobalKey(debugLabel: 'billing-$s'),
   };
+  late final Map<String, FocusNode> _focus = <String, FocusNode>{
+    for (final String s in SettingsBillingPage.sections)
+      s: FocusNode(debugLabel: 'billing-$s', skipTraversal: true),
+  };
   Timer? _seek;
   int _tries = 0;
 
@@ -691,13 +697,16 @@ class _SettingsBillingPageState extends ConsumerState<SettingsBillingPage> {
         final BuildContext? target = _anchors[section]!.currentContext;
         if (target != null) {
           t.cancel();
+          // The web's scrollIntoView({ block: 'center' }) and focus(): the
+          // card the notice is about, centred, with focus on it.
           Scrollable.ensureVisible(
             target,
-            alignment: 0.1,
+            alignment: 0.5,
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 300),
           );
+          _focus[section]!.requestFocus();
         } else if (_tries >= 40) {
           t.cancel();
         }
@@ -708,6 +717,9 @@ class _SettingsBillingPageState extends ConsumerState<SettingsBillingPage> {
   @override
   void dispose() {
     _seek?.cancel();
+    for (final FocusNode node in _focus.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -727,7 +739,9 @@ class _SettingsBillingPageState extends ConsumerState<SettingsBillingPage> {
             preferences: prefs,
             showAllowances: true,
             anchors: _anchors,
+            focusNodes: _focus,
             fromNotice: widget.section == 'debit',
+            invoicesFromNotice: widget.section == 'invoices',
           ),
         ),
       ],

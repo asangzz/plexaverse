@@ -232,6 +232,8 @@ final TaxDocument _invoice = TaxDocument(
   number: 'PX/2627/000001',
   issuedAt: DateTime.utc(2026, 11, 21, 6, 30),
   totalPaise: 39900,
+  periodFrom: DateTime.utc(2026, 12, 16, 4, 30),
+  periodTo: DateTime.utc(2027, 1, 16, 4, 30),
 );
 
 final TaxDocument _creditNote = TaxDocument(
@@ -259,6 +261,7 @@ Future<void> _pumpSection(
   WidgetTester tester,
   _Invoices repo, {
   _Sharing? sharing,
+  bool invoicesFromNotice = false,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -277,10 +280,13 @@ Future<void> _pumpSection(
               const GeoPricing(personalPrice: 399, companyPrice: 1199),
         ),
       ],
-      child: const MaterialApp(
+      child: MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: BillingSection(preferences: UserPreferences()),
+            child: BillingSection(
+              preferences: const UserPreferences(),
+              invoicesFromNotice: invoicesFromNotice,
+            ),
           ),
         ),
       ),
@@ -291,10 +297,12 @@ Future<void> _pumpSection(
   await tester.pump();
 }
 
-/// Taps a document row and lets the sheet open and its page load.
+/// Taps a document's "View or print" and lets the sheet open and its page
+/// load.
 Future<void> _open(WidgetTester tester, String number) async {
-  await tester.ensureVisible(find.text(number));
-  await tester.tap(find.text(number));
+  final Finder view = find.bySemanticsLabel('View or print $number');
+  await tester.ensureVisible(view);
+  await tester.tap(view);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
   await tester.pump();
@@ -518,11 +526,12 @@ void main() {
       expect(text, contains('Invoices'));
       expect(text, contains('No invoices yet'));
       expect(text, isNot(contains('Tax invoice')));
-      expect(text, isNot(contains('We could not load your invoices.')));
+      expect(text, isNot(contains('We could not load your invoices')));
       expect(find.byType(BillingSection), findsOneWidget);
     });
 
-    testWidgets('each document: its kind, number, date and amount', (
+    testWidgets('each document: its date and number, amount, what it is, '
+        'and view / download — the web\'s InvoiceDoc', (
       WidgetTester tester,
     ) async {
       await _pumpSection(
@@ -532,29 +541,69 @@ void main() {
       final List<String> text = texts(tester);
       expect(text, contains('Invoices'));
       for (final String s in <String>[
-        'Tax invoice',
-        'PX/2627/000001',
-        '21 Nov',
-        'Credit note',
-        'PXC/2627/000001',
-        '22 Nov',
-        'Refund voucher',
-        'PXR/2627/000001',
-        '20 Nov',
-        '₹1.00',
+        '21 Nov · PX/2627/000001',
+        'GST invoice. Pays for 16 Dec – 16 Jan, including GST.',
+        '22 Nov · PXC/2627/000001',
+        'Credit note.',
+        '20 Nov · PXR/2627/000001',
+        'Refund voucher.',
+        '₹1',
       ]) {
         expect(text, contains(s));
       }
-      expect(text.where((String l) => l == '₹399.00'), hasLength(2));
+      // The web's rupeesFromPaise: no ".00" on the card.
+      expect(text.where((String l) => l == '₹399'), hasLength(2));
+      expect(find.text('View or print'), findsNWidgets(3));
+      expect(find.text('Download'), findsNWidgets(3));
+      expect(find.text('From your notice'), findsNothing);
       // Newest first, as the server sent them — never re-sorted here.
       expect(
-        text.indexOf('Credit note'),
-        lessThan(text.indexOf('Tax invoice')),
+        text.indexOf('Credit note.'),
+        lessThan(
+          text.indexOf(
+            'GST invoice. Pays for 16 Dec – 16 Jan, '
+            'including GST.',
+          ),
+        ),
       );
       expect(
-        text.indexOf('Tax invoice'),
-        lessThan(text.indexOf('Refund voucher')),
+        text.indexOf('Credit note.'),
+        lessThan(text.indexOf('Refund voucher.')),
       );
+    });
+
+    testWidgets('opened from an invoice\'s notice, the newest document is '
+        'marked', (WidgetTester tester) async {
+      await _pumpSection(
+        tester,
+        _Invoices(documents: <TaxDocument>[_invoice, _voucher]),
+        invoicesFromNotice: true,
+      );
+      expect(find.text('From your notice'), findsOneWidget);
+      final List<String> text = texts(tester);
+      expect(
+        text.indexOf('From your notice'),
+        lessThan(text.indexOf('21 Nov · PX/2627/000001')),
+      );
+    });
+
+    testWidgets('Download hands the page to the share sheet once it loads', (
+      WidgetTester tester,
+    ) async {
+      final _Sharing sharing = _Sharing();
+      await _pumpSection(
+        tester,
+        _Invoices(documents: <TaxDocument>[_invoice]),
+        sharing: sharing,
+      );
+      final Finder download = find.bySemanticsLabel('Download PX/2627/000001');
+      await tester.ensureVisible(download);
+      await tester.tap(download);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      await tester.pump();
+      expect(sharing.files.single.$1, 'PX-2627-000001.html');
     });
 
     testWidgets('an unreadable list says so and tries again', (
@@ -565,7 +614,7 @@ void main() {
         listFails: 1,
       );
       await _pumpSection(tester, repo);
-      expect(texts(tester), contains('We could not load your invoices.'));
+      expect(texts(tester), contains('We could not load your invoices'));
 
       // The section's only retry: the mandate read did not fail.
       final Finder retry = find.text('Try again');
@@ -576,7 +625,7 @@ void main() {
       await tester.pump();
       expect(repo.listReads, 2);
       expect(texts(tester), contains('Invoices'));
-      expect(texts(tester), contains('PX/2627/000001'));
+      expect(texts(tester), contains('21 Nov · PX/2627/000001'));
     });
 
     testWidgets('a document opens in the app, read with the app client, and '
