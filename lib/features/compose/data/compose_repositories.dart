@@ -155,6 +155,9 @@ class ApiComposeRepository implements ComposeRepository {
       }
       if (prompt.category != null) body['category'] = prompt.category;
       if (prompt.posterTag != null) body['posterTag'] = prompt.posterTag;
+      if (prompt.posterStyle != null) {
+        body['posterStyle'] = prompt.posterStyle;
+      }
 
       final Response<Map<String, dynamic>> response = await _client
           .post<Map<String, dynamic>>(ApiPaths.aiPoster, data: body);

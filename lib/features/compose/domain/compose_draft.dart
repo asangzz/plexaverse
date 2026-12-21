@@ -85,6 +85,11 @@ abstract class PosterPrompt with _$PosterPrompt {
     /// is that the second poster belongs to the same family as the first, and a
     /// style that survived only the first call would break exactly that.
     String? posterTag,
+
+    /// A company page's poster style (the web's lib/poster-style.ts id), or
+    /// null for the page's saved default. Kept on the prompt so Regenerate
+    /// draws the second poster in the same style.
+    String? posterStyle,
   }) = _PosterPrompt;
 }
 

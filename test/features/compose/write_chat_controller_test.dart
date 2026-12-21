@@ -63,7 +63,13 @@ class _Repo extends FakeWriteChatRepository {
   }
 }
 
-Future<void> _wait(Duration d) => Future<void>.delayed(d);
+/// Waits for the fakes' delays, bounded so a broken flow fails, not hangs.
+Future<void> _until(bool Function() done) async {
+  final DateTime end = DateTime.now().add(const Duration(seconds: 10));
+  while (!done() && DateTime.now().isBefore(end)) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+}
 
 void main() {
   late _Repo repo;
@@ -92,18 +98,18 @@ void main() {
         (_, _) {},
       );
       addTearDown(sub.close);
-      await _wait(const Duration(milliseconds: 400));
+      await _until(() => read(today).ideas != null);
       expect(read(today).ideas?.ideas, isNotEmpty);
 
       chat(today).pickIdea(read(today).ideas!.ideas.first);
       expect(read(today).step, ChatStep.structure);
-      await _wait(const Duration(milliseconds: 700));
+      await _until(() => read(today).pick != null);
       expect(read(today).pick?.structureId, 'sample-story');
       expect(read(today).selectedId, 'sample-story');
 
       chat(today).writeSelected();
       expect(read(today).step, ChatStep.writing);
-      await _wait(const Duration(milliseconds: 1000));
+      await _until(() => read(today).step == ChatStep.draft);
       final WriteChatState s = read(today);
       expect(s.step, ChatStep.draft);
       expect(s.structureName, 'I stopped doing X. Nobody noticed.');
@@ -114,14 +120,14 @@ void main() {
       );
 
       chat(today).toImage();
-      await _wait(const Duration(milliseconds: 500));
+      await _until(() => read(today).image != null);
       expect(
         read(today).image,
         isA<ChatCardImage>(),
         reason: 'the card is drawn on arrival',
       );
       chat(today).toTiming();
-      await _wait(const Duration(milliseconds: 300));
+      await _until(() => read(today).timingId != null);
       expect(read(today).timingId, 'planner');
       chat(today).toFinal();
       await chat(today).save(approve: true, accountId: 'acc');
@@ -147,11 +153,11 @@ void main() {
       (_, _) {},
     );
     addTearDown(sub.close);
-    await _wait(const Duration(milliseconds: 400));
+    await _until(() => read(day).ideas != null);
     expect(read(day).ideas?.planned?.weekday, 'Wednesday');
     chat(day).keepPlan();
     expect(read(day).step, ChatStep.writing);
-    await _wait(const Duration(milliseconds: 1000));
+    await _until(() => read(day).step == ChatStep.draft);
     expect(read(day).step, ChatStep.draft);
     expect(repo.calls.where((String x) => x.startsWith('shape')), isEmpty);
     expect(repo.draftDay?.weekNumber, 3);
@@ -179,16 +185,16 @@ void main() {
         (_, _) {},
       );
       addTearDown(sub.close);
-      await _wait(const Duration(milliseconds: 400));
+      await _until(() => read(today).ideas != null);
       repo.question = true;
       chat(today).sendTopic('A client call went badly');
       chat(today).selectStructure('sample-teach');
       chat(today).writeSelected();
-      await _wait(const Duration(milliseconds: 50));
+      await _until(() => read(today).step == ChatStep.question);
       expect(read(today).step, ChatStep.question);
       expect(read(today).composerMode, 'answer');
       chat(today).send('Last Tuesday');
-      await _wait(const Duration(milliseconds: 1000));
+      await _until(() => read(today).step == ChatStep.draft);
       expect(read(today).step, ChatStep.draft);
       expect(
         repo.calls.last,
@@ -203,7 +209,7 @@ void main() {
       (_, _) {},
     );
     addTearDown(sub.close);
-    await _wait(const Duration(milliseconds: 400));
+    await _until(() => read(today).ideas != null);
     repo.failDraft = const ComposeFailure(
       'Limit',
       refusal: PlanRefusal(
@@ -214,7 +220,7 @@ void main() {
     );
     chat(today).sendTopic('Something');
     chat(today).writeSelected();
-    await _wait(const Duration(milliseconds: 50));
+    await _until(() => read(today).refusal != null);
     expect(read(today).refusal?.isLimit, isTrue);
     expect(read(today).writeFailed, isNull);
     expect(read(today).step, ChatStep.structure);
@@ -226,11 +232,11 @@ void main() {
       (_, _) {},
     );
     addTearDown(sub.close);
-    await _wait(const Duration(milliseconds: 400));
+    await _until(() => read(today).ideas != null);
     repo.failDraft = const ComposeFailure('Plexa couldn’t write the post.');
     chat(today).sendTopic('Something');
     chat(today).writeSelected();
-    await _wait(const Duration(milliseconds: 50));
+    await _until(() => read(today).writeFailed != null);
     expect(read(today).writeFailed, 'Plexa couldn’t write the post.');
   });
 
@@ -242,12 +248,12 @@ void main() {
         (_, _) {},
       );
       addTearDown(sub.close);
-      await _wait(const Duration(milliseconds: 400));
+      await _until(() => read(today).ideas != null);
       chat(today).sendTopic('Something');
       chat(today).writeSelected();
-      await _wait(const Duration(milliseconds: 1000));
+      await _until(() => read(today).step == ChatStep.draft);
       chat(today).send('Make it shorter');
-      await _wait(const Duration(milliseconds: 800));
+      await _until(() => read(today).changes.isNotEmpty);
       expect(read(today).changes, isNotEmpty);
       expect(
         read(today).turns.last.text,

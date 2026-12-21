@@ -286,7 +286,10 @@ mixin _$PosterPrompt {
 /// it without any extra plumbing. The point of storing the brief verbatim
 /// is that the second poster belongs to the same family as the first, and a
 /// style that survived only the first call would break exactly that.
- String? get posterTag;
+ String? get posterTag;/// A company page's poster style (the web's lib/poster-style.ts id), or
+/// null for the page's saved default. Kept on the prompt so Regenerate
+/// draws the second poster in the same style.
+ String? get posterStyle;
 /// Create a copy of PosterPrompt
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -297,16 +300,16 @@ $PosterPromptCopyWith<PosterPrompt> get copyWith => _$PosterPromptCopyWithImpl<P
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PosterPrompt&&(identical(other.topic, topic) || other.topic == topic)&&(identical(other.content, content) || other.content == content)&&(identical(other.posterTitle, posterTitle) || other.posterTitle == posterTitle)&&(identical(other.userName, userName) || other.userName == userName)&&(identical(other.profileImageUrl, profileImageUrl) || other.profileImageUrl == profileImageUrl)&&(identical(other.category, category) || other.category == category)&&(identical(other.posterTag, posterTag) || other.posterTag == posterTag));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PosterPrompt&&(identical(other.topic, topic) || other.topic == topic)&&(identical(other.content, content) || other.content == content)&&(identical(other.posterTitle, posterTitle) || other.posterTitle == posterTitle)&&(identical(other.userName, userName) || other.userName == userName)&&(identical(other.profileImageUrl, profileImageUrl) || other.profileImageUrl == profileImageUrl)&&(identical(other.category, category) || other.category == category)&&(identical(other.posterTag, posterTag) || other.posterTag == posterTag)&&(identical(other.posterStyle, posterStyle) || other.posterStyle == posterStyle));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,topic,content,posterTitle,userName,profileImageUrl,category,posterTag);
+int get hashCode => Object.hash(runtimeType,topic,content,posterTitle,userName,profileImageUrl,category,posterTag,posterStyle);
 
 @override
 String toString() {
-  return 'PosterPrompt(topic: $topic, content: $content, posterTitle: $posterTitle, userName: $userName, profileImageUrl: $profileImageUrl, category: $category, posterTag: $posterTag)';
+  return 'PosterPrompt(topic: $topic, content: $content, posterTitle: $posterTitle, userName: $userName, profileImageUrl: $profileImageUrl, category: $category, posterTag: $posterTag, posterStyle: $posterStyle)';
 }
 
 
@@ -317,7 +320,7 @@ abstract mixin class $PosterPromptCopyWith<$Res>  {
   factory $PosterPromptCopyWith(PosterPrompt value, $Res Function(PosterPrompt) _then) = _$PosterPromptCopyWithImpl;
 @useResult
 $Res call({
- String topic, String content, String? posterTitle, String? userName, String? profileImageUrl, String? category, String? posterTag
+ String topic, String content, String? posterTitle, String? userName, String? profileImageUrl, String? category, String? posterTag, String? posterStyle
 });
 
 
@@ -334,7 +337,7 @@ class _$PosterPromptCopyWithImpl<$Res>
 
 /// Create a copy of PosterPrompt
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? topic = null,Object? content = null,Object? posterTitle = freezed,Object? userName = freezed,Object? profileImageUrl = freezed,Object? category = freezed,Object? posterTag = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? topic = null,Object? content = null,Object? posterTitle = freezed,Object? userName = freezed,Object? profileImageUrl = freezed,Object? category = freezed,Object? posterTag = freezed,Object? posterStyle = freezed,}) {
   return _then(_self.copyWith(
 topic: null == topic ? _self.topic : topic // ignore: cast_nullable_to_non_nullable
 as String,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
@@ -343,6 +346,7 @@ as String?,userName: freezed == userName ? _self.userName : userName // ignore: 
 as String?,profileImageUrl: freezed == profileImageUrl ? _self.profileImageUrl : profileImageUrl // ignore: cast_nullable_to_non_nullable
 as String?,category: freezed == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
 as String?,posterTag: freezed == posterTag ? _self.posterTag : posterTag // ignore: cast_nullable_to_non_nullable
+as String?,posterStyle: freezed == posterStyle ? _self.posterStyle : posterStyle // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -428,10 +432,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String topic,  String content,  String? posterTitle,  String? userName,  String? profileImageUrl,  String? category,  String? posterTag)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String topic,  String content,  String? posterTitle,  String? userName,  String? profileImageUrl,  String? category,  String? posterTag,  String? posterStyle)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PosterPrompt() when $default != null:
-return $default(_that.topic,_that.content,_that.posterTitle,_that.userName,_that.profileImageUrl,_that.category,_that.posterTag);case _:
+return $default(_that.topic,_that.content,_that.posterTitle,_that.userName,_that.profileImageUrl,_that.category,_that.posterTag,_that.posterStyle);case _:
   return orElse();
 
 }
@@ -449,10 +453,10 @@ return $default(_that.topic,_that.content,_that.posterTitle,_that.userName,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String topic,  String content,  String? posterTitle,  String? userName,  String? profileImageUrl,  String? category,  String? posterTag)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String topic,  String content,  String? posterTitle,  String? userName,  String? profileImageUrl,  String? category,  String? posterTag,  String? posterStyle)  $default,) {final _that = this;
 switch (_that) {
 case _PosterPrompt():
-return $default(_that.topic,_that.content,_that.posterTitle,_that.userName,_that.profileImageUrl,_that.category,_that.posterTag);case _:
+return $default(_that.topic,_that.content,_that.posterTitle,_that.userName,_that.profileImageUrl,_that.category,_that.posterTag,_that.posterStyle);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -469,10 +473,10 @@ return $default(_that.topic,_that.content,_that.posterTitle,_that.userName,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String topic,  String content,  String? posterTitle,  String? userName,  String? profileImageUrl,  String? category,  String? posterTag)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String topic,  String content,  String? posterTitle,  String? userName,  String? profileImageUrl,  String? category,  String? posterTag,  String? posterStyle)?  $default,) {final _that = this;
 switch (_that) {
 case _PosterPrompt() when $default != null:
-return $default(_that.topic,_that.content,_that.posterTitle,_that.userName,_that.profileImageUrl,_that.category,_that.posterTag);case _:
+return $default(_that.topic,_that.content,_that.posterTitle,_that.userName,_that.profileImageUrl,_that.category,_that.posterTag,_that.posterStyle);case _:
   return null;
 
 }
@@ -484,7 +488,7 @@ return $default(_that.topic,_that.content,_that.posterTitle,_that.userName,_that
 
 
 class _PosterPrompt implements PosterPrompt {
-  const _PosterPrompt({this.topic = '', this.content = '', this.posterTitle, this.userName, this.profileImageUrl, this.category, this.posterTag});
+  const _PosterPrompt({this.topic = '', this.content = '', this.posterTitle, this.userName, this.profileImageUrl, this.category, this.posterTag, this.posterStyle});
   
 
 @override@JsonKey() final  String topic;
@@ -501,6 +505,10 @@ class _PosterPrompt implements PosterPrompt {
 /// is that the second poster belongs to the same family as the first, and a
 /// style that survived only the first call would break exactly that.
 @override final  String? posterTag;
+/// A company page's poster style (the web's lib/poster-style.ts id), or
+/// null for the page's saved default. Kept on the prompt so Regenerate
+/// draws the second poster in the same style.
+@override final  String? posterStyle;
 
 /// Create a copy of PosterPrompt
 /// with the given fields replaced by the non-null parameter values.
@@ -512,16 +520,16 @@ _$PosterPromptCopyWith<_PosterPrompt> get copyWith => __$PosterPromptCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PosterPrompt&&(identical(other.topic, topic) || other.topic == topic)&&(identical(other.content, content) || other.content == content)&&(identical(other.posterTitle, posterTitle) || other.posterTitle == posterTitle)&&(identical(other.userName, userName) || other.userName == userName)&&(identical(other.profileImageUrl, profileImageUrl) || other.profileImageUrl == profileImageUrl)&&(identical(other.category, category) || other.category == category)&&(identical(other.posterTag, posterTag) || other.posterTag == posterTag));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PosterPrompt&&(identical(other.topic, topic) || other.topic == topic)&&(identical(other.content, content) || other.content == content)&&(identical(other.posterTitle, posterTitle) || other.posterTitle == posterTitle)&&(identical(other.userName, userName) || other.userName == userName)&&(identical(other.profileImageUrl, profileImageUrl) || other.profileImageUrl == profileImageUrl)&&(identical(other.category, category) || other.category == category)&&(identical(other.posterTag, posterTag) || other.posterTag == posterTag)&&(identical(other.posterStyle, posterStyle) || other.posterStyle == posterStyle));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,topic,content,posterTitle,userName,profileImageUrl,category,posterTag);
+int get hashCode => Object.hash(runtimeType,topic,content,posterTitle,userName,profileImageUrl,category,posterTag,posterStyle);
 
 @override
 String toString() {
-  return 'PosterPrompt(topic: $topic, content: $content, posterTitle: $posterTitle, userName: $userName, profileImageUrl: $profileImageUrl, category: $category, posterTag: $posterTag)';
+  return 'PosterPrompt(topic: $topic, content: $content, posterTitle: $posterTitle, userName: $userName, profileImageUrl: $profileImageUrl, category: $category, posterTag: $posterTag, posterStyle: $posterStyle)';
 }
 
 
@@ -532,7 +540,7 @@ abstract mixin class _$PosterPromptCopyWith<$Res> implements $PosterPromptCopyWi
   factory _$PosterPromptCopyWith(_PosterPrompt value, $Res Function(_PosterPrompt) _then) = __$PosterPromptCopyWithImpl;
 @override @useResult
 $Res call({
- String topic, String content, String? posterTitle, String? userName, String? profileImageUrl, String? category, String? posterTag
+ String topic, String content, String? posterTitle, String? userName, String? profileImageUrl, String? category, String? posterTag, String? posterStyle
 });
 
 
@@ -549,7 +557,7 @@ class __$PosterPromptCopyWithImpl<$Res>
 
 /// Create a copy of PosterPrompt
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? topic = null,Object? content = null,Object? posterTitle = freezed,Object? userName = freezed,Object? profileImageUrl = freezed,Object? category = freezed,Object? posterTag = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? topic = null,Object? content = null,Object? posterTitle = freezed,Object? userName = freezed,Object? profileImageUrl = freezed,Object? category = freezed,Object? posterTag = freezed,Object? posterStyle = freezed,}) {
   return _then(_PosterPrompt(
 topic: null == topic ? _self.topic : topic // ignore: cast_nullable_to_non_nullable
 as String,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
@@ -558,6 +566,7 @@ as String?,userName: freezed == userName ? _self.userName : userName // ignore: 
 as String?,profileImageUrl: freezed == profileImageUrl ? _self.profileImageUrl : profileImageUrl // ignore: cast_nullable_to_non_nullable
 as String?,category: freezed == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
 as String?,posterTag: freezed == posterTag ? _self.posterTag : posterTag // ignore: cast_nullable_to_non_nullable
+as String?,posterStyle: freezed == posterStyle ? _self.posterStyle : posterStyle // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

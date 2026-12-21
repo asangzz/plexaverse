@@ -209,6 +209,7 @@ class ComposeActions extends _$ComposeActions {
     required ComposeTone tone,
     required ComposeLength length,
     String? posterTag,
+    String? posterStyle,
     String? reference,
   }) async {
     if (state.isBusy) return;
@@ -255,6 +256,9 @@ class ComposeActions extends _$ComposeActions {
       profileImageUrl: account?.profileImage,
       category: written.category.isEmpty ? null : written.category,
       posterTag: posterTag,
+      posterStyle: context != null && context.isCompanyBrand
+          ? posterStyle
+          : null,
     );
 
     state = const ComposeStatus(
