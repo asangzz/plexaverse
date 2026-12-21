@@ -9,17 +9,23 @@ import '../../../core/ui/landing/landing_kit.dart';
 // table does not know gets no category and no button, and the whole card
 // still opens it.
 
-/// The type that asks the reader to act. The web's "error" / "warning"; the
-/// app's inbox carries a category, and a post that did not go out is the one
-/// category that needs doing.
-bool notificationNeedsAction(String type) => type == 'post_failed';
+/// The type that asks the reader to act — the web's `needsAction`: the
+/// server's `error` and `warning` (a post that did not go out, a LinkedIn
+/// sign-in to renew, a removed level, a plan on hold). `post_failed` is the
+/// app's own category for the same thing on an FCM push.
+bool notificationNeedsAction(String type) =>
+    type == 'error' || type == 'warning' || type == 'post_failed';
 
 /// The 8px dot beside "New": red for a failure, gold for something waiting
-/// or earned, green for everything else (the web's `dotColour`). Decorative —
+/// or to do, green for everything else (the web's `dotColour`). Decorative —
 /// the words carry the meaning.
 Color notificationDotColor(String type) => switch (type) {
-  'post_failed' => LandingColors.red,
-  'post_scheduled' || 'mission_complete' || 'xp_earned' => LandingColors.xp,
+  'error' || 'post_failed' => LandingColors.red,
+  'warning' ||
+  'task' ||
+  'post_scheduled' ||
+  'mission_complete' ||
+  'xp_earned' => LandingColors.xp,
   _ => LandingColors.live,
 };
 

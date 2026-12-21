@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:plexaverse/core/storage/app_database.dart';
+import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/notifications/application/notification_controllers.dart';
 import 'package:plexaverse/features/notifications/presentation/notification_drawer.dart';
 import 'package:plexaverse/features/notifications/presentation/notification_visuals.dart';
@@ -283,6 +284,53 @@ void main() {
         ),
         isNull,
       );
+    });
+
+    test('the server types that need doing get the button and the colour', () {
+      // What the server actually sends (notification-templates.ts): an
+      // expiring LinkedIn sign-in is a warning, a post that failed an error,
+      // a lesson to do a task, everything else info / success.
+      expect(
+        notificationAction(
+          route: '/accounts',
+          type: 'warning',
+          title: 'Reconnect LinkedIn',
+        )?.label,
+        'Reconnect LinkedIn',
+      );
+      expect(
+        notificationAction(
+          route: '/posts/abc',
+          type: 'error',
+          title: 'Your post didn’t go out',
+        )?.label,
+        'Open the post',
+      );
+      expect(
+        notificationAction(
+          route: '/levels/appeals',
+          type: 'warning',
+          title: 'A level was removed',
+        )?.label,
+        'See why and appeal',
+      );
+      for (final String calm in <String>['info', 'success', 'task']) {
+        expect(
+          notificationAction(route: '/planner', type: calm, title: 'x'),
+          isNull,
+          reason: calm,
+        );
+      }
+      expect(notificationNeedsAction('error'), isTrue);
+      expect(notificationNeedsAction('warning'), isTrue);
+      expect(notificationNeedsAction('post_failed'), isTrue);
+      expect(notificationNeedsAction('info'), isFalse);
+      expect(notificationDotColor('error'), LandingColors.red);
+      expect(notificationDotColor('post_failed'), LandingColors.red);
+      expect(notificationDotColor('warning'), LandingColors.xp);
+      expect(notificationDotColor('task'), LandingColors.xp);
+      expect(notificationDotColor('info'), LandingColors.live);
+      expect(notificationDotColor('success'), LandingColors.live);
     });
 
     test('the time: today as the clock, any other day with its date', () {
