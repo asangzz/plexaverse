@@ -1194,7 +1194,8 @@ class PlannerNotes extends _$PlannerNotes {
     return const <String, PlannerNote>{};
   }
 
-  static String keyOf(int slotIndex, SlotWork work) => '$slotIndex:${work.name}';
+  static String keyOf(int slotIndex, SlotWork work) =>
+      '$slotIndex:${work.name}';
 
   void say(int slotIndex, SlotWork work, String text, {bool isError = false}) =>
       state = <String, PlannerNote>{

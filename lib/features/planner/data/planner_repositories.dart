@@ -534,7 +534,8 @@ class ApiPlannerRepository implements PlannerRepository {
       ApiPaths.plannerPhoto,
       form,
     );
-    final Map<String, dynamic> data = response.data ?? const <String, dynamic>{};
+    final Map<String, dynamic> data =
+        response.data ?? const <String, dynamic>{};
     return SlotPhotoUpload(
       previewUrl: data['previewUrl'] as String?,
       photoGuide: data['photoGuide'] as String?,
@@ -566,7 +567,8 @@ class ApiPlannerRepository implements PlannerRepository {
         if (consent) 'consent': true,
       },
     );
-    final Map<String, dynamic> data = response.data ?? const <String, dynamic>{};
+    final Map<String, dynamic> data =
+        response.data ?? const <String, dynamic>{};
     final String? url = data['imageUrl'] as String?;
     if (url == null || url.isEmpty) {
       throw const PlannerActionFailure(code: 'FAILED');
@@ -697,7 +699,9 @@ class FakePlannerRepository implements PlannerRepository {
               'errors': <String>[
                 'End with a real question for the reader (six words or more).',
               ],
-              'warnings': <String>['Shorten the first line to under 60 characters.'],
+              'warnings': <String>[
+                'Shorten the first line to under 60 characters.',
+              ],
               'checkedAt': '2026-11-24T04:00:00.000Z',
               'refined': false,
             },
@@ -749,7 +753,8 @@ class FakePlannerRepository implements PlannerRepository {
           'source': 'Business Standard',
           'url': 'https://www.business-standard.com/remote-first-week',
           'publishedAt': null,
-          'summary': 'Remote joiners rated their first week lower than office ones.',
+          'summary':
+              'Remote joiners rated their first week lower than office ones.',
         },
       ],
       'pickedIndex': picked,
@@ -1275,7 +1280,9 @@ class FakePlannerRepository implements PlannerRepository {
         },
       ),
     );
-    return SlotPhotoUpload(photoGuide: _slotAt(dayIndex).formatSpec?.photoGuide);
+    return SlotPhotoUpload(
+      photoGuide: _slotAt(dayIndex).formatSpec?.photoGuide,
+    );
   }
 
   /// The fake keeps the consent the way the server does: once given in the

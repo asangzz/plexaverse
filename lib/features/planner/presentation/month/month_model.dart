@@ -428,8 +428,9 @@ MonthStateResult monthDayState(
       null,
     );
   }
-  if (!isGenerated)
+  if (!isGenerated) {
     return const MonthStateResult(MonthState.planned, DayAction.write);
+  }
 
   final MonthState state = held
       ? MonthState.held

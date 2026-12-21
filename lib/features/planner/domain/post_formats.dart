@@ -389,7 +389,9 @@ class NewsCandidate {
   /// [newsUsableDays]. Mirrors `isUsableNews`.
   bool isUsable(DateTime fetchedAt, {DateTime? now}) {
     final DateTime at =
-        (publishedAt == null ? null : DateTime.tryParse('${publishedAt}T00:00:00Z')) ??
+        (publishedAt == null
+            ? null
+            : DateTime.tryParse('${publishedAt}T00:00:00Z')) ??
         fetchedAt;
     final DateTime n = (now ?? DateTime.now()).toUtc();
     final Duration age = n.difference(at.toUtc());
@@ -403,8 +405,18 @@ String? _shortDate(String? iso) {
   final DateTime? d = DateTime.tryParse('${iso}T00:00:00Z');
   if (d == null) return null;
   const List<String> months = <String>[
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   return '${d.day} ${months[d.month - 1]}';
 }
