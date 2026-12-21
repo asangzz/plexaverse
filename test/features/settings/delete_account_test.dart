@@ -11,6 +11,7 @@ import 'package:plexaverse/features/auth/application/google_link_controller.dart
 import 'package:plexaverse/features/auth/domain/auth_repository.dart';
 import 'package:plexaverse/features/settings/application/privacy_controller.dart';
 import 'package:plexaverse/features/settings/data/settings_repositories.dart';
+import 'package:plexaverse/features/settings/domain/settings_repository.dart';
 import 'package:plexaverse/features/settings/presentation/pages/settings_page.dart';
 
 /// "Delete my account" from the Settings home, and the password the delete
@@ -97,6 +98,28 @@ void main() {
         await load(
           () => Completer<GoogleLinkStatus?>().future,
           timeout: const Duration(milliseconds: 20),
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('accountPlanLabel', () {
+    test('names the plan the account is on', () {
+      const SubscriptionState on = SubscriptionState(entitled: true);
+      expect(accountPlanLabel(on, isCompany: false), 'Personal plan');
+      expect(accountPlanLabel(on, isCompany: true), 'Company plan');
+    });
+
+    test('shows nothing without the server saying there is a plan', () {
+      expect(
+        accountPlanLabel(const SubscriptionState(), isCompany: true),
+        isNull,
+      );
+      expect(
+        accountPlanLabel(
+          const SubscriptionState(entitled: false),
+          isCompany: false,
         ),
         isNull,
       );

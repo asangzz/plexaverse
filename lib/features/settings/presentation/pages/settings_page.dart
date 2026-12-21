@@ -326,9 +326,12 @@ class _AccountCard extends ConsumerWidget {
     }
     final AccountIdentity user = snap.user;
     final String name = user.name.isEmpty ? 'Your account' : user.name;
-    final String? plan = snap.subscription.entitled == true
-        ? 'Personal plan'
-        : null;
+    final bool isCompany =
+        ref.watch(preferencesControllerProvider).value?.isCompany ?? false;
+    final String? plan = accountPlanLabel(
+      snap.subscription,
+      isCompany: isCompany,
+    );
     return LandingPressable(
       onTap: onTap,
       semanticLabel: 'Account, $name, ${user.email}',
@@ -420,6 +423,17 @@ class _PlanChip extends StatelessWidget {
 }
 
 /// The home's quiet "Delete my account" link (14/600, the boards' red).
+/// The account card's plan chip: the plan the billing section names, shown
+/// only when the server says the account is on one.
+@visibleForTesting
+String? accountPlanLabel(
+  SubscriptionState subscription, {
+  required bool isCompany,
+}) {
+  if (subscription.entitled != true) return null;
+  return isCompany ? 'Company plan' : 'Personal plan';
+}
+
 /// The home's "Delete my account" link.
 ///
 /// Watches the erasure controller: it is autoDispose, and the confirm sheet
