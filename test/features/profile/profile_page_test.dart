@@ -65,6 +65,24 @@ void main() {
       expect(find.text('Settings page'), findsOneWidget);
     });
 
+    testWidgets('Your data & privacy: the rights rows and Log out', (
+      WidgetTester tester,
+    ) async {
+      await pumpProfile(tester, ProfileWorld());
+      await tester.scrollUntilVisible(
+        find.text('Log out'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Your data & privacy'), findsOneWidget);
+      expect(find.text('Your data & consent'), findsOneWidget);
+      expect(find.text('Download your data'), findsOneWidget);
+      expect(find.text('Delete your account'), findsOneWidget);
+      expect(find.text('Log out'), findsOneWidget);
+      await tapText(tester, 'Your data & consent');
+      expect(find.text('Settings page'), findsOneWidget);
+    });
+
     testWidgets('the consistency card shows the meter, and hides while off', (
       WidgetTester tester,
     ) async {
