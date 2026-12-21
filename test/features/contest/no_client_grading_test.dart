@@ -183,7 +183,7 @@ void main() {
 
   test('the reveal that IS allowed is still there', () {
     // Guards the rules above. If the player stopped painting the right
-    // option, or the bar stopped printing it, they would pass vacuously and
+    // option, or the verdict sheet stopped printing it, they would pass vacuously and
     // nobody would notice the teaching moment had gone.
     final String choice = File(
       'lib/features/contest/presentation/widgets/lesson/choice_view.dart',
@@ -196,10 +196,10 @@ void main() {
     ).readAsStringSync();
     expect(
       shell,
-      contains("'Correct: '"),
+      contains("'Right answer: “"),
       reason:
-          'the result bar no longer prints the right option, which is the '
-          'one thing it exists to do beyond saying "Not quite."',
+          'the verdict sheet no longer prints the right option, which is the '
+          'one thing it exists to do beyond saying "Not quite".',
     );
     final String question = File(
       'lib/features/contest/presentation/widgets/lesson/lesson_question.dart',

@@ -143,7 +143,7 @@ final class LessonRunProvider
   }
 }
 
-String _$lessonRunHash() => r'2babde3e7307369ed17c196fd7682c2832c19172';
+String _$lessonRunHash() => r'02fbd4fc875312cf4557f921cc5d8932fee6cd1c';
 
 /// One visit to today's lesson.
 ///

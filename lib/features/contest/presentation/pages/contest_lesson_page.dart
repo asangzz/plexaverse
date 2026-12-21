@@ -3,9 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../plexa/presentation/widgets/plexa_moment.dart';
-import '../../../plexa/presentation/widgets/quiz_plexa.dart';
 import '../../application/contest_controllers.dart';
 import '../../application/lesson_controllers.dart';
 import '../../application/skip_controllers.dart';
@@ -13,44 +12,44 @@ import '../../domain/contest_dates.dart';
 import '../../domain/contest_repository.dart';
 import '../../domain/contest_words.dart';
 import '../../domain/lesson_parts.dart';
-import '../widgets/contest_kit.dart';
 import '../widgets/lesson/checkpoint_view.dart';
 import '../widgets/lesson/lesson_question.dart';
 import '../widgets/lesson/lesson_score.dart';
 import '../widgets/lesson/lesson_shell.dart';
 import '../widgets/lesson/lesson_steps.dart';
 import '../widgets/lesson/lesson_summary.dart';
+import '../widgets/lesson/lesson_ui.dart';
+import '../widgets/lesson/part_intro.dart';
+import '../widgets/lesson/skip_sheet.dart';
 import '../widgets/lesson/skipped_parts.dart';
 
-/// **Today's lesson** — the web's `/contest/lesson` (`ContestQuiz.tsx`).
+/// **Today's lesson** — the web's `/levels/lesson` (`ContestQuiz.tsx`), on
+/// the LandingLesson boards.
 ///
-/// The contest's set questions for the learner's band (10 a day for contests
-/// from 11 Nov 2026, 5 for the one running then) and five written for their
-/// own work, interleaved by the server — the page counts whatever it is
-/// sent. Everything this page decides is on [LessonRun]; read its doc before
-/// changing what happens when.
+/// The round's set questions for the learner's band and five written for
+/// their own work, interleaved by the server — the page counts whatever it
+/// is sent. Everything this page decides about the lesson is on [LessonRun];
+/// read its doc before changing what happens when. What the page holds
+/// itself is only the visit's: which parts were started (each part opens on
+/// its start screen until then) and the skip sheet.
 ///
 /// ## The screens
 ///
-/// The outline while the lesson is opened; "Could not load today’s lesson";
-/// the status screens when there is nothing to answer (no contest, not
-/// joined, not started, ended, no lesson today); and, once there is a
-/// lesson: one question at a time, a checkpoint between parts, the parked
-/// screen when every part left is skipped, and the score.
+/// The outline while the lesson is opened; "Couldn’t load today’s lesson";
+/// the no-lesson screens (no round, not entered, not started, ended, no
+/// lesson today); and, once there is a lesson: a part's start, one question
+/// at a time, a checkpoint between parts, the parked screen when every part
+/// left is skipped, and the day's result.
 ///
 /// ## `?part=k`
 ///
-/// A skipped part's node opens `/contest/lesson?part=k` (17 Nov 2026): the
-/// visit starts on that part when it is open or skipped, else where a plain
-/// visit would.
+/// A skipped part's node opens `/levels/lesson?part=k`: the visit starts on
+/// that part when it is open or skipped, else where a plain visit would.
 ///
-/// ## No Zave header
+/// ## No shell
 ///
-/// The question is a full-screen player with its own ✕, as on the web, and
-/// every other screen here leads home by the contest's own "Back to the
-/// contest" or its white pill. A `ZaveScaffold` would add a back arrow over
-/// both — two ways out stacked — so the page paints the contest's ground on
-/// a bare `Scaffold`, as the Plexa journey does for its own top row.
+/// The lesson is a full-screen player on the black ground with its own ✕,
+/// as on the web.
 class ContestLessonPage extends ConsumerStatefulWidget {
   const ContestLessonPage({this.part, super.key});
 
@@ -62,6 +61,14 @@ class ContestLessonPage extends ConsumerStatefulWidget {
 }
 
 class _ContestLessonPageState extends ConsumerState<ContestLessonPage> {
+  /// The parts (0-based) started on this visit, for [_startedDay].
+  final Set<int> _started = <int>{};
+  String? _startedDay;
+
+  /// The part (1-based) the skip sheet is asking about.
+  int? _asking;
+  String? _skipError;
+
   @override
   void initState() {
     super.initState();
@@ -76,16 +83,38 @@ class _ContestLessonPageState extends ConsumerState<ContestLessonPage> {
     }
   }
 
+  void _quit() => context.go(ZaveRoutes.contest);
+
+  Future<void> _skip(int k) async {
+    final LessonRun actions = ref.read(lessonRunProvider.notifier);
+    setState(() => _skipError = null);
+    final String? route = await actions.skipPart(k);
+    if (!mounted) return;
+    final LessonProblem? p = ref.read(lessonRunProvider).problem;
+    if (route != null) {
+      setState(() => _asking = null);
+      context.go(route);
+    } else if (p != null && p.skip) {
+      setState(() => _skipError = p.message);
+    } else {
+      setState(() => _asking = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // The standing and the path re-read when the app comes back — the score
+    // The standing and the path re-read when the app comes back — the result
     // and its next level read both.
     ref.watch(contestResumeRefreshProvider);
     final LessonRunState run = ref.watch(lessonRunProvider);
     final LessonRun actions = ref.read(lessonRunProvider.notifier);
-    void quit() => context.go(ZaveRoutes.contest);
 
     final TodayQuiz? quiz = run.quiz;
+    if (quiz?.dayKey != _startedDay) {
+      _startedDay = quiz?.dayKey;
+      _started.clear();
+    }
+
     final Widget screen;
     if (quiz == null) {
       final String? failed = run.loadError;
@@ -94,68 +123,127 @@ class _ContestLessonPageState extends ConsumerState<ContestLessonPage> {
               label: run.work == LessonWork.opening
                   ? 'Getting today’s lesson ready'
                   : 'Loading today’s lesson',
-              onQuit: quit,
+              writing: run.work == LessonWork.opening,
+              onQuit: _quit,
             )
-          : _Unloaded(message: failed, onRetry: actions.retry);
+          : _LoadError(message: failed, onRetry: actions.retry, onQuit: _quit);
     } else if (!quiz.isReady || run.questions.isEmpty) {
-      screen = _NothingToAnswer(quiz: quiz);
+      screen = _NoLesson(quiz: quiz, onQuit: _quit);
     } else {
       screen = switch (run.at) {
-        AtScore() => _Score(
-          run: run,
-          onGo: (int i) => actions.go(AtQuestion(i)),
-        ),
-        AtParked() => _Parked(run: run, actions: actions),
-        AtQuestion(:final int index) => _Player(
-          run: run,
-          index: index,
-          actions: actions,
-          onQuit: quit,
-          cooling: ref.watch(skipCooldownProvider),
-        ),
+        AtScore() => _Score(run: run, actions: actions, onQuit: _quit),
+        AtParked() => _Parked(run: run, actions: actions, onQuit: _quit),
+        AtQuestion(:final int index) => _player(run, index, actions),
       };
     }
 
-    return ContestGround(
-      child: Scaffold(backgroundColor: Colors.transparent, body: screen),
+    final int? asking = _asking;
+    return Scaffold(
+      backgroundColor: LandingColors.black,
+      body: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: asking == null
+                ? screen
+                : ExcludeSemantics(child: IgnorePointer(child: screen)),
+          ),
+          if (asking != null)
+            Positioned.fill(
+              child: LessonSkipSheet(
+                part: asking,
+                streak: ref.watch(contestOverviewProvider).value?.entry?.streak,
+                keptAnswers:
+                    asking - 1 < run.partStates.length &&
+                    run.partStates[asking - 1].answeredInPart > 0,
+                error: _skipError,
+                busy: run.work == LessonWork.skipping,
+                onSkip: () => _skip(asking),
+                onCancel: () => setState(() {
+                  _asking = null;
+                  _skipError = null;
+                }),
+              ),
+            ),
+        ],
+      ),
     );
   }
-}
 
-/// A question, with the checkpoint over it when one is up.
-class _Player extends StatelessWidget {
-  const _Player({
-    required this.run,
-    required this.index,
-    required this.actions,
-    required this.onQuit,
-    required this.cooling,
-  });
-
-  final LessonRunState run;
-  final int index;
-  final LessonRun actions;
-  final VoidCallback onQuit;
-
-  /// The shared double-tap guard is cooling down after a skip.
-  final bool cooling;
-
-  @override
-  Widget build(BuildContext context) {
+  /// A question — or its part's start screen, or the checkpoint over it.
+  Widget _player(LessonRunState run, int index, LessonRun actions) {
     final LessonPart? checkpoint = run.shownCheckpoint;
     final List<PublicQuizItem> questions = run.questions;
     final List<LessonPart> parts = lessonPartBounds(questions.length);
     final bool canSkip =
-        run.quiz?.dayKey != null && !cooling && run.work == null;
+        run.quiz?.dayKey != null &&
+        !ref.watch(skipCooldownProvider) &&
+        run.work == null;
+    final ContestPath? path = ref.watch(contestPathProvider).value;
+    final int? streak = ref.watch(contestOverviewProvider).value?.entry?.streak;
+    final bool skipping = run.work == LessonWork.skipping;
 
-    Future<void> skip(int k) async {
-      final String? route = await actions.skipPart(k);
-      if (route != null && context.mounted) context.go(route);
+    void ask(int k) => setState(() {
+      _asking = k;
+      _skipError = null;
+    });
+
+    CheckpointPart doneOf(LessonPart p) {
+      int right = 0;
+      int xp = 0;
+      for (int j = p.start; j < p.end; j++) {
+        final LessonAnswer? a = run.answers[questions[j].id];
+        if (a == null) continue;
+        if (a.correct) right++;
+        xp += a.pointsApplied ?? 0;
+      }
+      return CheckpointPart(
+        part: p.index + 1,
+        right: right,
+        size: p.size,
+        xp: xp,
+      );
+    }
+
+    bool fullyAnswered(LessonPart p) => <int>[
+      for (int j = p.start; j < p.end; j++) j,
+    ].every((int j) => run.answers.containsKey(questions[j].id));
+
+    final LessonPartView? here = run.partAt(index);
+
+    // A part's start screen: the part is open, nothing in it is answered,
+    // and it was not started on this visit. A skipped part opens without it.
+    if (checkpoint == null &&
+        here != null &&
+        here.state == LessonPartState.today &&
+        here.answeredInPart == 0 &&
+        !_started.contains(here.index)) {
+      final TodayQuiz quiz = run.quiz!;
+      final int k = here.index + 1;
+      return PartIntro(
+        part: k,
+        parts: parts.length,
+        size: here.size,
+        total: questions.length,
+        level: lessonPartLevel(path, k),
+        done: <CheckpointPart>[
+          for (final LessonPart p in parts)
+            if (p.index != here.index && fullyAnswered(p)) doneOf(p),
+        ],
+        paused: quiz.scoringPaused,
+        setOnly: (quiz.started ?? false) && quiz.ownQuestions == 0,
+        ownInPart: <PublicQuizItem>[
+          for (int j = here.start; j < here.end; j++) questions[j],
+        ].where((PublicQuizItem q) => q.isOwn).length,
+        streak: streak,
+        onStart: () => setState(() => _started.add(here.index)),
+        onQuit: _quit,
+        onSkip: canSkip ? () => ask(k) : null,
+        skipping: skipping,
+      );
     }
 
     // "Skip this part": only on the open part, before the question is
     // answered, with nothing in flight, and not just after a skip.
-    final LessonPartView? here = run.partAt(index);
     final bool skipHere =
         canSkip &&
         checkpoint == null &&
@@ -170,39 +258,47 @@ class _Player extends StatelessWidget {
       onPick: actions.pick,
       onCheck: actions.answer,
       onNext: actions.next,
-      onGo: (int i) => actions.go(AtQuestion(i)),
-      onQuit: onQuit,
-      onSkipPart: skipHere ? () => skip(here.index + 1) : null,
+      onQuit: _quit,
+      onSkipPart: skipHere ? () => ask(here.index + 1) : null,
     );
     if (checkpoint == null) return question;
+    final int nextIndex = checkpoint.index + 1;
     final bool nextOpen =
-        checkpoint.index + 1 < run.partStates.length &&
-        run.partStates[checkpoint.index + 1].state == LessonPartState.today;
+        nextIndex < run.partStates.length &&
+        run.partStates[nextIndex].state == LessonPartState.today;
+    final LessonPart next = parts[nextIndex];
+    final CheckpointPart thisPart = doneOf(checkpoint);
 
     return Stack(
       children: <Widget>[
         // Inert under the checkpoint: it is a modal, and nothing behind it
-        // may take a tap or be read out.
-        ExcludeSemantics(child: IgnorePointer(child: question)),
+        // may take a tap or be read out. Kept so Plexa's take carries on.
+        Positioned.fill(
+          child: ExcludeSemantics(child: IgnorePointer(child: question)),
+        ),
         Positioned.fill(
           child: CheckpointView(
             part: checkpoint.index + 1,
             parts: parts.length,
-            right: questions
-                .sublist(checkpoint.start, checkpoint.end)
-                .where(
-                  (PublicQuizItem q) => run.answers[q.id]?.correct ?? false,
-                )
-                .length,
+            right: thisPart.right,
             size: checkpoint.size,
-            nextSize: parts[checkpoint.index + 1].size,
-            progress: questions.isEmpty ? 0 : checkpoint.end / questions.length,
-            onContinue: actions.next,
-            onQuit: onQuit,
-            onSkipNext: canSkip && nextOpen
-                ? () => skip(checkpoint.index + 2)
-                : null,
-            skipping: run.work == LessonWork.skipping,
+            xp: thisPart.xp,
+            soFar: <CheckpointPart>[
+              for (final LessonPart p in parts)
+                if (fullyAnswered(p)) doneOf(p),
+            ],
+            nextLeft: <int>[for (int j = next.start; j < next.end; j++) j]
+                .where((int j) => !run.answers.containsKey(questions[j].id))
+                .length,
+            nextLevel: lessonPartLevel(path, nextIndex + 1)?.n,
+            streak: streak,
+            onContinue: () {
+              setState(() => _started.add(nextIndex));
+              actions.next();
+            },
+            onQuit: _quit,
+            onSkipNext: canSkip && nextOpen ? () => ask(nextIndex + 1) : null,
+            skipping: skipping,
           ),
         ),
       ],
@@ -210,72 +306,53 @@ class _Player extends StatelessWidget {
   }
 }
 
-/// The day, finished: Plexa's reaction, the steps to reopen any answer, and
-/// the score.
+/// The day's questions as numbered steps, each answered one a tap from its
+/// answer again.
+LessonSteps _steps(LessonRunState run, LessonRun actions) => LessonSteps(
+  questions: run.questions,
+  answers: run.answers,
+  at: run.at,
+  isReachable: run.isReachable,
+  locked: run.isBusy,
+  onGo: (int i) => actions.go(AtQuestion(i)),
+);
+
+/// The day, finished.
 class _Score extends StatelessWidget {
-  const _Score({required this.run, required this.onGo});
+  const _Score({
+    required this.run,
+    required this.actions,
+    required this.onQuit,
+  });
 
   final LessonRunState run;
-  final ValueChanged<int> onGo;
+  final LessonRun actions;
+  final VoidCallback onQuit;
 
   @override
   Widget build(BuildContext context) {
     final TodayQuiz quiz = run.quiz!;
     final List<PublicQuizItem> questions = run.questions;
     final int total = questions.length;
-    final int correct = run.correctCount;
+    final int parts = lessonPartBounds(total).length;
     final List<LessonLearnt> learnt = <LessonLearnt>[
-      for (final PublicQuizItem q in questions)
-        if (run.answers[q.id] case final LessonAnswer a) LessonLearnt(q, a),
+      for (int i = 0; i < total; i++)
+        if (run.answers[questions[i].id] case final LessonAnswer a)
+          LessonLearnt(
+            questions[i],
+            a,
+            number: i + 1,
+            part: parts > 1 ? (partOf(i, total)?.index ?? 0) + 1 : null,
+          ),
     ];
-    final int? day = quiz.day;
-    final String? band = quiz.band;
-
-    return _Page(
-      children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                '${day == null ? 'Today’s lesson' : 'Day ${formatCount(day)} lesson'}'
-                '${band == null || band.isEmpty ? '' : ' · $band'}',
-                style: ContestType.meta,
-              ),
-            ),
-            SizedBox(width: ZaveSpace.md),
-            // On the score she reacts whatever this visit showed: the score
-            // is the reaction's whole point.
-            QuizPlexa(
-              take: 'score',
-              mood: total > 0 && correct * 2 >= total
-                  ? QuizMood.correct
-                  : QuizMood.wrong,
-              react: true,
-              height: 112,
-            ),
-          ],
-        ),
-        SizedBox(height: ZaveSpace.lg),
-        LessonSteps(
-          questions: questions,
-          answers: run.answers,
-          at: run.at,
-          isReachable: run.isReachable,
-          locked: run.isBusy,
-          onGo: onGo,
-        ),
-        SizedBox(height: ZaveSpace.xxl),
-        LessonScore(
-          quiz: quiz,
-          total: total,
-          rightCount: correct,
-          answers: <LessonAnswer>[
-            for (final LessonLearnt l in learnt) l.answer,
-          ],
-          learnt: learnt,
-        ),
-      ],
+    return LessonScore(
+      quiz: quiz,
+      total: total,
+      rightCount: run.correctCount,
+      answers: <LessonAnswer>[for (final LessonLearnt l in learnt) l.answer],
+      learnt: learnt,
+      steps: _steps(run, actions),
+      onQuit: onQuit,
     );
   }
 }
@@ -283,10 +360,15 @@ class _Score extends StatelessWidget {
 /// Every part left is skipped and none was asked for: what is still open,
 /// each skipped part, and the next level.
 class _Parked extends StatelessWidget {
-  const _Parked({required this.run, required this.actions});
+  const _Parked({
+    required this.run,
+    required this.actions,
+    required this.onQuit,
+  });
 
   final LessonRunState run;
   final LessonRun actions;
+  final VoidCallback onQuit;
 
   @override
   Widget build(BuildContext context) {
@@ -294,19 +376,10 @@ class _Parked extends StatelessWidget {
       for (final LessonPartView p in run.partStates)
         if (p.state == LessonPartState.skipped) p.index + 1,
     ];
-    return _Page(
-      children: <Widget>[
-        const Align(alignment: Alignment.centerLeft, child: BackToPath()),
-        SizedBox(height: ZaveSpace.lg),
-        LessonSteps(
-          questions: run.questions,
-          answers: run.answers,
-          at: run.at,
-          isReachable: run.isReachable,
-          locked: run.isBusy,
-          onGo: (int i) => actions.go(AtQuestion(i)),
-        ),
-        SizedBox(height: ZaveSpace.xl),
+    return LessonFrame(
+      header: LessonPlainHeader(label: 'Today’s lesson', onClose: onQuit),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+      content: <Widget>[
         SkippedPartsView(
           parts: skipped,
           onDo: (int k) {
@@ -315,17 +388,20 @@ class _Parked extends StatelessWidget {
             if (i != null) actions.go(AtQuestion(i));
           },
         ),
+        _steps(run, actions),
       ],
     );
   }
 }
 
-/// A quiz with nothing to answer: no contest, not joined, not started,
-/// ended, or no lesson today. The web's `STATUS_WORDS`, verbatim.
-class _NothingToAnswer extends StatelessWidget {
-  const _NothingToAnswer({required this.quiz});
+/// A lesson with nothing to answer: no round, not entered, not started,
+/// ended, or no lesson today — the web's `LessonUnavailable` on the
+/// LandingLessonNone board. The status words are the web's, verbatim.
+class _NoLesson extends StatelessWidget {
+  const _NoLesson({required this.quiz, required this.onQuit});
 
   final TodayQuiz quiz;
+  final VoidCallback onQuit;
 
   @override
   Widget build(BuildContext context) {
@@ -349,29 +425,52 @@ class _NothingToAnswer extends StatelessWidget {
       QuizStatus.ready => ('No lesson today', noQuizLine(quiz)),
     };
     final bool notJoined = quiz.status == QuizStatus.notJoined;
+    final bool noneToday =
+        quiz.status == QuizStatus.noQuizToday ||
+        quiz.status == QuizStatus.ready;
+    final String? band = quiz.band;
+    final String kicker =
+        quiz.status == QuizStatus.noQuizToday && band != null && band.isNotEmpty
+        ? '$band · Lesson'
+        : 'Lesson';
+    final TextStyle lineStyle = LandingType.body(
+      16,
+      height: 1.6,
+      color: LandingColors.ink88,
+    );
 
-    return _Page(
-      children: <Widget>[
-        const Align(alignment: Alignment.centerLeft, child: BackToPath()),
-        SizedBox(height: ZaveSpace.xl),
+    return LessonFrame(
+      header: LessonPlainHeader(label: 'Lesson', onClose: onQuit),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      content: <Widget>[
+        const Center(child: PlexaArt(PlexaArt.meter, width: 190)),
+        Text(kicker, style: LandingType.mono(14, color: LandingColors.ink62)),
         Semantics(
           header: true,
-          child: Text(title, style: ContestType.pageTitle),
-        ),
-        SizedBox(height: ZaveSpace.md),
-        if (notJoined)
-          const _NotJoinedLine()
-        else
-          Text(line ?? noQuizLine(quiz), style: ContestType.lead),
-        if (notJoined) ...<Widget>[
-          SizedBox(height: ZaveSpace.xl),
-          _Hug(
-            ContestGhostPill(
-              label: 'Open your levels',
-              onPressed: () => context.go(ZaveRoutes.contest),
-            ),
+          child: Text(
+            title,
+            style: LandingType.display(30, em: -0.04, height: 1.08),
           ),
-        ],
+        ),
+        if (notJoined)
+          _NotJoinedLine(style: lineStyle)
+        else
+          Text(line ?? noQuizLine(quiz), style: lineStyle),
+        if (noneToday)
+          Text(
+            'Your other levels are open.',
+            style: LandingType.body(16, color: LandingColors.ink62),
+          ),
+      ],
+      end: <Widget>[
+        LessonNextFoot(
+          action: notJoined
+              ? const NextLevel(
+                  route: ZaveRoutes.contest,
+                  label: 'Open your levels',
+                )
+              : null,
+        ),
       ],
     );
   }
@@ -379,12 +478,14 @@ class _NothingToAnswer extends StatelessWidget {
 
 /// Why someone with no place in the round cannot take the lesson yet.
 ///
-/// There is no join step (owner, 24 Nov 2026): opening the levels page
-/// enters the learner. Someone who arrives here first — from an old link —
-/// is sent there. The overview — the same read the levels page makes —
-/// decides the line, and its read is itself what enters them.
+/// There is no join step: opening the levels page enters the learner.
+/// Someone who arrives here first — from an old link — is sent there. The
+/// overview — the same read the levels page makes — decides the line, and
+/// its read is itself what enters them.
 class _NotJoinedLine extends ConsumerWidget {
-  const _NotJoinedLine();
+  const _NotJoinedLine({required this.style});
+
+  final TextStyle style;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -399,98 +500,93 @@ class _NotJoinedLine extends ConsumerWidget {
       line =
           'Your levels open on the first day of the round${starts.isEmpty ? '' : ', $starts'}. There is nothing to join.';
     }
-    return Text(line, style: ContestType.lead);
+    return Text(line, style: style);
   }
 }
 
-/// The lesson could not be read at all.
-class _Unloaded extends StatelessWidget {
-  const _Unloaded({required this.message, required this.onRetry});
+/// The lesson could not be read at all — the LandingLessonStatesLoad board.
+class _LoadError extends StatelessWidget {
+  const _LoadError({
+    required this.message,
+    required this.onRetry,
+    required this.onQuit,
+  });
 
   final String message;
   final VoidCallback onRetry;
+  final VoidCallback onQuit;
 
   @override
   Widget build(BuildContext context) {
-    return _Page(
-      children: <Widget>[
-        const Align(alignment: Alignment.centerLeft, child: BackToPath()),
-        SizedBox(height: ZaveSpace.xl),
+    return LessonFrame(
+      header: LessonQuizHeader(label: 'Lesson', onClose: onQuit),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+      content: <Widget>[
         Semantics(
           liveRegion: true,
-          child: ContestPanel(
-            child: Row(
+          container: true,
+          child: LandingPanel(
+            tone: PanelTone.ink,
+            radius: 24,
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const ContestDot(
-                        tone: ContestTone.idle,
-                        label: 'Could not load today’s lesson',
-                      ),
-                      SizedBox(height: ZaveSpace.sm),
-                      Text(message, style: ContestType.meta),
-                    ],
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: LessonAlertGlyph(),
+                ),
+                const SizedBox(height: 10),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Couldn’t load today’s lesson',
+                    style: LandingType.display(26, em: -0.04, height: 1.1),
                   ),
                 ),
-                SizedBox(width: ZaveSpace.md),
-                const PlexaMoment(PlexaMomentClip.oopsWrench, width: 96),
+                const SizedBox(height: 10),
+                Text(
+                  'Check your connection. Nothing you did today is lost.',
+                  style: LandingType.body(
+                    16,
+                    height: 1.6,
+                    color: LandingColors.ink88,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  message,
+                  style: LandingType.body(
+                    14,
+                    height: 1.5,
+                    color: LandingColors.ink62,
+                  ),
+                ),
               ],
             ),
           ),
         ),
-        SizedBox(height: ZaveSpace.lg),
-        // The web says "Refresh the page"; a phone has no page to refresh,
-        // so the way forward is here.
-        _Hug(ContestGhostPill(label: 'Try again', onPressed: onRetry)),
+        const Align(
+          alignment: Alignment.centerRight,
+          child: PlexaMoment(PlexaMomentClip.oopsWrench, width: 96),
+        ),
       ],
-    );
-  }
-}
-
-/// A pill at its own width, at the start of the line — the web's inline
-/// pill. Given the column's width, the kit's pill stretches across it, and in
-/// a Row its label's Flexible has no width to flex in.
-class _Hug extends StatelessWidget {
-  const _Hug(this.child);
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: IntrinsicWidth(child: child),
-  );
-}
-
-/// A screen on the contest's ground: the gutter, the web's 720 px column,
-/// and room to scroll.
-class _Page extends StatelessWidget {
-  const _Page({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          ZaveSpace.gutter,
-          ZaveSpace.xl,
-          ZaveSpace.gutter,
-          ZaveSpace.section,
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+      end: <Widget>[
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            LessonWhitePill(label: 'Try again', onPressed: onRetry),
+            const SizedBox(height: 6),
+            const LessonBackToToday(),
+            const SizedBox(height: 6),
+            Text(
+              'Today’s lesson stays open $kUntilDayEnd.',
+              textAlign: TextAlign.center,
+              style: LandingType.body(13, color: LandingColors.ink62),
             ),
-          ),
+          ],
         ),
-      ),
+      ],
     );
   }
 }

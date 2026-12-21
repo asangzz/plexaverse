@@ -34,7 +34,10 @@ void main() {
         find.bySemanticsLabel('Getting today’s lesson ready'),
         findsOneWidget,
       );
-      expect(find.bySemanticsLabel('Leave the lesson'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Close the lesson and go back to today’s levels'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
 
       open.complete();
@@ -52,19 +55,19 @@ void main() {
       );
       await _pump(tester, stub);
 
-      expect(find.text('Could not load today’s lesson'), findsOneWidget);
+      expect(find.text('Couldn’t load today’s lesson'), findsOneWidget);
       expect(
         find.text('No connection. Check your network and try again.'),
         findsOneWidget,
       );
-      expect(find.text('Back to your levels'), findsOneWidget);
+      expect(find.text('Back to today'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       stub
         ..fail = null
         ..quiz = _finished();
       await _tap(tester, find.text('Try again'));
-      expect(find.text('Could not load today’s lesson'), findsNothing);
+      expect(find.text('Couldn’t load today’s lesson'), findsNothing);
     });
 
     final Map<String, (TodayQuiz, String, String)>
@@ -124,7 +127,7 @@ void main() {
 
         expect(find.text(title), findsOneWidget);
         expect(find.text(line), findsOneWidget);
-        expect(find.text('Back to your levels'), findsOneWidget);
+        expect(find.text('Back to today'), findsOneWidget);
         expect(find.text('Open your levels'), findsNothing);
         expect(tester.takeException(), isNull);
       });
@@ -182,21 +185,23 @@ void main() {
       await _pump(tester, _running());
 
       // Seven answered on an earlier visit: the eighth, in part 2.
-      expect(
-        find.text('VOCABULARY · QUESTION 8 OF 15 · PART 2 OF 3'),
-        findsOneWidget,
-      );
+      expect(find.text('Lesson · part 2 of 3'), findsOneWidget);
+      expect(find.text('Question 3 of 5 · Vocabulary'), findsOneWidget);
       expect(find.text('A “stakeholder” is someone who ___.'), findsOneWidget);
       expect(find.text('For your work'), findsNothing);
-      expect(find.text('CHECK'), findsOneWidget);
+      expect(
+        find.text('This part stays open until the day ends.'),
+        findsOneWidget,
+      );
+      expect(find.text('Check'), findsOneWidget);
 
       await _tap(
         tester,
         find.text('has an interest in how a project turns out'),
       );
-      await _tap(tester, find.text('CHECK'));
+      await _tap(tester, find.text('Check'));
 
-      expect(find.text('Nicely done.'), findsOneWidget);
+      expect(find.text('Right'), findsOneWidget);
       expect(
         find.text(
           'A stakeholder is anyone affected by, or interested in, the outcome.',
@@ -204,28 +209,26 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('+12 XP'), findsOneWidget);
-      expect(find.text('3 IN A ROW'), findsOneWidget);
+      expect(find.text('3 in a row'), findsOneWidget);
 
       // The next one was written for the learner's own work.
-      await _tap(tester, find.text('CONTINUE'));
-      expect(
-        find.text('GRAMMAR · QUESTION 9 OF 15 · PART 2 OF 3'),
-        findsOneWidget,
-      );
+      await _tap(tester, find.text('Continue'));
+      expect(find.text('Question 4 of 5'), findsOneWidget);
       expect(find.text('For your work'), findsOneWidget);
 
       await _tap(
         tester,
         find.text('We have shipped the first version last week.'),
       );
-      await _tap(tester, find.text('CHECK'));
-      expect(find.text('Not quite.'), findsOneWidget);
+      await _tap(tester, find.text('Check'));
+      expect(find.text('Not quite'), findsOneWidget);
+      expect(find.text('Only your first try counts.'), findsOneWidget);
       expect(
         find.textContaining('We shipped the first version last week.'),
         findsWidgets,
       );
       expect(find.text('−2 XP'), findsOneWidget);
-      expect(find.text('3 IN A ROW'), findsNothing);
+      expect(find.text('3 in a row'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -241,63 +244,85 @@ void main() {
         'approves',
       ]) {
         await _tap(tester, find.text(right));
-        await _tap(tester, find.text('CHECK'));
-        await _tap(tester, find.text('CONTINUE'));
+        await _tap(tester, find.text('Check'));
+        await _tap(tester, find.text('Continue'));
       }
 
-      expect(find.text('Checkpoint 2 of 3 done'), findsOneWidget);
-      expect(find.text('5 of 5 right in this part'), findsOneWidget);
+      expect(find.text('Part 2 done'), findsOneWidget);
+      expect(find.text('Checkpoint · part 2 of 3'), findsOneWidget);
+      expect(find.textContaining('5 of 5 right'), findsWidgets);
+      expect(find.text('Part 3 of 3'), findsOneWidget);
+      expect(find.text('5 questions'), findsOneWidget);
       expect(
-        find.text(
-          'Part 3 has 5 questions. Your answers are saved — finish all 3 parts to complete the day.',
+        find.textContaining(
+          'every part before the day ends. Part 3 stays open until the day ends.',
         ),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
 
-      await _tap(tester, find.text('KEEP GOING'));
-      expect(find.text('Checkpoint 2 of 3 done'), findsNothing);
-      expect(
-        find.text('SAYING IT AT WORK · QUESTION 11 OF 15 · PART 3 OF 3'),
-        findsOneWidget,
-      );
+      // Keep going starts part 3: no start screen for it.
+      await _tap(tester, find.text('Keep going'));
+      expect(find.text('Part 2 done'), findsNothing);
+      expect(find.text('Lesson · part 3 of 3'), findsOneWidget);
+      expect(find.text('Question 1 of 5 · Saying it at work'), findsOneWidget);
     });
 
-    testWidgets('Skip this part: under the part’s kicker, only on the open '
-        'part; it opens the next part, and then the next level', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('Skip this part asks first; a skipped part leads to the next '
+        'part’s start, and then the next level', (WidgetTester tester) async {
       await _pump(tester, _running());
-      expect(
-        find.text('VOCABULARY · QUESTION 8 OF 15 · PART 2 OF 3'),
-        findsOneWidget,
-      );
+      expect(find.text('Question 3 of 5 · Vocabulary'), findsOneWidget);
       expect(find.text(kSkipPartLabel), findsOneWidget);
 
+      // Asked, and kept going: nothing skipped.
       await _tap(tester, find.text(kSkipPartLabel));
+      expect(find.text('Skip part 2 for now?'), findsOneWidget);
       expect(
-        find.text('SAYING IT AT WORK · QUESTION 11 OF 15 · PART 3 OF 3'),
+        find.text(
+          'Part 2 stays open until the day ends. The answers you gave in it are kept.',
+        ),
         findsOneWidget,
       );
+      await _tap(tester, find.text('Keep going'));
+      expect(find.text('Skip part 2 for now?'), findsNothing);
+      expect(find.text('Question 3 of 5 · Vocabulary'), findsOneWidget);
+
+      await _tap(tester, find.text(kSkipPartLabel));
+      await _tap(tester, find.text('Skip for now'));
+      // Part 3's start screen.
+      expect(find.text('Start part 3'), findsOneWidget);
+      expect(find.textContaining('Lesson part 3 of 3'), findsOneWidget);
+      expect(find.text('5 questions'), findsOneWidget);
       // The double-tap guard: no Skip where the finger still is.
       expect(find.text(kSkipPartLabel), findsNothing);
       await tester.pump(const Duration(milliseconds: 700));
       expect(find.text(kSkipPartLabel), findsOneWidget);
 
-      // A skipped part opens again from the steps, at its next question.
-      await _tap(tester, find.bySemanticsLabel('Question 8, to answer'));
-      expect(
-        find.text('VOCABULARY · QUESTION 8 OF 15 · PART 2 OF 3'),
-        findsOneWidget,
-      );
-      expect(find.text(kSkipPartLabel), findsNothing, reason: 'skipped');
-
-      // Back to the open part, and skip it too: nothing in the lesson is
-      // open now, so on to the comment.
-      await _tap(tester, find.bySemanticsLabel('Question 11, to answer'));
+      // Skip it too: nothing in the lesson is open now, so on to the
+      // comment.
       await _tap(tester, find.text(kSkipPartLabel));
+      expect(find.text('Skip part 3 for now?'), findsOneWidget);
+      await _tap(tester, find.text('Skip for now'));
       expect(find.text('THE COMMENT'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a part’s start screen, then its first question', (
+      WidgetTester tester,
+    ) async {
+      final FakeContestRepository repo = _running();
+      await repo.skipLevel('2026-11-11:lesson:2');
+      await _pump(tester, repo);
+
+      expect(find.text('Start part 3'), findsOneWidget);
+      expect(
+        find.textContaining('Today’s lesson has 3 parts and 15 questions.'),
+        findsOneWidget,
+      );
+      expect(find.text('Only your first try counts.'), findsOneWidget);
+      expect(find.text('Back to today'), findsOneWidget);
+      await _tap(tester, find.text('Start part 3'));
+      expect(find.text('Question 1 of 5 · Saying it at work'), findsOneWidget);
     });
 
     testWidgets('every part left skipped: parked, with each part to come '
@@ -321,11 +346,9 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
+      // A skipped part opens without its start screen.
       await _tap(tester, find.text('Do part 3 now'));
-      expect(
-        find.text('SAYING IT AT WORK · QUESTION 11 OF 15 · PART 3 OF 3'),
-        findsOneWidget,
-      );
+      expect(find.text('Question 1 of 5 · Saying it at work'), findsOneWidget);
     });
 
     testWidgets('scoring paused: said over a question still to answer, and '
@@ -340,17 +363,17 @@ void main() {
         ),
       );
 
-      expect(find.text('Scoring paused'), findsOneWidget);
-      expect(find.text(kQuizPausedLine), findsOneWidget);
+      expect(find.text('Scoring is paused'), findsOneWidget);
+      expect(find.text('See plans'), findsOneWidget);
 
       await _tap(
         tester,
         find.text('has an interest in how a project turns out'),
       );
-      await _tap(tester, find.text('CHECK'));
+      await _tap(tester, find.text('Check'));
 
-      expect(find.text('Scoring paused'), findsNothing);
-      expect(find.text('Not scored.'), findsOneWidget);
+      expect(find.text('Scoring is paused'), findsNothing);
+      expect(find.text('Not scored'), findsOneWidget);
     });
 
     testWidgets('✕ leaves the lesson for the contest', (
@@ -359,7 +382,10 @@ void main() {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await _pump(tester, _running());
 
-      await _tap(tester, find.bySemanticsLabel('Leave the lesson'));
+      await _tap(
+        tester,
+        find.bySemanticsLabel('Close the lesson and go back to today’s levels'),
+      );
       expect(find.text('THE PATH'), findsOneWidget);
       semantics.dispose();
     });
@@ -374,7 +400,6 @@ void main() {
         const MaterialApp(
           home: Scaffold(
             body: ChoiceView(
-              prompt: 'Pick one.',
               options: <String>['a', 'b', 'c', 'd'],
               picked: null,
               verdict: LessonAnswer(
@@ -437,8 +462,8 @@ void main() {
   });
 
   group('the score', () {
-    testWidgets('the day done: the count, the lesson’s XP, the streak, what '
-        'was learnt, and the way on', (WidgetTester tester) async {
+    testWidgets('the day done: the count, the days in a row, the lesson’s XP, '
+        'what was learnt, and the way on', (WidgetTester tester) async {
       await _pump(
         tester,
         _Stub(
@@ -450,25 +475,25 @@ void main() {
         ),
       );
 
-      expect(find.text('TODAY’S LESSON · DONE'), findsOneWidget);
-      expect(find.text('12 of 15 right'), findsOneWidget);
-      expect(find.text('Day 11 lesson · B1'), findsOneWidget);
-      expect(find.text('XP from today’s lesson'), findsOneWidget);
+      expect(find.text('Today’s lesson is done'), findsOneWidget);
+      expect(find.text('12 of 15 right · 10 days in a row'), findsOneWidget);
       // 12 right at 12, 3 wrong at −4, and the finishing bonus.
-      expect(find.text('+152'), findsOneWidget);
-      expect(find.text('Week complete! +500 XP'), findsOneWidget);
-      expect(find.text('Day 10 streak'), findsOneWidget);
+      expect(find.text('12 right, 3 wrong first tries'), findsOneWidget);
+      expect(find.text('+132 XP'), findsOneWidget);
+      expect(find.text('9 or more right'), findsOneWidget);
+      expect(find.text('+20 XP'), findsOneWidget);
+      expect(find.text('Total today'), findsOneWidget);
+      expect(find.text('+152 XP'), findsOneWidget);
+      expect(find.textContaining('Week complete! +500 XP'), findsOneWidget);
+      expect(find.text('A new lesson tomorrow.'), findsOneWidget);
       expect(find.text('What you learnt today'), findsOneWidget);
-      expect(find.text('Review these (3)'), findsOneWidget);
-      expect(find.text('You got these (12)'), findsOneWidget);
-      expect(find.text('Back to the path'), findsOneWidget);
-      expect(
-        find.text(
-          'A new lesson tomorrow. Pick a question above to read its answer again.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Show the 12 you got right'), findsOneWidget);
+      expect(find.text('Missed'), findsNWidgets(3));
+      expect(find.text('Back to today'), findsOneWidget);
       expect(tester.takeException(), isNull);
+
+      await _tap(tester, find.text('Show the 12 you got right'));
+      expect(find.text('Hide the 12 you got right'), findsOneWidget);
     });
 
     testWidgets('short of the bonus bar, it says what the bonus needs', (
@@ -477,20 +502,18 @@ void main() {
       await _pump(tester, _Stub(quiz: _finished(right: 7)));
 
       expect(find.text('7 of 15 right'), findsOneWidget);
-      expect(
-        find.text('No bonus for finishing today: it needs 9 right.'),
-        findsOneWidget,
-      );
-      expect(find.text('Week complete! +500 XP'), findsNothing);
+      expect(find.text('It needs 9 or more right'), findsOneWidget);
+      expect(find.text('No bonus'), findsOneWidget);
+      expect(find.textContaining('Week complete!'), findsNothing);
     });
 
-    testWidgets('every answer given while paused: not scored, and where the '
+    testWidgets('every answer given while paused: not counted, and where the '
         'plans are', (WidgetTester tester) async {
       await _pump(tester, _Stub(quiz: _finished(paid: false, paused: true)));
 
-      expect(find.text('Not scored'), findsOneWidget);
-      expect(find.text(kQuizUnscoredLine), findsOneWidget);
-      expect(find.text('XP from today’s lesson'), findsNothing);
+      expect(find.text('12 of 15 right.'), findsOneWidget);
+      expect(find.text('Not counted: scoring is paused'), findsOneWidget);
+      expect(find.text('Total today'), findsNothing);
       await _tap(tester, find.text('See plans'));
       expect(find.text('PLANS'), findsOneWidget);
     });
@@ -502,9 +525,9 @@ void main() {
       await _pump(tester, _Stub(quiz: _finished()));
 
       await _tap(tester, find.bySemanticsLabel('Question 2, wrong'));
-      expect(find.text('Not quite.'), findsOneWidget);
-      expect(find.text('FINISH'), findsNothing);
-      expect(find.text('CONTINUE'), findsOneWidget);
+      expect(find.text('Not quite'), findsOneWidget);
+      expect(find.text('See your score'), findsNothing);
+      expect(find.text('Continue'), findsOneWidget);
       semantics.dispose();
     });
   });

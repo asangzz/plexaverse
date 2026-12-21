@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../../core/responsive/screen_util.dart';
-import '../../../../../core/ui/zave/zave_kit.dart';
-import '../../../domain/contest_repository.dart';
-import '../contest_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
+import 'lesson_ui.dart';
 
 /// Today's lesson, parked: every part still to do was skipped (17 Nov 2026),
 /// and the learner came in without asking for one. The web's
@@ -34,42 +32,49 @@ class SkippedPartsView extends StatelessWidget {
         'You skipped ${listOf(parts)}. '
         '${parts.length == 1 ? 'It’s' : 'They’re'} open until the day ends, '
         'and your streak needs every question.';
-    return ContestPanel(
+    return LandingPanel(
+      tone: PanelTone.night,
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Semantics(
             header: true,
             child: Text(
               'Today’s lesson isn’t finished',
-              style: ContestType.cardTitle,
+              style: LandingType.display(22, em: -0.035, height: 1.1),
             ),
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 10),
           Text(
             line,
-            style: ZaveType.body.copyWith(
-              fontSize: 15.sp,
+            style: LandingType.body(
+              15,
               height: 1.6,
-              color: ZaveColors.ink85,
+              color: LandingColors.ink88,
             ),
           ),
-          SizedBox(height: ZaveSpace.lg),
-          const NextLevelPill(from: PathNodeKind.lesson),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 16),
+          const LessonNextFoot(),
+          const SizedBox(height: 4),
           for (final int k in parts)
             Align(
               alignment: Alignment.centerLeft,
-              child: ContestTextLink(
+              child: LessonQuietLink(
                 label: 'Do part $k now',
-                fontSize: 15,
+                color: LandingColors.white,
                 onTap: () => onDo(k),
               ),
             ),
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 4),
           Text(
             'Each part pays as usual once you finish it today.',
-            style: ContestType.meta,
+            style: LandingType.body(
+              13,
+              height: 1.6,
+              color: LandingColors.ink62,
+            ),
           ),
         ],
       ),

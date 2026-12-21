@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import '../../../../../core/ui/app_icons.dart';
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../application/lesson_controllers.dart';
 import '../../../domain/contest_repository.dart';
-import '../contest_kit.dart';
+import 'lesson_ui.dart';
 
 /// The day's questions as a row of numbered circles — the web's `Steps`.
 ///
@@ -16,7 +14,7 @@ import '../contest_kit.dart';
 /// each playable part's next to answer take a tap ([isReachable]).
 ///
 /// A shape as well as a colour, so right and wrong part for anyone who
-/// cannot tell green from red.
+/// cannot tell the two colours apart.
 class LessonSteps extends StatelessWidget {
   const LessonSteps({
     required this.questions,
@@ -47,8 +45,6 @@ class LessonSteps extends StatelessWidget {
       container: true,
       label: 'Questions',
       child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
         children: <Widget>[
           for (int i = 0; i < questions.length; i++)
             _Step(
@@ -83,16 +79,20 @@ class _Step extends StatelessWidget {
   Widget build(BuildContext context) {
     final LessonAnswer? a = answer;
     final (Color fill, Color border, Color ink) = here
-        ? (ZaveGlass.now, ZaveGlass.nowBorder, ZaveColors.white)
+        ? (
+            LandingColors.lavender,
+            LandingColors.lavender,
+            LandingColors.lavenderInk,
+          )
         : a == null
         ? (
             Colors.transparent,
-            reachable ? ZaveGlass.hoverBorder : ZaveGlass.restBorder,
-            reachable ? ZaveColors.white : ZaveColors.ink35,
+            reachable ? LandingColors.ghostLine : LandingColors.hairline,
+            reachable ? LandingColors.white : LandingColors.ink45,
           )
         : a.correct
-        ? (Colors.transparent, ZaveColors.green, ContestColors.mint)
-        : (Colors.transparent, ContestColors.wrongDot, ContestColors.wrongText);
+        ? (LandingColors.glass, LandingColors.live, LandingColors.live)
+        : (LandingColors.glass, LandingColors.red, LandingColors.red);
     final String word = a == null
         ? (reachable ? 'to answer' : 'not reached yet')
         : (a.correct ? 'right' : 'wrong');
@@ -107,32 +107,34 @@ class _Step extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? onTap : null,
-        child: Container(
-          width: 32,
-          height: 32,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: fill,
-            shape: BoxShape.circle,
-            border: Border.all(color: border),
+        child: SizedBox.square(
+          dimension: LandingSize.hit,
+          child: Center(
+            child: Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: fill,
+                shape: BoxShape.circle,
+                border: Border.all(color: border),
+              ),
+              child: a != null && !here
+                  ? LandingIcon(
+                      a.correct ? LandingIcons.check : kLessonCross,
+                      size: 15,
+                      color: ink,
+                    )
+                  : Text(
+                      '$number',
+                      style: LandingType.mono(
+                        13,
+                        weight: FontWeight.w700,
+                        color: ink,
+                      ),
+                    ),
+            ),
           ),
-          child: a != null && !here
-              ? Icon(
-                  a.correct ? AppIcons.check : AppIcons.close,
-                  size: 13,
-                  color: ink,
-                )
-              : Text(
-                  '$number',
-                  style: GoogleFonts.manrope(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: ink,
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
-                  ),
-                ),
         ),
       ),
     );

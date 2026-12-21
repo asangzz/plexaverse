@@ -108,10 +108,25 @@ class LessonPick {
 /// only on that question: NOT_TODAY brings a new day's lesson, and its words
 /// must not sit under a question the learner has not answered yet.
 class LessonProblem {
-  const LessonProblem(this.itemId, this.message);
+  const LessonProblem(
+    this.itemId,
+    this.message, {
+    this.retryable = false,
+    this.skip = false,
+  });
 
   final String itemId;
   final String message;
+
+  /// The answer did not go through for a reason that may pass — the network,
+  /// a timeout, the server busy (`ContestUnavailable` or no refusal at all).
+  /// The player keeps the pick and offers "Try again" (the web's
+  /// `isRetryableAnswerError`).
+  final bool retryable;
+
+  /// A failed skip, not a failed answer: the skip sheet says it, and the
+  /// question does not.
+  final bool skip;
 }
 
 /// What the player has in flight. One thing at a time.
@@ -698,7 +713,11 @@ class LessonRun extends _$LessonRun {
     } on Object catch (e) {
       if (!ref.mounted) return;
       state = state.copyWith(
-        problem: LessonProblem(item.id, contestMessage(e)),
+        problem: LessonProblem(
+          item.id,
+          contestMessage(e),
+          retryable: e is ContestUnavailable || e is! ContestRefusal,
+        ),
       );
       // Whatever refused it may have moved the lesson — or the answer landed
       // and only its reply was lost, and the read will show it answered.
@@ -847,7 +866,7 @@ class LessonRun extends _$LessonRun {
         clearCheckpoint: true,
         problem: itemId == null
             ? null
-            : LessonProblem(itemId, contestMessage(e)),
+            : LessonProblem(itemId, contestMessage(e), skip: true),
       );
       return null;
     } finally {
