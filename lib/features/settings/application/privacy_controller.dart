@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../auth/application/google_link_controller.dart';
 import '../../auth/application/sign_out_controller.dart';
+import '../../auth/domain/auth_repository.dart';
 import '../data/settings_repositories.dart';
 import '../domain/settings_repository.dart';
 
@@ -125,7 +126,8 @@ class PrivacyController extends _$PrivacyController {
     }
   }
 
-  /// Whether this account signs in with a password.
+  /// Whether this account signs in with a password, loaded for the delete
+  /// sheet.
   ///
   /// **Null is UNKNOWN, not false.** [GoogleLinkController] answers null on
   /// any failed status read, and reading that as "no password" is exactly the
@@ -133,8 +135,34 @@ class PrivacyController extends _$PrivacyController {
   /// reads this ONCE and uses it twice — to decide whether the dialog demands
   /// a password, and whether a failure may blame one — so the two cannot
   /// disagree across however long the user sits in that dialog.
-  bool? get hasPassword =>
-      ref.read(googleLinkControllerProvider).value?.hasPassword;
+  ///
+  /// Awaited, not peeked: since Settings split into sub-pages, the page that
+  /// opens the sheet is often not the one that watches the Google sign-in row,
+  /// so the status may never have been fetched. A peek there read null, and a
+  /// password account could confirm with no password and get only the generic
+  /// failure. The read is time-boxed by [timeout] — a status endpoint that
+  /// hangs must never be the thing that stops an erasure — and answers null
+  /// on any failure. [state] is true while it runs, so the delete control
+  /// cannot be tapped twice.
+  Future<bool?> loadHasPassword({
+    Duration timeout = const Duration(seconds: 4),
+  }) async {
+    state = true;
+    // The status controller is autoDispose; a listen holds it open across
+    // the await so the future is not torn down mid-read.
+    final hold = ref.listen(googleLinkControllerProvider, (_, _) {});
+    try {
+      final GoogleLinkStatus? status = await ref
+          .read(googleLinkControllerProvider.future)
+          .timeout(timeout);
+      return status?.hasPassword;
+    } on Object {
+      return null;
+    } finally {
+      hold.close();
+      if (ref.mounted) state = false;
+    }
+  }
 
   /// DPDP s12 erasure. **Irreversible.**
   ///

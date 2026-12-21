@@ -6,6 +6,7 @@ import '../../../preferences/application/preferences_controller.dart';
 import '../../../pricing/application/billing_state_controller.dart';
 import '../../../pricing/domain/billing_state.dart';
 import '../../../profile/presentation/widgets/public_profile_section.dart';
+import '../../application/privacy_controller.dart';
 import '../../application/settings_controllers.dart';
 import '../../domain/settings_repository.dart';
 import '../widgets/account_section.dart';
@@ -419,15 +420,21 @@ class _PlanChip extends StatelessWidget {
 }
 
 /// The home's quiet "Delete my account" link (14/600, the boards' red).
-class _DeleteLink extends StatelessWidget {
+/// The home's "Delete my account" link.
+///
+/// Watches the erasure controller: it is autoDispose, and the confirm sheet
+/// that follows a tap takes no watch of its own — without one here the
+/// controller is torn down while the sheet is open and the erasure never runs.
+class _DeleteLink extends ConsumerWidget {
   const _DeleteLink({required this.onTap});
 
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool busy = ref.watch(privacyControllerProvider);
     return LandingPressable(
-      onTap: onTap,
+      onTap: busy ? null : onTap,
       semanticLabel: 'Delete my account',
       builder: (BuildContext context, bool pressed) => ExcludeSemantics(
         child: ConstrainedBox(

@@ -273,7 +273,8 @@ Future<void> confirmDeleteAccount(BuildContext context, WidgetRef ref) async {
   // without insisting: a status endpoint being down must never be the thing
   // that stops an erasure. Read once here and used twice below, so the
   // sheet and the failure sentence cannot describe different accounts.
-  final bool? hasPassword = privacy.hasPassword;
+  final bool? hasPassword = await privacy.loadHasPassword();
+  if (!context.mounted) return;
 
   final String? password = await LandingSheet.show<String>(
     context,
