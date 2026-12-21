@@ -131,6 +131,14 @@ const List<PracticeScenario> practiceScenarios = <PracticeScenario>[
   ),
 ];
 
+/// The web's `callsLeftLine` (components/profile/account/format.ts) without
+/// its full stop: "2 calls left today", "No calls left today".
+String callsLeftLabel(PracticeOverview o) {
+  final int left = o.callsLeft;
+  if (left == 0) return 'No calls left today';
+  return '$left ${left == 1 ? 'call' : 'calls'} left today';
+}
+
 const String defaultScenarioId = 'catch_up';
 
 PracticeScenario scenarioOf(String? id) => practiceScenarios.firstWhere(

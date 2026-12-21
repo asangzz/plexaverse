@@ -4,8 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/plan/plan_limit_sheet.dart';
 import '../../../../core/plan/plan_refusal.dart';
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/festive_controller.dart';
 import '../../domain/festive_template.dart';
 import 'ai_tool_image.dart';
@@ -31,7 +30,7 @@ import 'ai_tool_sheet.dart';
 ///   it is [FestivePosterController]'s, because its in-flight flag and
 ///   Generate's have to be the same gate.
 /// • **Preset swatches instead of a colour wheel.** The app ships no
-///   colour-picker package. The presets are Zave's signal colours plus white,
+///   colour-picker package. The presets are the kit's signal colours plus white,
 ///   and a hex field takes anything else. Note the swatch renders the chosen
 ///   value: this is the one place in the app where a colour is DATA rather
 ///   than chrome, so it is not bound by "colour only names a status".
@@ -71,15 +70,13 @@ class _FestiveCustomizerSheetState
   Future<void> _pickLogo(FestivePosterController controller) async {
     final String? message = await controller.pickLogo();
     if (message == null || !mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message, style: ZaveType.body)));
+    showLandingToast(context, message);
   }
 
   /// `RRGGBB`, already upper-cased by the caller.
   static final RegExp _hexPattern = RegExp(r'^[0-9A-F]{6}$');
 
-  /// The presets: the web's default plus Zave's own signal colours and white.
+  /// The presets: the web's default plus the kit's signal colours and white.
   /// A brand colour the user has not thought about is better served by a
   /// palette that already belongs to the product than by an arbitrary rainbow,
   /// and the hex field below takes anything else.
@@ -155,14 +152,20 @@ class _FestiveCustomizerSheetState
 
     return AiToolSheet(
       children: <Widget>[
-        Text('FESTIVE POSTER', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
-        Text(widget.template.name, style: ZaveType.h2),
-        SizedBox(height: ZaveSpace.xl),
+        const LandingLabel('FESTIVE POSTER', size: 13),
+        const SizedBox(height: 10),
+        Semantics(
+          header: true,
+          child: Text(
+            widget.template.name,
+            style: LandingType.display(22, em: -0.02, height: 1.2),
+          ),
+        ),
+        const SizedBox(height: 20),
 
         // ── Preview ───────────────────────────────────────────────────────
         ClipRRect(
-          borderRadius: ZaveRadius.cardSmBr,
+          borderRadius: BorderRadius.circular(20),
           child: Stack(
             children: <Widget>[
               AiToolImage(
@@ -177,7 +180,7 @@ class _FestiveCustomizerSheetState
             ],
           ),
         ),
-        SizedBox(height: ZaveSpace.xl),
+        const SizedBox(height: 20),
 
         if (customizer.run.error != null) ...<Widget>[
           AiToolNoteRow(
@@ -188,7 +191,7 @@ class _FestiveCustomizerSheetState
                 : 'Needs a plan',
             message: customizer.run.error!,
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 16),
         ],
 
         if (customizer.run.hasPoster)
@@ -224,66 +227,68 @@ class _FestiveCustomizerSheetState
               customizer.logoUrl == null
                   ? 'Add your logo (optional)'
                   : 'Logo added — it will be composited onto the poster.',
-              style: ZaveType.caption,
+              style: LandingType.body(14, color: LandingColors.ink62),
             ),
           ),
-          SizedBox(width: ZaveSpace.md),
-          ZaveButton(
+          const SizedBox(width: 12),
+          GhostButton(
             label: customizer.logoUrl == null ? 'Choose' : 'Replace',
+            icon: LandingIcons.image,
             busy: customizer.uploadingLogo,
             onPressed: busy ? null : () => _pickLogo(controller),
           ),
         ],
       ),
-      SizedBox(height: ZaveSpace.xl),
+      const SizedBox(height: 20),
 
-      ZaveField(
+      LandingField(
         controller: _company,
         label: 'Company / brand name',
-        hint: 'Your company name',
+        placeholder: 'Your company name',
         textInputAction: TextInputAction.next,
         enabled: !busy,
       ),
-      SizedBox(height: ZaveSpace.lg),
+      const SizedBox(height: 16),
 
-      ZaveField(
+      LandingField(
         controller: _event,
         label: 'Event name',
-        hint: 'e.g. Happy ${widget.template.name}',
-        helper: 'Optional. Replaces the poster headline.',
+        placeholder: 'e.g. Happy ${widget.template.name}',
+        hint: 'Optional. Replaces the poster headline.',
         textInputAction: TextInputAction.next,
         enabled: !busy,
       ),
-      SizedBox(height: ZaveSpace.lg),
+      const SizedBox(height: 16),
 
-      Text('DATE', style: ZaveType.kicker),
-      SizedBox(height: ZaveSpace.sm),
-      ZaveButton(
+      const LandingLabel('DATE', size: 13),
+      const SizedBox(height: 8),
+      GhostButton(
         label: _date == null
             ? 'Pick a date'
             : _values.formattedDate ?? 'Pick a date',
-        icon: const Icon(AppIcons.calendar),
+        icon: LandingIcons.menuCalendar,
         expand: true,
         onPressed: busy ? null : _pickDate,
       ),
-      SizedBox(height: ZaveSpace.lg),
+      const SizedBox(height: 16),
 
-      ZaveField(
+      LandingField(
         controller: _message,
         label: 'Additional message',
-        hint: 'Any extra line to include',
-        helper: 'Optional. Replaces the poster subtitle.',
-        maxLines: 2,
+        placeholder: 'Any extra line to include',
+        hint: 'Optional. Replaces the poster subtitle.',
+        multiline: true,
         minLines: 2,
+        maxLines: 2,
         enabled: !busy,
       ),
-      SizedBox(height: ZaveSpace.lg),
+      const SizedBox(height: 16),
 
-      Text('BRAND COLOUR', style: ZaveType.kicker),
-      SizedBox(height: ZaveSpace.sm),
+      const LandingLabel('BRAND COLOUR', size: 13),
+      const SizedBox(height: 8),
       Wrap(
-        spacing: ZaveSpace.sm,
-        runSpacing: ZaveSpace.sm,
+        spacing: 8,
+        runSpacing: 8,
         children: <Widget>[
           for (final String swatch in _swatches)
             _Swatch(
@@ -293,25 +298,36 @@ class _FestiveCustomizerSheetState
             ),
         ],
       ),
-      SizedBox(height: ZaveSpace.md),
-      ZaveField(
-        controller: _hex,
-        hint: '#RRGGBB',
-        pill: true,
-        enabled: !busy,
-        maxLength: 7,
-        onChanged: (String _) => setState(() {}),
-        prefix: Container(
-          height: ZaveSpace.dot * 2,
-          width: ZaveSpace.dot * 2,
-          decoration: BoxDecoration(
-            color: _previewColor,
-            shape: BoxShape.circle,
-            border: Border.all(color: ZaveColors.rule, width: 1),
+      const SizedBox(height: 12),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            // Beside the field's input line, below its label.
+            padding: const EdgeInsets.only(top: 40, right: 12),
+            child: Container(
+              height: 20,
+              width: 20,
+              decoration: BoxDecoration(
+                color: _previewColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: LandingColors.ghostLine),
+              ),
+            ),
           ),
-        ),
+          Expanded(
+            child: LandingField(
+              controller: _hex,
+              label: 'Hex colour',
+              placeholder: '#RRGGBB',
+              enabled: !busy,
+              maxLength: 7,
+              onChanged: (String _) => setState(() {}),
+            ),
+          ),
+        ],
       ),
-      SizedBox(height: ZaveSpace.xl),
+      const SizedBox(height: 20),
 
       // Two different halves of `busy`, deliberately, because they want
       // different faces. While the POSTER is being made or saved, the spinner
@@ -323,9 +339,8 @@ class _FestiveCustomizerSheetState
       // button claiming to generate while nothing is generating is a lie the
       // user would wait on. `generate` refuses on either half regardless —
       // this only decides which refusal the user sees.
-      ZaveButton(
+      PrimaryButton(
         label: 'Generate poster',
-        kind: ZaveButtonKind.primary,
         expand: true,
         busy: customizer.run.isBusy,
         onPressed: customizer.uploadingLogo
@@ -393,44 +408,38 @@ class _ResultState extends State<_Result> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              const ZaveDot(ZaveColors.green),
-              SizedBox(width: ZaveSpace.sm),
-              Text(
-                'SAVED',
-                style: ZaveType.kicker.copyWith(color: ZaveColors.green),
-              ),
-            ],
+          const LandingChip(label: 'Saved', dot: LandingColors.live),
+          const SizedBox(height: 12),
+          LandingPanel(
+            tone: PanelTone.glass,
+            radius: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: SelectableText(
+              savedUrl,
+              style: LandingType.mono(13, color: LandingColors.ink88),
+            ),
           ),
-          SizedBox(height: ZaveSpace.md),
-          Container(
-            padding: ZaveSpace.rowPad,
-            decoration: ZaveSurface.codeBlock,
-            child: Text(savedUrl, style: ZaveType.mono),
-          ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 16),
           // Say something. Copying is invisible — the clipboard gives no
           // sign — so a button that silently succeeds is indistinguishable
           // from one that did nothing, and the natural response is to press
           // it again.
           ValueListenableBuilder<bool>(
             valueListenable: _copied,
-            builder: (_, bool copied, _) => ZaveButton(
+            builder: (_, bool copied, _) => PrimaryButton(
               label: copied ? 'Copied' : 'Copy link',
-              kind: ZaveButtonKind.primary,
-              icon: Icon(copied ? AppIcons.check : AppIcons.link),
+              icon: copied ? LandingIcons.check : LandingIcons.copy,
               expand: true,
               onPressed: () => _copy(savedUrl),
             ),
           ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveButton(
+          const SizedBox(height: 12),
+          GhostButton(
             label: 'Start over',
             expand: true,
             onPressed: widget.onRegenerate,
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 16),
           const AiToolNoteRow(
             title: 'Attaching it to a post',
             message:
@@ -445,22 +454,21 @@ class _ResultState extends State<_Result> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        ZaveButton(
+        PrimaryButton(
           label: 'Save to my images',
-          kind: ZaveButtonKind.primary,
-          icon: const Icon(AppIcons.upload),
+          icon: LandingIcons.download,
           expand: true,
           busy: saving,
           onPressed: () => widget.onSave(),
         ),
-        SizedBox(height: ZaveSpace.md),
-        ZaveButton(
+        const SizedBox(height: 12),
+        GhostButton(
           label: 'Regenerate',
-          icon: const Icon(AppIcons.refresh),
+          icon: LandingIcons.retry,
           expand: true,
           onPressed: saving ? null : widget.onRegenerate,
         ),
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 16),
         const AiToolNoteRow(
           title: 'The poster is not stored yet',
           message:
@@ -474,41 +482,46 @@ class _ResultState extends State<_Result> {
 
 /// The "working on it" veil over the preview.
 ///
-/// The web's spinner is `border-purple-500`; there is no purple in Zave and a
-/// spinner is not a status, so it is plain white on a dim of the ground.
+/// A plain white spinner on a dim of the black ground.
 class _GeneratingVeil extends StatelessWidget {
   const _GeneratingVeil();
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-    // Midnight at 78% — the same veil the sticky header uses, reused rather
-    // than a new opacity invented for this one overlay.
-    color: ZaveGlass.headerFill,
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        SizedBox(
-          height: ZaveSpace.xxl,
-          width: ZaveSpace.xxl,
-          child: const CircularProgressIndicator(
-            strokeWidth: 2,
-            color: ZaveColors.white,
+    color: const Color(0xC7000000),
+    child: Semantics(
+      liveRegion: true,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          const SizedBox(
+            height: 32,
+            width: 32,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: LandingColors.white,
+            ),
           ),
-        ),
-        SizedBox(height: ZaveSpace.lg),
-        Text('Generating your poster', style: ZaveType.label),
-        SizedBox(height: ZaveSpace.xs),
-        Text('This takes a few seconds', style: ZaveType.caption),
-      ],
+          const SizedBox(height: 16),
+          Text(
+            'Generating your poster',
+            style: LandingType.body(15, weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'This takes a few seconds',
+            style: LandingType.body(13, color: LandingColors.ink62),
+          ),
+        ],
+      ),
     ),
   );
 }
 
 /// One brand-colour preset.
 ///
-/// Selected inverts to a white ring, the same "selected is white" language as
-/// [ZaveChip] — the fill cannot carry the selection here because the fill IS
-/// the value being chosen.
+/// Selected is a white ring — the fill cannot carry the selection here
+/// because the fill IS the value being chosen.
 class _Swatch extends StatelessWidget {
   const _Swatch({required this.hex, required this.selected, this.onTap});
 
@@ -524,27 +537,26 @@ class _Swatch extends StatelessWidget {
       button: true,
       selected: selected,
       label: hex,
-      child: ZavePress(
-        enabled: onTap != null,
-        child: GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: SizedBox(
-            height: ZaveSpace.minTapTarget,
-            width: ZaveSpace.minTapTarget,
-            child: Center(
-              child: AnimatedContainer(
-                duration: ZaveMotion.fast,
-                curve: ZaveMotion.curve,
-                height: ZaveSpace.iconBtn,
-                width: ZaveSpace.iconBtn,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selected ? ZaveColors.white : ZaveColors.rule,
-                    width: selected ? 3 : 1,
-                  ),
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          height: LandingSize.hit,
+          width: LandingSize.hit,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOut,
+              height: 36,
+              width: 36,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected
+                      ? LandingColors.white
+                      : LandingColors.ghostLine,
+                  width: selected ? 3 : 1,
                 ),
               ),
             ),

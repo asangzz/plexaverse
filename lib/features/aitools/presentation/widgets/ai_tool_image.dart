@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 
 /// Renders whatever an AI tool currently holds for an image.
 ///
@@ -23,8 +23,8 @@ import '../../../../core/ui/zave/zave_kit.dart';
 ///
 /// There is deliberately no remote placeholder. The web falls back to a
 /// `via.placeholder.com` URL when a preview 404s — a second network request,
-/// to a third party, to render a grey box. The fallback here is a Zave rest
-/// fill, which costs nothing and leaks nothing.
+/// to a third party, to render a grey box. The fallback here is the kit's
+/// glass fill, which costs nothing and leaks nothing.
 class AiToolImage extends StatefulWidget {
   const AiToolImage({
     required this.source,
@@ -124,9 +124,8 @@ class _AiToolImageState extends State<AiToolImage> {
 
 /// The rest-fill block shown while an image loads, or when there is none.
 ///
-/// A fill step, not a spinner: Zave builds depth out of fills, and a spinner
-/// inside a box that is already the right size just adds motion for its own
-/// sake.
+/// A fill, not a spinner: a spinner inside a box that is already the right
+/// size just adds motion for its own sake.
 class _Placeholder extends StatelessWidget {
   const _Placeholder({this.label});
 
@@ -134,13 +133,13 @@ class _Placeholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-    color: ZaveGlass.rest,
+    color: LandingColors.glass,
     child: Center(
       child: label == null
           ? const SizedBox.shrink()
           : Text(
               label!,
-              style: ZaveType.caption.copyWith(color: ZaveColors.ink35),
+              style: LandingType.mono(12, color: LandingColors.ink50),
             ),
     ),
   );

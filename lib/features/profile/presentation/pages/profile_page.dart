@@ -1,5 +1,3 @@
-import '../../../business_english/application/business_english_controllers.dart';
-import '../../../business_english/domain/practice.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/security/clipboard_policy.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../business_english/application/business_english_controllers.dart';
+import '../../../business_english/domain/practice.dart';
 import '../../../home/application/connections_controller.dart';
 import '../../../persona/application/persona_controller.dart';
 import '../../../pricing/application/billing_state_controller.dart';
@@ -280,12 +280,13 @@ class _Rows extends ConsumerWidget {
         ),
       _ProfileRow(
         label: 'Business English practice',
-        value: english == null || !english.configured
-            ? null
-            : '${english.callsLeft} '
-                  '${english.callsLeft == 1 ? 'call' : 'calls'} left today',
+        // The web's rule (ProfileClient PhoneRows): a count only once the
+        // server can call and the plan covers it.
+        value: english != null && english.configured && english.entitled
+            ? callsLeftLabel(english)
+            : null,
         onTap: () => context.push(ZaveRoutes.businessEnglish),
-        chevron: english == null || !english.configured,
+        chevron: english == null || !english.configured || !english.entitled,
       ),
       if (gst != null && (gst.isIndia || gst.stateCode != null))
         _ProfileRow(

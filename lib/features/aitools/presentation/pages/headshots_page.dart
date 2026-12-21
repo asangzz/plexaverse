@@ -5,9 +5,8 @@ import '../../../../core/links/linkedin.dart';
 import '../../../../core/plan/plan_limit_sheet.dart';
 import '../../../../core/plan/plan_refusal.dart';
 import '../../../../core/platform/image_picking.dart';
-import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/headshot_save_controller.dart';
 import '../../application/headshots_controller.dart';
 import '../../domain/headshot_session.dart';
@@ -50,24 +49,25 @@ class HeadshotsPage extends ConsumerWidget {
       headshotsControllerProvider.notifier,
     );
 
-    return ZaveScaffold(
-      largeTitle: 'Visual Persona',
-      subtitle: 'AI headshots for LinkedIn',
-      body: ZaveScrollView(
+    return LandingScaffold(
+      header: const LandingBackHeader(),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
         children: <Widget>[
           const _Intro(),
-          SizedBox(height: ZaveSpace.xl),
+          const SizedBox(height: 20),
           HeadshotStepper(current: session.step),
-          SizedBox(height: ZaveSpace.xl),
+          const SizedBox(height: 20),
 
           if (session.error != null) ...<Widget>[
-            ZaveCard(
-              child: AiToolNote(
+            Semantics(
+              liveRegion: true,
+              child: AiToolNoteRow(
                 title: _errorTitle(session, controller.refusal),
                 message: session.error!,
               ),
             ),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
           ],
 
           switch (session.step) {
@@ -96,10 +96,7 @@ String _errorTitle(HeadshotSession session, PlanRefusal? refusal) {
   return refusal?.isLimit ?? false ? 'Limit reached' : 'Needs a plan';
 }
 
-/// Where the page sits in the roadmap. The name itself is
-/// the scaffold's large title now; repeating it here would say it twice on one
-/// screen. The web's h1 carries one word in a gradient — Zave has no gradient
-/// text and a gradient is not a status, so the emphasis stays with the kicker.
+/// The page title, where the page sits in the roadmap, and what it makes.
 class _Intro extends StatelessWidget {
   const _Intro();
 
@@ -107,18 +104,46 @@ class _Intro extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: <Widget>[
-      Text('LEVEL 1 · STEP 5 OF 7', style: ZaveType.kicker),
-      SizedBox(height: ZaveSpace.md),
-      Wrap(
-        spacing: ZaveSpace.sm,
-        runSpacing: ZaveSpace.sm,
-        children: const <Widget>[
-          ZavePill(label: '4 portraits', color: ZaveColors.ink62),
-        ],
+      const LandingPageTitle(
+        'Visual Persona',
+        eyebrow: 'LEVEL 1 · STEP 5 OF 7',
+      ),
+      const SizedBox(height: 12),
+      Text(
+        'AI headshots for LinkedIn.',
+        style: LandingType.body(15, color: LandingColors.ink62),
+      ),
+      const SizedBox(height: 12),
+      const Align(
+        alignment: Alignment.centerLeft,
+        child: LandingChip(label: '4 portraits'),
       ),
     ],
   );
 }
+
+/// A glass card, the page's one surface.
+class _Card extends StatelessWidget {
+  const _Card({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LandingPanel(
+    tone: PanelTone.glass,
+    radius: 28,
+    padding: const EdgeInsets.all(20),
+    child: child,
+  );
+}
+
+Widget _cardTitle(String text) => Semantics(
+  header: true,
+  child: Text(text, style: LandingType.body(18, weight: FontWeight.w700)),
+);
+
+TextStyle get _muted =>
+    LandingType.body(15, height: 1.55, color: LandingColors.ink62);
 
 /// Step 1 — reference photos.
 class _UploadStep extends StatelessWidget {
@@ -129,36 +154,36 @@ class _UploadStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
-      ZaveCard(
+      _Card(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('Upload reference photos', style: ZaveType.h3),
-            SizedBox(height: ZaveSpace.md),
+            _cardTitle('Upload reference photos'),
+            const SizedBox(height: 8),
             Text(
               'The generator learns how you look from these. It works best '
               'with at least two waist-up photos mixed in with close-ups.',
-              style: ZaveType.bodyMuted,
+              style: _muted,
             ),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
             Row(
               children: <Widget>[
                 Expanded(
-                  child: ZaveButton(
+                  child: GhostButton(
                     label: 'Choose photos',
-                    icon: const Icon(AppIcons.photoLibrary),
+                    icon: LandingIcons.image,
                     expand: true,
                     onPressed: () =>
                         _pick(context, controller, ImageSourceKind.gallery),
                   ),
                 ),
-                SizedBox(width: ZaveSpace.md),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: ZaveButton(
+                  child: GhostButton(
                     label: 'Take one',
-                    icon: const Icon(AppIcons.camera),
+                    icon: LandingIcons.plus,
                     expand: true,
                     onPressed: () =>
                         _pick(context, controller, ImageSourceKind.camera),
@@ -167,15 +192,15 @@ class _UploadStep extends StatelessWidget {
               ],
             ),
             if (session.photos.isNotEmpty) ...<Widget>[
-              SizedBox(height: ZaveSpace.lg),
+              const SizedBox(height: 16),
               Text(
                 '${session.photos.length} of $maxHeadshotPhotos photos',
-                style: ZaveType.caption,
+                style: LandingType.mono(13, color: LandingColors.ink62),
               ),
-              SizedBox(height: ZaveSpace.sm),
+              const SizedBox(height: 8),
               Wrap(
-                spacing: ZaveSpace.sm,
-                runSpacing: ZaveSpace.sm,
+                spacing: 8,
+                runSpacing: 8,
                 children: <Widget>[
                   for (int i = 0; i < session.photos.length; i++)
                     _PhotoThumb(
@@ -188,13 +213,12 @@ class _UploadStep extends StatelessWidget {
           ],
         ),
       ),
-      SizedBox(height: ZaveSpace.lg),
+      const SizedBox(height: 16),
       const _Requirements(),
-      SizedBox(height: ZaveSpace.lg),
-      ZaveButton(
+      const SizedBox(height: 16),
+      PrimaryButton(
         label: 'Select looks',
-        kind: ZaveButtonKind.primary,
-        trailing: const Icon(AppIcons.forward),
+        trailingIcon: LandingIcons.arrowRight,
         expand: true,
         onPressed: () => controller.goTo(HeadshotStep.style),
       ),
@@ -202,34 +226,50 @@ class _UploadStep extends StatelessWidget {
   );
 }
 
-/// The web's four-row "Requirements" card, verbatim. Emoji and all: they are
-/// content, not decoration, and they are the fastest way to read this list.
+/// The web's four-row "Requirements" card, word for word without its emoji
+/// (no emoji in copy).
 class _Requirements extends StatelessWidget {
   const _Requirements();
 
   static const List<String> _rules = <String>[
-    '📷  High quality, high resolution photos.',
-    '👔  Different outfits, backgrounds and expressions.',
-    '💈  Same hairstyle and beard.',
-    '👀  Looking directly at the camera. No silly faces.',
+    'High quality, high resolution photos.',
+    'Different outfits, backgrounds and expressions.',
+    'Same hairstyle and beard.',
+    'Looking directly at the camera. No silly faces.',
   ];
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
+  Widget build(BuildContext context) => _Card(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('Requirements', style: ZaveType.h3),
-        SizedBox(height: ZaveSpace.md),
+        _cardTitle('Requirements'),
+        const SizedBox(height: 8),
         Text(
           'A few clear, everyday photos where your face is visible.',
-          style: ZaveType.bodyMuted,
+          style: _muted,
         ),
-        SizedBox(height: ZaveSpace.lg),
-        for (final String rule in _rules) ...<Widget>[
-          Text(rule, style: ZaveType.body),
-          SizedBox(height: ZaveSpace.sm),
-        ],
+        const SizedBox(height: 14),
+        for (final String rule in _rules)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Padding(
+                  padding: EdgeInsets.only(top: 3, right: 10),
+                  child: LandingIcon(
+                    LandingIcons.check,
+                    size: 16,
+                    color: LandingColors.live,
+                  ),
+                ),
+                Expanded(
+                  child: Text(rule, style: LandingType.body(15, height: 1.5)),
+                ),
+              ],
+            ),
+          ),
       ],
     ),
   );
@@ -246,19 +286,20 @@ class _PhotoThumb extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     children: <Widget>[
       ClipRRect(
-        borderRadius: ZaveRadius.cardSmBr,
+        borderRadius: BorderRadius.circular(16),
         child: SizedBox(
-          height: ZaveSpace.xxl * 2,
-          width: ZaveSpace.xxl * 2,
+          height: 88,
+          width: 88,
           child: AiToolImage(source: source),
         ),
       ),
       Positioned(
         top: 0,
         right: 0,
-        child: ZaveIconButton(
-          icon: const Icon(AppIcons.close),
-          tooltip: 'Remove photo',
+        child: LandingIconButton(
+          glyph: LandingIcons.close,
+          label: 'Remove photo',
+          iconSize: 16,
           onPressed: onRemove,
         ),
       ),
@@ -275,36 +316,37 @@ class _StyleStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
-      Text('SELECT YOUR STYLE', style: ZaveType.kicker),
-      SizedBox(height: ZaveSpace.lg),
+      const LandingLabel('SELECT YOUR STYLE', size: 13),
+      const SizedBox(height: 12),
       for (final HeadshotStyle style in HeadshotStyle.values) ...<Widget>[
         _StyleCard(
           style: style,
           selected: session.style == style,
           onTap: () => controller.chooseStyle(style),
         ),
-        SizedBox(height: ZaveSpace.md),
+        const SizedBox(height: 10),
       ],
 
-      SizedBox(height: ZaveSpace.lg),
-      Text('BACKGROUND', style: ZaveType.kicker),
-      SizedBox(height: ZaveSpace.lg),
+      const SizedBox(height: 12),
+      const LandingLabel('BACKGROUND', size: 13),
+      const SizedBox(height: 12),
       Wrap(
-        spacing: ZaveSpace.sm,
-        runSpacing: ZaveSpace.sm,
+        spacing: 8,
+        runSpacing: 8,
         children: <Widget>[
           for (final HeadshotBackground bg in HeadshotBackground.values)
-            ZaveChip(
+            ChipToggle(
               label: bg.label,
-              selected: session.background == bg,
-              onTap: () => controller.chooseBackground(bg),
+              pressed: session.background == bg,
+              showCheck: false,
+              onPressed: () => controller.chooseBackground(bg),
             ),
         ],
       ),
 
-      SizedBox(height: ZaveSpace.xl),
+      const SizedBox(height: 20),
       const AiToolNoteRow(
         title: 'Four portraits',
         message:
@@ -313,7 +355,7 @@ class _StyleStep extends StatelessWidget {
       ),
 
       if (!session.canGenerate) ...<Widget>[
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 12),
         const AiToolNoteRow(
           title: 'Nothing to generate from',
           message:
@@ -323,10 +365,9 @@ class _StyleStep extends StatelessWidget {
         ),
       ],
 
-      SizedBox(height: ZaveSpace.lg),
-      ZaveButton(
+      const SizedBox(height: 16),
+      PrimaryButton(
         label: 'Generate headshots',
-        kind: ZaveButtonKind.primary,
         expand: true,
         busy: session.generating,
         onPressed: session.canGenerate
@@ -338,10 +379,10 @@ class _StyleStep extends StatelessWidget {
               }
             : null,
       ),
-      SizedBox(height: ZaveSpace.md),
-      ZaveButton(
+      const SizedBox(height: 10),
+      GhostButton(
         label: 'Back',
-        icon: const Icon(AppIcons.back),
+        icon: LandingIcons.back,
         expand: true,
         onPressed: () => controller.goTo(HeadshotStep.upload),
       ),
@@ -349,9 +390,7 @@ class _StyleStep extends StatelessWidget {
   );
 }
 
-/// One look. Selected takes the `now` fill step rather than a tinted border —
-/// depth in this system is the fill, and a card is not a pill, so it does not
-/// invert to white the way a chip does.
+/// One look. Selected is the white line and a check.
 class _StyleCard extends StatelessWidget {
   const _StyleCard({
     required this.style,
@@ -364,66 +403,86 @@ class _StyleCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
-    size: ZaveCardSize.small,
-    isNow: selected,
+  Widget build(BuildContext context) => LandingPressable(
     onTap: onTap,
-    child: Row(
-      children: <Widget>[
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(style.label, style: ZaveType.h3),
-              SizedBox(height: ZaveSpace.xs),
-              Text(style.description, style: ZaveType.caption),
-            ],
-          ),
+    selected: selected,
+    semanticLabel: '${style.label}. ${style.description}',
+    builder: (BuildContext context, bool pressed) => AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: selected ? LandingColors.white : LandingColors.glassLine,
+          width: selected ? 1.5 : 1,
         ),
-        if (selected) ...<Widget>[
-          SizedBox(width: ZaveSpace.md),
-          const ZaveDot(ZaveColors.green),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  style.label,
+                  style: LandingType.body(16, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  style.description,
+                  style: LandingType.body(14, color: LandingColors.ink62),
+                ),
+              ],
+            ),
+          ),
+          if (selected) ...<Widget>[
+            const SizedBox(width: 12),
+            const LandingIcon(
+              LandingIcons.check,
+              size: 18,
+              color: LandingColors.live,
+            ),
+          ],
         ],
-      ],
+      ),
     ),
   );
 }
 
-/// Step 3 — waiting.
-///
-/// The web animates a 128px ring here. This is a plain indicator on a card:
-/// the wait is a minute or two, and a large bespoke animation running that
-/// long is exactly the kind of motion Zave's rule exists to prevent.
+/// Step 3 — waiting. A plain indicator: the wait is a minute or two.
 class _GeneratingStep extends StatelessWidget {
   const _GeneratingStep();
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
-    size: ZaveCardSize.large,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            SizedBox(
-              height: ZaveSpace.xl,
-              width: ZaveSpace.xl,
-              child: const CircularProgressIndicator(
-                strokeWidth: 2,
-                color: ZaveColors.white,
+  Widget build(BuildContext context) => _Card(
+    child: Semantics(
+      liveRegion: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const SizedBox(
+                height: 22,
+                width: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: LandingColors.white,
+                ),
               ),
-            ),
-            SizedBox(width: ZaveSpace.md),
-            Expanded(child: Text('Creating your persona', style: ZaveType.h3)),
-          ],
-        ),
-        SizedBox(height: ZaveSpace.lg),
-        Text(
-          'Your photos are being read and four portraits drawn from them. '
-          'This usually takes one to two minutes.',
-          style: ZaveType.bodyMuted,
-        ),
-      ],
+              const SizedBox(width: 12),
+              Expanded(child: _cardTitle('Creating your persona')),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Your photos are being read and four portraits drawn from them. '
+            'This usually takes one to two minutes.',
+            style: _muted,
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -437,66 +496,60 @@ class _ResultsStep extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
-      Row(
-        children: <Widget>[
-          const ZaveDot(ZaveColors.green),
-          SizedBox(width: ZaveSpace.sm),
-          Text(
-            'READY',
-            style: ZaveType.kicker.copyWith(color: ZaveColors.green),
-          ),
-        ],
+      const Align(
+        alignment: Alignment.centerLeft,
+        child: LandingChip(label: 'Ready', dot: LandingColors.live),
       ),
-      SizedBox(height: ZaveSpace.md),
-      Text('Your headshots are ready', style: ZaveType.h2),
-      SizedBox(height: ZaveSpace.xl),
+      const SizedBox(height: 12),
+      Semantics(
+        header: true,
+        child: Text(
+          'Your headshots are ready',
+          style: LandingType.display(24, em: -0.02, height: 1.2),
+        ),
+      ),
+      const SizedBox(height: 20),
 
       for (int i = 0; i < session.results.length; i++) ...<Widget>[
-        ZaveCard(
-          child: ClipRRect(
-            borderRadius: ZaveRadius.cardSmBr,
-            // 4:5 — LinkedIn's portrait crop, the same ratio the web uses.
-            child: AiToolImage(source: session.results[i], aspectRatio: 4 / 5),
-          ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          // 4:5 — LinkedIn's portrait crop, the same ratio the web uses.
+          child: AiToolImage(source: session.results[i], aspectRatio: 4 / 5),
         ),
-        SizedBox(height: ZaveSpace.sm),
+        const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
           child: _SaveHeadshot(index: i),
         ),
-        SizedBox(height: ZaveSpace.md),
+        const SizedBox(height: 16),
       ],
 
-      SizedBox(height: ZaveSpace.md),
       Text(
         'Save one, then set it as your LinkedIn profile picture.',
-        style: ZaveType.caption,
+        style: LandingType.body(14, color: LandingColors.ink62),
       ),
-      SizedBox(height: ZaveSpace.md),
-      // That sentence used to be the whole hand-off: the destination named
-      // and no way to reach it. The web opens exactly this URL in its panel
-      // once a headshot is downloaded.
-      ZaveButton(
+      const SizedBox(height: 12),
+      // The web opens exactly this URL once a headshot is downloaded.
+      GhostButton(
         label: 'Open my LinkedIn profile',
-        icon: const Icon(AppIcons.openExternal),
+        trailingIcon: LandingIcons.external,
         expand: true,
         onPressed: () => openLinkAndReport(context, ref, linkedInOwnProfileUrl),
       ),
 
-      SizedBox(height: ZaveSpace.lg),
-      ZaveButton(
+      const SizedBox(height: 16),
+      PrimaryButton(
         label: session.finished ? 'Step complete' : 'Finish step',
-        kind: ZaveButtonKind.primary,
         expand: true,
         busy: session.finishing,
         onPressed: session.finished ? null : controller.finishStep,
       ),
-      SizedBox(height: ZaveSpace.md),
-      ZaveButton(
+      const SizedBox(height: 10),
+      GhostButton(
         label: 'Generate new',
-        icon: const Icon(AppIcons.refresh),
+        icon: LandingIcons.retry,
         expand: true,
         onPressed: controller.restart,
       ),
@@ -518,9 +571,7 @@ Future<void> _pick(
 ) async {
   final String? message = await controller.pickPhoto(source);
   if (message == null || !context.mounted) return;
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message, style: ZaveType.body)));
+  showLandingToast(context, message);
 }
 
 /// Saves one generated headshot.
@@ -545,9 +596,7 @@ class _SaveHeadshot extends ConsumerWidget {
         .read(headshotSaveControllerProvider.notifier)
         .save(index);
     if (note == null || !context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(note, style: ZaveType.body)));
+    showLandingToast(context, note);
   }
 
   @override
@@ -558,9 +607,10 @@ class _SaveHeadshot extends ConsumerWidget {
       ),
     );
 
-    return ZaveButton(
+    return GhostButton(
       label: 'Save',
-      icon: const Icon(AppIcons.share),
+      semanticLabel: 'Save headshot ${index + 1}',
+      icon: LandingIcons.download,
       busy: busy,
       onPressed: busy ? null : () => _save(context, ref),
     );

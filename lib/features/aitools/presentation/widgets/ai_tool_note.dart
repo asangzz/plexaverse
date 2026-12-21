@@ -1,19 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 
 /// Says, in as many words, that something the web can do is not wired here
-/// yet — and why.
-///
-/// This slice needs it three times, which is unusual and worth stating: all
-/// three surfaces want to read a photo off the device, and the app ships no
-/// image-picker package. The alternative — a dropzone that opens nothing, or a
-/// button that silently does nothing — is the failure mode this whole
-/// alignment exists to undo: the previous client rendered every screen against
-/// an invented endpoint map and looked online while 404ing.
-///
-/// Amber, because Zave has no red and this is a "waiting on something" state,
-/// not a destructive one.
+/// yet — and why. A dead control that silently does nothing is the failure
+/// this note exists to avoid. Drawn in the Landing kit: the XP amber dot for
+/// "waiting on something", never the error red.
 class AiToolNote extends StatelessWidget {
   const AiToolNote({required this.message, this.title, super.key});
 
@@ -28,11 +20,18 @@ class AiToolNote extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Padding(
-          // Nudge the dot onto the first line's optical centre.
-          padding: EdgeInsets.only(top: ZaveSpace.xs + 2),
-          child: const ZaveDot(ZaveColors.amber),
+          // Onto the first line's optical centre.
+          padding: const EdgeInsets.only(top: 8),
+          child: Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+              color: LandingColors.xp,
+              shape: BoxShape.circle,
+            ),
+          ),
         ),
-        SizedBox(width: ZaveSpace.md),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -40,11 +39,18 @@ class AiToolNote extends StatelessWidget {
               if (title != null) ...<Widget>[
                 Text(
                   title!,
-                  style: ZaveType.label.copyWith(color: ZaveColors.white),
+                  style: LandingType.body(15, weight: FontWeight.w600),
                 ),
-                SizedBox(height: ZaveSpace.xs),
+                const SizedBox(height: 4),
               ],
-              Text(message, style: ZaveType.caption),
+              Text(
+                message,
+                style: LandingType.body(
+                  14,
+                  height: 1.55,
+                  color: LandingColors.ink62,
+                ),
+              ),
             ],
           ),
         ),
@@ -53,7 +59,7 @@ class AiToolNote extends StatelessWidget {
   }
 }
 
-/// [AiToolNote] inside a `.row` panel, for when it sits among controls rather
+/// [AiToolNote] inside a glass row, for when it sits among controls rather
 /// than as a whole card's content.
 class AiToolNoteRow extends StatelessWidget {
   const AiToolNoteRow({required this.message, this.title, super.key});
@@ -62,9 +68,10 @@ class AiToolNoteRow extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: ZaveSpace.rowPad,
-    decoration: ZaveSurface.row,
+  Widget build(BuildContext context) => LandingPanel(
+    tone: PanelTone.glass,
+    radius: 20,
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
     child: AiToolNote(title: title, message: message),
   );
 }

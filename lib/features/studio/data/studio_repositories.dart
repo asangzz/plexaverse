@@ -473,7 +473,22 @@ class FakeStudioRepository implements StudioRepository {
     required String category,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 1200));
-    return CreatedTemplate(id: 'mock-created-template', name: name);
+    // Saved like the server saves it, so "Open in Studio" opens this one.
+    final String id = 'mock-created-template-${_designs.length + 1}';
+    _designs.insert(
+      0,
+      StudioDesign(
+        id: id,
+        name: name,
+        width: canvas.width.round(),
+        height: canvas.height.round(),
+        category: category,
+        isTemplate: true,
+        updatedAt: DateTime.now().toUtc().toIso8601String(),
+        data: _poster,
+      ),
+    );
+    return CreatedTemplate(id: id, name: name);
   }
 }
 
