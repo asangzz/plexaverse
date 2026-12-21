@@ -1,118 +1,186 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
+import 'onboarding_progress.dart';
 
-/// The setup progress bar.
-///
-/// The web's is a 3px track with a three-stop gradient fill (indigo → cyan →
-/// green). Zave has no decorative gradient, and a fill that changes hue as it
-/// grows would be reading as three different statuses on the way to done — so
-/// the fill is white, which is this system's "active" surface, and the
-/// percentage beside it is `.num` (periwinkle, the counter face).
-///
-/// The floor of 5% is the web's and worth keeping: step one still has to look
-/// like progress rather than like nothing has happened.
-class OnboardingProgress extends StatelessWidget {
-  const OnboardingProgress({required this.percent, super.key});
+/// The onboarding screen's top bar, as the phone boards draw it (LandingOnb*,
+/// the web's `OnboardingChat` header under 640px): Plexa at the start, the
+/// step's name and percent over seven parts in the middle, and the way out
+/// at the end — 12px apart, 12px from the top, no hairline under it.
+class OnboardingHeader extends StatelessWidget {
+  const OnboardingHeader({
+    required this.progress,
+    required this.onLogout,
+    this.lead,
+    super.key,
+  });
 
-  final int percent;
+  final OnboardingProgressPart progress;
+  final VoidCallback onLogout;
+
+  /// Where Plexa stands: the journey page flies the mascot into this box.
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: ClipRRect(
-            borderRadius: ZaveRadius.pillBr,
-            child: Stack(
-              children: <Widget>[
-                Container(height: ZaveSpace.xs, color: ZaveColors.rule),
-                AnimatedFractionallySizedBox(
-                  // The web animates this over 0.45s; ZaveMotion.page is the
-                  // nearest token and the only one long enough to read as a
-                  // bar filling rather than a bar jumping.
-                  duration: ZaveMotion.page,
-                  curve: ZaveMotion.curve,
-                  widthFactor: (percent / 100).clamp(0.0, 1.0),
-                  child: Container(
-                    height: ZaveSpace.xs,
-                    color: ZaveColors.white,
-                  ),
-                ),
-              ],
-            ),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        LandingSize.gutter,
+        MediaQuery.paddingOf(context).top + 12,
+        LandingSize.gutter,
+        0,
+      ),
+      child: Row(
+        children: <Widget>[
+          if (lead != null) ...<Widget>[lead!, const SizedBox(width: 12)],
+          Expanded(child: OnboardingProgress(progress: progress)),
+          const SizedBox(width: 12),
+          // On a phone the icon alone, named for a screen reader, as the
+          // boards draw it.
+          LandingIconButton(
+            glyph: LandingIcons.menuSignOut,
+            label: 'Log out',
+            iconSize: 18,
+            onPressed: onLogout,
           ),
-        ),
-        SizedBox(width: ZaveSpace.md),
-        Text('$percent%', style: ZaveType.num),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// The bottom band the step's control sits in.
-///
-/// Midnight at 78% over the same backdrop blur as the sticky header, with a
-/// single hairline on top instead of underneath — so the thread scrolls under
-/// it exactly as it scrolls under the header.
-class OnboardingDock extends StatelessWidget {
-  const OnboardingDock({required this.child, super.key});
+/// The step's name and its percent, then the seven parts: the parts behind
+/// white, the current one lavender, the rest dim. The words carry it, so the
+/// colours are never the only sign — and a screen reader hears one
+/// "Onboarding progress" with the name and the percent.
+class OnboardingProgress extends StatelessWidget {
+  const OnboardingProgress({required this.progress, super.key});
 
-  final Widget child;
+  final OnboardingProgressPart progress;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: ZaveSurface.headerBlurSigma,
-          sigmaY: ZaveSurface.headerBlurSigma,
-        ),
-        child: Container(
-          decoration: const BoxDecoration(
-            color: ZaveGlass.headerFill,
-            border: Border(
-              top: BorderSide(color: ZaveGlass.headerBorder, width: 1),
+    return Semantics(
+      container: true,
+      label: 'Onboarding progress',
+      value: '${progress.label}, ${progress.percent}%',
+      child: ExcludeSemantics(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 8,
+              children: <Widget>[
+                Text(
+                  progress.label,
+                  style: LandingType.mono(
+                    14,
+                    lineHeight: 20,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+                Text(
+                  '${progress.percent}%',
+                  style: LandingType.mono(
+                    14,
+                    lineHeight: 20,
+                    color: LandingColors.ink50,
+                  ),
+                ),
+              ],
             ),
-          ),
-          padding: EdgeInsets.symmetric(
-            horizontal: ZaveSpace.gutter,
-            vertical: ZaveSpace.lg,
-          ),
-          child: ConstrainedBox(
-            // The web pins the band between 72 and min(60dvh, 560px). The floor
-            // is what stops it collapsing and re-expanding as the control
-            // swaps for the typing hint; the ceiling keeps a long panel from
-            // eating the conversation, and the panel scrolls inside it.
-            constraints: BoxConstraints(
-              minHeight: ZaveSpace.section,
-              maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                for (
+                  int part = 1;
+                  part <= kOnboardingParts;
+                  part++
+                ) ...<Widget>[
+                  if (part > 1) const SizedBox(width: 6),
+                  Expanded(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      height: 6,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: part < progress.part
+                            ? LandingColors.white
+                            : part == progress.part
+                            ? LandingColors.lavender
+                            : LandingColors.dockTile,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
-            // A shrink-wrapping list, NOT a SingleChildScrollView: a scroll
-            // view given a bounded height fills it, so the band would sit at
-            // 60% of the screen on every step, chip rows included. shrinkWrap
-            // sizes to the control and lets the ceiling above do the capping.
-            child: ListView(
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              // Never bounces past its own content into the thread behind it.
-              physics: const ClampingScrollPhysics(),
-              children: <Widget>[child],
-            ),
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// The centred "Plexa is typing…" / "Setting things up…" line.
+/// The bottom band a panel step's control sits in: 16px in on every side,
+/// no hairline over it (the phone boards), capped so a tall form scrolls
+/// inside it rather than pushing the question off the top.
 ///
-/// The web's `DockHint`. On a panel step this replaces the composer while Plexa
-/// is speaking — which also holds the band's height, and stops anyone typing
-/// into a half-asked question.
+/// The cap is the web's: `min(60vh, 560px)`, and the plan step — the tall
+/// one — gets all of the screen but the ~280px its question needs, never
+/// under 60%.
+class OnboardingBand extends StatelessWidget {
+  const OnboardingBand({
+    required this.child,
+    required this.screenHeight,
+    this.tall = false,
+    super.key,
+  });
+
+  final Widget child;
+
+  /// The height the chat has, so the cap shrinks with the keyboard.
+  final double screenHeight;
+
+  /// The plan step.
+  final bool tall;
+
+  @override
+  Widget build(BuildContext context) {
+    final double h = screenHeight;
+    final double cap = tall
+        ? math.max(math.min(h - 280, 920), 0.6 * h)
+        : math.min(0.6 * h, 560);
+    return ColoredBox(
+      color: LandingColors.black,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          LandingSize.gutter,
+          LandingSize.gutter,
+          LandingSize.gutter,
+          LandingSize.gutter + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: ConstrainedBox(
+          // At least 72: no jitter when a row wraps.
+          constraints: BoxConstraints(minHeight: 72, maxHeight: cap),
+          child: SingleChildScrollView(child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// The centred "Plexa is typing…" / "Setting things up…" line, said as it
+/// changes: the lavender ring and the mono words.
+///
+/// On a panel step this replaces the control while Plexa is speaking, which
+/// holds the band's height and stops anyone typing into a half-asked
+/// question.
 class DockHint extends StatelessWidget {
   const DockHint({required this.text, super.key});
 
@@ -120,17 +188,284 @@ class DockHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        SizedBox(
-          height: ZaveSpace.lg,
-          width: ZaveSpace.lg,
-          child: const CircularProgressIndicator(strokeWidth: 2),
+    return Semantics(
+      liveRegion: true,
+      label: text,
+      child: ExcludeSemantics(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              const OnboardingRing(),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: LandingType.mono(
+                    14,
+                    lineHeight: 20,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        SizedBox(width: ZaveSpace.md),
-        Text(text, style: ZaveType.caption),
-      ],
+      ),
+    );
+  }
+}
+
+/// The boards' working ring: 16px, a 2px lavender ring open at the top,
+/// turning. Still under reduced motion; [spinning] false draws the quiet
+/// white ring of a row that has not started.
+class OnboardingRing extends StatefulWidget {
+  const OnboardingRing({this.size = 16, this.spinning = true, super.key});
+
+  final double size;
+  final bool spinning;
+
+  @override
+  State<OnboardingRing> createState() => _OnboardingRingState();
+}
+
+class _OnboardingRingState extends State<OnboardingRing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _turn = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(OnboardingRing oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (widget.spinning && !still) {
+      if (!_turn.isAnimating) _turn.repeat();
+    } else {
+      _turn.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget ring = SizedBox.square(
+      dimension: widget.size,
+      child: CustomPaint(painter: _RingPainter(open: widget.spinning)),
+    );
+    if (!widget.spinning) return ring;
+    return RotationTransition(turns: _turn, child: ring);
+  }
+}
+
+/// The ring itself. Open: lavender with its top quarter clear (the web's
+/// `border-t-transparent`); closed: the quiet white/50 ring.
+class _RingPainter extends CustomPainter {
+  const _RingPainter({required this.open});
+
+  final bool open;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = open ? LandingColors.lavender : LandingColors.ink50;
+    final Rect r = (Offset.zero & size).deflate(1);
+    if (open) {
+      // From the top-right corner round to the top-left: three quarters.
+      canvas.drawArc(r, -math.pi / 4, 1.5 * math.pi, false, paint);
+    } else {
+      canvas.drawOval(r, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.open != open;
+}
+
+/// A night panel at the phone boards' insets (20 / 18 / 30 unless a board
+/// says otherwise), its rows [gap] apart.
+class OnboardingPanel extends StatelessWidget {
+  const OnboardingPanel({
+    required this.children,
+    this.padding = const EdgeInsets.fromLTRB(18, 20, 18, 30),
+    this.gap = 14,
+    super.key,
+  });
+
+  final List<Widget> children;
+  final EdgeInsets padding;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LandingPanel(
+      padding: padding,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (int i = 0; i < children.length; i++) ...<Widget>[
+            if (i > 0) SizedBox(height: gap),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The step's one white pill under its panel: full width, 54px, 24px in
+/// (the web's `min-h-[54px] w-full px-6`), the board's icon before the words.
+class OnboardingWidePill extends StatelessWidget {
+  const OnboardingWidePill({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.busy = false,
+    this.semanticLabel,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final LandingGlyph? icon;
+  final bool busy;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 54),
+      child: PrimaryButton(
+        label: label,
+        onPressed: onPressed,
+        icon: icon,
+        busy: busy,
+        expand: true,
+        semanticLabel: semanticLabel,
+      ),
+    );
+  }
+}
+
+/// A row of the boards' panels: the 36px tile with its icon, then the title
+/// and why under it.
+class OnboardingNoteRow extends StatelessWidget {
+  const OnboardingNoteRow({
+    required this.glyph,
+    required this.title,
+    required this.why,
+    this.tileBorder = true,
+    super.key,
+  });
+
+  final LandingGlyph glyph;
+  final String title;
+  final String why;
+
+  /// The glass tile with its line (the LinkedIn and profile boards).
+  final bool tileBorder;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: LandingColors.glass,
+              borderRadius: BorderRadius.circular(12),
+              border: tileBorder
+                  ? Border.all(color: LandingColors.glassLine)
+                  : null,
+            ),
+            child: LandingIcon(glyph, size: 18, color: LandingColors.lavender),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  style: LandingType.body(
+                    15,
+                    weight: FontWeight.w700,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  why,
+                  style: LandingType.body(
+                    14,
+                    height: 1.5,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The mono heading over a panel's rows ("LinkedIn will ask you to allow").
+class OnboardingPanelLabel extends StatelessWidget {
+  const OnboardingPanelLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      text,
+      style: LandingType.mono(14, lineHeight: 20, color: LandingColors.ink62),
+    ),
+  );
+}
+
+/// A note under a hairline at the foot of a panel.
+class OnboardingPanelFoot extends StatelessWidget {
+  const OnboardingPanelFoot({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.only(top: 12),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: LandingColors.hairline)),
+      ),
+      child: child,
     );
   }
 }

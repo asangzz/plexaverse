@@ -1,124 +1,162 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../plexa/presentation/widgets/chat_bubbles.dart';
 import '../../domain/onboarding_repository.dart';
+import 'onboarding_glyphs.dart';
 
-/// Shared geometry for both lanes of the onboarding thread.
-///
-/// The web caps a bubble column at `max-w-[78%]` and sets both avatars to 36px.
-/// Zave pins neither, so the percentage is carried verbatim and the avatar
-/// takes [ZaveSpace.iconBtn] (38) — the nearest token, and the size Zave
-/// already uses for a small circular element.
+/// The thread's geometry, as the phone boards draw it (LandingOnb*): Plexa's
+/// bubbles up to 88% of the column, the user's up to 78%, the user's face
+/// 32px and Plexa's 36px.
 class ChatLaneMetrics {
   const ChatLaneMetrics._();
 
-  /// The widest a bubble or a reply chip may be, so the opposite lane is
-  /// always visibly present.
-  static double maxBubbleWidth(BuildContext context) =>
-      (MediaQuery.sizeOf(context).width - ZaveSpace.gutter * 2) * 0.78;
+  /// The column the thread is drawn in: the screen less its 16px gutters.
+  static double column(BuildContext context) =>
+      MediaQuery.sizeOf(context).width - LandingSize.gutter * 2;
 
-  static double get avatar => ZaveSpace.iconBtn;
+  /// The widest a user bubble or a reply row may be.
+  static double userWidth(BuildContext context) => column(context) * 0.78;
+
+  /// The widest a Plexa bubble may be.
+  static double botWidth(BuildContext context) => column(context) * 0.88;
+
+  static const double botFace = 36;
+  static const double userFace = 32;
 }
 
-/// One line in the thread.
+/// A line split at its first sentence — the web's `splitAsk`: the question
+/// as the heading, the rest as the paragraph under it. Joined back with one
+/// space it is the line, character for character.
+({String title, String? detail}) splitAsk(String line) {
+  final RegExpMatch? m = RegExp(r'^(.+?[.?!])\s+(\S[\s\S]*)$').firstMatch(line);
+  if (m == null) return (title: line, detail: null);
+  return (title: m.group(1)!, detail: m.group(2));
+}
+
+/// Lines that report something that happened rather than something the user
+/// said ("Opening LinkedIn…", "Connected as …"). The boards draw them in the
+/// user's lane all the same; only a screen reader is not told "You:".
+bool _isStatusLine(String text) =>
+    text == 'Opening LinkedIn…' ||
+    text == 'Connected' ||
+    text.startsWith('Connected as ');
+
+/// One line in the thread, in the landing look.
 ///
-/// ## Why the user's bubble is solid white
-///
-/// The web paints it with an indigo gradient (`#5761EB → #4752d9`) and a
-/// coloured shadow. Neither survives a port to Zave: colour here only ever
-/// names a status, [ZaveColors.blue] is reserved for the plan / upgrade path, and
-/// depth is a fill step rather than a shadow. But Zave already has a way to say
-/// "this one is the chosen thing" — **selected inverts to solid white with ink
-/// text** — and that is precisely what a sent answer is. So the user's bubble
-/// is the inversion and the bot's is ordinary glass, which keeps the two lanes
-/// as far apart as the web's colours did, in this system's own grammar.
-///
-/// ## Why it is a full pill
-///
-/// Zave admits no rounded-rectangle pressable, and the reply chip that becomes
-/// this bubble is a pressable. Making the chip a pill and the bubble a rounded
-/// rectangle would break the one mechanic this screen is built on — that the
-/// draft and the message it becomes are the same box in the same lane — so
-/// BOTH are pills. The answers are chip labels and single sentences, which a
-/// pill carries without looking stretched.
+/// Plexa's: the mono "Plexa" over the first of a run, the glass bubble cut
+/// at the top left. The user's: the lavender bubble cut at the top right,
+/// their face beside the first of a run, and the green-dot chip under it
+/// when the line carries one ("Uploaded", "Role set").
 class ChatMessageRow extends StatelessWidget {
   const ChatMessageRow({
     required this.message,
     required this.grouped,
     this.showBotAvatar = true,
+    this.userFace,
     super.key,
   });
 
   final ChatMessage message;
 
-  /// The previous line was from the same speaker. Hides the avatar (replaced by
-  /// a spacer so the column does not jump) and drops the eyebrow.
+  /// The line before was in the same lane: no face and no "Plexa" again
+  /// (a spacer keeps the column), so a run reads as one turn.
   final bool grouped;
 
-  /// Plexa's avatar beside her lines. Off on `/plexa`, where she is already on
-  /// screen as the mascot — and the spacer goes with it, because there is no
-  /// avatar column left to line up with. Mirrors the web's `showBotAvatar`.
+  /// Plexa's avatar beside her lines. Off where she is on screen as the
+  /// mascot — and the spacer goes with it. The web's `showBotAvatar`.
   final bool showBotAvatar;
+
+  /// The user's face, beside the first of their run.
+  final Widget? userFace;
 
   bool get _isBot => message.role == ChatRole.bot;
 
   @override
   Widget build(BuildContext context) {
-    final Widget bubble = _isBot
-        ? _BotBubble(text: message.text)
-        : _UserBubble(text: message.text);
-
-    final Widget column = ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: ChatLaneMetrics.maxBubbleWidth(context),
-      ),
-      child: Column(
-        crossAxisAlignment: _isBot
-            ? CrossAxisAlignment.start
-            : CrossAxisAlignment.end,
+    if (_isBot) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          if (_isBot && !grouped) ...<Widget>[
-            Text('Plexa'.toUpperCase(), style: ZaveType.kicker),
-            SizedBox(height: ZaveSpace.xs),
+          if (showBotAvatar) ...<Widget>[
+            grouped
+                ? const _FaceSpacer(ChatLaneMetrics.botFace)
+                : const PlexaAvatar(),
+            const SizedBox(width: 12),
           ],
-          bubble,
-          if (message.badge != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
-            // Green means done. The badge says a thing landed — "Role set",
-            // "Saved" — which is the token's exact meaning.
-            ZavePill(
-              label: message.badge!,
-              color: ZaveColors.green,
-              leading: const ZaveDot(ZaveColors.green),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: ChatLaneMetrics.botWidth(context),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (!grouped) ...<Widget>[
+                    const PlexaLabel(),
+                    const SizedBox(height: 8),
+                  ],
+                  _BotBubble(text: message.text),
+                  if (message.badge != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    LandingChip(label: message.badge!, dot: LandingColors.live),
+                  ],
+                ],
+              ),
             ),
-          ],
+          ),
         ],
-      ),
-    );
+      );
+    }
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: ZaveSpace.lg),
-      child: Row(
-        mainAxisAlignment: _isBot
-            ? MainAxisAlignment.start
-            : MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: <Widget>[
-          if (_isBot && showBotAvatar) ...<Widget>[
-            grouped ? const _AvatarSpacer() : const PlexaAvatar(),
-            SizedBox(width: ZaveSpace.md),
-          ],
-          Flexible(child: column),
-          if (!_isBot) ...<Widget>[
-            SizedBox(width: ZaveSpace.md),
-            grouped ? const _AvatarSpacer() : const _UserAvatar(),
-          ],
-        ],
-      ),
+    final bool status = _isStatusLine(message.text);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Flexible(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: ChatLaneMetrics.userWidth(context),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                Semantics(
+                  label: status ? message.text : 'You: ${message.text}',
+                  child: ExcludeSemantics(
+                    child: UserBubble(text: message.text),
+                  ),
+                ),
+                if (message.badge != null) ...<Widget>[
+                  const SizedBox(height: 6),
+                  LandingChip(label: message.badge!, dot: LandingColors.live),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        if (grouped || userFace == null)
+          const _FaceSpacer(ChatLaneMetrics.userFace)
+        else
+          userFace!,
+      ],
     );
   }
+}
+
+/// The mono "Plexa" over the first line of her run.
+class PlexaLabel extends StatelessWidget {
+  const PlexaLabel({super.key});
+
+  @override
+  Widget build(BuildContext context) => Text(
+    'Plexa',
+    style: LandingType.mono(13, lineHeight: 18, color: LandingColors.ink62),
+  );
 }
 
 class _BotBubble extends StatelessWidget {
@@ -129,81 +167,172 @@ class _BotBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: ZaveSpace.rowPad,
-      decoration: ZaveSurface.row,
-      child: Text(text, style: ZaveType.body),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: LandingColors.glass,
+        border: Border.all(color: LandingColors.glassLine),
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(6),
+          topRight: Radius.circular(20),
+          bottomLeft: Radius.circular(20),
+          bottomRight: Radius.circular(20),
+        ),
+      ),
+      child: Text(
+        text,
+        style: LandingType.body(15, height: 1.5, color: LandingColors.ink88),
+      ),
     );
   }
 }
 
-class _UserBubble extends StatelessWidget {
-  const _UserBubble({required this.text});
+/// The user's lavender bubble, cut at the top right.
+class UserBubble extends StatelessWidget {
+  const UserBubble({required this.text, super.key});
 
   final String text;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: ZaveSpace.chipPad,
-      decoration: ZaveSurface.chipSelected,
-      child: Text(text, style: ZaveType.label.copyWith(color: ZaveColors.ink)),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      decoration: const BoxDecoration(
+        gradient: LandingSurfaces.lavender,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(20),
+          topRight: Radius.circular(6),
+          bottomLeft: Radius.circular(20),
+          bottomRight: Radius.circular(20),
+        ),
+      ),
+      child: Text(
+        text,
+        style: LandingType.body(
+          15,
+          weight: FontWeight.w700,
+          height: 1.5,
+          color: LandingColors.lavenderInk,
+        ),
+      ),
+    );
+  }
+}
+
+/// The current question, drawn as the page's heading (the web's current
+/// ask): the mono "Plexa" over it unless the step leaves it bare, the
+/// question in Manrope at the board's size, and the paragraph under it.
+class OnboardingAsk extends StatelessWidget {
+  const OnboardingAsk({
+    required this.title,
+    this.detail,
+    this.label = true,
+    this.size,
+    super.key,
+  });
+
+  final String title;
+  final String? detail;
+
+  /// "Plexa" over it. Finishing up draws the line bare.
+  final bool label;
+
+  /// The board's size for this question (24, 26 or 28). Otherwise 28, or 24
+  /// for a question over 60 characters.
+  final double? size;
+
+  @override
+  Widget build(BuildContext context) {
+    final double fontSize = size ?? (title.length > 60 ? 24 : 28);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (label) ...<Widget>[const PlexaLabel(), const SizedBox(height: 8)],
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: LandingType.display(fontSize, em: -0.04, height: 1.08),
+            ),
+          ),
+          if (detail != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              detail!,
+              style: LandingType.body(
+                15,
+                height: 1.7,
+                color: LandingColors.ink62,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
 /// Plexa's avatar — the SAME one the Plexa chat uses, not a lookalike.
-///
-/// This drew the letter "P" on a glass disc, on the reading that Zave has no
-/// decorative gradients or glows. [BotAvatar] then shipped with the web's
-/// ring — indigo → cyan → green around the real mark — and is what Plexa
-/// looks like everywhere else in the app. So onboarding, the one thread where
-/// Plexa is introduced and where this repeats on every line she speaks, was
-/// the single place she had no face.
-///
-/// Reused rather than copied: a second avatar class drifts the first time one
-/// of them changes, and "which of these is Plexa" is not a question a brand
-/// mark should raise.
 class PlexaAvatar extends StatelessWidget {
   const PlexaAvatar({super.key});
 
   @override
-  Widget build(BuildContext context) => BotAvatar(size: ChatLaneMetrics.avatar);
+  Widget build(BuildContext context) =>
+      const BotAvatar(size: ChatLaneMetrics.botFace);
 }
 
-/// The user's avatar. Glass rather than white: the bubble beside it is already
-/// the white surface, and two white discs in one row read as one control.
-class _UserAvatar extends StatelessWidget {
-  const _UserAvatar();
+/// The signed-in user's round photo beside their lines — their initials on
+/// the kit's ring when there is no photo, and a glass disc with the person
+/// glyph until the account has been read (never a stand-in name).
+class OnboardingUserFace extends StatelessWidget {
+  const OnboardingUserFace({this.url, this.name, super.key});
+
+  final String? url;
+  final String? name;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: ChatLaneMetrics.avatar,
-      width: ChatLaneMetrics.avatar,
-      decoration: ZaveSurface.iconButton,
-      // 18 is the icon size ZaveIconButton uses inside the same 38px circle.
-      child: const Icon(AppIcons.person, size: 18),
+    final bool known =
+        (url != null && url!.isNotEmpty) ||
+        (name != null && name!.trim().isNotEmpty);
+    return ExcludeSemantics(
+      child: known
+          ? AvatarFace(size: ChatLaneMetrics.userFace, url: url, name: name)
+          : Container(
+              width: ChatLaneMetrics.userFace,
+              height: ChatLaneMetrics.userFace,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: LandingColors.glass,
+                border: Border.all(color: LandingColors.glassLine),
+              ),
+              child: const LandingIcon(
+                OnboardingGlyphs.user,
+                size: 16,
+                color: LandingColors.ink62,
+              ),
+            ),
     );
   }
 }
 
-/// Holds the avatar's column open on a grouped line, so the bubbles above and
+/// Holds a face's column open on a grouped line, so the bubbles above and
 /// below stay on the same edge.
-class _AvatarSpacer extends StatelessWidget {
-  const _AvatarSpacer();
+class _FaceSpacer extends StatelessWidget {
+  const _FaceSpacer(this.size);
+
+  final double size;
 
   @override
-  Widget build(BuildContext context) =>
-      SizedBox(height: ChatLaneMetrics.avatar, width: ChatLaneMetrics.avatar);
+  Widget build(BuildContext context) => SizedBox(width: size, height: size);
 }
 
-/// The typing bubble — three dots in Plexa's own lane.
-///
-/// Zave ships tokens for exactly this ([ZaveMotion.thinkingDot] and its two
-/// opacity bounds are documented as "the thinking dots on AI surfaces"), so the
-/// web's `0.8s / delay i*0.18` cadence gives way to the system's own 1.2s
-/// cycle. The stagger is kept, because three dots pulsing in unison is a
-/// loading spinner and three dots pulsing in sequence is someone typing.
+/// Plexa typing: three lavender dots in her glass bubble, each rising and
+/// brightening a beat after the last (the web's 0.8 s, 0.18 s apart). Still
+/// under reduced motion.
 class TypingRow extends StatefulWidget {
   const TypingRow({
     required this.grouped,
@@ -224,10 +353,18 @@ class _TypingRowState extends State<TypingRow>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: ZaveMotion.thinkingDot,
-  )..repeat();
+    duration: const Duration(milliseconds: 800),
+  );
 
-  static const int _dots = 3;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -237,31 +374,42 @@ class _TypingRowState extends State<TypingRow>
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: ZaveSpace.lg),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: <Widget>[
-          if (widget.showBotAvatar) ...<Widget>[
-            widget.grouped ? const _AvatarSpacer() : const PlexaAvatar(),
-            SizedBox(width: ZaveSpace.md),
-          ],
-          Container(
-            padding: ZaveSpace.rowPad,
-            decoration: ZaveSurface.row,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                for (int i = 0; i < _dots; i++) ...<Widget>[
-                  // 6px between 6px dots — the web's spacing, and there is no
-                  // Zave token at that size.
-                  if (i > 0) SizedBox(width: ZaveSpace.xs + 2),
-                  _Dot(controller: _controller, index: i),
+    return Semantics(
+      label: 'Plexa is typing',
+      child: ExcludeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            if (widget.showBotAvatar) ...<Widget>[
+              widget.grouped
+                  ? const _FaceSpacer(ChatLaneMetrics.botFace)
+                  : const PlexaAvatar(),
+              const SizedBox(width: 12),
+            ],
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: LandingColors.glass,
+                border: Border.all(color: LandingColors.glassLine),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(6),
+                  topRight: Radius.circular(20),
+                  bottomLeft: Radius.circular(20),
+                  bottomRight: Radius.circular(20),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (int i = 0; i < 3; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: 4),
+                    _Dot(controller: _controller, index: i),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -278,16 +426,25 @@ class _Dot extends StatelessWidget {
     return AnimatedBuilder(
       animation: controller,
       builder: (BuildContext context, Widget? child) {
-        // Each dot runs the same cycle a third of a beat behind the last.
-        final double phase = (controller.value + index / 3) % 1.0;
-        // The web's keyframes: dim at the ends, bright at 40% through.
-        final double t = phase < 0.4 ? phase / 0.4 : (1 - phase) / 0.6;
-        final double opacity =
-            ZaveMotion.thinkingDotMin +
-            (ZaveMotion.thinkingDotMax - ZaveMotion.thinkingDotMin) * t;
-        return Opacity(opacity: opacity.clamp(0.0, 1.0), child: child);
+        if (!controller.isAnimating) {
+          return Opacity(opacity: 0.6, child: child);
+        }
+        // y: [0, -4, 0] and opacity: [0.3, 1, 0.3], 0.18 s behind the last.
+        final double phase = (controller.value - index * 0.225) % 1.0;
+        final double t = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+        return Transform.translate(
+          offset: Offset(0, -4 * t),
+          child: Opacity(opacity: 0.3 + 0.7 * t, child: child),
+        );
       },
-      child: ZaveDot(ZaveColors.ink62, size: ZaveSpace.sm - 2),
+      child: Container(
+        width: 6,
+        height: 6,
+        decoration: const BoxDecoration(
+          color: LandingColors.lavender,
+          shape: BoxShape.circle,
+        ),
+      ),
     );
   }
 }

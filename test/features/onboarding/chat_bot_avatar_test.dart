@@ -49,7 +49,7 @@ void main() {
     // The bubble starts at the lane's edge: no avatar-wide gap in front of it.
     final double rowLeft = tester.getTopLeft(find.byType(Row).first).dx;
     final double bubbleLeft = tester.getTopLeft(find.text(bot.text)).dx;
-    expect(bubbleLeft - rowLeft, lessThan(ChatLaneMetrics.avatar));
+    expect(bubbleLeft - rowLeft, lessThan(ChatLaneMetrics.botFace));
   });
 
   testWidgets('can be left off the typing row', (WidgetTester tester) async {
