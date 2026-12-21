@@ -10,6 +10,7 @@ import '../../domain/compose_models.dart';
 import '../../domain/compose_status.dart';
 import '../../domain/linkedin_account.dart';
 import '../compose_words.dart';
+import '../widgets/company_poster_style_picker.dart';
 import '../widgets/compose_bits.dart';
 import '../widgets/goes_out.dart';
 import '../widgets/image_choice.dart';
@@ -65,6 +66,9 @@ class _ComposePageState extends ConsumerState<ComposePage> {
   ComposeTone _tone = ComposeTone.professional;
   ComposeLength _length = ComposeLength.medium;
   String? _posterTag;
+
+  /// A company page's poster style; null = the page's saved default.
+  String? _posterStyle;
   bool _showReference = false;
 
   /// The text as Plexa last wrote it. The draft's chip reads "AI draft"
@@ -224,6 +228,7 @@ class _ComposePageState extends ConsumerState<ComposePage> {
       tone: _tone,
       length: _length,
       posterTag: _posterTag,
+      posterStyle: _posterStyle,
       reference: _reference.text.trim(),
     );
   }
@@ -321,6 +326,12 @@ class _ComposePageState extends ConsumerState<ComposePage> {
         onShowReferenceChange: (bool v) => setState(() => _showReference = v),
         isGenerating: status.isGenerating,
       ),
+      if (isCompany)
+        CompanyPosterStylePicker(
+          value: _posterStyle,
+          enabled: !status.isGenerating,
+          onChanged: (String? v) => setState(() => _posterStyle = v),
+        ),
       if (writing)
         const WritingCard()
       else ...<Widget>[

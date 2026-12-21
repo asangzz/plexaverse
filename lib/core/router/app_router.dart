@@ -28,6 +28,7 @@ import '../../features/company/presentation/pages/company_analytics_page.dart';
 import '../../features/company/presentation/pages/company_banner_page.dart';
 import '../../features/company/presentation/pages/company_inbox_page.dart';
 import '../../features/compose/presentation/pages/compose_page.dart';
+import '../../features/compose/presentation/pages/write_chat_page.dart';
 import '../../features/contest/presentation/pages/contest_claim_page.dart';
 import '../../features/contest/presentation/pages/contest_comment_page.dart';
 import '../../features/contest/presentation/pages/contest_feed_comments_page.dart';
@@ -298,11 +299,20 @@ GoRouter appRouter(Ref ref) {
       // always accepted the callback; the router simply never passed it, so
       // the one screen that tells you to go and connect an account was also
       // the one screen with no route to the place you do it.
-      _fullScreen(
-        ZaveRoutes.create,
-        Builder(
-          builder: (BuildContext context) => ComposePage(
-            onOpenSettings: () => context.push(ZaveRoutes.settings),
+      // A personal account writes in the chat (`?week=&day=` opens a planner
+      // day's plan); a company page keeps the composer.
+      GoRoute(
+        path: ZaveRoutes.create,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CupertinoPage<void>(
+          key: state.pageKey,
+          child: CreatePostEntry(
+            query: state.uri.queryParameters,
+            composer: Builder(
+              builder: (BuildContext context) => ComposePage(
+                onOpenSettings: () => context.push(ZaveRoutes.settings),
+              ),
+            ),
           ),
         ),
       ),

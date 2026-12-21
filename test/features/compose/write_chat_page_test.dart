@@ -1,0 +1,169 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:plexaverse/core/config/env.dart';
+import 'package:plexaverse/features/compose/application/compose_controller.dart';
+import 'package:plexaverse/features/compose/domain/compose_context.dart';
+import 'package:plexaverse/features/compose/domain/linkedin_account.dart';
+import 'package:plexaverse/features/compose/presentation/pages/write_chat_page.dart';
+import 'package:plexaverse/features/preferences/domain/user_preferences.dart';
+
+class _Context extends ComposeContextController {
+  _Context(this.brand);
+  final String brand;
+
+  @override
+  Future<ComposeContextState> build() async => ComposeContextState(
+    preferences: UserPreferences(
+      exists: true,
+      brandType: brand,
+      companyPageId: brand == 'company' ? '123' : null,
+    ),
+    accounts: const <LinkedinAccount>[
+      LinkedinAccount(
+        id: 'a1',
+        profileName: 'Riya Kapoor',
+        profileHeadline: 'Analyst',
+      ),
+    ],
+  );
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget page, {
+  String brand = 'personal',
+}) async {
+  // The test font draws every glyph 1em wide, so chips need room a real
+  // phone font does not; 430 is the widest phone.
+  tester.view.physicalSize = const Size(430, 2400) * 3;
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  final GoRouter router = GoRouter(
+    routes: <RouteBase>[GoRoute(path: '/', builder: (_, _) => page)],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: <Override>[
+        envProvider.overrideWithValue(Env.mock),
+        composeContextControllerProvider.overrideWith(() => _Context(brand)),
+      ],
+      child: MaterialApp.router(routerConfig: router),
+    ),
+  );
+  await _settle(tester, 600);
+}
+
+Future<void> _settle(WidgetTester tester, int ms) async {
+  for (int t = 0; t < ms; t += 100) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+void main() {
+  testWidgets(
+    'the chat walks topic → shape → draft → image → time → preview → saved',
+    (WidgetTester tester) async {
+      await _pump(tester, const WriteChatPage());
+
+      expect(find.text('Write a post'), findsOneWidget);
+      expect(
+        find.text(
+          'What do you want to post about? Pick one of these from your own stories and posts, or tell me something new.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Or tell Plexa what happened…'), findsWidgets);
+
+      await tester.tap(find.text('Sample story: a slow report you made fast'));
+      await _settle(tester, 800);
+      expect(find.text('Recommended for this post'), findsOneWidget);
+      expect(find.textContaining('Why: Sample reason'), findsOneWidget);
+      expect(find.text('Steal a post’s structure'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Write my post'));
+      await tester.tap(find.text('Write my post'));
+      await tester.pump();
+      expect(
+        find.text(
+          'Writing your post in SLAY: story, lesson, one step, your question…',
+        ),
+        findsOneWidget,
+      );
+      await _settle(tester, 1200);
+      expect(find.text('Your post'), findsWidgets);
+      expect(find.text('Story'), findsOneWidget);
+      expect(find.text('Tell Plexa what to change…'), findsWidgets);
+
+      await tester.ensureVisible(find.text('Looks good — add an image'));
+      await tester.tap(find.text('Looks good — add an image'));
+      await _settle(tester, 800);
+      expect(find.text('Card from the post'), findsOneWidget);
+      expect(find.text('Try another design'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Use this image'));
+      await tester.tap(find.text('Use this image'));
+      await _settle(tester, 400);
+      expect(find.text('When should it go out?'), findsOneWidget);
+      expect(find.text('Your planner slot · Recommended'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Use this time'));
+      await tester.tap(find.text('Use this time'));
+      await _settle(tester, 400);
+      expect(find.text('First comment'), findsOneWidget);
+      expect(
+        find.textContaining('/ 1250 · no links or hashtags'),
+        findsOneWidget,
+      );
+      final Finder approve = find.textContaining('Approve for');
+      expect(approve, findsOneWidget);
+
+      await tester.ensureVisible(approve);
+      await tester.tap(approve);
+      await _settle(tester, 1200);
+      expect(find.textContaining('Approved. It goes out at'), findsOneWidget);
+      expect(find.text('Open Posts'), findsOneWidget);
+      expect(find.text('Write another'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('a planner day opens on its plan and skips the shape', (
+    WidgetTester tester,
+  ) async {
+    await _pump(
+      tester,
+      WriteChatPage.fromQuery(const <String, String>{'week': '4', 'day': '2'}),
+    );
+    expect(find.text('Wednesday’s post'), findsOneWidget);
+    expect(find.textContaining('Your plan for Wednesday is'), findsOneWidget);
+    await tester.tap(find.text('Go with the plan'));
+    await _settle(tester, 1200);
+    expect(find.text('Go with the plan.'), findsNothing);
+    expect(find.text('Recommended for this post'), findsNothing);
+    expect(
+      find.text(
+        'Here’s your post. Tell me what to change, or edit it yourself.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('/create gives a company page the composer', (
+    WidgetTester tester,
+  ) async {
+    await _pump(
+      tester,
+      const CreatePostEntry(
+        query: <String, String>{},
+        composer: Text('composer'),
+      ),
+      brand: 'company',
+    );
+    expect(find.text('composer'), findsOneWidget);
+    expect(find.text('Write a post'), findsNothing);
+  });
+}
