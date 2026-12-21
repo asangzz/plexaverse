@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -82,10 +84,15 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
               else ...<Widget>[
                 LandingPillTabs<DiscoverTab>(
                   label: 'Discover',
-                  tabs: const <LandingTab<DiscoverTab>>[
-                    LandingTab<DiscoverTab>(DiscoverTab.feed, 'Feed'),
-                    LandingTab<DiscoverTab>(DiscoverTab.people, 'People'),
-                    LandingTab<DiscoverTab>(DiscoverTab.activity, 'Activity'),
+                  tabs: <LandingTab<DiscoverTab>>[
+                    const LandingTab<DiscoverTab>(DiscoverTab.feed, 'Feed'),
+                    const LandingTab<DiscoverTab>(DiscoverTab.people, 'People'),
+                    LandingTab<DiscoverTab>(
+                      DiscoverTab.activity,
+                      activityTabLabel(
+                        ref.watch(discoverActivityProvider).value?.unread ?? 0,
+                      ),
+                    ),
                   ],
                   selected: _tab,
                   onSelect: (DiscoverTab t) => setState(() => _tab = t),
@@ -392,6 +399,29 @@ class _ActivityBody extends ConsumerStatefulWidget {
 class _ActivityBodyState extends ConsumerState<_ActivityBody> {
   _ActivityTab _tab = _ActivityTab.theirs;
 
+  /// The notices already sent to be marked read, so a re-read that still
+  /// carries one (a failed mark) is not marked again in a loop.
+  final Set<String> _marked = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    // Being on Activity is reading it: its unread notices are marked read.
+    ref.listenManual<AsyncValue<DiscoverActivity>>(discoverActivityProvider, (
+      AsyncValue<DiscoverActivity>? _,
+      AsyncValue<DiscoverActivity> next,
+    ) {
+      final List<String> fresh = <String>[
+        for (final String id in next.value?.unreadNoticeIds ?? const <String>[])
+          if (_marked.add(id)) id,
+      ];
+      if (fresh.isEmpty) return;
+      unawaited(
+        ref.read(discoverActivitySeenProvider.notifier).markSeen(fresh),
+      );
+    }, fireImmediately: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final AsyncValue<DiscoverActivity> q = ref.watch(discoverActivityProvider);
@@ -589,3 +619,8 @@ class _Mine extends StatelessWidget {
     ),
   );
 }
+
+/// The Activity tab's label: its unread count, when there is one.
+@visibleForTesting
+String activityTabLabel(int unread) =>
+    unread > 0 ? 'Activity · $unread' : 'Activity';

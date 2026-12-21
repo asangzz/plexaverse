@@ -295,6 +295,77 @@ final class DiscoverActivityProvider
 
 String _$discoverActivityHash() => r'17cafbad7115d056e27539adb9ecfcff84020dc6';
 
+/// Opening Activity reads its notices: each unread one is marked read on the
+/// server (the notifications route, as the drawer does), then Activity is
+/// read again so the tab's count clears. Idempotent; a failure leaves the
+/// count for the next visit and never surfaces.
+
+@ProviderFor(DiscoverActivitySeen)
+final discoverActivitySeenProvider = DiscoverActivitySeenProvider._();
+
+/// Opening Activity reads its notices: each unread one is marked read on the
+/// server (the notifications route, as the drawer does), then Activity is
+/// read again so the tab's count clears. Idempotent; a failure leaves the
+/// count for the next visit and never surfaces.
+final class DiscoverActivitySeenProvider
+    extends $NotifierProvider<DiscoverActivitySeen, void> {
+  /// Opening Activity reads its notices: each unread one is marked read on the
+  /// server (the notifications route, as the drawer does), then Activity is
+  /// read again so the tab's count clears. Idempotent; a failure leaves the
+  /// count for the next visit and never surfaces.
+  DiscoverActivitySeenProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'discoverActivitySeenProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$discoverActivitySeenHash();
+
+  @$internal
+  @override
+  DiscoverActivitySeen create() => DiscoverActivitySeen();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(void value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<void>(value),
+    );
+  }
+}
+
+String _$discoverActivitySeenHash() =>
+    r'e002c3a63819447854efe3039449b3e4ce65d1ec';
+
+/// Opening Activity reads its notices: each unread one is marked read on the
+/// server (the notifications route, as the drawer does), then Activity is
+/// read again so the tab's count clears. Idempotent; a failure leaves the
+/// count for the next visit and never surfaces.
+
+abstract class _$DiscoverActivitySeen extends $Notifier<void> {
+  void build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<void, void>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<void, void>,
+              void,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
 /// Join, comment-only (18+), settings and leave. Each success settles the
 /// membership from the server's answer and re-reads what it moves.
 

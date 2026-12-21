@@ -12,6 +12,8 @@ import 'package:plexaverse/features/discover/domain/discover.dart';
 import 'package:plexaverse/features/discover/presentation/pages/discover_member_page.dart';
 import 'package:plexaverse/features/discover/presentation/pages/discover_page.dart';
 import 'package:plexaverse/features/discover/presentation/pages/discover_settings_page.dart';
+import 'package:plexaverse/features/notifications/data/notification_repositories.dart';
+import 'package:plexaverse/features/notifications/domain/notification_repository.dart';
 
 class _Opener implements LinkOpeningService {
   final List<String> opened = <String>[];
@@ -27,7 +29,9 @@ Future<(_Opener, List<String>)> _pump(
   WidgetTester tester,
   FakeDiscoverRepository repo, {
   String at = ZaveRoutes.discover,
+  _Notices? notices,
 }) async {
+  notices ??= _Notices();
   tester.view.physicalSize = const Size(1170, 12000);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -84,6 +88,7 @@ Future<(_Opener, List<String>)> _pump(
       overrides: [
         discoverRepositoryProvider.overrideWithValue(repo),
         linkOpeningProvider.overrideWithValue(opener),
+        notificationRepositoryProvider.overrideWithValue(notices),
       ],
       child: MaterialApp.router(routerConfig: router),
     ),
@@ -283,7 +288,7 @@ void main() {
       latency: Duration.zero,
     );
     await _pump(tester, repo);
-    await _tap(tester, find.text('Activity'));
+    await _tap(tester, find.text('Activity · 2'));
     expect(
       find.textContaining('A learner says they commented'),
       findsOneWidget,
@@ -292,6 +297,43 @@ void main() {
     await _tap(tester, find.text('I can’t find it').last);
     expect(repo.writes.last, 'missing:a2');
     expect(find.text('You said you can’t find it'), findsOneWidget);
+  });
+
+  testWidgets('Activity carries its unread count, and opening it reads them', (
+    WidgetTester tester,
+  ) async {
+    final FakeDiscoverRepository repo = FakeDiscoverRepository(
+      latency: Duration.zero,
+    );
+    final _Notices notices = _Notices();
+    await _pump(tester, repo, notices: notices);
+    expect(find.text('Activity · 2'), findsOneWidget);
+    expect(notices.read, isEmpty);
+    await _tap(tester, find.text('Activity · 2'));
+    expect(notices.read, <String>['n-discover-1', 'n-discover-2']);
+    expect(find.text('Activity · 2'), findsNothing);
+  });
+
+  test('the tab label names a count only when there is one', () {
+    expect(activityTabLabel(0), 'Activity');
+    expect(activityTabLabel(3), 'Activity · 3');
+  });
+
+  test('Activity reads unread and its notice ids, and an older server', () {
+    final DiscoverActivity a = DiscoverActivity.fromJson(<String, dynamic>{
+      'onMyPosts': <Object>[],
+      'mine': <Object>[],
+      'followers': 1,
+      'unread': 2,
+      'unreadNoticeIds': <Object?>['n1', '', 3, 'n2'],
+    });
+    expect(a.unread, 2);
+    expect(a.unreadNoticeIds, <String>['n1', 'n2']);
+    final DiscoverActivity old = DiscoverActivity.fromJson(<String, dynamic>{
+      'followers': 1,
+    });
+    expect(old.unread, 0);
+    expect(old.unreadNoticeIds, isEmpty);
   });
 
   testWidgets('a member page, and one not in Discover any more', (
@@ -352,4 +394,31 @@ void main() {
     expect(repo.writes.last, 'leave');
     expect(repo.member, isFalse);
   });
+}
+
+/// Records the notices marked read.
+class _Notices implements NotificationRepository {
+  final List<String> read = <String>[];
+
+  @override
+  Future<void> markRead(String id) async => read.add(id);
+
+  @override
+  Future<void> markAllRead() async {}
+
+  @override
+  Future<NotificationPage> fetchInbox({String? cursor, int limit = 20}) async =>
+      const NotificationPage(notifications: []);
+
+  @override
+  Future<int> fetchUnreadCount() async => 0;
+
+  @override
+  Stream<Never> get incoming => const Stream<Never>.empty();
+
+  @override
+  Future<void> registerDevice(String token, {String platform = ''}) async {}
+
+  @override
+  Future<void> unregisterDevice(String token) async {}
 }

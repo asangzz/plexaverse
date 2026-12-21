@@ -468,6 +468,8 @@ class DiscoverActivity {
     this.onMyPosts = const <DiscoverCommentOnMine>[],
     this.mine = const <DiscoverMyActivity>[],
     this.followers = 0,
+    this.unread = 0,
+    this.unreadNoticeIds = const <String>[],
   });
 
   factory DiscoverActivity.fromJson(Map<String, dynamic> j) => DiscoverActivity(
@@ -480,11 +482,25 @@ class DiscoverActivity {
         DiscoverMyActivity.fromJson(c),
     ],
     followers: _int(j['followers']),
+    unread: _int(j['unread']),
+    unreadNoticeIds: <String>[
+      if (j['unreadNoticeIds'] case final List<Object?> ids)
+        for (final Object? id in ids)
+          if (_str(id) case final String s) s,
+    ],
   );
 
   final List<DiscoverCommentOnMine> onMyPosts;
   final List<DiscoverMyActivity> mine;
   final int followers;
+
+  /// Unread notices that point at Activity (a new comment on your post, a
+  /// new follower) — the tab's count. Additive on the server (21 Dec 2026);
+  /// an older server sends none and the tab shows no count.
+  final int unread;
+
+  /// Those notices, so opening Activity can mark them read.
+  final List<String> unreadNoticeIds;
 }
 
 /// Plexa's angle for a draft.
