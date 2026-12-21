@@ -92,7 +92,7 @@ final class SignOutControllerProvider
   }
 }
 
-String _$signOutControllerHash() => r'9ed7f235db84c573846b8ef0f3516b59d0c2465c';
+String _$signOutControllerHash() => r'9456a0a46d3f3ff1a3722abf704d0bc8a6b573bc';
 
 /// The single sign-out path (WF "Log out" + router idle-timeout). Both the
 /// explicit log-out button and the router's idle-timeout redirect call

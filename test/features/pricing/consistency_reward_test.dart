@@ -117,6 +117,9 @@ class _Reward extends FakePricingRepository {
 
   /// The GET fails, as a server older than the route does (404).
   bool unreadable = false;
+
+  /// With [wordsMovedTo]: the re-read after the 409 fails (offline).
+  bool unreadableAfter409 = false;
   int reads = 0;
   final List<Map<String, Object?>> puts = <Map<String, Object?>>[];
 
@@ -141,6 +144,7 @@ class _Reward extends FakePricingRepository {
     });
     final String? moved = wordsMovedTo;
     if (consented && moved != null) {
+      if (unreadableAfter409) unreadable = true;
       consent = ConsistencyRewardConsent.fromJson(
         _consentBody(
           version: moved,
@@ -156,6 +160,23 @@ class _Reward extends FakePricingRepository {
       _consentBody(consented: consented, version: consent.wordsVersion),
     );
     return consent;
+  }
+}
+
+/// The save is refused outright: nothing is recorded.
+class _Refusing extends _Reward {
+  _Refusing({super.status});
+
+  @override
+  Future<ConsistencyRewardConsent> setConsistencyReward({
+    required bool consented,
+    String? wordsVersion,
+  }) async {
+    puts.add(<String, Object?>{
+      'consented': consented,
+      'wordsVersion': wordsVersion,
+    });
+    throw const ConsistencyRewardFailure();
   }
 }
 
@@ -582,7 +603,9 @@ void main() {
       WidgetTester tester,
       _Reward server, {
       ConsistencyView? meter,
+      ValueNotifier<bool>? shown,
     }) async {
+      final ValueNotifier<bool> visible = shown ?? ValueNotifier<bool>(true);
       await tester.pumpWidget(
         ProviderScope(
           retry: (int _, Object _) => null,
@@ -608,10 +631,15 @@ void main() {
               (Ref ref) async => meter ?? const ConsistencyView(),
             ),
           ],
-          child: const MaterialApp(
+          child: MaterialApp(
             home: Scaffold(
               body: SingleChildScrollView(
-                child: BillingSection(preferences: UserPreferences()),
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: visible,
+                  builder: (BuildContext context, bool on, Widget? _) => on
+                      ? const BillingSection(preferences: UserPreferences())
+                      : const SizedBox.shrink(),
+                ),
               ),
             ),
           ),
@@ -805,6 +833,96 @@ void main() {
         'wordsVersion': '2026-11-25',
       });
       expect(tester.widget<ZaveSwitch>(find.byType(ZaveSwitch)).value, isTrue);
+    });
+
+    Future<void> flip(WidgetTester tester) async {
+      await tester.ensureVisible(find.byType(ZaveSwitch));
+      await tester.tap(find.byType(ZaveSwitch));
+      for (int i = 0; i < 12; i++) {
+        await tester.pump();
+      }
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('a refused save says so beside the switch, still off', (
+      WidgetTester tester,
+    ) async {
+      await pump(tester, _Refusing(status: _live()));
+      await flip(tester);
+      expect(tester.widget<ZaveSwitch>(find.byType(ZaveSwitch)).value, isFalse);
+      expect(find.text(kRewardSaveFailed), findsOneWidget);
+    });
+
+    testWidgets('a 409 whose re-read of the words fails: the sentence on its '
+        'own, no switch beside words that may be refused', (
+      WidgetTester tester,
+    ) async {
+      final _Reward server = _Reward(status: _live())
+        ..wordsMovedTo = '2026-12-01'
+        ..unreadableAfter409 = true;
+      await pump(tester, server);
+      await flip(tester);
+      expect(find.byType(ZaveSwitch), findsNothing);
+      expect(
+        find.text(
+          'The words have changed — read them again below, then switch it on.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an earlier visit\'s refusal is not shown on the next — not '
+        'while the words load, and not beside the switch', (
+      WidgetTester tester,
+    ) async {
+      final ValueNotifier<bool> shown = ValueNotifier<bool>(true);
+      await pump(tester, _Refusing(status: _live()), shown: shown);
+      await flip(tester);
+      expect(find.text(kRewardSaveFailed), findsOneWidget);
+
+      // Settings is left, and opened again later in the same app session.
+      shown.value = false;
+      await tester.pump();
+      shown.value = true;
+      await tester.pump();
+      expect(find.text(kRewardSaveFailed), findsNothing);
+      for (int i = 0; i < 12; i++) {
+        await tester.pump();
+      }
+      expect(find.byType(ZaveSwitch), findsOneWidget);
+      expect(find.text(kRewardSaveFailed), findsNothing);
+    });
+
+    testWidgets('…even while the words stay loaded elsewhere', (
+      WidgetTester tester,
+    ) async {
+      final ValueNotifier<bool> shown = ValueNotifier<bool>(true);
+      await pump(tester, _Refusing(status: _live()), shown: shown);
+      final ProviderSubscription<Object?> held = ProviderScope.containerOf(
+        tester.element(find.byType(BillingSection)),
+      ).listen(consistencyRewardConsentControllerProvider, (_, _) {});
+      addTearDown(held.close);
+      await flip(tester);
+      expect(find.text(kRewardSaveFailed), findsOneWidget);
+
+      shown.value = false;
+      await tester.pump();
+      shown.value = true;
+      for (int i = 0; i < 12; i++) {
+        await tester.pump();
+        expect(find.text(kRewardSaveFailed), findsNothing);
+      }
+      expect(find.byType(ZaveSwitch), findsOneWidget);
+    });
+
+    testWidgets('a reply lost after the write landed: the switch shows the '
+        'yes, and no "try again" that would undo it', (
+      WidgetTester tester,
+    ) async {
+      await pump(tester, _Failing(status: _live()));
+      await flip(tester);
+      expect(tester.widget<ZaveSwitch>(find.byType(ZaveSwitch)).value, isTrue);
+      expect(find.text(kRewardSaveFailed), findsNothing);
     });
   });
 

@@ -194,9 +194,10 @@ class ConsistencyPrice {
   final bool fixing;
 }
 
-/// Where the section is drawn — a save's error is shown only where the tap
-/// happened.
-enum RewardSurface { billing, card }
+/// Where the switch is drawn — a save's error is shown only where the tap
+/// happened: Settings → Billing, the consistency card, or the plan step at
+/// sign-up.
+enum RewardSurface { billing, card, planStep }
 
 /// The words shown beside the switch — the server's, verbatim.
 class ConsistencyRewardWords {
@@ -207,6 +208,7 @@ class ConsistencyRewardWords {
     required this.why,
     required this.conditions,
     required this.appliesFromNextLine,
+    this.planStepNote = '',
   });
 
   /// Null unless every word the switch needs is there: the yes is only as good
@@ -230,6 +232,7 @@ class ConsistencyRewardWords {
           if (_string(c) case final String s) s,
       ],
       appliesFromNextLine: _string(raw['appliesFromNextLine']) ?? '',
+      planStepNote: _string(raw['planStepNote']) ?? '',
     );
   }
 
@@ -242,6 +245,11 @@ class ConsistencyRewardWords {
   /// Under the switch once the coming debit is priced: a yes now counts from
   /// the debit after it.
   final String appliesFromNextLine;
+
+  /// Under the ask on the plan step at sign-up (26 Nov 2026): a choice,
+  /// never a condition. Empty from a server older than the plan-step ask —
+  /// [kRewardPlanStepNote] is drawn then.
+  final String planStepNote;
 }
 
 /// `GET /billing/consistency-reward` (and every `PUT`'s answer).
@@ -306,8 +314,7 @@ class ConsistencyRewardFailure implements Exception {
 }
 
 /// The web's fallback when a save fails with no sentence of its own.
-const String kRewardSaveFailed =
-    'We could not save that just now. Try again.';
+const String kRewardSaveFailed = 'We could not save that just now. Try again.';
 
 // ─── The debit line ──────────────────────────────────────────────────────────
 
@@ -323,6 +330,13 @@ String estimateLine(int paise, DateTime at) =>
 const String kEstimateNote =
     'An estimate from your consistency so far. The price is fixed 3 days '
     'before the debit.';
+
+/// `REWARD_PLAN_STEP_NOTE` (lib/consistency-reward-copy.ts), for a server
+/// that sends no `planStepNote`. The plan step never goes without it: it is
+/// what says the box is a choice, not a condition of setting up AutoPay.
+const String kRewardPlanStepNote =
+    'Optional — setting up AutoPay does not need it. You can change it later '
+    'in Settings → Billing.';
 
 /// Under the switch when an earlier yes was given to words since changed.
 const String kStaleConsentLine =

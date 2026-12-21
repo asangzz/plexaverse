@@ -30,7 +30,12 @@ class ConsistencyRewardConsentController
 /// Where the switch's save stands. Held here, not in the widget, so a save
 /// survives the section being scrolled away or rebuilt mid-request.
 class RewardSave {
-  const RewardSave({this.saving = false, this.error, this.surface});
+  const RewardSave({
+    this.saving = false,
+    this.error,
+    this.surface,
+    this.wanted,
+  });
 
   final bool saving;
 
@@ -39,6 +44,17 @@ class RewardSave {
 
   /// Where the tap that produced [error] happened: shown only there.
   final RewardSurface? surface;
+
+  /// What the tap that produced [error] asked for. Once the server's state
+  /// is that (a reply lost after the write landed), the error is stale: a
+  /// "try again" beside a switch already showing the choice would make the
+  /// next tap undo it.
+  final bool? wanted;
+
+  /// The sentence to show beside a switch drawn as [consented] on [where],
+  /// or null.
+  String? errorFor(RewardSurface where, {required bool consented}) =>
+      surface == where && consented != wanted ? error : null;
 }
 
 /// The switch's save: `PUT /billing/consistency-reward`.
@@ -69,7 +85,11 @@ class ConsistencyRewardSaveController
       // Never a yes to words that are not (or no longer) the server's: while
       // they are being re-read, or could not be, the version on screen may
       // be the one just refused.
-      state = RewardSave(error: kRewardSaveFailed, surface: surface);
+      state = RewardSave(
+        error: kRewardSaveFailed,
+        surface: surface,
+        wanted: on,
+      );
       return;
     }
     state = RewardSave(saving: true, surface: surface);
@@ -94,18 +114,55 @@ class ConsistencyRewardSaveController
         ..invalidate(consentControllerProvider);
     } on ConsistencyRewardUpdateRequired catch (e) {
       if (!ref.mounted) return;
-      state = RewardSave(error: e.message, surface: surface);
+      state = RewardSave(error: e.message, surface: surface, wanted: on);
       ref.invalidate(consistencyRewardConsentControllerProvider);
     } on Object catch (e) {
       if (!ref.mounted) return;
-      state = RewardSave(
-        error: e is ConsistencyRewardFailure ? e.message : kRewardSaveFailed,
-        surface: surface,
-      );
+      final String message = e is ConsistencyRewardFailure
+          ? e.message
+          : kRewardSaveFailed;
       // The request may have reached the server before the answer was lost
-      // (a timeout, a dropped connection, a 5xx after the write): redraw the
-      // switch from what the server holds rather than from the guess.
-      ref.invalidate(consistencyRewardConsentControllerProvider);
+      // (a timeout, a dropped connection, a 5xx after the write): ask what
+      // the server holds now, the switch still held while asking.
+      final ConsistencyRewardConsent? held = await _readBack();
+      if (!ref.mounted) return;
+      if (held != null &&
+          ref.exists(consistencyRewardConsentControllerProvider)) {
+        ref
+            .read(consistencyRewardConsentControllerProvider.notifier)
+            .replace(held);
+      }
+      if (held != null && held.consented == on) {
+        // It landed; only the reply was lost. Nothing to say — and
+        // everything a landed write moves is read again, as on success.
+        state = const RewardSave();
+        ref
+          ..invalidate(autopayStatusProvider)
+          ..invalidate(contestConsistencyProvider)
+          ..invalidate(consentControllerProvider);
+        return;
+      }
+      // It did not land, or the server could not be asked (offline): the
+      // switch stays as the server last had it, with the sentence. Nothing
+      // else is re-read — a re-read that fails offline would blank the
+      // meter card and the billing status for a save that never arrived.
+      state = RewardSave(error: message, surface: surface, wanted: on);
     }
+  }
+
+  /// The switch as the server holds it now, or null when it cannot be read.
+  Future<ConsistencyRewardConsent?> _readBack() async {
+    try {
+      return await ref.read(pricingRepositoryProvider).fetchConsistencyReward();
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Forgets the last error from [surface], unless a save is in flight. A
+  /// surface drawn afresh (the plan step on a later visit, or another
+  /// account's) starts clean rather than showing an older tap's refusal.
+  void dismiss(RewardSurface surface) {
+    if (!state.saving && state.surface == surface) state = const RewardSave();
   }
 }

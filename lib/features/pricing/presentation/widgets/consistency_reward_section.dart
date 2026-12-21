@@ -25,7 +25,7 @@ import '../../domain/consistency_reward.dart';
 ///
 /// Billing copy, not game copy: no XP, level, streak, points, score, game,
 /// play, win or prize anywhere here.
-class ConsistencyRewardSection extends ConsumerWidget {
+class ConsistencyRewardSection extends ConsumerStatefulWidget {
   const ConsistencyRewardSection({
     required this.nextDebitAt,
     this.fixed,
@@ -64,21 +64,77 @@ class ConsistencyRewardSection extends ConsumerWidget {
   final RewardSurface surface;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ConsistencyRewardSection> createState() =>
+      _ConsistencyRewardSectionState();
+}
+
+class _ConsistencyRewardSectionState
+    extends ConsumerState<ConsistencyRewardSection> {
+  /// The save as it stood when this section was drawn. Its error belongs to
+  /// an older tap (an earlier visit) and is never shown here — not even for
+  /// the one frame before [ConsistencyRewardSaveController.dismiss] clears it.
+  late final RewardSave _before;
+
+  @override
+  void initState() {
+    super.initState();
+    _before = ref.read(consistencyRewardSaveControllerProvider);
+    // Never during build: after the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(consistencyRewardSaveControllerProvider.notifier)
+          .dismiss(widget.surface);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final DateTime? nextDebitAt = widget.nextDebitAt;
+    final FixedDebitPrice? fixed = widget.fixed;
+    final EstimatedDebitPrice? estimate = widget.estimate;
+    final DateTime? fixesAt = widget.fixesAt;
+    final bool fixing = widget.fixing;
+    final int minDays = widget.minDays;
+    final bool? estimateConsented = widget.estimateConsented;
+    final RewardSurface surface = widget.surface;
+
     final AsyncValue<ConsistencyRewardConsent> read = ref.watch(
       consistencyRewardConsentControllerProvider,
     );
+    final RewardSave watched = ref.watch(
+      consistencyRewardSaveControllerProvider,
+    );
+    final RewardSave save = identical(watched, _before) && !watched.saving
+        ? const RewardSave()
+        : watched;
     // Any error hides the section — a failed re-read keeps the previous value
     // in Riverpod, and those may be words the server now refuses.
     final ConsistencyRewardConsent? consent = read.hasError ? null : read.value;
-    if (consent == null) return const SizedBox.shrink();
-    final RewardSave save = ref.watch(consistencyRewardSaveControllerProvider);
+    if (consent == null) {
+      // A tap here was refused and the words could not be read again: the
+      // switch cannot be drawn, but the tap is still answered. Never while
+      // the words are only loading.
+      final String? lost = read.hasError && save.surface == surface
+          ? save.error
+          : null;
+      if (lost == null) return const SizedBox.shrink();
+      return Semantics(
+        liveRegion: true,
+        child: Text(
+          lost,
+          style: ZaveType.caption.copyWith(color: ZaveColors.amber),
+        ),
+      );
+    }
     final ConsistencyRewardWords words = consent.words;
     final bool on = consent.consented;
     // Not while saving, nor while the words are being re-read (after a 409
     // the ones on screen are the refused ones).
     final bool busy = save.saving || read.isLoading;
-    final String? error = save.surface == surface ? save.error : null;
+    // Not once the server holds what was asked (a reply lost after the
+    // write landed): "try again" there would make the next tap undo it.
+    final String? error = save.errorFor(surface, consented: on);
 
     final RewardDebit? debit = RewardDebit.of(
       nextDebitAt: nextDebitAt,
@@ -167,14 +223,13 @@ class ConsistencyRewardSection extends ConsumerWidget {
                   ),
                 ),
             ],
-            if (fixed != null && words.appliesFromNextLine.isNotEmpty) ...<
-              Widget
-            >[
+            if (fixed != null &&
+                words.appliesFromNextLine.isNotEmpty) ...<Widget>[
               SizedBox(height: ZaveSpace.xs),
               Text(words.appliesFromNextLine, style: muted),
             ] else if (fixed == null && !fixing && fixesAt != null) ...<Widget>[
               SizedBox(height: ZaveSpace.xs),
-              Text(switchOnBeforeLine(fixesAt!), style: muted),
+              Text(switchOnBeforeLine(fixesAt), style: muted),
             ],
           ],
 

@@ -2,6 +2,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/router/auth_gate.dart';
 import '../../../core/storage/session_store.dart';
+import '../../pricing/application/consistency_reward_controller.dart'
+    show consistencyRewardSaveControllerProvider;
 import '../data/auth_repository_providers.dart';
 import 'app_lock_controller.dart';
 
@@ -47,6 +49,9 @@ class SignOutController extends _$SignOutController {
       // Clear any armed biometric lock so a re-login isn't stranded behind the
       // gate, then flip the auth gate.
       ref.read(appLockProvider.notifier).unlock();
+      // Kept alive for the whole process: the next account must not see the
+      // last one's consistency-reward refusal under its switch.
+      ref.invalidate(consistencyRewardSaveControllerProvider);
       ref.invalidate(authGateProvider);
       // Invalidating a listened-only keepAlive async provider leaves it serving
       // the STALE signed-in value; reading `.future` forces the recompute so

@@ -31,6 +31,52 @@ enum MandateKind {
   };
 }
 
+/// `tokenOffer.consistencyReward` — the server's `TokenOfferReward`
+/// (`lib/services/autopay.service.ts`, 26 Nov 2026): present only while the
+/// consistency reward applies to this account, so the plan step asks for it
+/// beside the UPI AutoPay registration it would lower.
+///
+/// Display only. The words and the switch's state come from
+/// `GET /billing/consistency-reward`; this says only WHETHER to ask.
+class TokenOfferReward {
+  const TokenOfferReward({
+    required this.consented,
+    this.staleConsent = false,
+    this.minDays = 0,
+    this.thresholdPct = 0,
+  });
+
+  /// Null for anything that is not a reward object — absent, null, or
+  /// malformed. Never throws: a broken reward must not cost anyone the offer
+  /// it rides on, so the plan step then simply asks nothing.
+  static TokenOfferReward? tryParse(Object? wire) {
+    if (wire is! Map) return null;
+    final Object? consented = wire['consented'];
+    if (consented is! bool) return null;
+    final Object? minDays = wire['minDays'];
+    final Object? pct = wire['thresholdPct'];
+    return TokenOfferReward(
+      consented: consented,
+      staleConsent: wire['staleConsent'] == true,
+      minDays: minDays is num && minDays.isFinite ? minDays.toInt() : 0,
+      thresholdPct: pct is num && pct.isFinite ? pct.toInt() : 0,
+    );
+  }
+
+  /// A current yes is on record.
+  final bool consented;
+
+  /// An earlier yes under words that have since changed: it no longer
+  /// counts, and the box says so.
+  final bool staleConsent;
+
+  /// The fewest counted days a month needs (the server's setting).
+  final int minDays;
+
+  /// The line, in percent (the server's setting).
+  final int thresholdPct;
+}
+
 /// `tokenOffer` from `GET /payment/config` — the server's `TokenOffer`
 /// (`lib/services/autopay.service.ts`). Amounts in paise, dates as instants.
 class TokenOffer {
@@ -46,6 +92,7 @@ class TokenOffer {
     this.mandateExpiresAt,
     this.keptTrialEndsAt,
     this.summary = '',
+    this.consistencyReward,
   });
 
   final MandateKind kind;
@@ -73,6 +120,11 @@ class TokenOffer {
 
   /// The server's one sentence for this offer.
   final String summary;
+
+  /// Non-null while the consistency reward applies to this account: the plan
+  /// step then asks for it. Parsed apart from the offer and never able to
+  /// break it ([TokenOfferReward.tryParse]).
+  final TokenOfferReward? consistencyReward;
 
   /// A whole offer, or null for the server's explicit "no offer" — never half
   /// of one. Throws [FormatException] on anything malformed: a missing
@@ -117,6 +169,7 @@ class TokenOffer {
       mandateExpiresAt: expires.$2,
       keptTrialEndsAt: kept.$2,
       summary: summary is String ? summary : '',
+      consistencyReward: TokenOfferReward.tryParse(wire['consistencyReward']),
     );
   }
 
@@ -214,6 +267,7 @@ class PlanOffer {
     this.keptTrialEndsAt,
     this.copyVersion,
     this.summary,
+    this.consistencyReward,
   });
 
   /// `recurring = India && personal && tokenOffer != null` — the one rule
@@ -257,6 +311,7 @@ class PlanOffer {
           keptTrialEndsAt: t.keptTrialEndsAt,
           copyVersion: t.copyVersion,
           summary: t.summary,
+          consistencyReward: t.consistencyReward,
         );
       }
     }
@@ -314,6 +369,10 @@ class PlanOffer {
 
   /// The server's one sentence for the offer.
   final String? summary;
+
+  /// UPI AutoPay only, and only while the consistency reward applies to the
+  /// account: the plan step asks for it. Never on the pass.
+  final TokenOfferReward? consistencyReward;
 
   /// `₹399`, `$10`.
   String get priceLabel => '$symbol${inr(price)}';

@@ -3,6 +3,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/consent/notice.dart';
 import '../../../core/router/auth_gate.dart';
 import '../../../core/storage/session_store.dart';
+import '../../pricing/application/consistency_reward_controller.dart'
+    show consistencyRewardSaveControllerProvider;
 import '../data/auth_repository_providers.dart';
 import '../domain/auth_repository.dart';
 
@@ -215,6 +217,10 @@ class AuthController extends _$AuthController {
           refreshToken: tokens.refreshToken,
         );
 
+    // Every new session starts with no consistency-reward refusal left over
+    // from the last one — whichever way that one ended (a forced 401
+    // sign-out never passes through SignOutController).
+    ref.invalidate(consistencyRewardSaveControllerProvider);
     ref.invalidate(authGateProvider);
     try {
       await ref.read(authGateProvider.future);

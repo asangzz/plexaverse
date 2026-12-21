@@ -463,6 +463,7 @@ class FakePricingRepository implements PricingRepository {
           firstChargeAt: now.add(const Duration(days: 30)),
           mandateExpiresAt: now.add(const Duration(days: 3 * 365)),
           copyVersion: kAutopayCheckoutCopyVersion,
+          consistencyReward: _offerReward(),
         ),
       ),
       _MockMandate.live => const PaymentConfig(indiaTokenAutopay: true),
@@ -479,10 +480,19 @@ class FakePricingRepository implements PricingRepository {
           mandateExpiresAt: now.add(const Duration(days: 3 * 365)),
           copyVersion: kAutopayCheckoutCopyVersion,
           keptTrialEndsAt: _trialEndsAt,
+          consistencyReward: _offerReward(),
         ),
       ),
     };
   }
+
+  /// The offer's `consistencyReward`, as the server sends it while the
+  /// reward applies (the mock: always, at the default 75% / 20 days).
+  TokenOfferReward _offerReward() => TokenOfferReward(
+    consented: _rewardConsented,
+    minDays: 20,
+    thresholdPct: 75,
+  );
 
   @override
   Future<MandateIntent> createMandate({
@@ -594,6 +604,9 @@ class FakePricingRepository implements PricingRepository {
     ],
     appliesFromNextLine:
         'Switching it on now applies from the debit after this one.',
+    planStepNote:
+        'Optional — setting up AutoPay does not need it. You can change it '
+        'later in Settings → Billing.',
   );
 
   static const String _rewardWordsVersion = '2026-11-25';

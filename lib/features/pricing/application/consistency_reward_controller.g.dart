@@ -141,7 +141,7 @@ final class ConsistencyRewardSaveControllerProvider
 }
 
 String _$consistencyRewardSaveControllerHash() =>
-    r'59658753f4dc7aa9cf45f32a8a0eb5a39fda67e4';
+    r'f13c8504c15793ff9dd0deab43a110a187301561';
 
 /// The switch's save: `PUT /billing/consistency-reward`.
 ///

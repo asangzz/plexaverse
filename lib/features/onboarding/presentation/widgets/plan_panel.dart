@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/zave/zave_kit.dart';
 import '../../../pricing/domain/plan_offer.dart';
+import '../../../pricing/presentation/widgets/consistency_reward_opt_in.dart';
 
 /// The plan step — the web's `components/onboarding/PlanStep.tsx`.
 ///
@@ -39,6 +40,12 @@ import '../../../pricing/domain/plan_offer.dart';
 /// after it, continuing means setting AutoPay up again with ₹399 — and a user
 /// in that state is told so here. It never says "cancel any time": the word
 /// is "stop".
+///
+/// **The consistency reward is asked beside it, and asked only** (owner, 26
+/// Nov 2026). On the UPI AutoPay offer, while the reward applies to the
+/// account (the offer's `consistencyReward`), the box sits under what the
+/// plan includes. It is a choice, never a condition: the button below works
+/// the same ticked or not and never waits on its save.
 class PlanPanel extends StatelessWidget {
   const PlanPanel({
     required this.offer,
@@ -185,6 +192,15 @@ class PlanPanel extends StatelessWidget {
                 ],
               ),
             ),
+          // The consistency reward: on the UPI AutoPay offer only, while it
+          // applies to the account. A choice beside the registration, never a
+          // condition of it — the button below does not read it.
+          if (autopay?.consistencyReward != null) ...<Widget>[
+            SizedBox(height: ZaveSpace.sm),
+            // Keyed: one box for the whole step, never remounted (a fresh
+            // box forgets the last refusal).
+            const ConsistencyRewardOptIn(key: ValueKey<String>('reward')),
+          ],
           if (error != null) ...<Widget>[
             SizedBox(height: ZaveSpace.sm),
             Semantics(

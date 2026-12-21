@@ -137,7 +137,7 @@ final class AuthControllerProvider
   }
 }
 
-String _$authControllerHash() => r'926166952d44d0eeb7086002e45bb7fb403d23cc';
+String _$authControllerHash() => r'0119973f1b9985db938cf427b71110c554e6b78e';
 
 /// Sign in, create account, and Google sign-up — the signed-out screen's three
 /// use cases and the session hand-off they all end in.
