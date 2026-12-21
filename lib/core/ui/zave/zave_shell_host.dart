@@ -48,9 +48,15 @@ class ZaveShellHost extends ConsumerWidget {
         : prefs.isCompany
         ? BrandType.company
         : BrandType.personal;
-    final AccountIdentity? me = ref
-        .watch(accountSnapshotProvider)
-        .whenOrNull(data: (AccountSnapshot a) => a.user);
+    final AsyncValue<AccountSnapshot> account = ref.watch(
+      accountSnapshotProvider,
+    );
+    final AccountIdentity? me = account.whenOrNull(
+      data: (AccountSnapshot a) => a.user,
+    );
+    // While the account loads the menu's card is a skeleton (the web's
+    // `sessionPending`); a failed read still offers "Your profile".
+    final bool accountLoading = account.isLoading && !account.hasValue;
     final int unread = ref
         .watch(unreadNotificationCountProvider)
         .maybeWhen(data: (int c) => c, orElse: () => 0);
@@ -86,7 +92,10 @@ class ZaveShellHost extends ConsumerWidget {
     Future<void> openMenu(BuildContext ctx) => LandingMenuDrawer.show(
       ctx,
       (BuildContext drawer) => LandingMenuDrawer(
-        name: me == null ? null : (me.name.isEmpty ? 'Your profile' : me.name),
+        name: accountLoading
+            ? null
+            : (me == null || me.name.isEmpty ? 'Your profile' : me.name),
+        profileLoading: accountLoading,
         photoUrl: me?.avatarUrl,
         dayLine: prefs?.roadmapStartedAt == null
             ? null
@@ -154,6 +163,8 @@ class ZaveShellHost extends ConsumerWidget {
                   unread: unread,
                   onBell: () => context.push(ZaveRoutes.notifications),
                   onMenu: () => openMenu(ctx),
+                  // The mark and the word go to Levels (the web's header).
+                  onHome: () => navigate(ZaveRoutes.contest),
                   extras: <Widget>[
                     _LevelsChip(onTap: () => navigate(ZaveRoutes.contest)),
                   ],
@@ -272,6 +283,67 @@ class _LevelsChip extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The dock under a menu page (the web's AppDock `dockShownOn`, owner
+/// 16 Dec 2026: "navigation bar on inner menu pages to navigate easily
+/// back"). Discover, Posts, Business English, Persona, Calendar, Settings
+/// and the company pages are pushed over the shell, so they carry the dock
+/// themselves — with no tile white, since none of the five sections is the
+/// page you are on. A dock item leaves the page for that section (Write is
+/// pushed, as from the shell). The dock steps aside while the keyboard is
+/// up, so a field is never squeezed between the two.
+class MenuPageDock extends ConsumerWidget {
+  const MenuPageDock({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final UserPreferences? prefs = ref
+        .watch(preferencesControllerProvider)
+        .whenOrNull(data: (UserPreferences p) => p);
+    final BrandType? brandType = prefs == null
+        ? null
+        : prefs.isCompany
+        ? BrandType.company
+        : BrandType.personal;
+    // The page keeps its place in the tree either way (a field's focus
+    // survives the keyboard opening); only the dock comes and goes.
+    final bool keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return ColoredBox(
+      color: LandingColors.black,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: child,
+            ),
+          ),
+          if (!keyboard)
+            LandingDock(
+              current: null,
+              onSelect: (DockSection s) {
+                final String route = dockRouteOf(s, brandType);
+                if (tabRoutes.contains(route)) {
+                  if (route == ZaveRoutes.contest) {
+                    refreshContestStanding(ref.invalidate);
+                  } else if (route == ZaveRoutes.roadmap) {
+                    ref.invalidate(levelsFinishedProvider);
+                  }
+                  context.go(route);
+                } else {
+                  context.push(route);
+                }
+              },
+            ),
+        ],
       ),
     );
   }
