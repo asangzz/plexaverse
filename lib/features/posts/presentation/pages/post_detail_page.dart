@@ -4,49 +4,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../core/ui/app_icons.dart';
+import '../../../../core/router/zave_routes.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/zave/zave_image_sheet.dart';
 import '../../application/post_library_controllers.dart';
 import '../../domain/library_post.dart';
-import '../post_signal.dart';
-import '../widgets/linkedin_preview_card.dart';
+import '../post_words.dart';
+import '../widgets/post_card.dart';
+import '../widgets/post_cards.dart';
 import '../widgets/post_confirm_sheet.dart';
-import '../widgets/post_states.dart';
+import '../widgets/post_kit.dart';
 import '../widgets/schedule_sheet.dart';
 
-/// **Post** — one post. The web's `/posts/[id]`.
+/// **One post** (LandingPostsApprove; the web's /posts/[id]).
 ///
-/// ## What this screen is for
+/// The board's order: the day and kind, the status chip, the title, where it
+/// stands, what it was written from, the whole post, its image — and at the
+/// bottom the one thing it waits for (Approve for its time, or the way back
+/// once approved). The app's other actions stay, after the board's: publish
+/// now, change the time, copy the text, view on LinkedIn, delete, and on a
+/// published post its figures.
 ///
-/// Everything a user does to a post that is already written: read it as
-/// LinkedIn will show it, approve it, publish it now, reschedule it, edit the
-/// words, or delete it. Composing a NEW post is a different screen.
-///
-/// ## The id
-///
-/// [postId] is the SERVER id (a cuid). Every action on this screen calls
-/// `/posts/{id}` or `/posts/{id}/publish` with it. The previous version of this
-/// app passed the local Drift autoincrement instead, and every publish on this
-/// screen 404ed silently — which is why the library model ([LibraryPost]) has
-/// no local id on it at all and there is no conversion between the two.
-///
-/// ## What the web does that a phone cannot
-///
-/// The web's edit mode attaches an image (`POST /api/upload/image`). This app
-/// has no image picker on this screen, so that is absent and reported rather
-/// than faked.
-///
-/// The web's other browser-shaped behaviour — opening the published post in a
-/// new tab, both from the "View on LinkedIn" link and automatically on a
-/// successful publish — IS ported. `target="_blank"` on a phone is not a
-/// browser tab: the OS hands `linkedin.com` to the LinkedIn app, and
-/// `core/platform/link_opening.dart` reproduces that. The clipboard remains
-/// only as the fallback for a device where nothing can open a link.
+/// [postId] is the SERVER id (a cuid), never a local row id.
 class PostDetailPage extends ConsumerStatefulWidget {
   const PostDetailPage({required this.postId, super.key});
 
-  /// The server id (cuid), NOT a local row id.
   final String postId;
 
   @override
@@ -54,31 +37,15 @@ class PostDetailPage extends ConsumerStatefulWidget {
 }
 
 class _PostDetailPageState extends ConsumerState<PostDetailPage> {
-  static final DateFormat _createdFormat = DateFormat('MMM d, yyyy');
-  static final DateFormat _scheduleDay = DateFormat('EEE, MMM d');
-  static final DateFormat _scheduleTime = DateFormat('h:mm a');
-
-  /// LinkedIn's own hard limit, and the web's `charLimit`.
+  /// LinkedIn's own limit, and the web's `charLimit`.
   static const int _charLimit = 3000;
 
-  /// The web turns its counter amber at 90% of the limit.
+  /// The web warns at 90% of the limit.
   static const int _charWarnAt = 2700;
 
   final TextEditingController _title = TextEditingController();
   final TextEditingController _content = TextEditingController();
-
-  /// View mode vs edit mode. Genuinely this widget's: it is which face of one
-  /// screen is showing, it means nothing to anyone else, and a screen that is
-  /// gone is not in edit mode.
-  ///
-  /// Stays a `setState` rather than a notifier: it chooses between two whole
-  /// bodies, so the rebuild it triggers is the rebuild that has to happen. A
-  /// builder around the entire body would be `setState` with extra steps.
   bool _editing = false;
-
-  /// True once the controllers have been seeded from the loaded post, so a
-  /// rebuild (a refetch, an optimistic patch) never overwrites what the user is
-  /// part-way through typing.
   bool _seeded = false;
 
   @override
@@ -95,74 +62,83 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     _seeded = true;
   }
 
-  void _notify(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          // Zave has no toast component; the platform's is used with the app's
-          // own ground colour and type so it belongs to the same surface.
-          backgroundColor: ZaveColors.deep,
-          behavior: SnackBarBehavior.floating,
-          content: Text(message, style: ZaveType.body),
-        ),
-      );
+  void _toast(String message) {
+    if (mounted) showLandingToast(context, message);
   }
 
-  /// Every write this screen can make. The in-flight flag that used to be
-  /// `_busy` here lives on it — see [PostDetailAction]: these are writes the
-  /// server performs whether or not this page is still on screen.
   PostDetailAction get _actions =>
       ref.read(postDetailActionProvider(widget.postId).notifier);
 
+  void _back() {
+    if (_editing) {
+      setState(() {
+        _seeded = false;
+        _editing = false;
+      });
+      return;
+    }
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(ZaveRoutes.posts);
+    }
+  }
+
   Future<void> _approve() async {
     final Object? problem = await _actions.approve();
-    _notify(
+    ref.invalidate(postTabCountProvider);
+    _toast(
       problem == null
           ? 'Post approved. It will go out on schedule.'
           : 'Could not approve that post.',
     );
   }
 
-  /// Publish, then open the post — the web does both
-  /// (`window.open(data.linkedinUrl, '_blank')` in its `handlePublish`).
-  ///
-  /// The publish is what succeeded; opening is a courtesy on top of it. So a
-  /// failure to open never becomes a failure to publish: the success notice
-  /// is replaced by the fallback's message, and the post stays published
-  /// either way.
+  /// Back to waiting for the user's OK — the web's "Take back my OK".
+  Future<void> _takeBack(LibraryPost post) async {
+    final Object? problem = await _actions.save(
+      title: post.title,
+      content: post.content,
+      status: PostLibraryStatus.pendingApproval,
+    );
+    ref.invalidate(postTabCountProvider);
+    _toast(
+      problem == null
+          ? 'It won\u2019t go out until you approve it again.'
+          : 'Could not change that post.',
+    );
+  }
+
+  /// Publish, then open the post on LinkedIn, as the web does. The publish is
+  /// what succeeded; a failure to open never reads as a failure to publish.
   Future<void> _publish() async {
     final ({String? url, Object? error}) result = await _actions.publish();
     if (result.error != null) {
-      _notify('Could not publish that post.');
+      _toast('Could not publish that post.');
       return;
     }
+    ref.invalidate(postTabCountProvider);
     final String? url = result.url;
-    // The courtesy half, and only this half, needs the page: `ref` is how the
-    // link is opened, and the publish has already landed regardless.
     if (url == null || !mounted) {
-      _notify('Published to LinkedIn.');
+      _toast('Published to LinkedIn.');
       return;
     }
     final String? problem = await openLinkOrCopy(ref, url);
-    _notify(problem ?? 'Published to LinkedIn.');
+    _toast(problem ?? 'Published to LinkedIn.');
   }
 
   Future<void> _save({required bool asDraft}) async {
     final Object? problem = await _actions.save(
       title: _title.text.trim().isEmpty ? null : _title.text.trim(),
       content: _content.text,
-      // The web's `handleSave('draft')` — one PATCH that carries the body AND
-      // the status, rather than two round-trips the user can land between.
       status: asDraft ? PostLibraryStatus.draft : null,
     );
     if (problem != null) {
-      _notify('Could not save that post.');
+      _toast('Could not save that post.');
       return;
     }
     if (mounted) setState(() => _editing = false);
-    _notify(asDraft ? 'Saved as a draft.' : 'Post updated.');
+    _toast(asDraft ? 'Saved as a draft.' : 'Post updated.');
   }
 
   Future<void> _schedule(LibraryPost post) async {
@@ -175,10 +151,10 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       choice.cleared ? null : choice.when,
     );
     if (problem != null) {
-      _notify('Could not change the schedule.');
+      _toast('Could not change the schedule.');
       return;
     }
-    _notify(choice.cleared ? 'Schedule removed.' : 'Post rescheduled.');
+    _toast(choice.cleared ? 'Schedule removed.' : 'Post rescheduled.');
   }
 
   Future<void> _delete() async {
@@ -191,28 +167,26 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       confirmLabel: 'Delete post',
     );
     if (!confirmed) return;
-
     final Object? problem = await _actions.delete();
     if (problem != null) {
-      _notify('Could not delete that post.');
+      _toast('Could not delete that post.');
       return;
     }
+    ref.invalidate(postTabCountProvider);
     if (!mounted) return;
-    context.pop();
+    _back();
   }
 
-  /// Opens the published post in the LinkedIn app, the way the web's
-  /// `target="_blank"` link does.
   Future<void> _openOnLinkedIn(LibraryPost post) async {
     final String? url = post.linkedinUrl;
     if (url == null) return;
     final String? message = await openLinkOrCopy(ref, url);
-    if (message != null) _notify(message);
+    if (message != null) _toast(message);
   }
 
   Future<void> _copyBody(LibraryPost post) async {
     await Clipboard.setData(ClipboardData(text: post.content));
-    _notify('Post text copied.');
+    _toast('Post text copied.');
   }
 
   @override
@@ -220,182 +194,407 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     final AsyncValue<LibraryPost> detail = ref.watch(
       postDetailProvider(widget.postId),
     );
-    // One answer for the whole screen, and it is the post's, not this
-    // widget's — so re-entering mid-publish finds the button still disabled.
     final bool busy =
         ref.watch(postDetailActionProvider(widget.postId)) != null;
+    final LibraryPost? post = detail.value;
+    if (post != null) _seed(post);
 
-    return ZaveScaffold(
-      title: _editing ? 'Edit post' : 'Post',
-      leading: ZaveIconButton(
-        icon: const Icon(AppIcons.back),
-        tooltip: 'Back to posts',
-        onPressed: () => context.pop(),
-      ),
-      body: detail.when(
-        loading: () => const _DetailSkeleton(),
-        error: (Object e, StackTrace _) => ZaveScrollView(
-          children: <Widget>[
-            PostsError(
-              title: 'That post did not load.',
-              detail:
-                  'It may have been deleted, or the connection dropped on the '
-                  'way.',
-              onRetry: () => ref.invalidate(postDetailProvider(widget.postId)),
+    final Widget kicker = post == null
+        ? const SizedBox.shrink()
+        : Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: PostKicker(
+                _editing ? 'Edit post' : postKicker(post),
+                size: 14,
+                color: LandingColors.ink62,
+              ),
             ),
+          );
+
+    return LandingScaffold(
+      bottomSafe: true,
+      header: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: Row(
+          children: <Widget>[
+            LandingIconButton(
+              glyph: LandingIcons.back,
+              label: _editing ? 'Stop editing' : 'Back to posts',
+              onPressed: _back,
+            ),
+            kicker,
           ],
         ),
-        data: (LibraryPost post) {
-          _seed(post);
-          return _editing ? _editBody(post, busy) : _viewBody(post, busy);
-        },
+      ),
+      bottom: post == null || _editing ? null : _bottomBar(post, busy),
+      body: post != null
+          ? (_editing ? _editBody(post, busy) : _viewBody(post, busy))
+          : detail.hasError && !detail.isLoading
+          ? ListView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+              children: <Widget>[
+                PostBanner(
+                  text:
+                      'That post did not load. It may have been deleted, or '
+                      'the connection dropped on the way.',
+                  action: GhostButton(
+                    label: 'Try again',
+                    onPressed: () =>
+                        ref.invalidate(postDetailProvider(widget.postId)),
+                  ),
+                ),
+              ],
+            )
+          : const _DetailSkeleton(),
+    );
+  }
+
+  // ── View ────────────────────────────────────────────────────────────────
+
+  String? _standing(LibraryPost post) {
+    switch (post.status) {
+      case PostLibraryStatus.pendingApproval:
+      case PostLibraryStatus.draft:
+        final DateTime? at = post.scheduledFor;
+        if (at != null && at.isAfter(DateTime.now())) {
+          return '${weekdayLong(at)}\u2019s post. Approve it and it goes out at ${whenPhrase(at)}.';
+        }
+        if (at != null) {
+          return '${whenPhrase(at)} has passed. Approve it and pick a new time.';
+        }
+        return 'Approve it and pick a time for it to go out.';
+      case PostLibraryStatus.approved:
+      case PostLibraryStatus.scheduled:
+        final DateTime? at = post.scheduledFor;
+        if (at != null && at.isAfter(DateTime.now())) {
+          return 'Goes out at ${whenPhrase(at)}. You can change this until then.';
+        }
+        return null;
+      case PostLibraryStatus.published:
+        final DateTime? at = post.publishedAt;
+        return at == null ? null : 'Went out ${tileDay(at)} at ${clock(at)}.';
+      case PostLibraryStatus.failed:
+      case PostLibraryStatus.rejected:
+        return null;
+    }
+  }
+
+  Widget _viewBody(LibraryPost post, bool busy) {
+    final String? standing = _standing(post);
+    final List<String> paragraphs = post.content
+        .split(RegExp(r'\n\s*\n'))
+        .map((String p) => p.trim())
+        .where((String p) => p.isNotEmpty)
+        .toList(growable: false);
+    final String? image = post.imageSrc;
+
+    return RefreshIndicator(
+      color: LandingColors.white,
+      backgroundColor: LandingColors.black,
+      onRefresh: () async {
+        ref.invalidate(postDetailProvider(widget.postId));
+        try {
+          await ref.read(postDetailProvider(widget.postId).future);
+        } on Object {
+          // The page keeps what it had.
+        }
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+        children: <Widget>[
+          Align(alignment: Alignment.centerLeft, child: PostStateChip(post)),
+          const SizedBox(height: 16),
+          PostHeading(tileText(post).title, size: 30, height: 1.08, em: -0.04),
+          if (standing != null) ...<Widget>[
+            const SizedBox(height: 10),
+            Text(
+              standing,
+              style: LandingType.body(
+                14,
+                height: 1.6,
+                color: LandingColors.ink62,
+              ),
+            ),
+          ],
+          if (post.status == PostLibraryStatus.failed) ...<Widget>[
+            const SizedBox(height: 16),
+            FailedCard(
+              post: post,
+              head: false,
+              readLink: false,
+              onOpen: () => setState(() => _editing = true),
+            ),
+          ],
+          if (post.writtenFrom.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 16),
+            WrittenFromPanel(post.writtenFrom),
+          ],
+          const SizedBox(height: 16),
+          LandingPanel(
+            tone: PanelTone.night,
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'The whole post',
+                    style: LandingType.mono(14, color: LandingColors.ink62),
+                  ),
+                ),
+                for (int i = 0; i < paragraphs.length; i++) ...<Widget>[
+                  const SizedBox(height: 12),
+                  SelectableText(
+                    paragraphs[i],
+                    style: LandingType.body(
+                      15,
+                      height: 1.7,
+                      color: i == 0 || i == paragraphs.length - 1
+                          ? LandingColors.white
+                          : LandingColors.ink88,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (image != null && image.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 16),
+            Semantics(
+              header: true,
+              child: Text(
+                'Image',
+                style: LandingType.mono(14, color: LandingColors.ink62),
+              ),
+            ),
+            const SizedBox(height: 8),
+            LandingPressable(
+              semanticLabel: 'Show the whole image',
+              onTap: () => showPosterSheet(
+                context,
+                imageUrl: (post.imageUrl?.isNotEmpty ?? false)
+                    ? post.imageUrl!
+                    : image,
+                title: post.title,
+              ),
+              builder: (BuildContext context, bool pressed) => ClipRRect(
+                borderRadius: BorderRadius.circular(32),
+                child: AspectRatio(
+                  aspectRatio: 4 / 5,
+                  child: PostImage(url: image),
+                ),
+              ),
+            ),
+            if (post.allImages.length > 1) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                '${post.allImages.length} images.',
+                style: LandingType.body(13, color: LandingColors.ink55),
+              ),
+            ],
+          ],
+          if (post.isPublished && post.metrics != null) ...<Widget>[
+            const SizedBox(height: 16),
+            _Figures(metrics: post.metrics!),
+          ],
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              if (!post.isPublished)
+                GhostButton(
+                  label: 'Publish now',
+                  busy: busy,
+                  onPressed: busy ? null : _publish,
+                ),
+              if (!post.isPublished)
+                GhostButton(
+                  label: post.scheduledFor == null ? 'Schedule' : 'Change time',
+                  onPressed: busy ? null : () => _schedule(post),
+                ),
+              GhostButton(
+                label: 'Copy text',
+                icon: LandingIcons.copy,
+                onPressed: () => _copyBody(post),
+              ),
+              if (post.linkedinUrl != null)
+                GhostButton(
+                  label: 'View on LinkedIn',
+                  icon: LandingIcons.external,
+                  onPressed: () => _openOnLinkedIn(post),
+                ),
+              GhostButton(
+                label: 'Delete post',
+                icon: postTrashGlyph,
+                onPressed: busy ? null : _delete,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  // ── View mode ────────────────────────────────────────────────────────────
-
-  Widget _viewBody(LibraryPost post, bool busy) {
-    final ({Color color, String label}) signal = postSignal(post.status);
-
-    return ZaveScrollView(
-      children: <Widget>[
+  /// The board's bottom bar: Edit and the one thing the post waits for.
+  Widget? _bottomBar(LibraryPost post, bool busy) {
+    final DateTime? at = post.scheduledFor;
+    final bool upcoming = at != null && at.isAfter(DateTime.now());
+    final List<Widget> rows;
+    if (post.canApprove &&
+        post.status != PostLibraryStatus.failed &&
+        post.status != PostLibraryStatus.rejected) {
+      rows = <Widget>[
         Row(
           children: <Widget>[
-            ZaveDot(signal.color),
-            SizedBox(width: ZaveSpace.sm),
-            Text(
-              signal.label.toUpperCase(),
-              style: ZaveType.kicker.copyWith(color: signal.color),
+            GhostButton(
+              label: 'Edit',
+              size: LandingButtonSize.lg,
+              onPressed: busy ? null : () => setState(() => _editing = true),
             ),
-            SizedBox(width: ZaveSpace.md),
+            const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                'Created ${_createdFormat.format(post.createdAt)}',
-                style: ZaveType.caption,
-                overflow: TextOverflow.ellipsis,
+              child: PrimaryButton(
+                label: upcoming
+                    ? 'Approve for ${whenPhrase(at)}'
+                    : 'Approve and pick a time',
+                size: LandingButtonSize.lg,
+                busy: busy,
+                expand: true,
+                onPressed: busy
+                    ? null
+                    : (upcoming ? _approve : () => _approveAt(post)),
               ),
             ),
           ],
         ),
-        SizedBox(height: ZaveSpace.md),
-        Text(post.displayTitle, style: ZaveType.h2),
-
-        if (post.scheduledFor != null && !post.isPublished) ...<Widget>[
-          SizedBox(height: ZaveSpace.xl),
-          _ScheduleBanner(
-            when: post.scheduledFor!,
-            day: _scheduleDay,
-            time: _scheduleTime,
-          ),
-        ],
-
-        if (post.status == PostLibraryStatus.failed) ...<Widget>[
-          SizedBox(height: ZaveSpace.xl),
-          // Amber, not red — Zave has no red. A failed publish is "this needs
-          // you", which is exactly what amber means in this system.
-          ZaveCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    const ZaveDot(ZaveColors.amber),
-                    SizedBox(width: ZaveSpace.sm),
-                    Text('DID NOT GO OUT', style: ZaveType.kicker),
-                  ],
-                ),
-                SizedBox(height: ZaveSpace.md),
-                Text(
-                  'The last publish attempt failed. Publishing again is safe — '
-                  'nothing reached LinkedIn.',
-                  style: ZaveType.bodyMuted,
-                ),
-              ],
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            'It won\u2019t go out until you approve.',
+            style: LandingType.body(
+              13,
+              height: 1.6,
+              color: LandingColors.ink55,
             ),
           ),
-        ],
-
-        SizedBox(height: ZaveSpace.xl),
-        _ActionBar(
-          post: post,
-          busy: busy,
-          onPublish: _publish,
-          onApprove: _approve,
-          onEdit: () => setState(() => _editing = true),
-          onSchedule: () => _schedule(post),
-          onDelete: _delete,
-          onOpenLinkedIn: () => _openOnLinkedIn(post),
-          onCopyBody: () => _copyBody(post),
         ),
-
-        SizedBox(height: ZaveSpace.xxl),
-        Text('LINKEDIN PREVIEW', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
-        LinkedInPreviewCard(post: post),
-
-        if (post.isPublished && post.metrics != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.xxl),
-          Text('PERFORMANCE', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.md),
-          _MetricsGrid(metrics: post.metrics!),
-        ],
-      ],
+      ];
+    } else if (isScheduledStatus(post.status) && upcoming) {
+      rows = <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: GhostButton(
+                label: 'Change time',
+                size: LandingButtonSize.lg,
+                expand: true,
+                onPressed: busy ? null : () => _schedule(post),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: GhostButton(
+                label: 'Take back my OK',
+                size: LandingButtonSize.lg,
+                expand: true,
+                onPressed: busy ? null : () => _takeBack(post),
+              ),
+            ),
+          ],
+        ),
+      ];
+    } else if (!post.isPublished) {
+      rows = <Widget>[
+        GhostButton(
+          label: 'Edit',
+          size: LandingButtonSize.lg,
+          expand: true,
+          onPressed: busy ? null : () => setState(() => _editing = true),
+        ),
+      ];
+    } else {
+      return null;
+    }
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      decoration: const BoxDecoration(
+        color: LandingColors.black,
+        border: Border(top: BorderSide(color: LandingColors.hairline)),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: rows),
     );
   }
 
-  // ── Edit mode ────────────────────────────────────────────────────────────
+  /// A post whose time has passed: approve it for a new time (the web's time
+  /// sheet, "<time> has passed").
+  Future<void> _approveAt(LibraryPost post) async {
+    final DateTime? old = post.scheduledFor;
+    final ScheduleChoice? choice = await pickSchedule(
+      context,
+      heading: old == null ? 'Pick a time' : '${whenPhrase(old)} has passed',
+      description: 'Pick when it should go out. It goes out once you approve.',
+      confirmLabel: 'Approve for this time',
+    );
+    final DateTime? at = choice?.when;
+    if (at == null) return;
+    try {
+      await ref.read(postLibraryProvider.notifier).approveAt(post.id, at);
+      ref.invalidate(postDetailProvider(widget.postId));
+      ref.invalidate(postTabCountProvider);
+      _toast('Approved. It goes out at the time you picked.');
+    } on Object {
+      _toast('Could not approve that post.');
+    }
+  }
+
+  // ── Edit ────────────────────────────────────────────────────────────────
 
   Widget _editBody(LibraryPost post, bool busy) {
-    return ZaveScrollView(
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
       children: <Widget>[
-        ZaveField(
-          controller: _title,
+        const PostHeading('Edit post', size: 30, height: 1.08, em: -0.04),
+        const SizedBox(height: 16),
+        LandingField(
           label: 'Title',
-          hint: 'Post title (optional)',
-          helper: 'Only you see this. LinkedIn shows the body.',
+          controller: _title,
+          placeholder: 'Post title (optional)',
+          hint: 'Only you see this. LinkedIn shows the body.',
         ),
-        SizedBox(height: ZaveSpace.xl),
-
-        // The body field and its counter, and nothing else, redraw per
-        // keystroke. This used to be `onChanged: setState(() {})`, which
-        // rebuilt the whole screen — scaffold, poster, every button — to move
-        // a character count; that is how a text field starts dropping input on
-        // a slow phone. The controller is already a ValueNotifier, so there is
-        // no second copy of the text to keep in step with it.
+        const SizedBox(height: 16),
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: _content,
           builder: (BuildContext context, TextEditingValue value, Widget? _) {
             final int length = value.text.characters.length;
             return Column(
-              // ZaveScrollView is a ListView, so its children are already full
-              // width; a Column inside one has to stretch to stay that way.
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                ZaveField(
-                  controller: _content,
+                LandingField(
                   label: 'Post',
-                  hint: 'Post content...',
+                  controller: _content,
+                  placeholder: 'Post content…',
+                  multiline: true,
                   minLines: 8,
-                  maxLines: null,
                   maxLength: _charLimit,
                   error: value.text.trim().isEmpty
                       ? 'A post needs some words.'
                       : null,
                 ),
-                SizedBox(height: ZaveSpace.sm),
+                const SizedBox(height: 6),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Text(
                     '$length/$_charLimit',
-                    // Amber past 90% of the limit, as on the web. Amber is
-                    // "waiting / attention" in Zave; there is no red to
-                    // escalate to, and none is needed — the field simply stops
-                    // accepting input at the cap.
-                    style: ZaveType.caption.copyWith(
+                    style: LandingType.mono(
+                      13,
                       color: length > _charWarnAt
-                          ? ZaveColors.amber
-                          : ZaveColors.ink50,
+                          ? LandingColors.xp
+                          : LandingColors.ink55,
                     ),
                   ),
                 ),
@@ -403,56 +602,25 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             );
           },
         ),
-
-        // SHOW the poster, rather than assert that it exists.
-        //
-        // This block used to be the sentence "This post has an image. Change it
-        // on the web." and nothing else — so a planner post whose poster had
-        // just been generated, uploaded and thumbnailed looked, on the phone,
-        // exactly like a post with no poster at all. It was reported as the
-        // planner failing to generate one. Editing still belongs on the web;
-        // that is the only part of the old copy worth keeping.
         if (post.allImages.isNotEmpty) ...<Widget>[
-          SizedBox(height: ZaveSpace.xl),
+          const SizedBox(height: 16),
           if (post.imageSrc case final String src when src.isNotEmpty)
-            GestureDetector(
-              // Square here, and a poster is not square — the crop can take
-              // the title off the top of the very thing that carries it. Tap
-              // for the whole image.
-              onTap: () => showPosterSheet(
-                context,
-                imageUrl: (post.imageUrl?.isNotEmpty ?? false)
-                    ? post.imageUrl!
-                    : src,
-                title: post.title,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(ZaveRadius.cardSm),
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: ZaveImage(
-                    source: src,
-                    // A poster that will not load must not read as no poster:
-                    // say so, and keep the count below honest either way.
-                    errorMessage: 'That poster could not be loaded.',
-                  ),
-                ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: AspectRatio(
+                aspectRatio: 4 / 5,
+                child: PostImage(url: src),
               ),
             ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 8),
           Text(
             post.allImages.length == 1
                 ? 'Change this image on the web.'
                 : '${post.allImages.length} images. Change them on the web.',
-            style: ZaveType.caption,
+            style: LandingType.body(13, color: LandingColors.ink55),
           ),
         ],
-
-        SizedBox(height: ZaveSpace.xl),
-        // The same listenable a second time rather than one builder spanning
-        // everything from the field down: the poster block sits between the
-        // two, and it has no business redrawing because a character was typed.
-        // Cancel is outside because it is gated on `busy` alone.
+        const SizedBox(height: 20),
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: _content,
           builder: (BuildContext context, TextEditingValue value, Widget? _) {
@@ -460,15 +628,17 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                ZaveButton.primary(
+                PrimaryButton(
                   label: 'Save changes',
+                  size: LandingButtonSize.lg,
                   expand: true,
                   busy: busy,
                   onPressed: empty ? null : () => _save(asDraft: false),
                 ),
-                SizedBox(height: ZaveSpace.md),
-                ZaveButton(
+                const SizedBox(height: 10),
+                GhostButton(
                   label: 'Save as draft',
+                  size: LandingButtonSize.lg,
                   expand: true,
                   onPressed: empty || busy ? null : () => _save(asDraft: true),
                 ),
@@ -476,14 +646,14 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             );
           },
         ),
-        SizedBox(height: ZaveSpace.md),
-        ZaveButton(
+        const SizedBox(height: 10),
+        GhostButton(
           label: 'Cancel',
+          size: LandingButtonSize.lg,
           expand: true,
           onPressed: busy
               ? null
               : () {
-                  // Throw the edits away and re-seed from the server's copy.
                   _seeded = false;
                   _seed(post);
                   setState(() => _editing = false);
@@ -494,316 +664,95 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   }
 }
 
-/// "Scheduled for Thu, Sep 25 at 9:00 AM".
-///
-/// The web paints this banner `bg-[#5761EB]/10`. In Zave the queued state is
-/// periwinkle (`--zv-sched`), and it is carried by the dot and the text rather
-/// than by tinting the surface — a card's fill is a depth step, never a status.
-class _ScheduleBanner extends StatelessWidget {
-  const _ScheduleBanner({
-    required this.when,
-    required this.day,
-    required this.time,
-  });
-
-  final DateTime when;
-  final DateFormat day;
-  final DateFormat time;
-
-  @override
-  Widget build(BuildContext context) {
-    return ZaveCard(
-      size: ZaveCardSize.small,
-      padding: ZaveSpace.rowPad,
-      child: Row(
-        children: <Widget>[
-          const ZaveDot(ZaveColors.scheduled),
-          SizedBox(width: ZaveSpace.md),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: <InlineSpan>[
-                  TextSpan(
-                    text: 'Scheduled for ${day.format(when)} ',
-                    style: ZaveType.label.copyWith(color: ZaveColors.white),
-                  ),
-                  TextSpan(
-                    text: 'at ${time.format(when)}',
-                    style: ZaveType.label.copyWith(color: ZaveColors.ink62),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The view-mode actions.
-///
-/// One white button, and it is whichever action the post is actually waiting
-/// for: Publish while it is unpublished, and nothing white at all once it is
-/// live. Everything else is glass.
-///
-/// The secondary actions sit in a [Wrap], not a [Row]. The web's own bar is
-/// `flex flex-wrap`, and on a 375pt screen a fixed row of two icon+label pills
-/// plus the delete button does not fit — it would either overflow or force the
-/// labels to wrap inside their own pills, which looks broken.
-class _ActionBar extends StatelessWidget {
-  const _ActionBar({
-    required this.post,
-    required this.busy,
-    required this.onPublish,
-    required this.onApprove,
-    required this.onEdit,
-    required this.onSchedule,
-    required this.onDelete,
-    required this.onOpenLinkedIn,
-    required this.onCopyBody,
-  });
-
-  final LibraryPost post;
-  final bool busy;
-  final VoidCallback onPublish;
-  final VoidCallback onApprove;
-  final VoidCallback onEdit;
-  final VoidCallback onSchedule;
-  final VoidCallback onDelete;
-  final VoidCallback onOpenLinkedIn;
-  final VoidCallback onCopyBody;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        if (!post.isPublished) ...<Widget>[
-          ZaveButton.primary(
-            label: 'Publish now',
-            icon: const Icon(AppIcons.send),
-            expand: true,
-            busy: busy,
-            onPressed: onPublish,
-          ),
-          SizedBox(height: ZaveSpace.md),
-        ],
-
-        Wrap(
-          spacing: ZaveSpace.sm,
-          runSpacing: ZaveSpace.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: <Widget>[
-            if (post.canApprove)
-              ZaveButton(
-                label: 'Approve',
-                icon: const Icon(AppIcons.checkCircle),
-                onPressed: busy ? null : onApprove,
-              ),
-            if (!post.isPublished) ...<Widget>[
-              ZaveButton(
-                label: 'Edit',
-                icon: const Icon(AppIcons.edit),
-                onPressed: busy ? null : onEdit,
-              ),
-              ZaveButton(
-                label: post.scheduledFor == null ? 'Schedule' : 'Reschedule',
-                icon: const Icon(AppIcons.schedule),
-                onPressed: busy ? null : onSchedule,
-              ),
-            ],
-            ZaveButton(
-              label: 'Copy text',
-              icon: const Icon(AppIcons.copy),
-              onPressed: onCopyBody,
-            ),
-            if (post.linkedinUrl != null)
-              ZaveButton(
-                label: 'View on LinkedIn',
-                icon: const Icon(AppIcons.openExternal),
-                onPressed: onOpenLinkedIn,
-              ),
-            ZaveIconButton(
-              icon: const Icon(AppIcons.delete),
-              tooltip: 'Delete post',
-              onPressed: busy ? null : onDelete,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Impressions / reactions / comments / shares, in the web's order.
-/// What the post actually did, in the two shapes the numbers support.
-///
-/// ## Why it is no longer four boxes with a number in each
-///
-/// It was four equal tiles: impressions, reactions, comments, shares, each a
-/// figure above a caption. Nothing in that layout said which number mattered,
-/// and nothing related any number to any other — 214 reactions is meaningless
-/// until you know it sat under 4,821 impressions.
-///
-/// So it is now a lead and a breakdown. Impressions is the denominator of
-/// everything else and gets the hero card; the three engagement counts sit
-/// under it as shares of their own total.
-///
-/// ## Every figure here is derived, not decorative
-///
-/// There is no time series on a [PostMetrics] — it is four point-in-time
-/// counts — so there is no sparkline, because drawing one would mean inventing
-/// the points between. What IS available is real: the engagement rate is
-/// (reactions + comments + shares) / impressions, the standard definition, and
-/// each meter is that metric's share of engagement. Both are facts about the
-/// post. A chart on this screen is arithmetic, never illustration.
-class _MetricsGrid extends StatelessWidget {
-  const _MetricsGrid({required this.metrics});
+/// A published post's figures, on a glass panel: impressions and the
+/// engaged rate, then reactions, comments and shares.
+class _Figures extends StatelessWidget {
+  const _Figures({required this.metrics});
 
   final PostMetrics metrics;
-
-  int get _engagement => metrics.reactions + metrics.comments + metrics.shares;
-
-  /// The LinkedIn definition. Null when there is nothing to divide by — a post
-  /// with no impressions yet has no rate, which is not the same as 0%.
-  double? get _rate =>
-      metrics.impressions <= 0 ? null : _engagement / metrics.impressions;
 
   @override
   Widget build(BuildContext context) {
     final NumberFormat number = NumberFormat.decimalPattern();
-    final NumberFormat percent = NumberFormat.decimalPercentPattern(
-      decimalDigits: 1,
-    );
-    final double? rate = _rate;
+    final int engaged = metrics.reactions + metrics.comments + metrics.shares;
+    final String rate = metrics.impressions <= 0
+        ? 'No reach recorded yet'
+        : '${NumberFormat.decimalPercentPattern(decimalDigits: 1).format(engaged / metrics.impressions)} engaged';
 
-    return Column(
-      children: <Widget>[
-        ZaveCard(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text('IMPRESSIONS', style: ZaveType.kicker),
-                    SizedBox(height: ZaveSpace.sm),
-                    // The gradient numeral is the reference's treatment for
-                    // the one figure a card is about. Exactly one per screen.
-                    ZaveGradientText(
-                      number.format(metrics.impressions),
-                      style: ZaveType.statNumber,
-                    ),
-                    SizedBox(height: ZaveSpace.xs),
-                    Text(
-                      rate == null
-                          ? 'No reach recorded yet'
-                          : '${percent.format(rate)} engaged',
-                      style: ZaveType.caption,
-                    ),
-                  ],
-                ),
-              ),
-              // The wedge reads the real rate. Scaled against 10%, which is a
-              // strong post on LinkedIn — against 100% every honest rate would
-              // draw as a flat line and the chart would say nothing.
-              if (rate != null)
-                SizedBox(
-                  width: 96,
-                  height: 56,
-                  child: ZaveAreaWedge(progress: (rate / 0.10).clamp(0.0, 1.0)),
-                ),
-            ],
-          ),
-        ),
-        SizedBox(height: ZaveSpace.md),
-        // One card, three rows — not three cards.
-        //
-        // Three side-by-side tiles put each bar on its own axis, so a long bar
-        // in a narrow card and a short bar in a wide one are not comparable,
-        // which defeats the point of drawing them. Stacked, the bars share a
-        // left edge and a length, and the shape of the post's engagement is
-        // legible at a glance.
-        //
-        // It also gives each label the full width. Three across could not fit
-        // "Comments" and rendered it "Comme…".
-        ZaveCard(
-          child: Column(
-            children: <Widget>[
-              _Share(
-                label: 'Reactions',
-                value: number.format(metrics.reactions),
-                share: _engagement == 0 ? 0 : metrics.reactions / _engagement,
-              ),
-              SizedBox(height: ZaveSpace.lg),
-              _Share(
-                label: 'Comments',
-                value: number.format(metrics.comments),
-                share: _engagement == 0 ? 0 : metrics.comments / _engagement,
-              ),
-              SizedBox(height: ZaveSpace.lg),
-              _Share(
-                label: 'Shares',
-                value: number.format(metrics.shares),
-                share: _engagement == 0 ? 0 : metrics.shares / _engagement,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// One engagement count as a labelled bar.
-class _Share extends StatelessWidget {
-  const _Share({required this.label, required this.value, required this.share});
-
-  final String label;
-  final String value;
-  final double share;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(child: Text(label, style: ZaveType.body)),
-            Text(value, style: ZaveType.label),
-          ],
-        ),
-        SizedBox(height: ZaveSpace.sm),
-        ZaveMeter(value: share),
-      ],
-    );
-  }
-}
-
-/// The loading state — the same shapes the loaded screen occupies, under one
-/// [ZaveShimmer] sweep.
-class _DetailSkeleton extends StatelessWidget {
-  const _DetailSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return ZaveShimmer(
-      child: ZaveScrollView(
+    Widget cell(String label, int value) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const ZaveSkeleton.bar(height: 20, widthFactor: 0.45),
-          SizedBox(height: ZaveSpace.lg),
-          const ZaveSkeleton.block(height: 64),
-          SizedBox(height: ZaveSpace.xl),
-          const ZaveSkeleton.block(height: 56),
-          SizedBox(height: ZaveSpace.md),
-          const ZaveSkeleton.block(height: 56),
-          SizedBox(height: ZaveSpace.xxl),
-          const ZaveSkeleton.block(height: 320),
+          Text(
+            number.format(value),
+            style: LandingType.display(22, em: -0.03, height: 1.1),
+          ),
+          Text(label, style: LandingType.body(13, color: LandingColors.ink55)),
+        ],
+      ),
+    );
+
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Semantics(
+            header: true,
+            child: Text(
+              'How it did',
+              style: LandingType.mono(14, color: LandingColors.ink62),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            number.format(metrics.impressions),
+            style: LandingType.display(36, em: -0.045, height: 1.02),
+          ),
+          Text(
+            '${metrics.impressions == 1 ? 'impression' : 'impressions'} · $rate',
+            style: LandingType.body(13, color: LandingColors.ink62),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: <Widget>[
+              cell('Reactions', metrics.reactions),
+              cell('Comments', metrics.comments),
+              cell('Shares', metrics.shares),
+            ],
+          ),
         ],
       ),
     );
   }
+}
+
+class _DetailSkeleton extends StatelessWidget {
+  const _DetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) => LandingSkeletonGroup(
+    label: 'Loading the post',
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+      children: const <Widget>[
+        Align(
+          alignment: Alignment.centerLeft,
+          child: LandingSkeleton(width: 150, height: 30),
+        ),
+        SizedBox(height: 16),
+        LandingSkeleton(height: 30),
+        SizedBox(height: 8),
+        FractionallySizedBox(
+          widthFactor: 0.6,
+          alignment: Alignment.centerLeft,
+          child: LandingSkeleton(height: 30),
+        ),
+        SizedBox(height: 20),
+        LandingSkeleton(height: 280, radius: 32),
+      ],
+    ),
+  );
 }

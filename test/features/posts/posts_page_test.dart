@@ -1,0 +1,277 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:plexaverse/core/config/env.dart';
+import 'package:plexaverse/core/ui/landing/landing_kit.dart';
+import 'package:plexaverse/features/posts/data/post_library_repositories.dart';
+import 'package:plexaverse/features/posts/domain/post_library_repository.dart';
+import 'package:plexaverse/features/posts/presentation/pages/post_detail_page.dart';
+import 'package:plexaverse/features/posts/presentation/pages/posts_page.dart';
+import 'package:plexaverse/features/posts/presentation/post_words.dart';
+
+/// Your posts on the Landing kit, at the narrowest phone: the title, the
+/// web's tabs with counts, tiles, the card tabs with their way out, the
+/// empty words, the delete confirm and one post's page.
+void main() {
+  final DateTime now = DateTime.now();
+
+  LibraryPost post(
+    String id,
+    PostLibraryStatus status, {
+    String? title,
+    DateTime? scheduledFor,
+    PostFailure? failure,
+    List<PostMaterial> writtenFrom = const <PostMaterial>[],
+  }) => LibraryPost(
+    id: id,
+    content: 'First line.\n\nMiddle.\n\nLast line.',
+    title: title,
+    status: status,
+    createdAt: now.subtract(const Duration(days: 1)),
+    scheduledFor: scheduledFor,
+    failure: failure,
+    writtenFrom: writtenFrom,
+  );
+
+  Future<_Repo> pump(
+    WidgetTester tester,
+    _Repo repo, {
+    Widget home = const PostsPage(),
+  }) async {
+    tester.view.physicalSize = const Size(375, 667) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          postLibraryRepositoryProvider.overrideWithValue(repo),
+          envProvider.overrideWithValue(Env.mock),
+        ],
+        child: MaterialApp(home: home),
+      ),
+    );
+    for (int i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    return repo;
+  }
+
+  testWidgets('opens on Published with the title, tabs and tiles', (
+    WidgetTester tester,
+  ) async {
+    await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post('p1', PostLibraryStatus.published, title: '[poll] Ask me'),
+        post(
+          'a1',
+          PostLibraryStatus.pendingApproval,
+          title: 'Wait for me',
+          scheduledFor: now.add(const Duration(days: 1)),
+        ),
+      ]),
+    );
+
+    expect(find.text('Your posts'), findsOneWidget);
+    expect(find.text('Published'), findsWidgets);
+    expect(find.text('Needs you · 1'), findsOneWidget);
+    expect(find.text('Ask me'), findsOneWidget);
+    expect(find.text('Poll'), findsOneWidget);
+    expect(find.text('Wait for me'), findsNothing);
+  });
+
+  testWidgets('Needs you draws a card with its own Approve', (
+    WidgetTester tester,
+  ) async {
+    final _Repo repo = await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          'a1',
+          PostLibraryStatus.pendingApproval,
+          title: 'Wait for me',
+          scheduledFor: now.add(const Duration(days: 1)),
+        ),
+      ]),
+    );
+    await tester.tap(find.text('Needs you · 1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Wait for me'), findsOneWidget);
+    expect(find.text('Needs your approval'), findsOneWidget);
+    expect(find.text('Read the whole post'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Approve'));
+    await tester.pumpAndSettle();
+    expect(repo.updated, contains('a1'));
+  });
+
+  testWidgets('Didn’t go out: the reason and the way out', (
+    WidgetTester tester,
+  ) async {
+    await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          'f1',
+          PostLibraryStatus.failed,
+          title: 'Stuck',
+          failure: PostFailure(kind: 'refused', at: now),
+          writtenFrom: const <PostMaterial>[
+            PostMaterial(text: 'Shipped the billing rewrite', kind: 'project'),
+          ],
+        ),
+      ]),
+    );
+    await tester.tap(find.textContaining('Didn\u2019t go out').first);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'A post that didn\u2019t go out stays here with its reason until you fix it.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('LinkedIn refused it.'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Pick a time'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('Written from'),
+      find.byType(Scrollable).first,
+      const Offset(0, -200),
+    );
+    expect(find.text('Written from'), findsOneWidget);
+    expect(find.text('Shipped the billing rewrite'), findsOneWidget);
+  });
+
+  testWidgets('an empty tab says so, and Drafts offers Write a post', (
+    WidgetTester tester,
+  ) async {
+    await pump(tester, _Repo(const <LibraryPost>[]));
+    expect(find.text('Nothing published yet.'), findsOneWidget);
+    expect(find.text('Write a post'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('All'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(find.text('No posts yet'), findsOneWidget);
+    expect(find.text('Plan your month in the Planner'), findsOneWidget);
+  });
+
+  testWidgets('a tile’s Delete asks first, and Not now keeps it', (
+    WidgetTester tester,
+  ) async {
+    final _Repo repo = await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post('d1', PostLibraryStatus.draft, title: 'Half done'),
+      ]),
+    );
+    await tester.ensureVisible(find.text('Drafts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Drafts'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Delete “Half done”'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this post?'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(repo.deleted, isEmpty);
+  });
+
+  testWidgets('one post: the whole post and Approve for its time', (
+    WidgetTester tester,
+  ) async {
+    final DateTime at = now.add(const Duration(days: 1));
+    await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          'a1',
+          PostLibraryStatus.pendingApproval,
+          title: 'Wait for me',
+          scheduledFor: at,
+        ),
+      ]),
+      home: const PostDetailPage(postId: 'a1'),
+    );
+
+    expect(find.text('Wait for me'), findsOneWidget);
+    expect(find.text('The whole post'), findsOneWidget);
+    expect(find.text('Middle.'), findsOneWidget);
+    expect(find.text('Approve for ${whenPhrase(at)}'), findsOneWidget);
+    expect(
+      find.text('It won\u2019t go out until you approve.'),
+      findsOneWidget,
+    );
+  });
+
+  test('tile words follow the web', () {
+    final LibraryPost tagged = post(
+      'x',
+      PostLibraryStatus.draft,
+      title: '[text-only] **Bold** idea',
+    );
+    expect(tileText(tagged).label, 'Text');
+    expect(tileText(tagged).title, 'Bold idea');
+    expect(
+      failureWords(
+        const PostFailure(kind: 'held', notes: <String>['No hype words.']),
+      ).why,
+      'It still breaks a writing rule: no hype words.',
+    );
+  });
+}
+
+class _Repo implements PostLibraryRepository {
+  _Repo(this.posts);
+
+  final List<LibraryPost> posts;
+  final List<String> updated = <String>[];
+  final List<String> deleted = <String>[];
+
+  @override
+  Future<PostPage> fetchPage({
+    String? status,
+    String? cursor,
+    int limit = kPostPageLimit,
+  }) async => PostPage(
+    posts: posts
+        .where((LibraryPost p) => status == null || p.status.wire == status)
+        .toList(),
+  );
+
+  @override
+  Future<LibraryPost> fetchOne(String id) async =>
+      posts.firstWhere((LibraryPost p) => p.id == id);
+
+  @override
+  Future<LibraryPost> create({
+    required String content,
+    String? title,
+    DateTime? scheduledFor,
+    PostLibraryStatus status = PostLibraryStatus.draft,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<LibraryPost> update(
+    String id, {
+    String? title,
+    String? content,
+    PostLibraryStatus? status,
+    DateTime? scheduledFor,
+    bool clearSchedule = false,
+  }) async {
+    updated.add(id);
+    final LibraryPost p = posts.firstWhere((LibraryPost p) => p.id == id);
+    return p.copyWith(status: status ?? p.status);
+  }
+
+  @override
+  Future<String?> publish(String id) async => null;
+
+  @override
+  Future<void> delete(String id) async => deleted.add(id);
+}
