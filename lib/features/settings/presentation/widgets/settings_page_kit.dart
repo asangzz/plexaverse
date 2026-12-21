@@ -60,6 +60,10 @@ abstract final class SettingsGlyphs {
     '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     stroke: 1.8,
   );
+  static const LandingGlyph phone = LandingGlyph(
+    '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 9v6M21 9v6"/>',
+    stroke: 1.8,
+  );
   static const LandingGlyph play = LandingGlyph(
     '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',
     stroke: 1.8,

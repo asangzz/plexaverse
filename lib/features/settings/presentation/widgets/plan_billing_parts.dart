@@ -111,6 +111,79 @@ class PlanBar extends StatelessWidget {
   }
 }
 
+/// A billing card's title — the boards' JetBrains Mono 16 / 500 / 1.45
+/// ("Invoices", "What's left", "GST State"; the web's `MonoTitle`), a
+/// semantics header.
+class BillingMonoTitle extends StatelessWidget {
+  const BillingMonoTitle(this.text, {this.size = 16, super.key});
+
+  final String text;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      text,
+      style: LandingType.mono(
+        size,
+        weight: FontWeight.w500,
+        em: -0.01,
+        height: 1.45,
+      ),
+    ),
+  );
+}
+
+/// The boards' glass pill (View or print, Download): 48 tall, 20 in,
+/// 15 / 600, a 16% line on glass, an optional leading line icon — the web's
+/// `GLASS_PILL`.
+class BillingGlassPill extends StatelessWidget {
+  const BillingGlassPill({
+    required this.label,
+    required this.onPressed,
+    this.glyph,
+    this.semanticLabel,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final LandingGlyph? glyph;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) => LandingPressable(
+    onTap: onPressed,
+    semanticLabel: semanticLabel ?? label,
+    builder: (BuildContext context, bool pressed) => ExcludeSemantics(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+          border: Border.all(color: LandingColors.ghostLine),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            if (glyph != null) ...<Widget>[
+              LandingIcon(glyph!, size: 18),
+              const SizedBox(width: 8),
+            ],
+            Text(
+              label,
+              style: LandingType.body(15, weight: FontWeight.w600, height: 1.2),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 /// The glass box inside the hero (the next debit, what stays open): 20px
 /// radius, 14/16 in. [dashed] draws the board's quieter outline.
 class GlassBox extends StatelessWidget {

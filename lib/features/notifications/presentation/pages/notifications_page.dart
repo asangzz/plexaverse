@@ -274,7 +274,12 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         : null;
     final bool hasAction =
         outcome == null &&
-        notificationAction(route: n.payload, type: n.type, title: n.title) !=
+        notificationAction(
+              route: n.payload,
+              type: n.type,
+              title: n.title,
+              timePassed: timePassed,
+            ) !=
             null;
     return NotificationCard(
       key: ValueKey<int>(n.id),

@@ -126,6 +126,7 @@ void main() {
     SubscriptionState subscription, {
     _Billing? repo,
     PlanFacts? facts,
+    Widget section = const BillingSection(preferences: UserPreferences()),
   }) async {
     billing = repo ?? _Billing();
     await tester.pumpWidget(
@@ -150,12 +151,8 @@ void main() {
                 const GeoPricing(personalPrice: 399, companyPrice: 1199),
           ),
         ],
-        child: const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: BillingSection(preferences: UserPreferences()),
-            ),
-          ),
+        child: MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: section)),
         ),
       ),
     );
@@ -363,6 +360,35 @@ void main() {
       expect(text, isNot(contains('See plans')));
       expectNoCancelPromise(text);
       expectNoXp(text);
+    });
+
+    testWidgets('a debit notice lands on the next debit\'s own box, not the '
+        'whole panel (the web\'s id="debit")', (WidgetTester tester) async {
+      final GlobalKey debit = GlobalKey();
+      await pump(
+        tester,
+        trial,
+        repo: _Billing(status: liveTrial()),
+        section: BillingSection(
+          preferences: const UserPreferences(),
+          anchors: <String, GlobalKey>{'debit': debit},
+          fromNotice: true,
+        ),
+      );
+      final Finder box = find.byKey(debit);
+      expect(box, findsOneWidget);
+      expect(
+        find.descendant(of: box, matching: find.text('16 Dec · first debit')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: box, matching: find.text('From your notice')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: box, matching: find.text('Free until 16 Dec')),
+        findsNothing,
+      );
     });
 
     testWidgets('Stop autopay asks first, says the free month is kept, and '
@@ -1053,14 +1079,8 @@ void main() {
       );
       expect(text, contains('GST State'));
       expect(text, contains('Not set yet'));
-      expect(
-        text,
-        contains(
-          'It is printed on your GST invoices. Changing it applies to '
-          'invoices issued from now on; invoices already issued keep the '
-          'State they were issued with.',
-        ),
-      );
+      // The web's GstDetailsPanel: the reason while none is on record.
+      expect(text, contains('It is printed on your GST invoices.'));
 
       // The invoices' empty state and the GSTIN card sit below it now.
       await tester.ensureVisible(find.text('Add your State'));
@@ -1077,6 +1097,7 @@ void main() {
       await step(tester);
       await tester.tap(find.text('Bihar'));
       await step(tester);
+      await tester.ensureVisible(find.text('Save'));
       await tester.tap(find.text('Save'));
       await step(tester);
 
@@ -1085,8 +1106,15 @@ void main() {
       expect(saved.source, BillingStateSource.settings);
       text = texts(tester);
       expect(text, contains('Bihar'));
-      expect(text, contains('Saved.'));
-      expect(text, contains('Change State'));
+      expect(
+        text,
+        contains(
+          'Printed on your invoices. A change applies to future invoices '
+          'only.',
+        ),
+      );
+      expect(text, contains('Saved. Invoices from now on show Bihar.'));
+      expect(text, contains('Change'));
     });
 
     testWidgets('a buyer abroad with no State is shown none', (

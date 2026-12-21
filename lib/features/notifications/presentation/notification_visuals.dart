@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/ui/landing/landing_kit.dart';
 import '../domain/notification_models.dart' show NoticeStatus;
+import 'notification_links.dart';
 
 // How a notification is said on the Landing-style notifications page — the
 // app's copy of the web's lib/notification-display.ts. Everything is read off
@@ -48,8 +49,19 @@ String? _pathOf(String? route) {
 bool _under(String path, String root) =>
     path == root || path.startsWith('$root/');
 
-/// Which part of the product a notice is from: "Posts", "Levels", "Money" or
-/// "Settings" — or null for a route this table does not know.
+/// The first-day notice (LandingNotifEmpty's "It's your first day"), written
+/// once when onboarding finishes — the web's FIRST_DAY_TITLE.
+const String kFirstDayTitle = 'It’s your first day';
+
+/// A public page, `/<handle>` (a new follower): what the links table opens as
+/// someone's page.
+bool _isPublicPage(String? route) => switch (resolveNotificationLink(route)) {
+  NoticeInApp(:final String route) => route.startsWith('/u/'),
+  _ => false,
+};
+
+/// Which part of the product a notice is from: "Posts", "Levels", "Money",
+/// "Your page" or "Settings" — or null for a route this table does not know.
 String? notificationCategory({required String? route, required String title}) {
   final String? path = _pathOf(route);
   if (path == null) return null;
@@ -74,6 +86,9 @@ String? notificationCategory({required String? route, required String title}) {
   if (path == '/settings') {
     return _moneyTitle.hasMatch(title) ? 'Money' : 'Settings';
   }
+  if (!path.substring(1).contains('/') && _isPublicPage(route)) {
+    return 'Your page';
+  }
   return null;
 }
 
@@ -92,10 +107,17 @@ NotificationAction? notificationAction({
   required String? route,
   required String type,
   required String title,
+  bool timePassed = false,
 }) {
-  if (!notificationNeedsAction(type)) return null;
   final String? path = _pathOf(route);
   if (path == null) return null;
+  // The board's white "Start Level 1" — only while the first day lasts.
+  if (path == '/levels' && title == kFirstDayTitle) {
+    return timePassed
+        ? null
+        : const NotificationAction('Start Level 1', primary: true);
+  }
+  if (!notificationNeedsAction(type)) return null;
   if (path == '/levels/appeals' || path == '/contest/appeals') {
     return const NotificationAction('See why and appeal');
   }

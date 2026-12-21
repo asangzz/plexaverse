@@ -7,7 +7,12 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/zave_routes.dart';
 
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../guides/application/app_settings_controllers.dart';
+import '../../../notifications/application/push_registration.dart';
 import '../../../preferences/application/preferences_controller.dart';
+import '../../../pricing/application/pricing_controller.dart'
+    show autopayStatusProvider;
+import '../../../pricing/domain/autopay.dart';
 import '../../../pricing/application/billing_state_controller.dart';
 import '../../../pricing/domain/billing_state.dart';
 import '../../../profile/application/profile_controllers.dart';
@@ -15,7 +20,9 @@ import '../../../profile/presentation/widgets/public_profile_section.dart';
 import '../../application/privacy_controller.dart';
 import '../../application/account_extras_controller.dart';
 import '../../application/settings_controllers.dart';
+import '../../domain/plan_billing.dart' show untilDay;
 import '../../domain/settings_repository.dart';
+import '../../domain/time_zones.dart';
 import '../widgets/account_section.dart';
 import '../widgets/approval_channel_section.dart';
 import '../widgets/billing_section.dart';
@@ -79,14 +86,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         .watch(publicProfileSettingsControllerProvider)
         .value
         ?.published;
-    final AccountSnapshot? account = ref.watch(accountSnapshotProvider).value;
-    final String? planValue = account == null
-        ? null
-        : accountPlanLabel(
-            account.subscription,
-            isCompany: prefs?.isCompany ?? false,
-          );
-    final String query = _search.text.trim().toLowerCase();
+    final String? planValue = planShortLine(
+      ref.watch(autopayStatusProvider).value,
+    );
+    final List<LinkedinAccount>? linkedin = ref
+        .watch(linkedinAccountsControllerProvider)
+        .value;
+    final PushSetting? push = ref.watch(pushSettingControllerProvider).value;
+    final bool? vibration = ref.watch(hapticsSettingProvider).value;
+    final String query = _search.text;
 
     String? approvalName(String channel) => switch (channel) {
       'whatsapp' => 'WhatsApp',
@@ -102,7 +110,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           'Profile details',
           prefs?.profession,
           () => _open(ZaveRoutes.settingsProfile),
-          'profession headline brand company',
+          'profession title headline role brand company',
         ),
         _HomeRow(
           SettingsGlyphs.voice,
@@ -116,7 +124,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           'Public profile',
           published == null ? null : (published ? 'On' : 'Off'),
           () => _open(ZaveRoutes.settingsPublicProfile),
-          'handle page follow cv',
+          'handle page cv resume public',
+        ),
+        _HomeRow(
+          SettingsGlyphs.bubble,
+          'Discover',
+          null,
+          () => _open(ZaveRoutes.discoverSettings),
+          'discover members shown follow hide leave',
         ),
       ]),
       _HomeGroup('Posting', <_HomeRow>[
@@ -125,44 +140,59 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           'Auto-post',
           prefs == null ? null : (prefs.autoPostEnabled ? 'On' : 'Off'),
           () => _open(ZaveRoutes.settingsPosting),
-          'automatic planned posts',
+          'automatic generate pause chain',
         ),
         _HomeRow(
           SettingsGlyphs.link,
           'Connected accounts',
-          null,
+          linkedinValue(linkedin, isCompany: prefs?.isCompany ?? false),
           () => _open(ZaveRoutes.settingsPosting),
-          'linkedin slack calendar whatsapp',
+          'linkedin whatsapp slack google calendar connect disconnect company logo poster brand template',
         ),
         _HomeRow(
           SettingsGlyphs.approve,
           'Approvals',
           prefs == null ? null : approvalName(prefs.approvalChannel),
           () => _open(ZaveRoutes.settingsPosting),
-          'approve send approvals',
+          'approval channel whatsapp slack',
         ),
         _HomeRow(
           SettingsGlyphs.bubble,
           'Comment topics',
-          prefs == null ? null : '${prefs.postCategories.length}',
+          null,
           () => _open(ZaveRoutes.settingsPosting),
-          'subjects comments',
+          'topics comments top voices',
         ),
       ]),
       _HomeGroup('App', <_HomeRow>[
         _HomeRow(
           SettingsGlyphs.bell,
           'Notifications',
-          null,
+          push == null
+              ? null
+              : push.on
+              ? 'On'
+              : push.blocked
+              ? 'Blocked'
+              : push.unavailable
+              ? 'Unavailable'
+              : 'Off',
           () => _open(ZaveRoutes.settingsApp),
-          'push alerts',
+          'push alerts reminder',
+        ),
+        _HomeRow(
+          SettingsGlyphs.phone,
+          'Vibration',
+          vibration == null ? null : (vibration ? 'On' : 'Off'),
+          () => _open(ZaveRoutes.settingsApp),
+          'haptics vibrate',
         ),
         _HomeRow(
           SettingsGlyphs.clock,
           'Time zone',
-          prefs?.timezone,
+          prefs == null ? null : timeZoneLabel(prefs.timezone),
           () => _open(ZaveRoutes.settingsApp),
-          'mission time reminder',
+          'timezone time reminder',
         ),
       ]),
       _HomeGroup('Plan & billing', <_HomeRow>[
@@ -171,14 +201,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           'Plan & billing',
           planValue,
           () => _open(ZaveRoutes.settingsBilling),
-          'autopay subscription invoices pass allowances',
+          'plan autopay upi stop invoice payment subscription pass',
         ),
         _HomeRow(
           SettingsGlyphs.receipt,
           'GST details',
           billingState?.stateName ?? billingStateName(billingState?.stateCode),
           () => _open(ZaveRoutes.settingsBillingAt('gst')),
-          'gst state gstin tax invoices',
+          'gst gstin state invoice tax',
         ),
       ]),
       _HomeGroup('Privacy', <_HomeRow>[
@@ -187,17 +217,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           'Your data & consent',
           null,
           () => _open(ZaveRoutes.settingsPrivacy),
-          'consent nominee grievance concern delete',
+          'consent privacy nominee grievance delete erase',
         ),
         _HomeRow(
           SettingsGlyphs.download,
           'Download my data',
           null,
           () => exportMyData(context, ref),
-          'export',
+          'export download data',
         ),
       ]),
       _HomeGroup('More', <_HomeRow>[
+        _HomeRow(
+          SettingsGlyphs.play,
+          'Replay product guides',
+          null,
+          () => _open(ZaveRoutes.settingsApp),
+          'guides tour walkthrough',
+        ),
         _HomeRow(
           SettingsGlyphs.key,
           'Studio API token',
@@ -208,18 +245,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ]),
     ];
 
-    bool matches(_HomeRow r) =>
-        query.isEmpty ||
-        r.label.toLowerCase().contains(query) ||
-        r.keywords.contains(query);
+    // The web's filterGroups: every word must be in the row's label, its
+    // group's label or its keywords.
+    final List<String> words = query
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((String w) => w.isNotEmpty)
+        .toList();
+    bool Function(_HomeRow) matchesIn(_HomeGroup g) => (_HomeRow r) {
+      final String hay = '${r.label} ${g.title} ${r.keywords}'.toLowerCase();
+      return words.every(hay.contains);
+    };
 
     final List<Widget> visibleGroups = <Widget>[
       for (final _HomeGroup g in groups)
-        if (g.rows.any(matches))
+        if (g.rows.any(matchesIn(g)))
           SettingsGroup(
             title: g.title,
             rows: <Widget>[
-              for (final _HomeRow r in g.rows.where(matches))
+              for (final _HomeRow r in g.rows.where(matchesIn(g)))
                 SettingsNavRow(
                   glyph: r.glyph,
                   label: r.label,
@@ -228,7 +272,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
             ],
           ),
-      if (query.isEmpty || 'meet plexa'.contains(query)) const PlexaSection(),
+      if (words.every('meet plexa'.contains)) const PlexaSection(),
     ];
 
     return LandingScaffold(
@@ -249,12 +293,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  'Settings',
-                  style: LandingType.display(32, em: -0.045, lineHeight: 33),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Profile',
+                    style: LandingType.mono(13, color: LandingColors.ink55),
+                  ),
+                  const SizedBox(height: 6),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Settings',
+                      style: LandingType.display(
+                        32,
+                        em: -0.045,
+                        lineHeight: 33,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             Padding(
@@ -289,9 +347,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     const SizedBox(height: 22),
                     Semantics(
                       liveRegion: true,
-                      child: const SettingsNote(
-                        'No setting matches that.',
-                        align: TextAlign.center,
+                      child: Text(
+                        'No setting matches “${query.trim()}”.',
+                        style: LandingType.body(15, color: LandingColors.ink62),
                       ),
                     ),
                   ],
@@ -359,12 +417,7 @@ class _AccountCard extends ConsumerWidget {
     }
     final AccountIdentity user = snap.user;
     final String name = user.name.isEmpty ? 'Your account' : user.name;
-    final bool isCompany =
-        ref.watch(preferencesControllerProvider).value?.isCompany ?? false;
-    final String? plan = accountPlanLabel(
-      snap.subscription,
-      isCompany: isCompany,
-    );
+    final String? plan = planShortLine(ref.watch(autopayStatusProvider).value);
     return LandingPressable(
       onTap: onTap,
       semanticLabel: 'Account, $name, ${user.email}',
@@ -455,19 +508,43 @@ class _PlanChip extends StatelessWidget {
   }
 }
 
-/// The home's quiet "Delete my account" link (14/600, the boards' red).
-/// The account card's plan chip: the plan the billing section names, shown
-/// only when the server says the account is on one.
+/// The plan in a few words when the UPI AutoPay row says it ("Free until 8
+/// Dec", "AutoPay off", "UPI AutoPay on"); null otherwise — the web's
+/// `planShortLine`, shown on the account card and the Plan & billing row.
 @visibleForTesting
-String? accountPlanLabel(
-  SubscriptionState subscription, {
-  required bool isCompany,
-}) {
-  if (subscription.entitled != true) return null;
-  return isCompany ? 'Company plan' : 'Personal plan';
+String? planShortLine(AutopayStatus? data) {
+  if (data == null || !data.isToken) return null;
+  if (!data.canStop) return 'AutoPay off';
+  final DateTime? trialEnds = data.trialEndsAt;
+  final DateTime? access = data.accessUntil;
+  if (data.inTrial && trialEnds != null) {
+    return 'Free until ${untilDay(trialEnds)}';
+  }
+  if (access != null) return 'Paid until ${untilDay(access)}';
+  return 'UPI AutoPay on';
 }
 
-/// The home's "Delete my account" link.
+/// Connected accounts' value: the brand's LinkedIn account — "LinkedIn"
+/// when it can publish, "Reconnect" when it cannot, "Connect" when there is
+/// none (the web's `useSettingsValues`). Null until the accounts are read.
+@visibleForTesting
+String? linkedinValue(
+  List<LinkedinAccount>? accounts, {
+  required bool isCompany,
+}) {
+  if (accounts == null) return null;
+  LinkedinAccount? account;
+  for (final LinkedinAccount a in accounts) {
+    if (a.isCompany == isCompany) {
+      account = a;
+      break;
+    }
+  }
+  if (account == null) return 'Connect';
+  return account.isHealthy ? 'LinkedIn' : 'Reconnect';
+}
+
+/// The home's quiet "Delete my account" link (14/600, the boards' red).
 ///
 /// Watches the erasure controller: it is autoDispose, and the confirm sheet
 /// that follows a tap takes no watch of its own — without one here the
@@ -653,7 +730,9 @@ class SettingsAccountPage extends ConsumerWidget {
 ///
 /// Opened from a notice at one of its cards ([section]: `debit`,
 /// `invoices`, `gst`, `allowances` — the web's `#debit` …): that card is
-/// scrolled into view once it is drawn. Each card loads on its own, so the
+/// scrolled to the middle of the screen and focused once it is drawn; the
+/// next debit (`debit`) or the newest document (`invoices`) is marked "From
+/// your notice" on the highlighted box. Each card loads on its own, so the
 /// page waits for the card itself, for up to 10 s, as the web does.
 class SettingsBillingPage extends ConsumerStatefulWidget {
   const SettingsBillingPage({this.section, super.key});
@@ -678,6 +757,10 @@ class _SettingsBillingPageState extends ConsumerState<SettingsBillingPage> {
     for (final String s in SettingsBillingPage.sections)
       s: GlobalKey(debugLabel: 'billing-$s'),
   };
+  late final Map<String, FocusNode> _focus = <String, FocusNode>{
+    for (final String s in SettingsBillingPage.sections)
+      s: FocusNode(debugLabel: 'billing-$s', skipTraversal: true),
+  };
   Timer? _seek;
   int _tries = 0;
 
@@ -691,13 +774,16 @@ class _SettingsBillingPageState extends ConsumerState<SettingsBillingPage> {
         final BuildContext? target = _anchors[section]!.currentContext;
         if (target != null) {
           t.cancel();
+          // The web's scrollIntoView({ block: 'center' }) and focus(): the
+          // card the notice is about, centred, with focus on it.
           Scrollable.ensureVisible(
             target,
-            alignment: 0.1,
+            alignment: 0.5,
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 300),
           );
+          _focus[section]!.requestFocus();
         } else if (_tries >= 40) {
           t.cancel();
         }
@@ -708,6 +794,9 @@ class _SettingsBillingPageState extends ConsumerState<SettingsBillingPage> {
   @override
   void dispose() {
     _seek?.cancel();
+    for (final FocusNode node in _focus.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -727,7 +816,9 @@ class _SettingsBillingPageState extends ConsumerState<SettingsBillingPage> {
             preferences: prefs,
             showAllowances: true,
             anchors: _anchors,
+            focusNodes: _focus,
             fromNotice: widget.section == 'debit',
+            invoicesFromNotice: widget.section == 'invoices',
           ),
         ),
       ],

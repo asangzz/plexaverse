@@ -137,6 +137,11 @@ class PreferencesController extends _$PreferencesController {
   Future<void> saveMissionTime(String preferredTime) =>
       _patch(<String, dynamic>{'preferredTime': preferredTime});
 
+  /// The account's IANA time zone (the lesson reminder's 7–10 pm, and the
+  /// clock posts and the planner are shown on).
+  Future<void> saveTimezone(String timezone) =>
+      _patch(<String, dynamic>{'timezone': timezone});
+
   /// Where approval requests are delivered. Wire values are
   /// `slack` | `whatsapp` | `email`; the web offers the first two.
   Future<void> saveApprovalChannel(String channel) =>

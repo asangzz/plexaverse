@@ -317,7 +317,7 @@ final class NotificationIngestorProvider
 }
 
 String _$notificationIngestorHash() =>
-    r'22b808cf0eda3b213d6ae2b5892fa80ecca349b7';
+    r'5010cb23ecaf6236bc04549102a15b6344c138c6';
 
 /// Bridges a live [AppNotification] (from FCM foreground, or the dev
 /// "simulate" action) into both product surfaces:
