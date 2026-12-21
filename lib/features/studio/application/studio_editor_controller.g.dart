@@ -371,7 +371,7 @@ final class AiDesignerAttachmentsProvider
 }
 
 String _$aiDesignerAttachmentsHash() =>
-    r'2426720f14d329451206a4397c5c5046461bd1f3';
+    r'60444e1de17483645099b1ceaf931dd2aa75df08';
 
 /// The reference images waiting to go with the next AI Designer turn — the
 /// web panel's `attachments` (at most [maxAttachments]).

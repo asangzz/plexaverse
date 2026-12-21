@@ -347,7 +347,7 @@ final class CommentsControllerProvider
 }
 
 String _$commentsControllerHash() =>
-    r'8177c1cb42b975530844b9f5efc6817ef88ff44b';
+    r'd870dafb9ca7299b033bb7f818b98975716addfc';
 
 /// The day's comment batch.
 ///
@@ -457,7 +457,7 @@ final class ConnectionsControllerProvider
 }
 
 String _$connectionsControllerHash() =>
-    r'170734e81706483d19a979591674fc3713b64bc4';
+    r'ce378e76c6798e703d7ff61fbca04dde56002c0c';
 
 /// The day's connection targets.
 

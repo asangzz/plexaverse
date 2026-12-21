@@ -123,7 +123,7 @@ final class ProfileStepActionsProvider
 }
 
 String _$profileStepActionsHash() =>
-    r'57e3442efc50cd2b122caa6e778b585846ea0042';
+    r'3b5ebe7f85219c5c3e0fdfb70cfb6fdf022387c9';
 
 /// Kept for the app's life (per account: it rebuilds on sign-in / sign-out),
 /// so Plexa's grade, draft and lines survive leaving the step and coming
