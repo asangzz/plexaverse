@@ -170,9 +170,8 @@ class _FirstCommentFoldState extends ConsumerState<FirstCommentFold> {
                       duration: MediaQuery.disableAnimationsOf(context)
                           ? Duration.zero
                           : const Duration(milliseconds: 180),
-                      child: const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 20,
+                      child: const LandingIcon(
+                        LandingIcons.chevronDown,
                         color: LandingColors.ink55,
                       ),
                     ),
