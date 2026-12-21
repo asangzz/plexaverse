@@ -31,6 +31,11 @@ class _Repo extends FakeAccountExtrasRepository {
   @override
   Future<String> newStudioToken() async => 'def456';
 
+  final List<String> samples = <String>[];
+
+  @override
+  Future<void> addVoiceSample(String text) async => samples.add(text);
+
   @override
   Future<BuyerGstin> saveGstin({
     required String gstin,
@@ -70,7 +75,6 @@ void main() {
     expect(PastConcern.fromJson(<String, dynamic>{'id': 'g2'}), isNull);
     expect(PastConcern.fromJson('nope'), isNull);
   });
-
 
   late _Repo repo;
   List<Override> overrides() => <Override>[
@@ -177,6 +181,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('3 writing samples · last taught 2 Dec'), findsOneWidget);
     expect(find.text('Teach my voice again'), findsOneWidget);
+  });
+
+  testWidgets('Teach my voice again opens the Plexa chat and saves a sample', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides(),
+        child: const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(child: YourVoiceSection()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Teach my voice again'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    expect(
+      find.text("I've already learnt from 3 samples of your writing."),
+      findsOneWidget,
+    );
+    expect(find.text('Your voice · 3 samples learnt'), findsOneWidget);
+    expect(find.text('Not now'), findsOneWidget);
+
+    await tester.tap(find.text('Write a sample'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Too short');
+    await tester.tap(find.text('Send'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      find.text(
+        'A bit more would help — aim for 2 short sentences in your real voice.',
+      ),
+      findsOneWidget,
+    );
+    expect(repo.samples, isEmpty);
+
+    const String sample =
+        'I ship small changes daily. Every change is one I can explain.';
+    await tester.enterText(find.byType(TextField), sample);
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(repo.samples, <String>[sample]);
+    expect(
+      find.text(
+        "Saved. I'll match this voice in everything I generate for you.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Teach me more'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Teach me more'), findsNothing);
   });
 
   testWidgets('GSTIN: none, then added through the sheet', (
