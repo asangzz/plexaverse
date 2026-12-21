@@ -3,6 +3,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/plan/plan_refusal.dart';
 import '../../contest/application/contest_controllers.dart';
 import '../../contest/application/feed_comments_controllers.dart';
+import '../../notifications/application/notification_controllers.dart';
+import '../../notifications/data/notification_repositories.dart';
 import '../data/discover_repositories.dart';
 import '../domain/discover.dart';
 
@@ -166,6 +168,36 @@ Future<DiscoverMemberPage> discoverMember(Ref ref, String key) =>
 @riverpod
 Future<DiscoverActivity> discoverActivity(Ref ref) =>
     ref.watch(discoverRepositoryProvider).fetchActivity();
+
+/// Opening Activity reads its notices: each unread one is marked read on the
+/// server (the notifications route, as the drawer does), then Activity is
+/// read again so the tab's count clears. Idempotent; a failure leaves the
+/// count for the next visit and never surfaces. Kept alive: it is only ever
+/// `read`, and an auto-disposed notifier would be gone (`ref.mounted` false)
+/// by the time its marks land, so the count would never clear. The bell's
+/// cache is re-synced too, so its badge drops with the tab's.
+@Riverpod(keepAlive: true)
+class DiscoverActivitySeen extends _$DiscoverActivitySeen {
+  @override
+  void build() {}
+
+  Future<void> markSeen(List<String> ids) async {
+    if (ids.isEmpty) return;
+    bool any = false;
+    for (final String id in ids) {
+      try {
+        await ref.read(notificationRepositoryProvider).markRead(id);
+        any = true;
+      } on Object {
+        // Left unread; the next visit tries again.
+      }
+    }
+    if (!any || !ref.mounted) return;
+    ref
+      ..invalidate(discoverActivityProvider)
+      ..invalidate(notificationSyncProvider);
+  }
+}
 
 // ── Membership writes ───────────────────────────────────────────────────────
 

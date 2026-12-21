@@ -3,8 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/security/clipboard_policy.dart';
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/studio_editor_controller.dart';
 import '../../application/studio_export_controller.dart';
 import '../../application/studio_editor_state.dart';
@@ -64,120 +63,129 @@ class _StudioDesignPageState extends ConsumerState<StudioDesignPage> {
       studioEditorProvider(widget.designId),
     );
 
-    return ZaveScaffold(
-      title: editor.value?.design.name ?? 'Design',
-      leading: ZaveIconButton(
-        icon: const Icon(AppIcons.back),
-        tooltip: 'Back to Studio',
-        onPressed: () => context.pop(),
+    return LandingScaffold(
+      header: LandingBackHeader(
+        backLabel: 'Back to Studio',
+        onBack: () => context.pop(),
+        trailing: editor.value == null
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  LandingIconButton(
+                    glyph: LandingIcons.sparkle,
+                    label: 'AI Designer',
+                    onPressed: _openDesigner,
+                  ),
+                  const SizedBox(width: 10),
+                  LandingIconButton(
+                    glyph: LandingIcons.download,
+                    label: 'Export',
+                    onPressed: () => _openExport(editor.value!),
+                  ),
+                ],
+              ),
       ),
-      actions: <Widget>[
-        if (editor.value != null)
-          ZaveIconButton(
-            icon: const Icon(AppIcons.sparkle),
-            tooltip: 'AI Designer',
-            onPressed: _openDesigner,
-          ),
-        if (editor.value != null)
-          ZaveIconButton(
-            icon: const Icon(AppIcons.share),
-            tooltip: 'Export',
-            onPressed: () => _openExport(editor.value!),
-          ),
-      ],
       body: editor.when(
-        loading: () => ZaveScrollView(
-          children: <Widget>[
-            StudioSkeleton(height: _Skeleton.canvas),
-            SizedBox(height: ZaveSpace.xl),
-            StudioSkeleton(height: _Skeleton.section),
-            SizedBox(height: ZaveSpace.md),
-            StudioSkeleton(height: _Skeleton.section),
-          ],
-        ),
-        error: (Object error, StackTrace _) => ZaveScrollView(
-          children: <Widget>[
-            StudioNotice.failure(
-              title: "That design didn't open.",
-              body:
-                  'It may have been deleted, or the connection dropped on '
-                  'the way.',
-              onAction: () =>
-                  ref.invalidate(studioEditorProvider(widget.designId)),
+        loading: () => _scroll(<Widget>[
+          const LandingSkeletonGroup(
+            label: 'Loading the design',
+            child: Column(
+              children: <Widget>[
+                StudioSkeleton(height: _Skeleton.canvas),
+                SizedBox(height: 20),
+                StudioSkeleton(height: _Skeleton.section),
+                SizedBox(height: 12),
+                StudioSkeleton(height: _Skeleton.section),
+              ],
             ),
-          ],
-        ),
+          ),
+        ]),
+        error: (Object error, StackTrace _) => _scroll(<Widget>[
+          StudioNotice.failure(
+            title: "That design didn't open.",
+            body:
+                'It may have been deleted, or the connection dropped on '
+                'the way.',
+            onAction: () =>
+                ref.invalidate(studioEditorProvider(widget.designId)),
+          ),
+        ]),
         data: _body,
       ),
     );
   }
+
+  /// The page's scrolling column, at the kit's gutters.
+  Widget _scroll(List<Widget> children) => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+    children: children,
+  );
 
   Widget _body(StudioEditorState editor) {
     final StudioDesignData data = editor.data;
     final List<StudioElement> texts = data.textElements;
     final List<StudioElement> images = data.imageElements;
 
-    return ZaveScrollView(
-      children: <Widget>[
-        RepaintBoundary(
-          key: _canvasKey,
-          child: DesignCanvas(data: data, highlightId: _highlightId),
-        ),
-        SizedBox(height: ZaveSpace.lg),
-        _SaveBar(editor: editor, designId: widget.designId),
-        SizedBox(height: ZaveSpace.xxl),
+    return _scroll(<Widget>[
+      LandingPageTitle(editor.design.name, size: 30, height: 1.08),
+      const SizedBox(height: 18),
+      RepaintBoundary(
+        key: _canvasKey,
+        child: DesignCanvas(data: data, highlightId: _highlightId),
+      ),
+      const SizedBox(height: 16),
+      _SaveBar(editor: editor, designId: widget.designId),
+      const SizedBox(height: 32),
 
-        Text('TEXT', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.lg),
-        if (texts.isEmpty)
-          const StudioNotice(
-            kicker: 'No text layers',
-            title: 'Nothing to rewrite here.',
-            body:
-                'This design has no text nodes. On the web, name a text '
-                'layer title or subtitle and it will appear here.',
-          )
-        else
-          for (final StudioElement element in texts) ...<Widget>[
-            _TextLayerCard(
-              element: element,
-              focused: _highlightId == element.id,
-              onFocus: () => setState(() => _highlightId = element.id),
-              onChanged: (String value) => ref
-                  .read(studioEditorProvider(widget.designId).notifier)
-                  .editText(element.id, value),
-            ),
-            SizedBox(height: ZaveSpace.md),
-          ],
+      const LandingLabel('Text', size: 13),
+      const SizedBox(height: 12),
+      if (texts.isEmpty)
+        const StudioNotice(
+          kicker: 'No text layers',
+          title: 'Nothing to rewrite here.',
+          body:
+              'This design has no text nodes. On the web, name a text '
+              'layer title or subtitle and it will appear here.',
+        )
+      else
+        for (final StudioElement element in texts) ...<Widget>[
+          _TextLayerCard(
+            element: element,
+            focused: _highlightId == element.id,
+            onFocus: () => setState(() => _highlightId = element.id),
+            onChanged: (String value) => ref
+                .read(studioEditorProvider(widget.designId).notifier)
+                .editText(element.id, value),
+          ),
+          const SizedBox(height: 12),
+        ],
 
-        SizedBox(height: ZaveSpace.xxl),
-        Text('IMAGES', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.lg),
-        if (images.isEmpty)
-          const StudioNotice(
-            kicker: 'No image layers',
-            title: 'Nothing to swap here.',
-            body: 'This design has no image nodes.',
-          )
-        else
-          for (final StudioElement element in images) ...<Widget>[
-            _ImageLayerCard(
-              element: element,
-              onFocus: () => setState(() => _highlightId = element.id),
-              onSwap: () => _openImageSheet(element),
-            ),
-            SizedBox(height: ZaveSpace.md),
-          ],
-      ],
-    );
+      const SizedBox(height: 32),
+      const LandingLabel('Images', size: 13),
+      const SizedBox(height: 12),
+      if (images.isEmpty)
+        const StudioNotice(
+          kicker: 'No image layers',
+          title: 'Nothing to swap here.',
+          body: 'This design has no image nodes.',
+        )
+      else
+        for (final StudioElement element in images) ...<Widget>[
+          _ImageLayerCard(
+            element: element,
+            onFocus: () => setState(() => _highlightId = element.id),
+            onSwap: () => _openImageSheet(element),
+          ),
+          const SizedBox(height: 12),
+        ],
+    ]);
   }
 
   void _openDesigner() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext _) => AiDesignerSheet(designId: widget.designId),
+    StudioSheet.show<void>(
+      context,
+      (BuildContext _) => AiDesignerSheet(designId: widget.designId),
     );
   }
 
@@ -190,38 +198,36 @@ class _StudioDesignPageState extends ConsumerState<StudioDesignPage> {
         .where((String t) => t.isNotEmpty)
         .join('\n\n');
 
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) => Consumer(
+    StudioSheet.show<void>(
+      context,
+      (BuildContext sheetContext) => Consumer(
         builder: (BuildContext context, WidgetRef ref, Widget? _) {
           final StudioPngExport export = ref.watch(
             studioPngExportControllerProvider(widget.designId),
           );
           return StudioSheet(
             children: <Widget>[
-              Text('EXPORT', style: ZaveType.kicker),
-              SizedBox(height: ZaveSpace.md),
-              Text(editor.design.name, style: ZaveType.h3),
-              SizedBox(height: ZaveSpace.xl),
-              ZaveButton.primary(
+              StudioHeading(label: 'Export', title: editor.design.name),
+              const SizedBox(height: 20),
+              PrimaryButton(
                 label: 'Save or share PNG',
                 expand: true,
+                icon: LandingIcons.download,
                 busy: export.sharing,
                 onPressed: export.sharing ? null : () => _sharePng(editor),
               ),
               if (export.error != null) ...<Widget>[
-                SizedBox(height: ZaveSpace.md),
+                const SizedBox(height: 10),
                 Semantics(
                   liveRegion: true,
-                  child: Text(export.error!, style: ZaveType.caption),
+                  child: Text(export.error!, style: studioErrorStyle),
                 ),
               ],
-              SizedBox(height: ZaveSpace.md),
-              ZaveButton(
+              const SizedBox(height: 10),
+              GhostButton(
                 label: words.isEmpty ? 'No text to copy' : 'Copy the words',
                 expand: true,
+                icon: LandingIcons.copy,
                 onPressed: words.isEmpty
                     ? null
                     : () async {
@@ -231,11 +237,11 @@ class _StudioDesignPageState extends ConsumerState<StudioDesignPage> {
                         _notify('Copied.');
                       },
               ),
-              SizedBox(height: ZaveSpace.lg),
+              const SizedBox(height: 16),
               Text(
                 'The PNG is drawn here at ${editor.data.canvas.width.round()} '
                 'px wide. Unsaved edits are in it; save them to keep them.',
-                style: ZaveType.caption,
+                style: studioCaptionStyle,
               ),
             ],
           );
@@ -269,25 +275,16 @@ class _StudioDesignPageState extends ConsumerState<StudioDesignPage> {
   /// on a phone is the better default anyway, because the user has a prompt in
   /// their head and not a file path.
   Future<void> _openImageSheet(StudioElement element) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext _) =>
+    await StudioSheet.show<void>(
+      context,
+      (BuildContext _) =>
           _ImageSwapSheet(designId: widget.designId, element: element),
     );
   }
 
   void _notify(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message, style: ZaveType.body),
-          backgroundColor: ZaveColors.deep,
-        ),
-      );
+    showLandingToast(context, message);
   }
 }
 
@@ -312,47 +309,50 @@ class _SaveBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bool failed = editor.saveError != null;
 
-    return ZaveCard(
-      size: ZaveCardSize.small,
-      padding: ZaveSpace.rowPad,
+    final String state = failed
+        ? 'Not saved'
+        : (editor.dirty ? 'Unsaved changes' : 'Saved');
+
+    return StudioCard(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              ZaveDot(
+              StudioDot(
                 failed
-                    ? ZaveColors.amber
-                    : (editor.dirty ? ZaveColors.peri : ZaveColors.green),
+                    ? LandingColors.error
+                    : (editor.dirty ? LandingColors.xp : LandingColors.live),
               ),
-              SizedBox(width: ZaveSpace.sm),
+              const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  failed
-                      ? 'NOT SAVED'
-                      : (editor.dirty ? 'UNSAVED CHANGES' : 'SAVED'),
-                  style: ZaveType.kicker,
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    state,
+                    style: LandingType.body(15, weight: FontWeight.w600),
+                  ),
                 ),
               ),
               Text(
                 '${editor.data.canvas.width.round()} × '
                 '${editor.data.canvas.height.round()}',
-                style: ZaveType.caption,
+                style: LandingType.mono(12, color: LandingColors.ink50),
               ),
             ],
           ),
           if (failed) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
+            const SizedBox(height: 8),
             Text(
-              // Amber, not red: Zave has no red, and a failed save is
-              // recoverable — the edits are still in memory.
+              // A failed save is recoverable — the edits are still in memory.
               'The last save did not go through. Your edits are still here.',
-              style: ZaveType.caption.copyWith(color: ZaveColors.amber),
+              style: studioErrorStyle,
             ),
           ],
           if (editor.dirty || failed) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
-            ZaveButton.primary(
+            const SizedBox(height: 14),
+            PrimaryButton(
               label: 'Save',
               expand: true,
               busy: editor.saving,
@@ -403,33 +403,31 @@ class _TextLayerCardState extends State<_TextLayerCard> {
     // Seeded once at construction and never re-seeded from the model. The
     // controller is the source of truth while the field has focus; rewriting
     // it on every rebuild would fight the user's cursor on each keystroke.
-    return ZaveCard(
-      isNow: widget.focused,
+    return StudioCard(
+      focused: widget.focused,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
               Expanded(
-                child: Text(
-                  widget.element.displayName.toUpperCase(),
-                  style: ZaveType.kicker,
-                ),
+                child: LandingLabel(widget.element.displayName, size: 13),
               ),
               if (widget.element.fontSize != null)
                 Text(
                   '${widget.element.fontSize!.round()}pt',
-                  style: ZaveType.caption,
+                  style: LandingType.mono(12, color: LandingColors.ink50),
                 ),
             ],
           ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveField(
+          const SizedBox(height: 10),
+          LandingField(
+            label: widget.element.displayName,
+            hideLabel: true,
             controller: _controller,
-            hint: 'Empty',
-            maxLines: null,
+            placeholder: 'Empty',
+            multiline: true,
             minLines: 1,
-            keyboardType: TextInputType.multiline,
             onChanged: (String value) {
               widget.onFocus();
               widget.onChanged(value);
@@ -454,13 +452,14 @@ class _ImageLayerCard extends StatelessWidget {
   final VoidCallback onSwap;
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
+  Widget build(BuildContext context) => StudioCard(
     onTap: onFocus,
+    semanticLabel: 'Show ${element.displayName} on the preview',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(element.displayName.toUpperCase(), style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
+        LandingLabel(element.displayName, size: 13),
+        const SizedBox(height: 10),
         // Shows the layer in isolation, at its own shape, using the same
         // renderer the canvas uses — so what you swap is what you saw.
         DesignCanvas(
@@ -473,10 +472,11 @@ class _ImageLayerCard extends StatelessWidget {
             elements: <StudioElement>[element.copyWith(x: 0.0, y: 0.0)],
           ),
         ),
-        SizedBox(height: ZaveSpace.lg),
-        ZaveButton(
+        const SizedBox(height: 14),
+        GhostButton(
           label: element.imageUrl == null ? 'Add an image' : 'Swap image',
           expand: true,
+          icon: LandingIcons.image,
           onPressed: onSwap,
         ),
       ],
@@ -558,49 +558,47 @@ class _ImageSwapSheetState extends ConsumerState<_ImageSwapSheet> {
     return StudioSheet(
       padBottomInset: true,
       children: <Widget>[
-        Text('SWAP IMAGE', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
-        Text(widget.element.displayName, style: ZaveType.h3),
-        SizedBox(height: ZaveSpace.xl),
+        StudioHeading(label: 'Swap image', title: widget.element.displayName),
+        const SizedBox(height: 20),
 
-        ZaveField(
-          controller: _prompt,
+        LandingField(
           label: 'Describe a new image',
-          hint: 'A quiet desk at first light, shot from above',
-          maxLines: 3,
+          controller: _prompt,
+          placeholder: 'A quiet desk at first light, shot from above',
+          multiline: true,
           minLines: 2,
-          keyboardType: TextInputType.multiline,
+          maxLines: 3,
         ),
-        SizedBox(height: ZaveSpace.lg),
-        ZaveButton.primary(
+        const SizedBox(height: 14),
+        PrimaryButton(
           label: 'Generate',
           expand: true,
+          icon: LandingIcons.sparkle,
           busy: generating,
           onPressed: generating ? null : _generate,
         ),
 
-        SizedBox(height: ZaveSpace.xxl),
-        ZaveField(
-          controller: _url,
+        const SizedBox(height: 28),
+        LandingField(
           label: 'Or paste an image URL',
-          hint: 'https://…',
+          controller: _url,
+          placeholder: 'https://…',
           keyboardType: TextInputType.url,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _useUrl(),
         ),
-        SizedBox(height: ZaveSpace.lg),
-        ZaveButton(label: 'Use this URL', expand: true, onPressed: _useUrl),
+        const SizedBox(height: 14),
+        GhostButton(label: 'Use this URL', expand: true, onPressed: _useUrl),
 
         if (error != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.lg),
-          Text(
-            // Amber: Zave has no red.
-            error,
-            style: ZaveType.caption.copyWith(color: ZaveColors.amber),
+          const SizedBox(height: 14),
+          Semantics(
+            liveRegion: true,
+            child: Text(error, style: studioErrorStyle),
           ),
         ],
 
-        SizedBox(height: ZaveSpace.xl),
+        const SizedBox(height: 20),
         const StudioUnavailable(
           title: 'Choosing a photo from this phone',
           reason:

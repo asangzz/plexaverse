@@ -3,7 +3,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../platform/link_opening.dart';
-import '../zave/zave_kit.dart';
+import '../landing/landing_sheet.dart';
 
 /// What every screen should do with a link, in one place.
 ///
@@ -73,13 +73,5 @@ Future<void> openLinkAndReport(
 ) async {
   final String? message = await openLinkOrCopy(ref, url);
   if (message == null || !context.mounted) return;
-  ScaffoldMessenger.maybeOf(context)
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        backgroundColor: ZaveColors.deep,
-        behavior: SnackBarBehavior.floating,
-        content: Text(message, style: ZaveType.body),
-      ),
-    );
+  showLandingToast(context, message);
 }

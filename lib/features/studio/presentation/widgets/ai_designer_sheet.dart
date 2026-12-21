@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/studio_editor_controller.dart';
 import '../../application/studio_editor_state.dart';
 import '../../domain/ai_designer.dart';
@@ -65,63 +64,70 @@ class _AiDesignerSheetState extends ConsumerState<AiDesignerSheet> {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Expanded(child: Text('AI DESIGNER', style: ZaveType.kicker)),
+            const Expanded(child: LandingLabel('AI Designer', size: 13)),
             if (turns.isNotEmpty)
-              ZaveIconButton(
-                icon: const Icon(AppIcons.close),
-                tooltip: 'Clear the conversation',
+              LandingIconButton(
+                glyph: LandingIcons.close,
+                label: 'Clear the conversation',
+                tone: LandingIconButtonTone.ghost,
                 onPressed: () => ref
                     .read(aiDesignerProvider(widget.designId).notifier)
                     .clear(),
               ),
           ],
         ),
-        SizedBox(height: ZaveSpace.md),
+        const SizedBox(height: 8),
 
         if (turns.isEmpty) ...<Widget>[
-          Text('Describe a poster.', style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.sm),
+          const StudioHeading(label: 'Start here', title: 'Describe a poster.'),
+          const SizedBox(height: 8),
           Text(
             'It writes the whole design — page, shapes, words and images. You '
             'decide whether to use it.',
-            style: ZaveType.bodyMuted,
+            style: studioBodyStyle,
           ),
-          SizedBox(height: ZaveSpace.xl),
-          Text('TRY', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.md),
-          for (final String suggestion in _suggestions) ...<Widget>[
-            ZaveCard(
-              size: ZaveCardSize.small,
-              padding: ZaveSpace.rowPad,
-              onTap: () => _input.text = suggestion,
-              child: Text(suggestion, style: ZaveType.label),
-            ),
-            SizedBox(height: ZaveSpace.sm),
-          ],
+          const SizedBox(height: 20),
+          const LandingLabel('Try', size: 13),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final String suggestion in _suggestions)
+                ChipToggle(
+                  label: suggestion,
+                  pressed: false,
+                  showCheck: false,
+                  onPressed: () => _input.text = suggestion,
+                ),
+            ],
+          ),
         ] else
           for (final AiDesignerTurn turn in turns) ...<Widget>[
             _TurnBubble(turn: turn, designId: widget.designId),
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 12),
           ],
 
-        SizedBox(height: ZaveSpace.lg),
-        ZaveField(
+        const SizedBox(height: 20),
+        LandingField(
+          label: 'Your prompt',
+          hideLabel: true,
           controller: _input,
-          hint: busy ? 'Designing…' : 'Describe the poster…',
+          placeholder: busy ? 'Designing…' : 'Describe the poster…',
           enabled: !busy,
-          maxLines: 4,
+          multiline: true,
           minLines: 2,
-          keyboardType: TextInputType.multiline,
+          maxLines: 4,
         ),
-        SizedBox(height: ZaveSpace.lg),
-        ZaveButton.primary(
+        const SizedBox(height: 14),
+        PrimaryButton(
           label: 'Send',
           expand: true,
           busy: busy,
           onPressed: busy ? null : _send,
         ),
 
-        SizedBox(height: ZaveSpace.xl),
+        const SizedBox(height: 20),
         const StudioUnavailable(
           title: 'Attaching a reference image',
           reason:
@@ -156,12 +162,9 @@ class _AiDesignerSheetState extends ConsumerState<AiDesignerSheet> {
 
 /// One turn.
 ///
-/// Speakers are told apart by ALIGNMENT and a kicker, not by colour. The web
-/// paints its user bubble in brand indigo, which Zave cannot copy: blue here
-/// is the upgrade path and nothing else, and tinting a chat bubble with it would
-/// claim a meaning it does not have. Nor is the selected-chip inversion
-/// (solid white, ink letters) right — that means "selected", and a message is
-/// not a selection.
+/// The user's turns sit on the right in the kit's lavender bubble (the
+/// boards' own message colour); the designer's on the left in glass, with a
+/// dot that names how the turn went.
 class _TurnBubble extends ConsumerWidget {
   const _TurnBubble({required this.turn, required this.designId});
 
@@ -177,20 +180,21 @@ class _TurnBubble extends ConsumerWidget {
           constraints: BoxConstraints(
             maxWidth: MediaQuery.sizeOf(context).width * 0.8,
           ),
-          child: ZaveCard(
-            size: ZaveCardSize.small,
-            padding: ZaveSpace.rowPad,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                Text('YOU', style: ZaveType.kicker),
-                SizedBox(height: ZaveSpace.sm),
-                Text(
-                  turn.content,
-                  style: ZaveType.body,
-                  textAlign: TextAlign.right,
+          child: Semantics(
+            label: 'You',
+            child: LandingPanel(
+              tone: PanelTone.lavender,
+              radius: 20,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Text(
+                turn.content,
+                style: LandingType.body(
+                  15,
+                  weight: FontWeight.w600,
+                  height: 1.45,
+                  color: LandingColors.lavenderInk,
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -198,46 +202,53 @@ class _TurnBubble extends ConsumerWidget {
     }
 
     if (turn.pending) {
-      return ZaveCard(
-        size: ZaveCardSize.small,
-        padding: ZaveSpace.rowPad,
-        child: Row(
-          children: <Widget>[
-            const ZaveDot(ZaveColors.peri),
-            SizedBox(width: ZaveSpace.sm),
-            Text('Designing your poster…', style: ZaveType.bodyMuted),
-          ],
+      return Semantics(
+        liveRegion: true,
+        child: StudioCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: <Widget>[
+              const StudioDot(LandingColors.lavender),
+              const SizedBox(width: 10),
+              Text('Designing your poster…', style: studioBodyStyle),
+            ],
+          ),
         ),
       );
     }
 
-    return ZaveCard(
-      size: ZaveCardSize.small,
+    return StudioCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              // Amber for a failed turn — Zave has no red.
-              ZaveDot(turn.failed ? ZaveColors.amber : ZaveColors.mint),
-              SizedBox(width: ZaveSpace.sm),
-              Expanded(child: Text('AI DESIGNER', style: ZaveType.kicker)),
+              StudioDot(turn.failed ? LandingColors.error : LandingColors.live),
+              const SizedBox(width: 10),
+              const Expanded(child: LandingLabel('AI Designer', size: 12)),
             ],
           ),
-          SizedBox(height: ZaveSpace.md),
-          Text(
-            turn.content,
-            style: turn.failed
-                ? ZaveType.body.copyWith(color: ZaveColors.amber)
-                : ZaveType.body,
+          const SizedBox(height: 10),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              turn.content,
+              style: turn.failed
+                  ? studioErrorStyle
+                  : LandingType.body(
+                      15,
+                      height: 1.5,
+                      color: LandingColors.ink88,
+                    ),
+            ),
           ),
           if (turn.design != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 14),
             DesignCanvas(data: turn.design!),
-            SizedBox(height: ZaveSpace.lg),
-            ZaveButton(
+            const SizedBox(height: 14),
+            PrimaryButton(
               label: 'Use this design',
-              kind: ZaveButtonKind.primarySmall,
               expand: true,
               onPressed: () {
                 ref

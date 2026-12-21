@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/missions_controllers.dart';
 import '../../domain/missions_repository.dart';
 import '../widgets/linkedin_handoff_card.dart';
@@ -127,25 +126,26 @@ class _HeadlineHookPageState extends ConsumerState<HeadlineHookPage> {
     );
     final HeadlineHookState form = ref.watch(headlineHookControllerProvider);
 
-    return ZaveScaffold(
-      largeTitle: 'The Headline Hook',
-      leading: ZaveIconButton(
-        icon: const Icon(AppIcons.back),
-        tooltip: 'Back to roadmap',
-        onPressed: () => context.pop(),
-      ),
-      body: profile.when(
-        loading: () => ZaveScrollView(
-          children: <Widget>[
-            const MissionSkeleton(height: 140),
-            SizedBox(height: ZaveSpace.xl),
-            const MissionSkeleton(height: 320),
-            SizedBox(height: ZaveSpace.lg),
-            const MissionSkeleton(height: 220),
+    return MissionPage(
+      title: 'The Headline Hook',
+      onBack: () => context.pop(),
+      children: <Widget>[
+        ...profile.when(
+          loading: () => const <Widget>[
+            LandingSkeletonGroup(
+              label: 'Loading',
+              child: Column(
+                children: <Widget>[
+                  MissionSkeleton(height: 140),
+                  SizedBox(height: 20),
+                  MissionSkeleton(height: 320),
+                  SizedBox(height: 16),
+                  MissionSkeleton(height: 220),
+                ],
+              ),
+            ),
           ],
-        ),
-        error: (Object e, StackTrace _) => ZaveScrollView(
-          children: <Widget>[
+          error: (Object e, StackTrace _) => <Widget>[
             MissionErrorCard(
               title: 'Your profile did not load.',
               detail:
@@ -154,223 +154,213 @@ class _HeadlineHookPageState extends ConsumerState<HeadlineHookPage> {
               onRetry: () => ref.invalidate(missionProfileControllerProvider),
             ),
           ],
-        ),
-        data: (MissionProfile p) {
-          _seed(p);
-          return _body(p, form);
-        },
-      ),
-    );
-  }
-
-  Widget _body(MissionProfile profile, HeadlineHookState form) {
-    return ZaveScrollView(
-      children: <Widget>[
-        const MissionHeader(
-          subtitle:
-              'Step 3: Craft a digital billboard that makes recruiters stop '
-              'scrolling.',
-          level: HeadlineHookPage.levelId,
-          step: HeadlineHookPage.stepId,
-          totalSteps: 7,
-        ),
-
-        SizedBox(height: ZaveSpace.xl),
-
-        // ── The editor ──
-        ZaveCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text('YOUR DIGITAL BILLBOARD', style: ZaveType.kicker),
-              SizedBox(height: ZaveSpace.sm),
-              Text(
-                'Persona: ${profile.personaLabel}',
-                style: ZaveType.bodyMuted,
-              ),
-              SizedBox(height: ZaveSpace.lg),
-
-              ZaveField(
-                controller: _headline,
-                hint:
-                    'Enter your current headline, or start with a simple '
-                    'description…',
-                maxLines: 4,
-                minLines: 3,
-                maxLength: HeadlineHookPage.maxLength,
-              ),
-              SizedBox(height: ZaveSpace.md),
-
-              // The live counter. A ValueListenableBuilder rather than a
-              // setState on every keystroke: only this badge depends on the
-              // length, and rebuilding the whole page per character is how a
-              // text field starts dropping input on a slow phone.
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _headline,
-                builder:
-                    (BuildContext context, TextEditingValue value, Widget? _) {
-                      final int length = value.text.length;
-                      return Align(
-                        alignment: Alignment.centerLeft,
-                        child: MissionBadge(
-                          label: '$length / ${HeadlineHookPage.maxLength}',
-                          // Green once it is close to the cap, which is where
-                          // a headline is doing real work. The web turns this
-                          // red past 200; Zave has no red, and being near the
-                          // limit is not a failure anyway.
-                          met: length > 200,
-                        ),
-                      );
-                    },
-              ),
-
-              SizedBox(height: ZaveSpace.lg),
-              // `busy` already blocks the tap (the kit treats a busy button
-              // as disabled), so `onPressed` stays non-null — passing null
-              // would also dim it to 50% and hide its own spinner.
-              ZaveButton(
-                label: form.suggesting ? 'Optimising…' : 'AI Spark',
-                icon: const Icon(AppIcons.sparkle),
-                onPressed: _suggest,
-                busy: form.suggesting,
-                expand: true,
-              ),
-              SizedBox(height: ZaveSpace.md),
-              ZaveButton(
-                label: 'Save as draft',
-                onPressed: _saveDraft,
-                busy: form.saving,
-                expand: true,
-              ),
-            ],
-          ),
-        ),
-
-        SizedBox(height: ZaveSpace.lg),
-
-        // ── Help ──
-        const _HelpCard(
-          kicker: 'Recommended formula',
-          body: '[Job Title] | [Expertise] | [Impact/Secret Sauce]',
-        ),
-        SizedBox(height: ZaveSpace.md),
-        const _HelpCard(
-          kicker: 'Pro tip',
-          body:
-              'Use keywords that your target recruiters or clients search '
-              'for.',
-        ),
-        SizedBox(height: ZaveSpace.md),
-        _HelpCard(
-          kicker: 'AI context',
-          body: profile.preferences.priority == 'personal_brand'
-              ? 'Optimising for thought leadership.'
-              : 'Optimising for recruiter visibility.',
-        ),
-
-        SizedBox(height: ZaveSpace.lg),
-
-        // Listening rather than reading once: the copy button must carry what
-        // is in the field NOW, not what was there when the card was built.
-        const Align(
-          alignment: Alignment.centerLeft,
-          child: WatchHow(
-            guide: GuideId.headline,
-            variant: WatchHowVariant.pill,
-          ),
-        ),
-        SizedBox(height: ZaveSpace.md),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _headline,
-          builder: (BuildContext context, TextEditingValue value, Widget? _) =>
-              LinkedInHandoffCard(
-                title: 'Update it on LinkedIn',
-                payload: value.text,
-                copyLabel: 'Copy headline',
-                slug: profile.linkedinSlug,
-                editPath: HeadlineHookPage.editPath,
-                steps: const <String>[
-                  'Open the link above — your profile intro editor loads',
-                  'Find the "Headline" box',
-                  'Paste the copied headline',
-                  'Tap Save',
-                ],
-              ),
-        ),
-
-        SizedBox(height: ZaveSpace.lg),
-
-        // ── Final polish ──
-        ZaveCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text('FINAL POLISH', style: ZaveType.kicker),
-              SizedBox(height: ZaveSpace.sm),
-              Text(
-                'Do these on LinkedIn itself to get the most out of the new '
-                'headline.',
-                style: ZaveType.bodyMuted,
-              ),
-              SizedBox(height: ZaveSpace.lg),
-
-              // The rows and the button they gate, as one rebuild scope. The
-              // notice sits between them and does not depend on the switches;
-              // it is inside only because splitting the span around it would
-              // cost two builders to save one `MissionMessage`.
-              ListenableBuilder(
-                listenable: _checklist,
-                builder: (BuildContext context, Widget? _) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    _ChecklistRow(
-                      label: 'Clean URL',
-                      detail: 'Remove the random numbers from your /in/ link.',
-                      value: _urlCleanup.value,
-                      onChanged: (bool v) => _urlCleanup.value = v,
-                    ),
-                    SizedBox(height: ZaveSpace.md),
-                    _ChecklistRow(
-                      label: 'Feature content',
-                      detail:
-                          'Add one or two projects to your Featured section.',
-                      value: _featuredAdded.value,
-                      onChanged: (bool v) => _featuredAdded.value = v,
-                    ),
-                    SizedBox(height: ZaveSpace.md),
-                    _ChecklistRow(
-                      label: 'SEO boost',
-                      detail: 'Make sure your top skills appear in your intro.',
-                      value: _keywordsAdded.value,
-                      onChanged: (bool v) => _keywordsAdded.value = v,
-                    ),
-
-                    if (form.notice
-                        case final MissionNotice notice) ...<Widget>[
-                      SizedBox(height: ZaveSpace.lg),
-                      MissionMessage(text: notice.text, tone: notice.tone),
-                    ],
-
-                    SizedBox(height: ZaveSpace.lg),
-                    ZaveButton.primary(
-                      label: 'Finish step',
-                      // The first two are the gate the web enforces; SEO boost
-                      // is advice, so it does not block.
-                      onPressed: (_urlCleanup.value && _featuredAdded.value)
-                          ? _finish
-                          : null,
-                      busy: form.finishing,
-                      expand: true,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          data: (MissionProfile p) {
+            _seed(p);
+            return _body(p, form);
+          },
         ),
       ],
     );
+  }
+
+  List<Widget> _body(MissionProfile profile, HeadlineHookState form) {
+    return <Widget>[
+      const MissionHeader(
+        subtitle:
+            'Step 3: Craft a digital billboard that makes recruiters stop '
+            'scrolling.',
+        level: HeadlineHookPage.levelId,
+        step: HeadlineHookPage.stepId,
+        totalSteps: 7,
+      ),
+
+      const SizedBox(height: 24),
+
+      // ── The editor ──
+      MissionCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const LandingLabel('Your digital billboard', size: 13),
+            const SizedBox(height: 6),
+            Text('Persona: ${profile.personaLabel}', style: missionBodyStyle),
+            const SizedBox(height: 16),
+
+            LandingField(
+              label: 'Your headline',
+              hideLabel: true,
+              controller: _headline,
+              placeholder:
+                  'Enter your current headline, or start with a simple '
+                  'description…',
+              multiline: true,
+              minLines: 3,
+              maxLines: 4,
+              maxLength: HeadlineHookPage.maxLength,
+            ),
+            const SizedBox(height: 12),
+
+            // The live counter. A ValueListenableBuilder rather than a
+            // setState on every keystroke: only this badge depends on the
+            // length, and rebuilding the whole page per character is how a
+            // text field starts dropping input on a slow phone.
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _headline,
+              builder:
+                  (BuildContext context, TextEditingValue value, Widget? _) {
+                    final int length = value.text.length;
+                    return Align(
+                      alignment: Alignment.centerLeft,
+                      child: MissionBadge(
+                        label: '$length / ${HeadlineHookPage.maxLength}',
+                        // Green once it is close to the cap, which is where
+                        // a headline is doing real work. Being near the
+                        // limit is not a failure.
+                        met: length > 200,
+                      ),
+                    );
+                  },
+            ),
+
+            const SizedBox(height: 16),
+            // `busy` already blocks the tap, so `onPressed` stays non-null.
+            PrimaryButton(
+              label: form.suggesting ? 'Optimising…' : 'AI Spark',
+              icon: LandingIcons.sparkle,
+              onPressed: _suggest,
+              busy: form.suggesting,
+              expand: true,
+            ),
+            const SizedBox(height: 10),
+            GhostButton(
+              label: 'Save as draft',
+              onPressed: _saveDraft,
+              busy: form.saving,
+              expand: true,
+            ),
+          ],
+        ),
+      ),
+
+      const SizedBox(height: 16),
+
+      // ── Help ──
+      const _HelpCard(
+        kicker: 'Recommended formula',
+        body: '[Job Title] | [Expertise] | [Impact/Secret Sauce]',
+      ),
+      const SizedBox(height: 10),
+      const _HelpCard(
+        kicker: 'Pro tip',
+        body:
+            'Use keywords that your target recruiters or clients search '
+            'for.',
+      ),
+      const SizedBox(height: 10),
+      _HelpCard(
+        kicker: 'AI context',
+        body: profile.preferences.priority == 'personal_brand'
+            ? 'Optimising for thought leadership.'
+            : 'Optimising for recruiter visibility.',
+      ),
+
+      const SizedBox(height: 16),
+
+      // Listening rather than reading once: the copy button must carry what
+      // is in the field NOW, not what was there when the card was built.
+      const Align(
+        alignment: Alignment.centerLeft,
+        child: WatchHow(guide: GuideId.headline, variant: WatchHowVariant.pill),
+      ),
+      const SizedBox(height: 12),
+      ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _headline,
+        builder: (BuildContext context, TextEditingValue value, Widget? _) =>
+            LinkedInHandoffCard(
+              title: 'Update it on LinkedIn',
+              payload: value.text,
+              copyLabel: 'Copy headline',
+              slug: profile.linkedinSlug,
+              editPath: HeadlineHookPage.editPath,
+              steps: const <String>[
+                'Open the link above — your profile intro editor loads',
+                'Find the "Headline" box',
+                'Paste the copied headline',
+                'Tap Save',
+              ],
+            ),
+      ),
+
+      const SizedBox(height: 16),
+
+      // ── Final polish ──
+      MissionCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const LandingLabel('Final polish', size: 13),
+            const SizedBox(height: 6),
+            Text(
+              'Do these on LinkedIn itself to get the most out of the new '
+              'headline.',
+              style: missionBodyStyle,
+            ),
+            const SizedBox(height: 16),
+
+            // The rows and the button they gate, as one rebuild scope. The
+            // notice sits between them and does not depend on the switches;
+            // it is inside only because splitting the span around it would
+            // cost two builders to save one `MissionMessage`.
+            ListenableBuilder(
+              listenable: _checklist,
+              builder: (BuildContext context, Widget? _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _ChecklistRow(
+                    label: 'Clean URL',
+                    detail: 'Remove the random numbers from your /in/ link.',
+                    value: _urlCleanup.value,
+                    onChanged: (bool v) => _urlCleanup.value = v,
+                  ),
+                  const SizedBox(height: 10),
+                  _ChecklistRow(
+                    label: 'Feature content',
+                    detail: 'Add one or two projects to your Featured section.',
+                    value: _featuredAdded.value,
+                    onChanged: (bool v) => _featuredAdded.value = v,
+                  ),
+                  const SizedBox(height: 10),
+                  _ChecklistRow(
+                    label: 'SEO boost',
+                    detail: 'Make sure your top skills appear in your intro.',
+                    value: _keywordsAdded.value,
+                    onChanged: (bool v) => _keywordsAdded.value = v,
+                  ),
+
+                  if (form.notice case final MissionNotice notice) ...<Widget>[
+                    const SizedBox(height: 16),
+                    MissionMessage(text: notice.text, tone: notice.tone),
+                  ],
+
+                  const SizedBox(height: 16),
+                  PrimaryButton(
+                    label: 'Finish step',
+                    // The first two are the gate the web enforces; SEO boost
+                    // is advice, so it does not block.
+                    onPressed: (_urlCleanup.value && _featuredAdded.value)
+                        ? _finish
+                        : null,
+                    busy: form.finishing,
+                    expand: true,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
   }
 }
 
@@ -382,24 +372,21 @@ class _HelpCard extends StatelessWidget {
   final String body;
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
-    size: ZaveCardSize.small,
-    padding: ZaveSpace.rowPad,
+  Widget build(BuildContext context) => MissionCard(
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(kicker.toUpperCase(), style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.sm),
-        Text(body, style: ZaveType.label),
+        LandingLabel(kicker, size: 12),
+        const SizedBox(height: 6),
+        Text(body, style: missionLabelStyle),
       ],
     ),
   );
 }
 
-/// A manual step the user performs on LinkedIn and confirms here.
-///
-/// Zave has no checkbox — the system's one two-state control is [ZaveSwitch],
-/// which inverts to solid white when on, the same selection language as a chip.
+/// A manual step the user performs on LinkedIn and confirms here: the kit's
+/// check row.
 class _ChecklistRow extends StatelessWidget {
   const _ChecklistRow({
     required this.label,
@@ -414,33 +401,10 @@ class _ChecklistRow extends StatelessWidget {
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: ZaveSurface.row,
-      padding: ZaveSpace.rowPad,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  label,
-                  style: ZaveType.label.copyWith(
-                    // Green means done, which is exactly what a ticked item is.
-                    color: value ? ZaveColors.green : ZaveColors.white,
-                  ),
-                ),
-                SizedBox(height: ZaveSpace.xs),
-                Text(detail, style: ZaveType.caption),
-              ],
-            ),
-          ),
-          SizedBox(width: ZaveSpace.md),
-          ZaveSwitch(value: value, onChanged: onChanged, semanticLabel: label),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LandingCheckRow(
+    label: label,
+    description: detail,
+    value: value,
+    onChanged: onChanged,
+  );
 }

@@ -393,6 +393,10 @@ class FakeDiscoverRepository implements DiscoverRepository {
   Future<DiscoverActivity> fetchActivity() async {
     await _wait();
     _needAdult();
+    // The mock's notices do not mark read (its notifications repository is a
+    // no-op), so its two unread notices last only the first read — enough to
+    // show the tab's count once.
+    final bool firstRead = _activityReads++ == 0;
     return DiscoverActivity(
       onMyPosts: <DiscoverCommentOnMine>[
         DiscoverCommentOnMine(
@@ -425,6 +429,12 @@ class FakeDiscoverRepository implements DiscoverRepository {
           ),
       ],
       followers: 7,
+      unread: firstRead ? 2 : 0,
+      unreadNoticeIds: firstRead
+          ? const <String>['n-discover-1', 'n-discover-2']
+          : const <String>[],
     );
   }
+
+  int _activityReads = 0;
 }

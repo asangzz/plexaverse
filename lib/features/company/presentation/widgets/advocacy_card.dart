@@ -1,16 +1,15 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/advocacy_post.dart';
 import 'company_formats.dart';
 
-/// One post on the advocacy feed.
+/// One post on the advocacy feed, as a glass card in the Landing kit.
 ///
 /// The web card carries a purple avatar chip, a hover lift, a sweeping sheen
-/// across the button and a shadow-2xl. None of that is ported: Zave has no
-/// hover on touch, depth is a fill step rather than a shadow, and the sheen is
-/// a pointer-only affordance. What survives is the structure — who posted it,
+/// across the button and a shadow-2xl. A phone has no hover and the sheen is a
+/// pointer-only affordance. What survives is the structure — who posted it,
 /// what it says, how it performed, and the one action.
 class AdvocacyCard extends StatelessWidget {
   const AdvocacyCard({
@@ -28,86 +27,87 @@ class AdvocacyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 24,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
               _Avatar(post: post),
-              SizedBox(width: ZaveSpace.md),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      post.companyName.toUpperCase(),
-                      style: ZaveType.label,
+                      post.companyName,
+                      style: LandingType.body(16, weight: FontWeight.w700),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    SizedBox(height: ZaveSpace.xs),
-                    Text('FEATURED CONTENT', style: ZaveType.kicker),
+                    const SizedBox(height: 2),
+                    const LandingLabel('Featured content', size: 12),
                   ],
                 ),
               ),
             ],
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 16),
           Text(
             post.content,
-            style: ZaveType.bodyMuted,
+            style: LandingType.body(
+              15,
+              height: 1.55,
+              color: LandingColors.ink88,
+            ),
             maxLines: 6,
             overflow: TextOverflow.ellipsis,
           ),
-          SizedBox(height: ZaveSpace.lg),
-          Container(height: 1, color: ZaveColors.rule),
-          SizedBox(height: ZaveSpace.lg),
-          // Wrap, not Row with a Spacer. Two stats and the badge are wider
-          // than a narrow phone leaves, and a Spacer shrinks to nothing long
-          // before the things either side of it do. Wrapping drops the badge
-          // to its own line instead of overflowing by 87px.
+          const SizedBox(height: 16),
+          Container(height: 1, color: LandingColors.hairline),
+          const SizedBox(height: 16),
+          // Wrap, not Row with a Spacer: two stats and the badge are wider
+          // than a narrow phone leaves, so the badge drops to its own line.
           Wrap(
-            spacing: ZaveSpace.xl,
-            runSpacing: ZaveSpace.sm,
+            spacing: 24,
+            runSpacing: 10,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
               _Stat(label: 'Reach', value: post.reach),
               _Stat(label: 'Inquiries', value: post.inquiries),
-              // Green is "done / live" in this palette, and a featured post IS
-              // live on the page. The web's pulsing dot is dropped — nothing
-              // in Zave loops.
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  const ZaveDot(ZaveColors.green),
-                  SizedBox(width: ZaveSpace.sm),
-                  Text(
-                    'Hot Topic',
-                    style: ZaveType.caption.copyWith(color: ZaveColors.green),
-                  ),
-                ],
-              ),
+              // Live green: a featured post IS live on the page.
+              const LandingChip(label: 'Hot Topic', dot: LandingColors.live),
             ],
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 18),
           if (!post.canReshare)
             // A stub advocacy row has no LinkedIn URN yet, so there is nothing
             // to reshare. Saying so beats a button that always 400s.
             Text(
               'This post has not reached LinkedIn yet, so it cannot be '
               'amplified.',
-              style: ZaveType.caption,
+              style: LandingType.body(
+                13,
+                height: 1.45,
+                color: LandingColors.ink50,
+              ),
+            )
+          else if (reshared)
+            GhostButton(
+              label: 'Successfully Shared',
+              icon: LandingIcons.check,
+              expand: true,
+              onPressed: null,
             )
           else
-            ZaveButton(
-              label: reshared ? 'Successfully Shared' : 'Reshare to my feed',
-              kind: reshared
-                  ? ZaveButtonKind.ghost
-                  : ZaveButtonKind.primarySmall,
+            PrimaryButton(
+              label: 'Reshare to my feed',
               busy: resharing,
               expand: true,
-              onPressed: reshared || resharing ? null : onReshare,
+              onPressed: resharing ? null : onReshare,
             ),
         ],
       ),
@@ -124,10 +124,10 @@ class _Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? image = post.account?.profileImage;
-    final double size = ZaveSpace.iconBtn;
+    const double size = 44;
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(ZaveRadius.input),
+      borderRadius: BorderRadius.circular(14),
       child: SizedBox(
         height: size,
         width: size,
@@ -145,7 +145,7 @@ class _Avatar extends StatelessWidget {
   }
 
   Widget _initials(double size) => DecoratedBox(
-    decoration: const BoxDecoration(color: ZaveGlass.controlFill),
+    decoration: const BoxDecoration(color: LandingColors.dockTile),
     child: Center(
       child: Text(
         // The web prints a literal 'CO' when there is no image. The company's
@@ -153,7 +153,7 @@ class _Avatar extends StatelessWidget {
         post.companyName.trim().isEmpty
             ? 'CO'
             : post.companyName.trim()[0].toUpperCase(),
-        style: ZaveType.label,
+        style: LandingType.body(16, weight: FontWeight.w700),
       ),
     ),
   );
@@ -169,9 +169,12 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: <Widget>[
-      Text(companyNumber.format(value), style: ZaveType.label),
-      SizedBox(height: ZaveSpace.xs),
-      Text(label.toUpperCase(), style: ZaveType.kicker),
+      Text(
+        companyNumber.format(value),
+        style: LandingType.display(18, weight: FontWeight.w700),
+      ),
+      const SizedBox(height: 2),
+      LandingLabel(label, size: 12),
     ],
   );
 }

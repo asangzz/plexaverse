@@ -3,15 +3,15 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/responsive/screen_util.dart';
 import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/chat_bubble.dart';
 
 /// The chat surface's own measurements, ported from
 /// `components/chat/PlexaChatKit.tsx`.
 ///
-/// Deliberately NOT the Zave card geometry. A bubble is not a card: it is
+/// Deliberately NOT the kit's card geometry. A bubble is not a card: it is
 /// small, it repeats down a column, and it carries a tail. The web's numbers
-/// are reproduced here rather than approximated with the nearest Zave token so
+/// are reproduced here rather than approximated with the nearest kit token so
 /// the two surfaces can be held side by side and compared — which is how this
 /// port came to be rewritten in the first place.
 class _Bubble {
@@ -73,7 +73,7 @@ class BotAvatar extends StatelessWidget {
           colors: <Color>[
             Color(0xFF5761EB),
             Color(0xFF00C6FF),
-            ZaveColors.green,
+            LandingColors.live,
           ],
         ),
         boxShadow: <BoxShadow>[
@@ -129,17 +129,17 @@ class _UserAvatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: ZaveFill.rest,
-        border: Border.all(color: ZaveColors.rule),
+        color: LandingColors.glass,
+        border: Border.all(color: LandingColors.glassLine),
       ),
       child: initial == null
-          ? Icon(AppIcons.person, size: 14.sp, color: ZaveColors.ink62)
+          ? Icon(AppIcons.person, size: 14.sp, color: LandingColors.ink62)
           : Text(
               initial,
               style: GoogleFonts.manrope(
                 fontSize: 12.sp,
                 fontWeight: FontWeight.w900,
-                color: ZaveColors.white,
+                color: LandingColors.white,
               ),
             ),
     );
@@ -195,24 +195,14 @@ class ChatBubbleView extends StatelessWidget {
             padding: _Bubble.pad,
             decoration: isBot
                 ? BoxDecoration(
-                    gradient: ZaveFill.rest,
-                    border: ZaveEdgeBorder(
-                      gradient: ZaveEdge.rest,
-                      highlight: ZaveEdge.bevel,
-                    ),
+                    color: LandingColors.glass,
+                    border: Border.all(color: LandingColors.glassLine),
                     borderRadius: _radius(isBot: true),
                   )
+                // The user's line in the kit's lavender bubble.
                 : BoxDecoration(
-                    gradient: ZaveAccent.violetCard,
+                    gradient: LandingSurfaces.lavender,
                     borderRadius: _radius(isBot: false),
-                    boxShadow: const <BoxShadow>[
-                      BoxShadow(
-                        color: Color(0x8C5433D8),
-                        blurRadius: 28,
-                        spreadRadius: -10,
-                        offset: Offset(0, 8),
-                      ),
-                    ],
                   ),
             child: Text(
               bubble.text,
@@ -220,7 +210,7 @@ class ChatBubbleView extends StatelessWidget {
               // "Comment 1 of 4 — Author · handle\nThe headline", and the
               // break is the whole reason the two read as separate facts.
               style: _bubbleText.copyWith(
-                color: isBot ? const Color(0xFFE2E2EA) : ZaveColors.white,
+                color: isBot ? LandingColors.ink88 : LandingColors.lavenderInk,
               ),
             ),
           ),
@@ -283,14 +273,14 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool ok = tone == ChatBadgeTone.ok;
-    final Color ink = ok ? ZaveColors.green : ZaveColors.amber;
+    final Color ink = ok ? LandingColors.live : LandingColors.xp;
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
       decoration: BoxDecoration(
         color: ink.withValues(alpha: 0.10),
         border: Border.all(color: ink.withValues(alpha: 0.22)),
-        borderRadius: BorderRadius.circular(ZaveRadius.pill),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -353,8 +343,8 @@ class _TypingBubbleState extends State<TypingBubble>
       Container(
         padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
         decoration: BoxDecoration(
-          gradient: ZaveFill.rest,
-          border: ZaveEdgeBorder(gradient: ZaveEdge.rest),
+          color: LandingColors.glass,
+          border: Border.all(color: LandingColors.glassLine),
           borderRadius: BorderRadius.only(
             topLeft: _Bubble.tail,
             topRight: Radius.circular(_Bubble.radius),

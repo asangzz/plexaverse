@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../studio/presentation/widgets/css_value.dart';
 import '../../../studio/presentation/widgets/design_canvas.dart';
 import '../../application/banner_controller.dart';
@@ -82,79 +82,81 @@ class _CompanyBannerPageState extends ConsumerState<CompanyBannerPage> {
       });
     }
 
-    return ZaveScaffold(
-      title: 'Company Banner',
+    return LandingScaffold(
+      header: const LandingBackHeader(),
       body: banner.when(
-        loading: () => ZaveScrollView(
-          children: <Widget>[
-            const CompanySkeleton(height: 120),
-            SizedBox(height: ZaveSpace.xl),
-            const CompanySkeleton(height: 180),
-          ],
-        ),
-        error: (Object e, StackTrace _) => ZaveScrollView(
-          children: <Widget>[
-            if (e is CompanyUnavailable)
-              CompanyUnavailableCard(
-                failure: e,
-                onRetry: () => ref.invalidate(bannerControllerProvider),
-                onOpenSettings: () => context.push(ZaveRoutes.settings),
-              )
-            else
-              CompanyErrorCard(
-                title: "The banner templates didn't load.",
-                onRetry: () => ref.invalidate(bannerControllerProvider),
-              ),
-          ],
-        ),
+        loading: () => _scroll(const <Widget>[
+          CompanySkeletonList(count: 1, height: 120),
+          SizedBox(height: 20),
+          CompanySkeletonList(count: 1, height: 180),
+        ]),
+        error: (Object e, StackTrace _) => _scroll(<Widget>[
+          if (e is CompanyUnavailable)
+            CompanyUnavailableCard(
+              failure: e,
+              onRetry: () => ref.invalidate(bannerControllerProvider),
+              onOpenSettings: () => context.push(ZaveRoutes.settings),
+            )
+          else
+            CompanyErrorCard(
+              title: "The banner templates didn't load.",
+              onRetry: () => ref.invalidate(bannerControllerProvider),
+            ),
+        ]),
         data: _body,
       ),
     );
   }
 
+  /// The page's column: the title first, then [children].
+  Widget _scroll(List<Widget> children) => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+    children: <Widget>[
+      const LandingPageTitle('Company Banner'),
+      const SizedBox(height: 20),
+      ...children,
+    ],
+  );
+
   Widget _body(BannerState state) {
     if (state.templates.isEmpty) {
-      return ZaveScrollView(
-        children: const <Widget>[
-          CompanyEmptyCard(
-            title: 'No banner templates yet',
-            body:
-                'There are no templates in the banner category. Publish one '
-                'from Plexa Studio and it will appear here.',
-          ),
-        ],
-      );
+      return _scroll(const <Widget>[
+        CompanyEmptyCard(
+          title: 'No banner templates yet',
+          body:
+              'There are no templates in the banner category. Publish one '
+              'from Plexa Studio and it will appear here.',
+        ),
+      ]);
     }
 
-    return ZaveScrollView(
-      children: <Widget>[
-        Text(
-          'Pick a template, personalise it, then apply it as your LinkedIn '
-          'Company Page cover photo.',
-          style: ZaveType.lead,
-        ),
-        SizedBox(height: ZaveSpace.xl),
-        ZaveField(
-          controller: _position,
-          label: 'Your position',
-          hint: 'e.g. Founder & CEO',
-          onChanged: (String value) =>
-              ref.read(bannerControllerProvider.notifier).setPosition(value),
-        ),
-        SizedBox(height: ZaveSpace.xl),
-        _Carousel(
-          state: state,
-          controller: _pages,
-          captureKey: _captureKey,
-          onPageChanged: (int index) =>
-              ref.read(bannerControllerProvider.notifier).selectTemplate(index),
-        ),
-        SizedBox(height: ZaveSpace.lg),
-        _Dots(count: state.templates.length, index: state.index),
-        SizedBox(height: ZaveSpace.xxl),
-        _ApplyPanel(state: state, onApply: _apply),
-      ],
-    );
+    return _scroll(<Widget>[
+      Text(
+        'Pick a template, personalise it, then apply it as your LinkedIn '
+        'Company Page cover photo.',
+        style: LandingType.body(16, height: 1.55, color: LandingColors.ink62),
+      ),
+      const SizedBox(height: 24),
+      LandingField(
+        controller: _position,
+        label: 'Your position',
+        placeholder: 'e.g. Founder & CEO',
+        onChanged: (String value) =>
+            ref.read(bannerControllerProvider.notifier).setPosition(value),
+      ),
+      const SizedBox(height: 24),
+      _Carousel(
+        state: state,
+        controller: _pages,
+        captureKey: _captureKey,
+        onPageChanged: (int index) =>
+            ref.read(bannerControllerProvider.notifier).selectTemplate(index),
+      ),
+      const SizedBox(height: 16),
+      _Dots(count: state.templates.length, index: state.index),
+      const SizedBox(height: 32),
+      _ApplyPanel(state: state, onApply: _apply),
+    ]);
   }
 
   /// Rasterises the selected preview and hands the PNG to LinkedIn.
@@ -247,8 +249,7 @@ class _Carousel extends StatelessWidget {
       // A fixed height, because a PageView needs one. 132 fits a 4:1 LinkedIn
       // cover across a phone's width with room to breathe; a template whose
       // normalised bounding box is squarer letterboxes inside it rather than
-      // overflowing. Not a Zave token — there is no token for "as tall as a
-      // cover image happens to be".
+      // overflowing.
       height: 132,
       child: PageView.builder(
         controller: controller,
@@ -280,16 +281,16 @@ class _Carousel extends StatelessWidget {
               : ColoredBox(
                   color: cssColor(
                     design.canvas.background,
-                    fallback: ZaveColors.midnight,
+                    fallback: LandingColors.inkCardTop,
                   ),
                   child: DesignCanvas(data: design),
                 );
 
           return Padding(
-            padding: EdgeInsets.symmetric(horizontal: ZaveSpace.sm),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             child: AnimatedOpacity(
-              duration: ZaveMotion.fast,
-              curve: ZaveMotion.curve,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
               opacity: active ? 1 : 0.4,
               child: Center(
                 child: active
@@ -317,18 +318,17 @@ class _Dots extends StatelessWidget {
     children: <Widget>[
       for (int i = 0; i < count; i++)
         Padding(
-          padding: EdgeInsets.symmetric(horizontal: ZaveSpace.xs),
+          padding: const EdgeInsets.symmetric(horizontal: 3),
           child: AnimatedContainer(
-            duration: ZaveMotion.fast,
-            curve: ZaveMotion.curve,
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
             // A hairline bar rather than a dot. The web's 6px/64px pair is
-            // scaled down for a phone; no Zave token covers an indicator.
+            // scaled down for a phone.
             height: 4,
             width: i == index ? 40 : 10,
             decoration: BoxDecoration(
-              // Selected inverts to solid white, exactly as a chip does.
-              color: i == index ? ZaveColors.white : ZaveColors.rule,
-              borderRadius: ZaveRadius.pillBr,
+              color: i == index ? LandingColors.white : LandingColors.tickOff,
+              borderRadius: BorderRadius.circular(999),
             ),
           ),
         ),
@@ -354,72 +354,85 @@ class _ApplyPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool unlinked = state.organizationId == null;
 
-    return ZaveCard(
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 24,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (state.status == BannerApplyStatus.done) ...<Widget>[
-            Row(
-              children: <Widget>[
-                const ZaveDot(ZaveColors.green),
-                SizedBox(width: ZaveSpace.sm),
-                Text('APPLIED', style: ZaveType.kicker),
-              ],
+            const LandingChip(label: 'Applied', dot: LandingColors.live),
+            const SizedBox(height: 10),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'Your Company Page cover photo has been replaced.',
+                style: _body,
+              ),
             ),
-            SizedBox(height: ZaveSpace.md),
-            Text(
-              'Your Company Page cover photo has been replaced.',
-              style: ZaveType.bodyMuted,
-            ),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
           ],
           if (state.error != null) ...<Widget>[
-            Row(
-              children: <Widget>[
-                // Amber, not red. Zave has no red, and a banner that did not
-                // apply is a retry, not a catastrophe.
-                const ZaveDot(ZaveColors.amber),
-                SizedBox(width: ZaveSpace.sm),
-                Expanded(child: Text(state.error!, style: ZaveType.bodyMuted)),
-              ],
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                state.error!,
+                style: LandingType.body(
+                  14,
+                  height: 1.45,
+                  color: LandingColors.error,
+                ),
+              ),
             ),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
           ],
-          ZaveButton(
+          PrimaryButton(
             label: unlinked
                 ? 'No Company Page linked'
                 : 'Apply to Company Page',
-            kind: ZaveButtonKind.primarySmall,
             busy: state.isBusy,
             expand: true,
             onPressed: state.canApply ? onApply : null,
           ),
-          SizedBox(height: ZaveSpace.lg),
-          Container(height: 1, color: ZaveColors.rule),
-          SizedBox(height: ZaveSpace.lg),
-          Text('OR APPLY IT YOURSELF', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 18),
+          Container(height: 1, color: LandingColors.hairline),
+          const SizedBox(height: 18),
+          const LandingLabel('Or apply it yourself', size: 13),
+          const SizedBox(height: 8),
           Text(
             unlinked
                 ? 'Link a Company Page in Settings to apply it from here. '
                       'Until then, the steps below are the manual route.'
                 : 'If LinkedIn refuses the upload, these are the same steps '
                       'the web app walks you through.',
-            style: ZaveType.caption,
+            style: LandingType.body(
+              13,
+              height: 1.45,
+              color: LandingColors.ink50,
+            ),
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 12),
           // The web's "How to apply your banner" list. Its first step
           // ("Download the banner below") is dropped — there is nothing to
           // download here, and the remaining three are the actual instructions.
           for (final (int index, String step) in _manualSteps.indexed)
             Padding(
-              padding: EdgeInsets.only(bottom: ZaveSpace.sm),
+              padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('${index + 1}', style: ZaveType.num),
-                  SizedBox(width: ZaveSpace.md),
-                  Expanded(child: Text(step, style: ZaveType.bodyMuted)),
+                  SizedBox(
+                    width: 22,
+                    child: Text(
+                      '${index + 1}',
+                      style: LandingType.mono(
+                        13,
+                        color: LandingColors.lavender,
+                      ),
+                    ),
+                  ),
+                  Expanded(child: Text(step, style: _body)),
                 ],
               ),
             ),
@@ -427,4 +440,7 @@ class _ApplyPanel extends StatelessWidget {
       ),
     );
   }
+
+  static TextStyle get _body =>
+      LandingType.body(15, height: 1.5, color: LandingColors.ink88);
 }

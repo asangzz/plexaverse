@@ -92,18 +92,7 @@ class ContestWebLink extends ConsumerWidget {
     if (result is LinkOpened) return;
     await Clipboard.setData(ClipboardData(text: url));
     if (!context.mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: LandingColors.black,
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            'Could not open the page — link copied instead.',
-            style: ContestType.body,
-          ),
-        ),
-      );
+    showLandingToast(context, 'Could not open the page — link copied instead.');
   }
 }
 

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
+import 'mission_chrome.dart';
 
 /// The hand-off to LinkedIn's own editor.
 ///
@@ -71,47 +71,39 @@ class LinkedInHandoffCard extends ConsumerWidget {
   ) async {
     final String? message = await openLinkOrCopy(ref, url);
     if (message == null || !context.mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: ZaveColors.deep,
-          behavior: SnackBarBehavior.floating,
-          content: Text(message, style: ZaveType.body),
-        ),
-      );
+    showLandingToast(context, message);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final String? url = _url;
 
-    return ZaveCard(
+    return MissionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(title.toUpperCase(), style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.md),
+          LandingLabel(title, size: 13),
+          const SizedBox(height: 12),
 
           _CopyButton(label: copyLabel, payload: payload),
 
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 16),
 
           if (url == null)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                // Amber: waiting on something, not an error.
-                Padding(
-                  padding: EdgeInsets.only(top: ZaveSpace.xs + 2),
-                  child: const ZaveDot(ZaveColors.amber),
+                // The XP amber: waiting on something, not an error.
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: MissionDot(LandingColors.xp),
                 ),
-                SizedBox(width: ZaveSpace.sm),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Connect a LinkedIn account in Settings and the direct '
                     'edit link will appear here.',
-                    style: ZaveType.caption,
+                    style: missionCaptionStyle,
                   ),
                 ),
               ],
@@ -120,40 +112,47 @@ class LinkedInHandoffCard extends ConsumerWidget {
             // The action, not an instruction. This opens the LinkedIn app on
             // the exact edit screen named by `editPath`, so the two steps are
             // "copy" then "open" rather than "copy, then go and find it".
-            ZaveButton(
+            PrimaryButton(
               label: 'Open LinkedIn',
-              icon: const Icon(AppIcons.openExternal),
+              trailingIcon: LandingIcons.external,
+              expand: true,
               onPressed: () => _open(context, ref, url),
             ),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 18),
 
-            // Kept below the button, not deleted with the old "open this in
-            // your browser" heading. A user on a desktop-synced device, or
-            // one whose hand-off fails, still needs the literal URL — and it
-            // is the one thing this card cannot regenerate for them.
-            Text('OR USE THIS LINK', style: ZaveType.kicker),
-            SizedBox(height: ZaveSpace.sm),
+            // Kept below the button. A user whose hand-off fails still needs
+            // the literal URL — and it is the one thing this card cannot
+            // regenerate for them.
+            const LandingLabel('Or use this link', size: 13),
+            const SizedBox(height: 8),
             Container(
               width: double.infinity,
-              decoration: ZaveSurface.codeBlock,
-              padding: ZaveSpace.inputPad,
-              child: SelectableText(url, style: ZaveType.mono),
+              decoration: BoxDecoration(
+                color: LandingColors.black,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: LandingColors.glassLine),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: SelectableText(
+                url,
+                style: LandingType.mono(13, color: LandingColors.ink88),
+              ),
             ),
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 10),
             _CopyButton(label: 'Copy link', payload: url),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
             for (int i = 0; i < steps.length; i++) ...<Widget>[
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   SizedBox(
                     width: 24,
-                    child: Text('${i + 1}', style: ZaveType.num),
+                    child: Text('${i + 1}', style: missionNumberStyle),
                   ),
-                  Expanded(child: Text(steps[i], style: ZaveType.bodyMuted)),
+                  Expanded(child: Text(steps[i], style: missionBodyStyle)),
                 ],
               ),
-              if (i < steps.length - 1) SizedBox(height: ZaveSpace.sm),
+              if (i < steps.length - 1) const SizedBox(height: 8),
             ],
           ],
         ],
@@ -186,9 +185,9 @@ class _CopyButtonState extends State<_CopyButton> {
   }
 
   @override
-  Widget build(BuildContext context) => ZaveButton(
+  Widget build(BuildContext context) => GhostButton(
     label: _copied ? 'Copied' : widget.label,
-    icon: Icon(_copied ? AppIcons.check : AppIcons.copy),
+    icon: _copied ? LandingIcons.check : LandingIcons.copy,
     onPressed: widget.payload.isEmpty ? null : _copy,
     expand: true,
   );

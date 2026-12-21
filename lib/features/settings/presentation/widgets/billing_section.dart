@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart' show ZaveButtonKind;
 import '../../../contest/application/contest_controllers.dart'
     show contestConsistencyProvider;
 import '../../../contest/domain/contest_consistency.dart' show ConsistencyView;
@@ -622,7 +621,6 @@ class _AutopayPanelState extends ConsumerState<AutopayPanel> {
                     source: BillingStateSource.checkout,
                     showQuestion: true,
                     submitLabel: 'Save and continue',
-                    submitKind: ZaveButtonKind.brand,
                     onSaved: (SavedBillingState _) {
                       ref.read(billingStateAskProvider.notifier).clear();
                       _restart(restart);

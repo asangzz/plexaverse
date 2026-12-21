@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../router/zave_routes.dart';
-import '../ui/zave/zave_kit.dart';
+import '../ui/landing/landing_kit.dart';
 import 'plan_refusal.dart';
 
 /// The one sheet every AI feature opens when the plan says no.
@@ -25,87 +25,57 @@ class PlanLimitSheet extends StatelessWidget {
   final DateTime? now;
 
   static Future<void> show(BuildContext context, PlanRefusal refusal) {
-    return showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
+    return LandingSheet.show<void>(
+      context,
       builder: (BuildContext _) => PlanLimitSheet(refusal: refusal),
     );
   }
 
+  /// The web's PlanLimitModal on the kit's sheet: the title, the server's
+  /// sentence, when the limit comes back, and the footer — a quiet "Not now"
+  /// / "OK" and, only for a missing plan, "See plans".
   @override
   Widget build(BuildContext context) {
     final String? back = refusal.isLimit ? refusal.backAtLabel(now: now) : null;
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-      ),
-      decoration: BoxDecoration(
-        gradient: ZaveGround.base,
-        border: const Border(
-          top: BorderSide(color: ZaveGlass.headerBorder, width: 1),
+    return LandingSheet(
+      title: refusal.needsPlan ? 'Needs a plan' : 'Limit reached',
+      footer: <Widget>[
+        GhostButton(
+          label: refusal.needsPlan ? 'Not now' : 'OK',
+          onPressed: () => Navigator.of(context).pop(),
         ),
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(ZaveRadius.cardLg),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(ZaveSpace.gutter),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Center(
-                child: Container(
-                  height: 4,
-                  width: 40,
-                  decoration: BoxDecoration(
-                    color: ZaveColors.rule,
-                    borderRadius: ZaveRadius.pillBr,
-                  ),
-                ),
-              ),
-              SizedBox(height: ZaveSpace.xl),
-              Text(
-                refusal.needsPlan ? 'Needs a plan' : 'Limit reached',
-                style: ZaveType.h3,
-              ),
-              SizedBox(height: ZaveSpace.sm),
-              Text(refusal.message, style: ZaveType.body),
-              if (back != null) ...<Widget>[
-                SizedBox(height: ZaveSpace.md),
-                Text(
-                  back,
-                  style: ZaveType.label.copyWith(color: ZaveColors.amber),
-                ),
-              ],
-              SizedBox(height: ZaveSpace.xl),
-              if (refusal.needsPlan) ...<Widget>[
-                // Brand blue: the one colour Zave reserves for the upgrade
-                // path, which this is.
-                ZaveButton.brand(
-                  label: 'See plans',
-                  expand: true,
-                  onPressed: () {
-                    // Read the router before popping: the sheet's context is
-                    // gone once it closes.
-                    final GoRouter router = GoRouter.of(context);
-                    Navigator.of(context).pop();
-                    router.push(ZaveRoutes.pricing);
-                  },
-                ),
-                SizedBox(height: ZaveSpace.sm),
-              ],
-              ZaveButton(
-                label: refusal.needsPlan ? 'Not now' : 'OK',
-                expand: true,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
+        if (refusal.needsPlan)
+          PrimaryButton(
+            label: 'See plans',
+            onPressed: () {
+              // Read the router before popping: the sheet's context is
+              // gone once it closes.
+              final GoRouter router = GoRouter.of(context);
+              Navigator.of(context).pop();
+              router.push(ZaveRoutes.pricing);
+            },
           ),
-        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              refusal.message,
+              style: LandingType.body(
+                15,
+                height: 1.65,
+                color: LandingColors.ink62,
+              ),
+            ),
+          ),
+          if (back != null) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(back, style: LandingType.body(13, color: LandingColors.ink55)),
+          ],
+        ],
       ),
     );
   }

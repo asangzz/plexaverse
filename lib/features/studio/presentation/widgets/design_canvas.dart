@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/studio_design.dart';
 import 'css_value.dart';
 
@@ -35,9 +35,9 @@ import 'css_value.dart';
 /// which is the bug the web's TemplateCustomizer has and this deliberately
 /// does not reproduce (it sizes text in `vh`, so a phone mis-scales it).
 ///
-/// Zave note: the surface INSIDE this box is the user's artwork and uses the
-/// user's colours. The frame around it is Zave's — [ZaveGlass.rest] fill,
-/// [ZaveColors.rule] hairline — so a design never looks like app chrome.
+/// Kit note: the surface INSIDE this box is the user's artwork and uses the
+/// user's colours. The frame around it is the Landing kit's — glass fill,
+/// glass line — so a design never looks like app chrome.
 class DesignCanvas extends StatelessWidget {
   const DesignCanvas({required this.data, this.highlightId, super.key});
 
@@ -53,11 +53,14 @@ class DesignCanvas extends StatelessWidget {
     final StudioCanvas canvas = data.canvas;
 
     return ClipRRect(
-      borderRadius: ZaveRadius.cardSmBr,
+      borderRadius: BorderRadius.circular(20),
       child: AspectRatio(
         aspectRatio: canvas.aspectRatio,
         child: ColoredBox(
-          color: cssColor(canvas.background, fallback: ZaveColors.midnight),
+          color: cssColor(
+            canvas.background,
+            fallback: LandingColors.inkCardTop,
+          ),
           child: FittedBox(
             fit: BoxFit.contain,
             child: SizedBox(
@@ -118,7 +121,7 @@ class _ElementBox extends StatelessWidget {
     if (highlighted) {
       body = DecoratedBox(
         decoration: BoxDecoration(
-          border: Border.all(color: ZaveColors.white, width: 2),
+          border: Border.all(color: LandingColors.white, width: 2),
         ),
         child: body,
       );
@@ -256,7 +259,7 @@ class _ElementBody extends StatelessWidget {
               ? FontStyle.italic
               : FontStyle.normal,
           // For a text node `fill` is the TEXT colour, not a background.
-          color: cssColor(element.fill, fallback: ZaveColors.white),
+          color: cssColor(element.fill, fallback: LandingColors.white),
           letterSpacing: element.letterSpacing,
           // The web stores lineHeight in PIXELS; Flutter's `height` is a
           // multiple of the font size.
@@ -267,7 +270,10 @@ class _ElementBody extends StatelessWidget {
             if (element.underline) TextDecoration.underline,
             if (element.linethrough) TextDecoration.lineThrough,
           ]),
-          decorationColor: cssColor(element.fill, fallback: ZaveColors.white),
+          decorationColor: cssColor(
+            element.fill,
+            fallback: LandingColors.white,
+          ),
         ),
       ),
     );
@@ -284,8 +290,8 @@ class _ElementBody extends StatelessWidget {
       // editor below, so this reads as a slot rather than as a failure.
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: ZaveGlass.rest,
-          border: Border.all(color: ZaveColors.rule, width: 1),
+          color: LandingColors.glass,
+          border: Border.all(color: LandingColors.glassLine, width: 1),
           borderRadius: BorderRadius.circular(radius),
         ),
       );
@@ -296,7 +302,7 @@ class _ElementBody extends StatelessWidget {
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
-      errorBuilder: (_, _, _) => const ColoredBox(color: ZaveGlass.rest),
+      errorBuilder: (_, _, _) => const ColoredBox(color: LandingColors.glass),
     );
 
     if (element.maskShape == 'ellipse') return ClipOval(child: image);
