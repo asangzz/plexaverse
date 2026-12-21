@@ -234,6 +234,36 @@ void main() {
       final double primaryY = t.getTopLeft(find.text('Stop autopay')).dy;
       final double ghostY = t.getTopLeft(find.text('Keep autopay')).dy;
       expect(primaryY, lessThan(ghostY));
+      // Board: padding-top 12, a 4px handle, 14px gap → the title at 30.
+      final double sheetTop = t.getTopLeft(find.byType(LandingSheet)).dy;
+      expect(t.getTopLeft(find.text('Stop autopay?')).dy - sheetTop, 30);
+      // The sheet's actions are the boards' 52px, sized or not.
+      expect(
+        t
+            .getSize(
+              find
+                  .ancestor(
+                    of: find.text('Stop autopay'),
+                    matching: find.byType(AnimatedContainer),
+                  )
+                  .first,
+            )
+            .height,
+        52,
+      );
+      expect(
+        t
+            .getSize(
+              find
+                  .ancestor(
+                    of: find.text('Keep autopay'),
+                    matching: find.byType(AnimatedContainer),
+                  )
+                  .first,
+            )
+            .height,
+        52,
+      );
       await t.tap(find.bySemanticsLabel('Close'));
       await t.pumpAndSettle();
       expect(find.text('Stop autopay?'), findsNothing);

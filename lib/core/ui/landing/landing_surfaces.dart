@@ -212,12 +212,18 @@ class LandingNote extends StatelessWidget {
     this.glyphColor = LandingColors.ink88,
     this.tone = LandingNoteTone.glass,
     this.child,
+    this.announce = true,
     super.key,
   });
 
   final String title;
   final String? body;
   final LandingGlyph? glyph;
+
+  /// Read out when it appears (the boards' `role="alert"` / `status` notes).
+  /// False for a note that is simply part of the page, so a screen reader is
+  /// not interrupted each time the page is drawn.
+  final bool announce;
 
   /// The icon's colour: white/88 for news, [LandingColors.red] for an error,
   /// [LandingColors.amber] for a warning.
@@ -239,7 +245,7 @@ class LandingNote extends StatelessWidget {
       LandingNoteTone.live => (LandingColors.liveTint, LandingColors.liveLine),
     };
     return Semantics(
-      liveRegion: true,
+      liveRegion: announce,
       container: true,
       child: Container(
         width: double.infinity,

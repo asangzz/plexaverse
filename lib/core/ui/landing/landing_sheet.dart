@@ -53,7 +53,8 @@ class LandingSheet extends StatelessWidget {
       enableDrag: dismissible,
       useSafeArea: true,
       backgroundColor: const Color(0x00000000),
-      barrierColor: const Color(0xB3000000),
+      // The boards' scrim: black/72.
+      barrierColor: const Color(0xB8000000),
       builder: builder,
     );
   }
@@ -89,95 +90,111 @@ class LandingSheet extends StatelessWidget {
           ),
           child: SafeArea(
             top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Stack(
               children: <Widget>[
-                // The handle: 12px from the top edge, in a 44px target that
-                // closes the sheet (the boards' only way out but a swipe).
-                Center(
-                  child: showClose
-                      ? Semantics(
-                          button: true,
-                          label: closeLabel,
-                          excludeSemantics: true,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => Navigator.of(context).maybePop(),
-                            child: const SizedBox(
-                              width: 88,
-                              height: LandingSize.hit,
-                              child: Align(
-                                alignment: Alignment(0, -0.45),
-                                child: handle,
-                              ),
-                            ),
-                          ),
-                        )
-                      : const Padding(
-                          padding: EdgeInsets.only(top: 12, bottom: 14),
-                          child: handle,
-                        ),
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      18,
-                      0,
-                      18,
-                      actions.isEmpty ? 22 : 14,
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    // The handle: 12px from the top edge, the title 14px under
+                    // it (the boards' `padding: 12px …; gap: 14px`). Its 44px
+                    // "Close" target is laid over it below, so the target never
+                    // pushes the title down.
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12, bottom: 14),
+                      child: Center(child: handle),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Semantics(
-                          header: true,
-                          child: hideTitle
-                              ? Semantics(
-                                  label: title,
-                                  child: const SizedBox.shrink(),
-                                )
-                              : Text(
-                                  title,
-                                  style: LandingType.display(
-                                    26,
-                                    weight: FontWeight.w800,
-                                    em: -0.04,
-                                    height: 1.08,
-                                  ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(
+                          18,
+                          0,
+                          18,
+                          actions.isEmpty ? 22 : 14,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Semantics(
+                              header: true,
+                              child: hideTitle
+                                  ? Semantics(
+                                      label: title,
+                                      child: const SizedBox.shrink(),
+                                    )
+                                  : Text(
+                                      title,
+                                      style: LandingType.display(
+                                        26,
+                                        weight: FontWeight.w800,
+                                        em: -0.04,
+                                        height: 1.08,
+                                      ),
+                                    ),
+                            ),
+                            if (description != null) ...<Widget>[
+                              SizedBox(height: hideTitle ? 0 : 14),
+                              Text(
+                                description!,
+                                style: LandingType.body(
+                                  15,
+                                  height: 1.6,
+                                  color: LandingColors.ink62,
                                 ),
+                              ),
+                            ],
+                            if (child is! SizedBox ||
+                                (child as SizedBox).height != 0) ...<Widget>[
+                              const SizedBox(height: 14),
+                              child,
+                            ],
+                          ],
                         ),
-                        if (description != null) ...<Widget>[
-                          SizedBox(height: hideTitle ? 0 : 14),
-                          Text(
-                            description!,
-                            style: LandingType.body(
-                              15,
-                              height: 1.6,
-                              color: LandingColors.ink62,
-                            ),
-                          ),
-                        ],
-                        if (child is! SizedBox ||
-                            (child as SizedBox).height != 0) ...<Widget>[
-                          const SizedBox(height: 14),
-                          child,
-                        ],
-                      ],
+                      ),
                     ),
-                  ),
+                    if (actions.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
+                        // The boards' sheet buttons are 52px: a kit button
+                        // that names no size takes `lg` here.
+                        child: LandingButtonSizeScope(
+                          size: LandingButtonSize.lg,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              for (
+                                int i = 0;
+                                i < actions.length;
+                                i++
+                              ) ...<Widget>[
+                                if (i > 0) const SizedBox(height: 10),
+                                actions[i],
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                if (actions.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        for (int i = 0; i < actions.length; i++) ...<Widget>[
-                          if (i > 0) const SizedBox(height: 10),
-                          actions[i],
-                        ],
-                      ],
+                if (showClose)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Semantics(
+                        button: true,
+                        label: closeLabel,
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => Navigator.of(context).maybePop(),
+                          child: const SizedBox(
+                            width: 88,
+                            height: LandingSize.hit,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -208,6 +225,7 @@ Future<bool> showLandingConfirm(
       footer: <Widget>[
         PrimaryButton(
           label: confirmLabel,
+          size: LandingButtonSize.lg,
           onPressed: () => Navigator.of(ctx).pop(true),
         ),
         GhostButton(

@@ -10,6 +10,25 @@ import '../motion/app_haptics.dart';
 /// most boards (LandingSignIn "Continue", LandingAuthStates).
 enum LandingButtonSize { md, lg, xl }
 
+/// The size a kit button takes when its caller names none: a sheet's
+/// actions are the boards' 52px (`lg`) without every caller saying so.
+class LandingButtonSizeScope extends InheritedWidget {
+  const LandingButtonSizeScope({
+    required this.size,
+    required super.child,
+    super.key,
+  });
+
+  final LandingButtonSize size;
+
+  static LandingButtonSize? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<LandingButtonSizeScope>()
+      ?.size;
+
+  @override
+  bool updateShouldNotify(LandingButtonSizeScope old) => old.size != size;
+}
+
 /// Tracks a press so a control can show its pressed fill (the web's hover).
 class LandingPressable extends StatefulWidget {
   const LandingPressable({
@@ -86,7 +105,7 @@ class _KitButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.busy = false,
-    this.size = LandingButtonSize.md,
+    this.size,
     this.icon,
     this.trailingIcon,
     this.expand = false,
@@ -97,7 +116,10 @@ class _KitButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final bool busy;
-  final LandingButtonSize size;
+
+  /// Null takes the size of the place it sits in ([LandingButtonSizeScope]
+  /// — a sheet's actions are `lg`), else `md`.
+  final LandingButtonSize? size;
   final LandingGlyph? icon;
   final LandingGlyph? trailingIcon;
   final bool expand;
@@ -106,6 +128,10 @@ class _KitButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool enabled = onPressed != null && !busy;
+    final LandingButtonSize size =
+        this.size ??
+        LandingButtonSizeScope.maybeOf(context) ??
+        LandingButtonSize.md;
     final bool lg = size != LandingButtonSize.md;
     final double minHeight = switch (size) {
       LandingButtonSize.md => LandingSize.hit,
@@ -208,7 +234,7 @@ class PrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.busy = false,
-    this.size = LandingButtonSize.md,
+    this.size,
     this.icon,
     this.trailingIcon,
     this.expand = false,
@@ -222,7 +248,10 @@ class PrimaryButton extends StatelessWidget {
   /// Working: disabled, with a small spinner before the label. Keep the
   /// label — "Saving…" reads better than a bare spinner.
   final bool busy;
-  final LandingButtonSize size;
+
+  /// Null takes the size of the place it sits in ([LandingButtonSizeScope]
+  /// — a sheet's actions are `lg`), else `md`.
+  final LandingButtonSize? size;
   final LandingGlyph? icon;
   final LandingGlyph? trailingIcon;
 
@@ -257,7 +286,7 @@ class GhostButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.busy = false,
-    this.size = LandingButtonSize.md,
+    this.size,
     this.icon,
     this.trailingIcon,
     this.expand = false,
@@ -268,7 +297,10 @@ class GhostButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final bool busy;
-  final LandingButtonSize size;
+
+  /// Null takes the size of the place it sits in ([LandingButtonSizeScope]
+  /// — a sheet's actions are `lg`), else `md`.
+  final LandingButtonSize? size;
   final LandingGlyph? icon;
   final LandingGlyph? trailingIcon;
   final bool expand;
@@ -294,7 +326,7 @@ class QuietButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.busy = false,
-    this.size = LandingButtonSize.md,
+    this.size,
     this.icon,
     this.trailingIcon,
     this.semanticLabel,
@@ -304,7 +336,10 @@ class QuietButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final bool busy;
-  final LandingButtonSize size;
+
+  /// Null takes the size of the place it sits in ([LandingButtonSizeScope]
+  /// — a sheet's actions are `lg`), else `md`.
+  final LandingButtonSize? size;
   final LandingGlyph? icon;
   final LandingGlyph? trailingIcon;
   final String? semanticLabel;
