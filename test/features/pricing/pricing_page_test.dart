@@ -176,8 +176,8 @@ void main() {
     expect(text, contains('Posts'));
     expect(text, contains('Carousels'));
     expect(text, contains('4 a month'));
-    // The mock has one post used today.
-    expect(text, contains('2 left today'));
+    // The mock has one post used this week (posts count by the week, 14).
+    expect(text, contains('13 left this week'));
     expect(
       text,
       contains('Get a month free when a friend you refer subscribes'),

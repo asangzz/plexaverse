@@ -5,7 +5,8 @@
 ///
 /// Until 10 Nov 2026 a plan bought 11,000 wallet XP and every AI feature spent
 /// it. Wallet XP was retired: the plan itself pays for the features, and each
-/// one has a limit a day or a month, counted on India time for everyone. This
+/// one has a limit a day, a week or a month, counted on India time for
+/// everyone. This
 /// row is that limit plus how much of it is used — the same table the server's
 /// gates count against, so the Pricing screen cannot promise more than the
 /// product allows.
@@ -14,17 +15,28 @@
 /// shape, and the static [Allowance.defaults] below has to be `const`.
 library;
 
-/// `'day'` or `'month'` on the wire.
+/// `'day'`, `'week'` or `'month'` on the wire.
+///
+/// Posts and images count by the WEEK (14 each, Sunday → Saturday on India
+/// time — web `lib/usage-limits.ts`, owner 12 Dec 2026); reading `week` as a
+/// day told users "14 a day" when they had 14 for the whole week.
 enum AllowancePeriod {
   day,
+  week,
   month;
 
-  static AllowancePeriod parse(Object? raw) =>
-      raw == 'month' ? AllowancePeriod.month : AllowancePeriod.day;
+  static AllowancePeriod parse(Object? raw) => switch (raw) {
+    'month' => AllowancePeriod.month,
+    'week' => AllowancePeriod.week,
+    _ => AllowancePeriod.day,
+  };
 
-  /// "left today" / "left this month".
-  String get leftSuffix =>
-      this == AllowancePeriod.month ? 'left this month' : 'left today';
+  /// "left today" / "left this week" / "left this month".
+  String get leftSuffix => switch (this) {
+    AllowancePeriod.day => 'left today',
+    AllowancePeriod.week => 'left this week',
+    AllowancePeriod.month => 'left this month',
+  };
 }
 
 class Allowance {
@@ -91,7 +103,7 @@ class Allowance {
     ];
   }
 
-  /// "3 a day" / "4 a month" / "Unlimited".
+  /// "15 a day" / "14 a week" / "4 a month" / "Unlimited".
   String get amountLabel {
     if (!enabled) return 'Unlimited';
     return '$limit a ${period.name}';
@@ -114,14 +126,14 @@ class Allowance {
     Allowance(
       key: 'ai_generate_post',
       label: 'Posts',
-      limit: 3,
-      period: AllowancePeriod.day,
+      limit: 14,
+      period: AllowancePeriod.week,
     ),
     Allowance(
       key: 'ai_generate_image',
-      label: 'Posters and images',
-      limit: 3,
-      period: AllowancePeriod.day,
+      label: 'AI images',
+      limit: 14,
+      period: AllowancePeriod.week,
     ),
     Allowance(
       key: 'ai_generate_comment',

@@ -66,12 +66,25 @@ void main() {
     });
   });
 
+  test('a week row reads as a week, not a day', () {
+    final Allowance? a = Allowance.fromJson(<String, dynamic>{
+      'key': 'ai_generate_post',
+      'label': 'Posts',
+      'limit': 14,
+      'period': 'week',
+      'remaining': 9,
+    });
+    expect(a!.period, AllowancePeriod.week);
+    expect(a.amountLabel, '14 a week');
+    expect(a.remainingLabel, '9 left this week');
+  });
+
   test('the static defaults mirror the web table', () {
     final Map<String, String> byKey = <String, String>{
       for (final Allowance a in Allowance.defaults) a.key: a.amountLabel,
     };
-    expect(byKey['ai_generate_post'], '3 a day');
-    expect(byKey['ai_generate_image'], '3 a day');
+    expect(byKey['ai_generate_post'], '14 a week');
+    expect(byKey['ai_generate_image'], '14 a week');
     expect(byKey['ai_generate_comment'], '15 a day');
     expect(byKey['ai_generate_headshot'], '3 a month');
     expect(byKey['ai_generate_carousel'], '4 a month');

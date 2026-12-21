@@ -157,9 +157,11 @@ class PlanRefusal {
     }
   }
 
-  static String _defaultLimitMessage(Object? period) => period == 'month'
-      ? "You've used this month's limit for this."
-      : "You've used today's limit for this.";
+  static String _defaultLimitMessage(Object? period) => switch (period) {
+    'month' => "You've used this month's limit for this.",
+    'week' => "You've used this week's limit for this.",
+    _ => "You've used today's limit for this.",
+  };
 
   static int? _int(Object? v) => v is num ? v.toInt() : null;
 
