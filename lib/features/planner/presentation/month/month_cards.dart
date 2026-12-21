@@ -354,7 +354,10 @@ class MonthPostCard extends ConsumerWidget {
               Flexible(
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: LandingChip(label: chipLabel, dot: chipDot),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: LandingChip(label: chipLabel, dot: chipDot),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -971,39 +974,52 @@ class _PostActions extends StatelessWidget {
     }
 
     final bool late = state == MonthState.late;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: <Widget>[
-        rewrite,
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            ?edit,
-            const SizedBox(width: 8),
-            if (late)
-              CardButton(
-                label: publishing ? 'Publishing…' : 'Publish now',
-                busy: publishing,
-                semanticLabel: publishing
-                    ? null
-                    : slot?.status == SlotStatus.approved
-                    ? 'Publish $weekday’s post now'
-                    : 'Approve and publish $weekday’s post now',
-                onPressed: onPublish,
-              )
-            else
-              CardButton(
-                label: approving ? 'Approving…' : 'Approve',
-                glyph: MonthGlyphs.check,
-                glyphSize: 17,
-                glyphColor: LandingColors.live,
-                busy: approving,
-                semanticLabel: approving ? null : 'Approve $weekday’s post',
-                onPressed: onApprove,
+    // Scaled down, never cut, where a large text size makes the three
+    // buttons wider than the card.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minWidth: monthCardWidth(context) - 32),
+        child: IntrinsicWidth(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              rewrite,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  ?edit,
+                  const SizedBox(width: 8),
+                  if (late)
+                    CardButton(
+                      label: publishing ? 'Publishing…' : 'Publish now',
+                      busy: publishing,
+                      semanticLabel: publishing
+                          ? null
+                          : slot?.status == SlotStatus.approved
+                          ? 'Publish $weekday’s post now'
+                          : 'Approve and publish $weekday’s post now',
+                      onPressed: onPublish,
+                    )
+                  else
+                    CardButton(
+                      label: approving ? 'Approving…' : 'Approve',
+                      glyph: MonthGlyphs.check,
+                      glyphSize: 17,
+                      glyphColor: LandingColors.live,
+                      busy: approving,
+                      semanticLabel: approving
+                          ? null
+                          : 'Approve $weekday’s post',
+                      onPressed: onApprove,
+                    ),
+                ],
               ),
-          ],
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -1482,9 +1498,12 @@ class MonthVideoCard extends StatelessWidget {
             const Flexible(
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: LandingChip(
-                  label: 'Video · script',
-                  dot: LandingColors.magenta,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: LandingChip(
+                    label: 'Video · script',
+                    dot: LandingColors.magenta,
+                  ),
                 ),
               ),
             ),

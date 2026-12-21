@@ -130,6 +130,19 @@ class _Tag extends StatelessWidget {
 
 /// "Teach · Numbered steps · Text card", and the format's one line. Shown on
 /// a playbook day only.
+/// "Written from: the headline" (or "News: …" before it is written) — only
+/// while the day is, or was written as, the news post: a stale pick makes the
+/// server write the day in its usual format and rewrite `formatId`, but it
+/// leaves the headlines on the slot.
+String? slotNewsLine(PlanSlot slot) {
+  final SlotNews? news = slot.news;
+  final NewsCandidate? headline = news != null && slot.formatId == news.formatId
+      ? news.chosen
+      : null;
+  if (headline == null) return null;
+  return '${slot.hasPost ? 'Written from' : 'News'}: ${headline.title}';
+}
+
 class SlotFormatBlock extends StatelessWidget {
   const SlotFormatBlock({required this.slot, super.key});
 
@@ -159,6 +172,10 @@ class SlotFormatBlock extends StatelessWidget {
               : '${rolePurpose(role)}. ${format.oneLine}',
           style: _body,
         ),
+        if (slotNewsLine(slot) case final String line) ...<Widget>[
+          const SizedBox(height: 8),
+          Text(line, style: _body.copyWith(color: LandingColors.periwinkle)),
+        ],
         if (slot.formatFellBack && role == PostRole.story) ...<Widget>[
           const SizedBox(height: 8),
           Text('Add a real story to unlock story posts.', style: _quiet),

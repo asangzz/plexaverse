@@ -1084,8 +1084,9 @@ class _SnapPhysics extends ScrollPhysics {
       position.minScrollExtent,
       position.maxScrollExtent,
     );
-    if ((target - position.pixels).abs() < toleranceFor(position).distance)
+    if ((target - position.pixels).abs() < toleranceFor(position).distance) {
       return null;
+    }
     return ScrollSpringSimulation(
       spring,
       position.pixels,
