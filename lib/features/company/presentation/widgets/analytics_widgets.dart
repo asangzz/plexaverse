@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/company_post.dart';
 import 'company_formats.dart';
 
@@ -30,23 +30,24 @@ class CompanyStatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 24,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              Expanded(
-                child: Text(label.toUpperCase(), style: ZaveType.kicker),
-              ),
-              SizedBox(width: ZaveSpace.md),
-              ZavePill(label: badge, color: ZaveColors.ink62),
+              Expanded(child: LandingLabel(label.toUpperCase(), size: 12)),
+              const SizedBox(width: 12),
+              LandingChip(label: badge),
             ],
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 14),
           Text(
             companyNumber.format(value),
-            style: ZaveType.h2,
+            style: LandingType.display(32, em: -0.02, height: 1.1),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -85,7 +86,7 @@ class CompanyProportionBar extends StatelessWidget {
     final double clamped = fraction.isFinite ? fraction.clamp(0.0, 1.0) : 0.0;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: ZaveSpace.lg),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -94,37 +95,35 @@ class CompanyProportionBar extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: ZaveType.label.copyWith(color: ZaveColors.ink62),
+                  style: LandingType.body(14, color: LandingColors.ink62),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              SizedBox(width: ZaveSpace.md),
-              Text(companyNumber.format(value), style: ZaveType.label),
+              const SizedBox(width: 12),
+              Text(companyNumber.format(value), style: LandingType.mono(13)),
             ],
           ),
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 8),
           ClipRRect(
-            borderRadius: ZaveRadius.pillBr,
+            borderRadius: BorderRadius.circular(999),
             child: SizedBox(
-              height: ZaveSpace.sm,
+              height: 8,
               width: double.infinity,
               child: Stack(
                 fit: StackFit.expand,
                 children: <Widget>[
-                  const ColoredBox(color: ZaveGlass.rest),
-                  // The web animates the fill from 0 over a full second. Zave's
-                  // motion is 150–200ms and does not draw attention to itself,
-                  // so the growth is kept but shortened to the token.
+                  const ColoredBox(color: LandingColors.tickOff),
+                  // The web animates the fill from 0; kept, but short.
                   TweenAnimationBuilder<double>(
                     tween: Tween<double>(begin: 0, end: clamped),
-                    duration: ZaveMotion.fast,
-                    curve: ZaveMotion.curve,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOut,
                     builder: (BuildContext context, double t, Widget? _) =>
                         FractionallySizedBox(
                           alignment: Alignment.centerLeft,
                           widthFactor: t,
-                          child: const ColoredBox(color: ZaveColors.white),
+                          child: const ColoredBox(color: LandingColors.white),
                         ),
                   ),
                 ],
@@ -152,8 +151,10 @@ class CompanyPostPerformanceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final DateTime? published = post.publishedOn;
 
-    return ZaveCard(
-      size: ZaveCardSize.compact,
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 24,
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -163,25 +164,29 @@ class CompanyPostPerformanceCard extends StatelessWidget {
                 published == null
                     ? 'UNDATED'
                     : companyShortDate.format(published).toUpperCase(),
-                style: ZaveType.kicker,
+                style: LandingType.mono(12, color: LandingColors.ink62),
               ),
               const Spacer(),
               Text(
                 '${post.stats.engagementRate.toStringAsFixed(2)}% ER',
-                style: ZaveType.caption.copyWith(color: ZaveColors.mint),
+                style: LandingType.mono(13, color: LandingColors.live),
               ),
             ],
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 10),
           Text(
             post.text,
-            style: ZaveType.bodyMuted,
+            style: LandingType.body(
+              15,
+              height: 1.5,
+              color: LandingColors.ink62,
+            ),
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
           ),
-          SizedBox(height: ZaveSpace.lg),
-          Container(height: 1, color: ZaveColors.rule),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 16),
+          Container(height: 1, color: LandingColors.hairline),
+          const SizedBox(height: 16),
           // Two rows of two, not the web's four columns. Four tracked
           // uppercase labels do not fit a 360px phone without ellipsising all
           // of them, and an ellipsised label is no better than the web's
@@ -192,7 +197,7 @@ class CompanyPostPerformanceCard extends StatelessWidget {
               _Metric(label: 'Reactions', value: post.stats.likeCount),
             ],
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 12),
           Row(
             children: <Widget>[
               _Metric(label: 'Comments', value: post.stats.commentCount),
@@ -218,14 +223,14 @@ class _Metric extends StatelessWidget {
       children: <Widget>[
         Text(
           companyNumber.format(value),
-          style: ZaveType.label,
+          style: LandingType.body(16, weight: FontWeight.w700),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        SizedBox(height: ZaveSpace.xs),
+        const SizedBox(height: 2),
         Text(
           label.toUpperCase(),
-          style: ZaveType.kicker,
+          style: LandingType.mono(11, color: LandingColors.ink50),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),

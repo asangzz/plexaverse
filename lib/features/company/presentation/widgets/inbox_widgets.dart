@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/company_post.dart';
 import '../../domain/inbox_comment.dart';
 import 'company_formats.dart';
@@ -21,48 +21,56 @@ class InboxPostRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final DateTime? published = post.publishedOn;
 
-    return ZaveCard(
-      size: ZaveCardSize.compact,
+    return LandingPressable(
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  published == null
-                      ? 'UNDATED'
-                      : companyFullDate.format(published).toUpperCase(),
-                  style: ZaveType.kicker,
+      semanticLabel: 'Open the inbox for this post',
+      builder: (BuildContext context, bool pressed) => Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: LandingColors.glassLine),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    published == null
+                        ? 'UNDATED'
+                        : companyFullDate.format(published).toUpperCase(),
+                    style: LandingType.mono(12, color: LandingColors.ink62),
+                  ),
                 ),
-              ),
-              if (post.isAdvocated) ...<Widget>[
-                // Amber is "waiting / featured" in this palette, which is what
-                // an advocacy feature is: queued for the team to amplify.
-                const ZaveDot(ZaveColors.amber),
-                SizedBox(width: ZaveSpace.sm),
-                Text(
-                  'Featured',
-                  style: ZaveType.caption.copyWith(color: ZaveColors.amber),
-                ),
-                SizedBox(width: ZaveSpace.md),
+                if (post.isAdvocated) ...<Widget>[
+                  // Amber: queued for the team to amplify.
+                  Text(
+                    'Featured',
+                    style: LandingType.body(13, color: LandingColors.xp),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                if (post.hasComments)
+                  Text(
+                    '${post.stats.commentCount} Comments',
+                    style: LandingType.body(
+                      13,
+                      color: LandingColors.periwinkle,
+                    ),
+                  ),
               ],
-              if (post.hasComments)
-                Text(
-                  '${post.stats.commentCount} Comments',
-                  style: ZaveType.caption.copyWith(color: ZaveColors.peri),
-                ),
-            ],
-          ),
-          SizedBox(height: ZaveSpace.md),
-          Text(
-            post.text,
-            style: ZaveType.body,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              post.text,
+              style: LandingType.body(15, height: 1.5),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -134,7 +142,7 @@ class _InboxCommentCardState extends State<InboxCommentCard> {
   /// (nothing happened and nothing needs to) and for one not yet sent — the
   /// dot only ever claims the reaction THIS session put on LinkedIn.
   Color get _reactSignal =>
-      widget.reacted ? ZaveColors.green : ZaveColors.ink35;
+      widget.reacted ? LandingColors.live : LandingColors.ink45;
 
   bool get _settled => widget.reacted || widget.alreadyReacted;
 
@@ -143,8 +151,10 @@ class _InboxCommentCardState extends State<InboxCommentCard> {
     final bool canPublish =
         !widget.publishing && _controller.text.trim().isNotEmpty;
 
-    return ZaveCard(
-      size: ZaveCardSize.compact,
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 24,
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -153,54 +163,59 @@ class _InboxCommentCardState extends State<InboxCommentCard> {
               Expanded(
                 child: Text(
                   InboxComment.authorFallback.toUpperCase(),
-                  style: ZaveType.kicker,
+                  style: LandingType.mono(12, color: LandingColors.ink62),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              SizedBox(width: ZaveSpace.md),
+              const SizedBox(width: 12),
               Text(
                 companyTimestamp.format(widget.comment.receivedAt),
-                style: ZaveType.caption,
+                style: LandingType.body(13, color: LandingColors.ink50),
               ),
             ],
           ),
-          SizedBox(height: ZaveSpace.md),
-          Text(widget.comment.text, style: ZaveType.body),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 10),
+          Text(widget.comment.text, style: LandingType.body(15, height: 1.5)),
+          const SizedBox(height: 12),
           Row(
             children: <Widget>[
-              ZaveDot(_reactSignal),
-              SizedBox(width: ZaveSpace.sm),
-              ZaveChip(
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: _reactSignal,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              ChipToggle(
                 label: _reactLabel,
-                selected: widget.reacted,
+                pressed: widget.reacted,
+                showCheck: false,
                 // A settled or in-flight reaction takes no more taps. The chip
-                // going inert IS the feedback — there is no second state to
-                // move to.
-                onTap: _settled || widget.reacting ? null : widget.onReact,
+                // going inert IS the feedback.
+                onPressed: _settled || widget.reacting ? null : widget.onReact,
               ),
             ],
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 16),
 
           // The reply editor. Indented and rule-separated, standing in for the
           // web's threaded connector lines — same "this hangs off the comment
           // above" reading, without two hairlines at negative offsets.
           Container(
-            padding: EdgeInsets.only(left: ZaveSpace.lg),
+            padding: const EdgeInsets.only(left: 14),
             decoration: const BoxDecoration(
-              border: Border(
-                left: BorderSide(color: ZaveColors.rule, width: 1),
-              ),
+              border: Border(left: BorderSide(color: LandingColors.ghostLine)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('SUGGESTED REPLY', style: ZaveType.kicker),
-                SizedBox(height: ZaveSpace.sm),
-                ZaveField(
+                LandingField(
                   controller: _controller,
-                  hint: 'Drafting reply...',
+                  label: 'Suggested reply',
+                  placeholder: 'Drafting reply...',
+                  multiline: true,
                   maxLines: 6,
                   minLines: 3,
                   onChanged: (String value) {
@@ -210,10 +225,10 @@ class _InboxCommentCardState extends State<InboxCommentCard> {
                     setState(() {});
                   },
                 ),
-                SizedBox(height: ZaveSpace.md),
+                const SizedBox(height: 10),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: ZaveButton(
+                  child: GhostButton(
                     label: 'Publish Only This',
                     onPressed: canPublish ? widget.onPublish : null,
                   ),

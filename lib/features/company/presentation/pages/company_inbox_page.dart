@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/company_controllers.dart';
 import '../../domain/company_post.dart';
 import '../../domain/company_repository.dart';
@@ -30,22 +30,30 @@ class CompanyInboxPage extends ConsumerWidget {
       companyPostsControllerProvider,
     );
 
-    return ZaveScaffold(
-      largeTitle: 'Community Inbox',
+    return LandingScaffold(
+      header: const LandingBackHeader(),
       body: RefreshIndicator(
-        color: ZaveColors.white,
-        backgroundColor: ZaveColors.deep,
+        color: LandingColors.white,
+        backgroundColor: LandingColors.black,
         onRefresh: () =>
             ref.read(companyPostsControllerProvider.notifier).forceRefresh(),
-        child: ZaveScrollView(
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
           children: <Widget>[
+            const LandingPageTitle('Community Inbox'),
+            const SizedBox(height: 12),
             Text(
               'Let AI draft replies to inbound comments on your Company posts.',
-              style: ZaveType.lead,
+              style: LandingType.body(
+                16,
+                height: 1.55,
+                color: LandingColors.ink62,
+              ),
             ),
-            SizedBox(height: ZaveSpace.xl),
-            Text('TARGET A POST', style: ZaveType.kicker),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 24),
+            const LandingLabel('TARGET A POST', size: 13),
+            const SizedBox(height: 12),
             ...posts.when(
               loading: () => <Widget>[
                 const CompanySkeletonList(count: 4, height: 128),
@@ -86,7 +94,7 @@ class CompanyInboxPage extends ConsumerWidget {
     return <Widget>[
       for (int i = 0; i < posts.length; i++) ...<Widget>[
         InboxPostRow(post: posts[i], onTap: () => _openPost(context, posts[i])),
-        if (i != posts.length - 1) SizedBox(height: ZaveSpace.md),
+        if (i != posts.length - 1) const SizedBox(height: 12),
       ],
     ];
   }

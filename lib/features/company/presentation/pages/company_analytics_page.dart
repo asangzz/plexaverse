@@ -3,8 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/company_controllers.dart';
 import '../../domain/company_analytics.dart';
 import '../../domain/company_post.dart';
@@ -38,32 +37,39 @@ class CompanyAnalyticsPage extends ConsumerWidget {
 
     final bool refreshing = analytics.isLoading || posts.isLoading;
 
-    return ZaveScaffold(
-      largeTitle: 'Company Analytics',
-      actions: <Widget>[
+    return LandingScaffold(
+      header: LandingBackHeader(
         // The web's "Refresh Data" button. It force-refreshes BOTH queries,
         // bypassing the server's 24-hour cache — which is the only path that
         // does, and the reason it must stay an explicit gesture.
-        ZaveIconButton(
-          icon: const Icon(AppIcons.refresh),
-          tooltip: refreshing ? 'Refreshing...' : 'Refresh Data',
+        trailing: LandingIconButton(
+          glyph: LandingIcons.retry,
+          label: refreshing ? 'Refreshing...' : 'Refresh Data',
           onPressed: refreshing ? null : () => _forceRefresh(ref),
         ),
-      ],
+      ),
       body: RefreshIndicator(
-        color: ZaveColors.white,
-        backgroundColor: ZaveColors.deep,
+        color: LandingColors.white,
+        backgroundColor: LandingColors.black,
         // Pull-to-refresh maps to the same force-refresh, because a pull is
         // exactly as deliberate a gesture as the button.
         onRefresh: () => _forceRefresh(ref),
-        child: ZaveScrollView(
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
           children: <Widget>[
+            const LandingPageTitle('Company Analytics'),
+            const SizedBox(height: 12),
             Text(
               'Measure your page growth, audience retention, and visitor '
               'metrics.',
-              style: ZaveType.lead,
+              style: LandingType.body(
+                16,
+                height: 1.55,
+                color: LandingColors.ink62,
+              ),
             ),
-            SizedBox(height: ZaveSpace.xl),
+            const SizedBox(height: 24),
             ...analytics.when(
               loading: () => <Widget>[
                 const CompanySkeletonList(count: 3, height: 128),
@@ -73,9 +79,9 @@ class CompanyAnalyticsPage extends ConsumerWidget {
               ],
               data: (CompanyAnalytics data) => _analyticsSections(data),
             ),
-            SizedBox(height: ZaveSpace.xxl),
-            Text('RECENT POST PERFORMANCE', style: ZaveType.kicker),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 32),
+            const LandingLabel('RECENT POST PERFORMANCE', size: 13),
+            const SizedBox(height: 12),
             ...posts.when(
               loading: () => <Widget>[
                 const CompanySkeletonList(count: 2, height: 180),
@@ -122,21 +128,21 @@ class CompanyAnalyticsPage extends ConsumerWidget {
         label: 'Total Followers',
         value: data.totalFollowers,
       ),
-      SizedBox(height: ZaveSpace.md),
+      const SizedBox(height: 12),
       CompanyStatTile(
         badge: 'Traffic',
         label: 'Page Views (All Time)',
         value: data.pageViews,
       ),
-      SizedBox(height: ZaveSpace.md),
+      const SizedBox(height: 12),
       CompanyStatTile(
         badge: 'Mobile',
         label: 'Mobile Views',
         value: data.mobileViews,
       ),
-      SizedBox(height: ZaveSpace.xxl),
+      const SizedBox(height: 32),
       _AudienceSizeCard(followers: data.followers),
-      SizedBox(height: ZaveSpace.md),
+      const SizedBox(height: 12),
       _DestinationsCard(pageStats: data.pageStats),
     ];
   }
@@ -151,7 +157,7 @@ class CompanyAnalyticsPage extends ConsumerWidget {
           title: 'No Posts Found',
           body:
               "It looks like your company page hasn't published any posts "
-              'yet. Time to engage your audience!',
+              'yet. Time to engage your audience.',
           actionLabel: 'Create a Post with AI',
           onAction: () => context.push(ZaveRoutes.companyPost),
         ),
@@ -160,7 +166,7 @@ class CompanyAnalyticsPage extends ConsumerWidget {
     return <Widget>[
       for (int i = 0; i < posts.length; i++) ...<Widget>[
         CompanyPostPerformanceCard(post: posts[i]),
-        if (i != posts.length - 1) SizedBox(height: ZaveSpace.md),
+        if (i != posts.length - 1) const SizedBox(height: 12),
       ],
     ];
   }
@@ -178,16 +184,19 @@ class _AudienceSizeCard extends StatelessWidget {
         followers?.topStaffBuckets ?? const <StaffCountBucket>[];
     final int max = followers?.staffMax ?? 1;
 
-    return ZaveCard(
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 24,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('Audience Company Size', style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.lg),
+          const _CardHeading('Audience Company Size'),
+          const SizedBox(height: 16),
           if (buckets.isEmpty)
             Text(
               'No company size data available yet.',
-              style: ZaveType.bodyMuted,
+              style: LandingType.body(14, color: LandingColors.ink62),
             )
           else
             for (final StaffCountBucket b in buckets)
@@ -219,14 +228,20 @@ class _DestinationsCard extends StatelessWidget {
         pageStats?.destinations ?? const <PageDestination>[];
     final int max = pageStats?.destinationMax ?? 1;
 
-    return ZaveCard(
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 24,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('Page Destinations', style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.lg),
+          const _CardHeading('Page Destinations'),
+          const SizedBox(height: 16),
           if (rows.isEmpty)
-            Text('No page traffic recorded yet.', style: ZaveType.bodyMuted)
+            Text(
+              'No page traffic recorded yet.',
+              style: LandingType.body(14, color: LandingColors.ink62),
+            )
           else
             for (final PageDestination d in rows)
               CompanyProportionBar(
@@ -243,6 +258,18 @@ class _DestinationsCard extends StatelessWidget {
 /// The web's `Math.max(floor, …)` on a bar width, with one addition: a row
 /// that is genuinely zero stays at zero. Floor-ing a zero row to 2% would draw
 /// a sliver for traffic that does not exist.
+class _CardHeading extends StatelessWidget {
+  const _CardHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(text, style: LandingType.body(17, weight: FontWeight.w700)),
+  );
+}
+
 double _atLeast(double value, double floor) {
   if (!value.isFinite || value <= 0) return 0;
   return value < floor ? floor : value;
