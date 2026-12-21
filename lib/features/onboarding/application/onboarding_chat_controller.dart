@@ -1,7 +1,10 @@
 import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
+import 'package:dio/dio.dart' show DioException;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../core/network/failure.dart';
 
 import '../../../core/access/company_brand.dart';
 import '../../../core/platform/checkout.dart';
@@ -426,6 +429,48 @@ class OnboardingChatController extends _$OnboardingChatController {
       'Thanks for telling me. Plexaverse is only for people aged 18 or '
           'older, so I can’t set you up.',
     ]);
+  }
+
+  /// "Delete my account" on the under-18 confirm sheet (the web's
+  /// Under18Panel): the same erasure Settings uses. A password account must
+  /// give its password — asked only once the server says so; a Google
+  /// account need not. Kept answers on this phone go with it. True when the
+  /// account is gone.
+  Future<bool> deleteAccountUnder18({String password = ''}) async {
+    if (!state.under18 || state.deletingAccount || state.accountDeleted) {
+      return state.accountDeleted;
+    }
+    state = state.copyWith(deletingAccount: true, deleteError: null);
+    try {
+      await _settings.deleteAccount(password: password);
+    } on Object catch (e) {
+      if (_disposed) return false;
+      final Object? f = e is DioException ? e.error : e;
+      final String? said = f is Failure ? f.message : null;
+      final String? code = f is Failure ? f.errorCode : null;
+      final bool wantsPassword = RegExp(
+        'password',
+        caseSensitive: false,
+      ).hasMatch('${said ?? ''} ${code ?? ''}');
+      state = state.copyWith(
+        deletingAccount: false,
+        deleteNeedsPassword: state.deleteNeedsPassword || wantsPassword,
+        deleteError: wantsPassword && password.isEmpty
+            ? 'Type your Plexaverse password to delete this account.'
+            : (said ??
+                  'We couldn’t delete your account. Nothing was changed. '
+                      'Try again.'),
+      );
+      return false;
+    }
+    try {
+      await _drafts.clear();
+    } on Object {
+      // The account is gone either way.
+    }
+    if (_disposed) return true;
+    state = state.copyWith(deletingAccount: false, accountDeleted: true);
+    return true;
   }
 
   /// "I chose this by mistake": back to the box.

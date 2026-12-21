@@ -350,6 +350,25 @@ void main() {
     // Finishing up draws its line bare: no "Plexa" over it.
     expect(find.text('Plexa'), findsNothing);
   });
+
+  testWidgets('under 18, deleted: "Your account is deleted." over everything', (
+    WidgetTester tester,
+  ) async {
+    await pump(
+      tester,
+      const OnboardingChatState(
+        step: OnboardingStep.adult,
+        under18: true,
+        accountDeleted: true,
+        hasUserSent: true,
+      ),
+    );
+    expect(find.text('Your account is deleted.'), findsOneWidget);
+    expect(find.text('Go to plexaverse.com'), findsOneWidget);
+    // The chat's header and panel belong to an account that is gone.
+    expect(find.text('Your age'), findsNothing);
+    expect(find.text('Delete my account and data'), findsNothing);
+  });
 }
 
 class _At extends OnboardingChatController {

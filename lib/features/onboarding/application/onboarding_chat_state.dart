@@ -50,6 +50,21 @@ abstract class OnboardingChatState with _$OnboardingChatState {
     /// log-out, or "I chose this by mistake". Nothing is recorded.
     @Default(false) bool under18,
 
+    /// Under 18: the account is being deleted from the confirm sheet.
+    @Default(false) bool deletingAccount,
+
+    /// Under 18: why the last deletion did not go, in one sentence.
+    String? deleteError,
+
+    /// Under 18: the server asked for the account's password, so the confirm
+    /// sheet shows "Your Plexaverse password" (the web's needsPassword).
+    @Default(false) bool deleteNeedsPassword,
+
+    /// Under 18: the account is deleted — "Your account is deleted." over
+    /// everything, and one way out. Signed out only from there, so the
+    /// screen is seen.
+    @Default(false) bool accountDeleted,
+
     /// The LinkedIn PDF that could not be used, shown as its own card with
     /// "Choose another file" and "Type my role instead".
     CvReadFailure? cvFailure,

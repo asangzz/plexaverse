@@ -21,6 +21,8 @@ import 'package:plexaverse/features/onboarding/domain/onboarding_repository.dart
 import 'package:plexaverse/features/onboarding/presentation/widgets/plan_panel.dart';
 import 'package:plexaverse/features/pricing/data/pricing_repositories.dart';
 import 'package:plexaverse/features/pricing/domain/pricing_repository.dart';
+import 'package:plexaverse/features/settings/data/settings_repositories.dart';
+import 'package:plexaverse/features/settings/domain/settings_repository.dart';
 
 /// The onboarding runs in the web's order, on both paths.
 ///
@@ -323,6 +325,7 @@ void main() {
     UpiAppProbe? probe,
     AdultDeclarationRepository? adult,
     FinishDraftStore? drafts,
+    SettingsRepository? settings,
   }) async {
     sheet = _Sheet();
     container = ProviderContainer(
@@ -340,6 +343,8 @@ void main() {
         if (adult != null)
           adultDeclarationRepositoryProvider.overrideWithValue(adult),
         if (drafts != null) finishDraftStoreProvider.overrideWithValue(drafts),
+        if (settings != null)
+          settingsRepositoryProvider.overrideWithValue(settings),
       ],
     );
     addTearDown(container.dispose);
@@ -383,6 +388,30 @@ void main() {
     await act(tester, () => chat().declareAdult());
     expect(await adult.declared(), isTrue);
     expect(state().step, OnboardingStep.connect);
+  });
+
+  testWidgets('under 18: deleting asks for the password only when the '
+      'server does, then says the account is deleted', (
+    WidgetTester tester,
+  ) async {
+    final _PasswordGate settings = _PasswordGate();
+    await open(
+      tester,
+      adult: FakeAdultDeclarationRepository(declared: false),
+      settings: settings,
+    );
+    await act(tester, () => chat().acknowledgeWelcome());
+    await act(tester, () => chat().sayUnder18());
+
+    await act(tester, () => chat().deleteAccountUnder18());
+    expect(state().accountDeleted, isFalse);
+    expect(state().deleteNeedsPassword, isTrue);
+    expect(state().deleteError, contains('password'));
+
+    await act(tester, () => chat().deleteAccountUnder18(password: 'pw'));
+    expect(settings.passwords, <String>['', 'pw']);
+    expect(state().accountDeleted, isTrue);
+    expect(state().deletingAccount, isFalse);
   });
 
   testWidgets('an unreadable PDF is its own card, and the role can be typed '
@@ -1286,4 +1315,25 @@ void main() {
       expect(state().step, OnboardingStep.plan);
     });
   });
+}
+
+/// A password account: the first erasure without one is refused, as the
+/// server's PASSWORD_REQUIRED.
+class _PasswordGate extends FakeSettingsRepository {
+  final List<String> passwords = <String>[];
+
+  @override
+  Future<List<String>> deleteAccount({required String password}) async {
+    passwords.add(password);
+    if (password.isEmpty) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/user/account'),
+        error: const ValidationFailure(
+          message: 'Password required.',
+          errorCode: 'PASSWORD_REQUIRED',
+        ),
+      );
+    }
+    return const <String>[];
+  }
 }

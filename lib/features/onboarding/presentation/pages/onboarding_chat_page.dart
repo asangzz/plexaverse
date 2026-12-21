@@ -11,8 +11,6 @@ import '../../../pricing/domain/billing_state.dart';
 import '../../../settings/application/settings_controllers.dart';
 import '../../../settings/domain/settings_entities.dart';
 import '../../../settings/presentation/widgets/gstin_section.dart';
-import '../../../settings/presentation/widgets/account_section.dart'
-    show confirmDeleteAccount;
 import '../../application/onboarding_chat_controller.dart';
 import '../../application/onboarding_controller.dart';
 import '../../domain/onboarding_repository.dart';
@@ -28,6 +26,7 @@ import '../widgets/role_picker.dart';
 import '../../../discover/presentation/widgets/discover_onboarding_panel.dart';
 import '../widgets/step_panels.dart';
 import '../widgets/tone_panel.dart';
+import '../widgets/under18_delete.dart';
 import '../widgets/upload_panels.dart';
 
 /// The onboarding chat — header, thread and band — the conversational setup
@@ -174,12 +173,27 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) => Column(
           children: <Widget>[
-            OnboardingHeader(
-              lead: widget.lead,
-              progress: onboardingProgress(chat.step),
-              onLogout: _confirmLogout,
-            ),
-            if (chat.finishLater)
+            // Deleted: over everything, header included — the chat behind
+            // belongs to an account that is gone.
+            if (!chat.accountDeleted)
+              OnboardingHeader(
+                lead: widget.lead,
+                progress: onboardingProgress(chat.step),
+                onLogout: _confirmLogout,
+              ),
+            if (chat.accountDeleted)
+              Expanded(
+                // The web signs out to its landing; the app's signed-out
+                // start is its own.
+                child: SafeArea(
+                  bottom: false,
+                  child: AccountDeletedScreen(
+                    onLeave: () =>
+                        ref.read(signOutControllerProvider.notifier).signOut(),
+                  ),
+                ),
+              )
+            else if (chat.finishLater)
               Expanded(
                 child: FinishLaterScreen(
                   onLogout: () =>
@@ -198,7 +212,7 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
                   reply: reply,
                 ),
               ),
-            if (panel && !chat.finishLater)
+            if (panel && !chat.finishLater && !chat.accountDeleted)
               OnboardingBand(
                 screenHeight: constraints.maxHeight,
                 tall: chat.step == OnboardingStep.plan,
@@ -352,7 +366,7 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
       OnboardingStep.adult =>
         chat.under18
             ? Under18Panel(
-                onDelete: () => confirmDeleteAccount(context, ref),
+                onDelete: () => showUnder18DeleteSheet(context),
                 // Nothing to keep: setup stops here, so no "are you sure".
                 onLogout: () =>
                     ref.read(signOutControllerProvider.notifier).signOut(),
