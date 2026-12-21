@@ -226,7 +226,9 @@ class TopicList extends StatelessWidget {
   );
 }
 
-/// A planner day's first answer: write the plan, or another topic.
+/// A planner day's first answer: write the plan, or another topic — two
+/// rows, as the web's `PlanChoice` and the board draw them (an icon tile,
+/// the title, a line under it).
 class PlanChoiceCard extends StatelessWidget {
   const PlanChoiceCard({
     required this.onPlan,
@@ -242,42 +244,104 @@ class PlanChoiceCard extends StatelessWidget {
   final bool disabled;
 
   @override
-  Widget build(BuildContext context) => LandingPanel(
-    tone: PanelTone.glass,
-    radius: 24,
-    padding: const EdgeInsets.all(16),
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: 'The planned topic, or another',
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (idea != null) ...<Widget>[
-          Text(
-            idea!.source.label,
-            style: LandingType.mono(11, color: LandingColors.ink50),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            idea!.label,
-            style: LandingType.body(
-              16,
-              weight: FontWeight.w700,
-              lineHeight: 23,
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
-        ChatActions(
+        _PlanRow(
+          glyph: idea != null ? LandingIcons.pencil : LandingIcons.article,
+          title: idea?.label ?? 'Go with the plan',
+          sub: idea != null
+              ? 'The planned topic'
+              : 'Written from your field and experience',
+          onTap: disabled ? null : onPlan,
+        ),
+        const SizedBox(height: 10),
+        _PlanRow(
+          glyph: LandingIcons.search,
+          title: 'Pick another topic',
+          sub: 'From your stories, or tell Plexa something new',
+          onTap: disabled ? null : onOther,
+        ),
+      ],
+    ),
+  );
+}
+
+class _PlanRow extends StatelessWidget {
+  const _PlanRow({
+    required this.glyph,
+    required this.title,
+    required this.sub,
+    required this.onTap,
+  });
+
+  final LandingGlyph glyph;
+  final String title;
+  final String sub;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+    opacity: onTap == null ? 0.5 : 1,
+    child: LandingPressable(
+      enabled: onTap != null,
+      semanticLabel: '$title. $sub',
+      onTap: onTap ?? () {},
+      builder: (BuildContext context, bool pressed) => Container(
+        constraints: const BoxConstraints(minHeight: 72),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        decoration: BoxDecoration(
+          color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: LandingColors.glassLine),
+        ),
+        child: Row(
           children: <Widget>[
-            PrimaryButton(
-              label: 'Go with the plan',
-              onPressed: disabled ? null : onPlan,
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0x0FFFFFFF),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: LandingIcon(glyph, size: 18, color: LandingColors.ink88),
             ),
-            QuietButton(
-              label: 'Pick another topic',
-              onPressed: disabled ? null : onOther,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: LandingType.body(16, weight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    sub,
+                    style: LandingType.body(
+                      13,
+                      lineHeight: 18,
+                      color: LandingColors.ink62,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const LandingIcon(
+              LandingIcons.chevronRight,
+              size: 18,
+              color: LandingColors.ink50,
             ),
           ],
         ),
-      ],
+      ),
     ),
   );
 }
@@ -951,7 +1015,19 @@ class ImageStepCard extends StatelessWidget {
           AlertLine(photoError!),
         ],
         const SizedBox(height: 12),
-        if (makingCard && img is! ChatPhotoImage && img is! ChatNoImage)
+        // Another design for the card shown: the card stays, dimmed, under
+        // the web's "Designing another card…".
+        if (makingCard && img is ChatCardImage) ...<Widget>[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'Designing another card…',
+              style: LandingType.body(14, color: LandingColors.ink62),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (makingCard && img == null)
           Semantics(
             liveRegion: true,
             label: 'Designing your card…',
@@ -967,11 +1043,12 @@ class ImageStepCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             child: Semantics(
               image: true,
-              label: img is ChatCardImage
-                  ? 'The card from your post'
-                  : 'Your photo',
-              child: ComposeImageView(
-                image: ComposeImage(dataUri: uri, aiGenerated: false),
+              label: img is ChatCardImage ? 'Your card' : 'Your photo',
+              child: Opacity(
+                opacity: makingCard ? 0.5 : 1,
+                child: ComposeImageView(
+                  image: ComposeImage(dataUri: uri, aiGenerated: false),
+                ),
               ),
             ),
           ),

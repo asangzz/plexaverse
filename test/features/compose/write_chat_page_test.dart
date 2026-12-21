@@ -149,7 +149,9 @@ void main() {
     );
     expect(find.text('Wednesday’s post'), findsOneWidget);
     expect(find.textContaining('Your plan for Wednesday is'), findsOneWidget);
-    await tester.tap(find.text('Go with the plan'));
+    // The web's PlanChoice: the planned idea's own row, then another topic.
+    expect(find.text('Pick another topic'), findsOneWidget);
+    await tester.tap(find.text('The planned topic'));
     await _settle(tester, 1200);
     expect(find.text('Go with the plan.'), findsNothing);
     expect(find.text('Recommended for this post'), findsNothing);
