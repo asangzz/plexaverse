@@ -498,6 +498,63 @@ abstract class _$ArticleEditSave
   }
 }
 
+/// "Not this week" in flight — owned here, not by the sheet.
+
+@ProviderFor(ArticleSkip)
+final articleSkipProvider = ArticleSkipProvider._();
+
+/// "Not this week" in flight — owned here, not by the sheet.
+final class ArticleSkipProvider extends $NotifierProvider<ArticleSkip, bool> {
+  /// "Not this week" in flight — owned here, not by the sheet.
+  ArticleSkipProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'articleSkipProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$articleSkipHash();
+
+  @$internal
+  @override
+  ArticleSkip create() => ArticleSkip();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$articleSkipHash() => r'812e3a859443f4157d2df1c533d7274eb764ba17';
+
+/// "Not this week" in flight — owned here, not by the sheet.
+
+abstract class _$ArticleSkip extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
 /// The week's long-form article — Thursday's newsletter.
 ///
 /// Separate from [PlannerController] because the article is not one of the

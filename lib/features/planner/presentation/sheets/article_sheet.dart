@@ -59,7 +59,6 @@ class ArticleSheet extends ConsumerStatefulWidget {
 
 class _ArticleSheetState extends ConsumerState<ArticleSheet> {
   bool _marking = false;
-  bool _skipping = false;
 
   void _say(String m) => showLandingToast(context, m);
 
@@ -154,12 +153,8 @@ class _ArticleSheetState extends ConsumerState<ArticleSheet> {
 
   /// "Not this week": not counted as published; still markable after.
   Future<void> _skip() async {
-    setState(() => _skipping = true);
-    final String? failure = await ref
-        .read(articleControllerProvider.notifier)
-        .skipThisWeek();
+    final String? failure = await ref.read(articleSkipProvider.notifier).run();
     if (!mounted) return;
-    setState(() => _skipping = false);
     ref.invalidate(plannerMonthProvider);
     if (failure != null) _say(failure);
   }
@@ -353,7 +348,7 @@ class _ArticleSheetState extends ConsumerState<ArticleSheet> {
               day: widget.date,
               publicProfileOn: publicProfileOn,
               marking: _marking,
-              skipping: _skipping,
+              skipping: ref.watch(articleSkipProvider),
               onSkip: _skip,
               onCopyTitle: () => _copyTitle(article),
               onCopyArticle: () => _copyArticle(state),

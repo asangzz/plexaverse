@@ -1365,7 +1365,7 @@ class _WeekTools extends ConsumerWidget {
                   if (thisWeek)
                     TourAnchor(
                       id: 'planner-chatgpt',
-                      child: QuietButton(
+                      child: GhostButton(
                         label: 'Fill this week with ChatGPT (optional)',
                         onPressed: () => showChatGptSheet(context),
                       ),

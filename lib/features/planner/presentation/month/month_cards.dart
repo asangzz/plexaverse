@@ -1229,7 +1229,10 @@ class _MonthNewsletterCardState extends ConsumerState<MonthNewsletterCard> {
         ? 'You published it'
               '${publishedAt == null ? '' : ' on ${dayMonth(publishedAt)}'}.'
         : article?.isSkipped ?? false
-        ? 'Not this week. Not counted as published.'
+        // The board's "Not this week" card: markable until the week's
+        // Saturday.
+        ? 'Not counted as published. You can still mark it until '
+              '${dayMonth(addDays(day.date, day.date.weekday == DateTime.sunday ? 6 : DateTime.saturday - day.date.weekday))}.'
         : dayPassed && hasArticle
         ? 'Not marked as published yet.'
         : 'You post it on ${dayMonth(day.date)}.';

@@ -1082,6 +1082,24 @@ class ArticleEditSave extends _$ArticleEditSave {
   }
 }
 
+/// "Not this week" in flight — owned here, not by the sheet.
+@riverpod
+class ArticleSkip extends _$ArticleSkip {
+  @override
+  bool build() => false;
+
+  /// Marks the article "Not this week". Answers an error sentence, or null.
+  Future<String?> run() async {
+    if (state) return null;
+    state = true;
+    final String? failure = await ref
+        .read(articleControllerProvider.notifier)
+        .skipThisWeek();
+    if (ref.mounted) state = false;
+    return failure;
+  }
+}
+
 /// The week's long-form article — Thursday's newsletter.
 ///
 /// Separate from [PlannerController] because the article is not one of the
