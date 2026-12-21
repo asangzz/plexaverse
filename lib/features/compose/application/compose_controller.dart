@@ -10,6 +10,7 @@ import '../../preferences/application/preferences_controller.dart';
 import '../../preferences/domain/user_preferences.dart';
 import '../../../core/plan/plan_refusal.dart';
 import '../../../core/platform/image_picking.dart';
+import '../../../core/time/account_clock.dart';
 
 part 'compose_controller.g.dart';
 
@@ -75,7 +76,7 @@ class ComposeDraftController extends _$ComposeDraftController {
       state = state.copyWith(scheduled: false);
       return;
     }
-    final DateTime now = DateTime.now();
+    final DateTime now = AccountClock.nowWall();
     state = state.copyWith(
       scheduled: true,
       date: state.date ?? DateTime(now.year, now.month, now.day),
@@ -473,7 +474,10 @@ class ComposeActions extends _$ComposeActions {
         imageUrl: imageUrl,
         imageThumbUrl: imageThumbUrl,
         accountId: context?.activeAccount(draft.accountId)?.id,
-        scheduledFor: draft.scheduledFor,
+        // The draft's time is the account's wall clock; this is its instant.
+        scheduledFor: draft.scheduledFor == null
+            ? null
+            : AccountClock.fromWall(draft.scheduledFor!),
       );
       if (resetOnSuccess) {
         _drafts.reset();

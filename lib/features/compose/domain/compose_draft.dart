@@ -151,10 +151,10 @@ abstract class ComposeDraft with _$ComposeDraft {
   /// The local wall-clock instant this post should go out at, or null when the
   /// user has not asked for one.
   ///
-  /// Built in LOCAL time and converted at the network boundary. The user picks
-  /// "Tuesday 9:00 AM" meaning their own 9am; constructing this in UTC would
-  /// publish it at the wrong hour for everyone outside UTC, which is every
-  /// user this product has.
+  /// The ACCOUNT's wall clock (UserPreferences.timezone, as the web's
+  /// `atUserDateTime`): the user picks "Tuesday 9:00 AM" meaning 9am on the
+  /// account's clock. It is turned into the real instant at the network
+  /// boundary (`AccountClock.fromWall`, in the compose controller).
   DateTime? get scheduledFor {
     if (!scheduled || date == null) return null;
     final List<String> parts = time.split(':');

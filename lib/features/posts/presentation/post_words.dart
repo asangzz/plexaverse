@@ -1,3 +1,4 @@
+import '../../../core/time/account_clock.dart';
 import '../domain/library_post.dart';
 
 // The posts library's words, ported from the web's components/posts/post-tile.ts
@@ -91,8 +92,9 @@ String _humanTag(String tag, LibraryPost post) {
   final String key = tag.trim().toLowerCase();
   final (String, int)? role = _roles[key];
   if (role != null && !post.createdAt.isBefore(_rolesFrom)) {
-    final DateTime day =
-        (post.scheduledFor ?? post.publishedAt ?? post.createdAt).toLocal();
+    final DateTime day = AccountClock.wall(
+      post.scheduledFor ?? post.publishedAt ?? post.createdAt,
+    );
     if (day.weekday == role.$2) return role.$1;
   }
   final String? known = _tagLabels[key];
@@ -112,11 +114,12 @@ const List<(int, double)> tileCycle = <(int, double)>[
   (0, 4 / 5),
 ];
 
-/// "Mon 23 Nov", with the year when it is not this year.
+/// "Mon 23 Nov", with the year when it is not this year — on the account's
+/// clock ([AccountClock]), as every date and time below.
 String tileDay(DateTime? at, {DateTime? now}) {
   if (at == null) return '';
-  final DateTime d = at.toLocal();
-  final DateTime n = now ?? DateTime.now();
+  final DateTime d = AccountClock.wall(at);
+  final DateTime n = AccountClock.nowWall(now);
   final String day =
       '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
   return d.year == n.year ? day : '$day ${d.year}';
@@ -125,7 +128,10 @@ String tileDay(DateTime? at, {DateTime? now}) {
 /// "6:00 pm".
 String clock(DateTime? at) {
   if (at == null) return '';
-  final DateTime d = at.toLocal();
+  return _clockOf(AccountClock.wall(at));
+}
+
+String _clockOf(DateTime d) {
   final int h = d.hour % 12 == 0 ? 12 : d.hour % 12;
   return '$h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'am' : 'pm'}';
 }
@@ -133,8 +139,10 @@ String clock(DateTime? at) {
 /// "Wed 25" this month, "Mon 9 Nov" this year, "Mon 9 Nov 2025" before.
 String shortDay(DateTime? at, {DateTime? now}) {
   if (at == null) return '';
-  final DateTime d = at.toLocal();
-  final DateTime n = now ?? DateTime.now();
+  return _shortDayOf(AccountClock.wall(at), AccountClock.nowWall(now));
+}
+
+String _shortDayOf(DateTime d, DateTime n) {
   final String base = '${_weekdays[d.weekday - 1]} ${d.day}';
   if (d.year != n.year) return '$base ${_months[d.month - 1]} ${d.year}';
   if (d.month != n.month) return '$base ${_months[d.month - 1]}';
@@ -147,18 +155,18 @@ bool _sameDay(DateTime a, DateTime b) =>
 /// "6:00 pm today", "6:00 pm tomorrow", "Thu 26, 6:00 pm".
 String whenPhrase(DateTime? at, {DateTime? now}) {
   if (at == null) return '';
-  final DateTime d = at.toLocal();
-  final DateTime n = now ?? DateTime.now();
-  if (_sameDay(d, n)) return '${clock(d)} today';
-  if (_sameDay(d, n.add(const Duration(days: 1)))) {
-    return '${clock(d)} tomorrow';
+  final DateTime d = AccountClock.wall(at);
+  final DateTime n = AccountClock.nowWall(now);
+  if (_sameDay(d, n)) return '${_clockOf(d)} today';
+  if (_sameDay(d, DateTime(n.year, n.month, n.day + 1))) {
+    return '${_clockOf(d)} tomorrow';
   }
-  return '${shortDay(d, now: n)}, ${clock(d)}';
+  return '${_shortDayOf(d, n)}, ${_clockOf(d)}';
 }
 
 /// Monday, Wednesday … for "Wednesday’s post".
 String weekdayLong(DateTime? at) =>
-    at == null ? '' : _weekdaysLong[at.toLocal().weekday - 1];
+    at == null ? '' : _weekdaysLong[AccountClock.wall(at).weekday - 1];
 
 /// The tile's date: when it went out, when it goes out, else when written.
 String tileDate(LibraryPost post) {
@@ -345,8 +353,8 @@ String materialTitle(String text, {int max = 80}) {
 /// "added 2 Nov", or "added 2 Nov 2025".
 String addedOn(DateTime? at) {
   if (at == null) return '';
-  final DateTime d = at.toLocal();
-  final bool thisYear = d.year == DateTime.now().year;
+  final DateTime d = AccountClock.wall(at);
+  final bool thisYear = d.year == AccountClock.nowWall().year;
   return 'added ${d.day} ${_months[d.month - 1]}${thisYear ? '' : ' ${d.year}'}';
 }
 

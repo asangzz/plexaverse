@@ -6,6 +6,7 @@ import '../../domain/calendar_month.dart';
 import '../../domain/calendar_post.dart';
 import '../calendar_status_ui.dart';
 import 'calendar_kit.dart';
+import '../../../../core/time/account_clock.dart';
 
 /// The month grid — six rows of seven days, Monday-first, as the web's
 /// `CalendarGrid` draws it.
@@ -48,7 +49,7 @@ class CalendarMonthGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<DateTime> days = buildMonthGrid(viewMonth.year, viewMonth.month);
-    final DateTime today = DateTime.now();
+    final DateTime today = AccountClock.nowWall();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

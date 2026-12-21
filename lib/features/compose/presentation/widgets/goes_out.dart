@@ -4,6 +4,7 @@ import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/compose_draft.dart';
 import '../compose_words.dart';
 import 'compose_bits.dart';
+import '../../../../core/time/account_clock.dart';
 
 /// "Goes out" — when the post goes out once approved (the web's `GoesOut`):
 /// the next seven days at the user's usual time, another time, or no time
@@ -72,7 +73,7 @@ class _GoesOutState extends State<GoesOut> {
       case _Custom():
         final DateTime seed =
             widget.draft.scheduledFor ??
-            (_options.isNotEmpty ? _options.first.at : DateTime.now());
+            (_options.isNotEmpty ? _options.first.at : AccountClock.nowWall());
         widget.onScheduled(true);
         widget.onDate(seed);
         widget.onTime(_hhmm(seed));
@@ -120,7 +121,7 @@ class _GoesOutState extends State<GoesOut> {
   }
 
   Future<void> _pickDate() async {
-    final DateTime now = widget.now ?? DateTime.now();
+    final DateTime now = widget.now ?? AccountClock.nowWall();
     final DateTime today = DateTime(now.year, now.month, now.day);
     final DateTime? picked = await showDatePicker(
       context: context,

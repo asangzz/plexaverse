@@ -10,6 +10,9 @@ import '../core/security/privacy_mask_overlay.dart';
 import '../core/sync/sync_engine.dart';
 import '../core/tenant/tenant_config.dart';
 import '../core/tenant/tenant_controller.dart';
+import '../core/time/account_clock.dart';
+import '../features/preferences/application/preferences_controller.dart';
+import '../features/preferences/domain/user_preferences.dart';
 import '../core/theme/zave/zave_theme.dart';
 import '../core/ui/widgets/in_app_notification_overlay.dart';
 import '../core/ui/widgets/offline_overlay.dart';
@@ -66,6 +69,16 @@ class _PlexaverseAppState extends ConsumerState<PlexaverseApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // The account's clock: Posts, Calendar and Write read and set times on
+    // the zone the account keeps (UserPreferences.timezone), as the web does.
+    ref.listenManual<AsyncValue<UserPreferences>>(
+      preferencesControllerProvider,
+      (_, AsyncValue<UserPreferences> next) {
+        final UserPreferences? prefs = next.value;
+        if (prefs != null) AccountClock.setZone(prefs.timezone);
+      },
+      fireImmediately: true,
+    );
   }
 
   @override

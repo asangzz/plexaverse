@@ -12,6 +12,7 @@ import '../widgets/calendar_month_grid.dart';
 import '../widgets/calendar_pending_strip.dart';
 import '../widgets/day_detail_sheet.dart';
 import '../widgets/schedule_time_sheet.dart';
+import '../../../../core/time/account_clock.dart';
 
 /// **Calendar** — the web's `/calendar`, on the Landing kit.
 ///
@@ -76,7 +77,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   final GlobalKey _gridKey = GlobalKey();
 
   static DateTime _currentMonth() {
-    final DateTime now = DateTime.now();
+    final DateTime now = AccountClock.nowWall();
     return DateTime(now.year, now.month);
   }
 
@@ -302,7 +303,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   }) async {
     final List<DateTime> occupied = <DateTime>[
       for (final CalendarPost p in byDay[dayKey(day)] ?? const <CalendarPost>[])
-        if (p.calendarDate != null) p.calendarDate!,
+        if (p.calendarDate != null) AccountClock.wall(p.calendarDate!),
     ];
 
     final DateTime? when = await ScheduleTimeSheet.show(
@@ -321,8 +322,9 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     if (ok && mounted) {
       showLandingToast(
         context,
-        'Scheduled for ${DateFormat('EEEE, MMMM d').format(when)} '
-        'at ${DateFormat.jm().format(when)}.',
+        'Scheduled for '
+        '${DateFormat('EEEE, MMMM d').format(AccountClock.wall(when))} '
+        'at ${DateFormat.jm().format(AccountClock.wall(when))}.',
       );
     }
   }

@@ -5,6 +5,7 @@ import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/calendar_month.dart';
 import '../../domain/calendar_post.dart';
 import 'time_slot_picker.dart';
+import '../../../../core/time/account_clock.dart';
 
 /// Picks the time a post lands on a chosen day — the web's
 /// `TimePickerDialog` ("Schedule post", the date, the post, a time,
@@ -70,7 +71,9 @@ class _ScheduleTimeSheetState extends State<ScheduleTimeSheet> {
           label: 'Schedule',
           semanticLabel: 'Schedule for ${TimeSlotPicker.format(_time)}',
           onPressed: () => Navigator.of(context).pop(
-            DateTime(
+            // The day and time are the account's clock; the instant is
+            // that wall time in the account's zone.
+            AccountClock.at(
               widget.day.year,
               widget.day.month,
               widget.day.day,
@@ -118,6 +121,10 @@ class _ScheduleTimeSheetState extends State<ScheduleTimeSheet> {
             ],
             onChanged: (TimeOfDay t) => setState(() => _time = t),
           ),
+          if (AccountClock.note() case final String note) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(note, style: LandingType.small),
+          ],
         ],
       ),
     );
