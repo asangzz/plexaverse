@@ -28,6 +28,7 @@ import '../profile_format.dart';
 import '../widgets/linkedin_pdf_sheet.dart';
 import '../widgets/linkedin_steps_card.dart';
 import '../widgets/profile_consistency_card.dart';
+import '../widgets/profile_english_card.dart';
 import '../widgets/profile_kit.dart';
 import '../widgets/profile_gst_card.dart';
 import '../widgets/profile_plan_card.dart';
@@ -128,6 +129,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             // connections check-in, its count and graph.
             const SizedBox(height: 24),
             const ConnectionCheckpoint(),
+            const SizedBox(height: 24),
+            KeyedSubtree(key: _englishKey, child: const ProfileEnglishCard()),
             const SizedBox(height: 24),
             KeyedSubtree(key: _gstKey, child: const ProfileGstCard()),
             const SizedBox(height: 12),
@@ -332,11 +335,27 @@ class _ProfileHero extends ConsumerWidget {
   }
 }
 
-/// LandingProfile's rows: a name and its state, each opening Settings, where
-/// the section lives — and Business English practice, opening the practice
-/// page, with today's calls left from its own overview.
+/// LandingProfile's rows: a name and its state. Public profile opens its
+/// settings; Business English practice (today's calls left from its own
+/// overview) and GST details scroll to their cards below, as the web's do.
 /// GST details, which its row scrolls to (the web's `#gst-card`).
 final GlobalKey _gstKey = GlobalKey(debugLabel: 'profile-gst');
+
+/// Business English practice, which its row scrolls to (the web's
+/// `#pw-english-card`).
+final GlobalKey _englishKey = GlobalKey(debugLabel: 'profile-english');
+
+/// Scrolls the section under [key] into view, still when motion is off.
+void _scrollToSection(BuildContext context, GlobalKey key) {
+  final BuildContext? c = key.currentContext;
+  if (c == null) return;
+  final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  Scrollable.ensureVisible(
+    c,
+    duration: still ? Duration.zero : const Duration(milliseconds: 400),
+    curve: Curves.easeOutCubic,
+  );
+}
 
 class _Rows extends ConsumerWidget {
   const _Rows();
@@ -367,8 +386,7 @@ class _Rows extends ConsumerWidget {
         value: english != null && english.configured && english.entitled
             ? callsLeftLabel(english)
             : null,
-        onTap: () => context.push(ZaveRoutes.businessEnglish),
-        chevron: english == null || !english.configured || !english.entitled,
+        onTap: () => _scrollToSection(context, _englishKey),
       ),
       // The web's rule: asked of India buyers, or shown once one is on
       // record; it opens GST details further down the page.
@@ -378,19 +396,7 @@ class _Rows extends ConsumerWidget {
           value: gst.stateName != null && gst.stateCode != null
               ? '${gst.stateName} (${gst.stateCode})'
               : 'Not set yet',
-          onTap: () {
-            final BuildContext? c = _gstKey.currentContext;
-            if (c == null) return;
-            final bool still =
-                MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-            Scrollable.ensureVisible(
-              c,
-              duration: still
-                  ? Duration.zero
-                  : const Duration(milliseconds: 400),
-              curve: Curves.easeOutCubic,
-            );
-          },
+          onTap: () => _scrollToSection(context, _gstKey),
         ),
       _ProfileRow(label: 'Settings', onTap: settings, chevron: true),
     ];

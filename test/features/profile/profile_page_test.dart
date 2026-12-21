@@ -63,12 +63,28 @@ void main() {
       expect(find.text('Maharashtra (27)'), findsWidgets);
       // Business English practice, with today's calls left (the mock
       // overview has used one of three).
-      expect(find.text('Business English practice'), findsOneWidget);
+      // The row, and the web's EnglishCard further down that it opens.
+      expect(
+        find.text('Business English practice', skipOffstage: false),
+        findsNWidgets(2),
+      );
       expect(find.text('2 calls left today'), findsOneWidget);
+      await tester.tap(find.text('Business English practice').first);
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('Practise with Plexa'), findsOneWidget);
+      expect(find.text('We never record or store the audio.'), findsOneWidget);
       // The four LinkedIn steps, each one tap from its chat.
-      expect(find.text('Your LinkedIn profile'), findsOneWidget);
-      expect(find.text('Edit headline'), findsOneWidget);
-      expect(find.text('Make my free guide'), findsOneWidget);
+      expect(
+        find.text('Your LinkedIn profile', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(find.text('Edit headline', skipOffstage: false), findsOneWidget);
+      expect(
+        find.text('Make my free guide', skipOffstage: false),
+        findsOneWidget,
+      );
       // The GST card: the State, the invoices (none yet), Change State.
       await tester.tap(find.text('GST details').first);
       for (int i = 0; i < 6; i++) {
