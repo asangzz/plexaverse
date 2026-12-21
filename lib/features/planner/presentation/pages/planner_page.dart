@@ -9,16 +9,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
-import '../../../posts/data/post_library_repositories.dart'
-    show postLibraryRepositoryProvider;
-import '../../../posts/domain/library_post.dart' show PostLibraryStatus;
 import '../../../preferences/application/preferences_controller.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../../settings/application/settings_controllers.dart';
 import '../../../settings/domain/settings_entities.dart';
 import '../../application/planner_controller.dart';
 import '../../application/planner_month.dart';
-import '../../data/planner_repositories.dart';
 import '../../domain/display_phase.dart';
 import '../../domain/plan_slot.dart';
 import '../../domain/planner_repository.dart';
@@ -384,8 +380,8 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     String message;
     try {
       final ApproveResult result = await ref
-          .read(plannerRepositoryProvider)
-          .approveSlot(planId: plan.id, slotIndex: day.slotIndex);
+          .read(plannerMonthActionsProvider)
+          .approve(plan, day.slotIndex);
       if (result.held) {
         message = _heldMessage(result.plan, day.slotIndex);
         _held[postId] = message;
@@ -462,19 +458,10 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     setState(() => _publishing = day.key);
     String message;
     try {
-      await ref.read(postLibraryRepositoryProvider).publish(postId);
+      await ref
+          .read(plannerMonthActionsProvider)
+          .publish(plan, day.slotIndex, postId);
       _held.remove(postId);
-      try {
-        await ref
-            .read(plannerRepositoryProvider)
-            .updateSlot(
-              planId: plan.id,
-              slotIndex: day.slotIndex,
-              status: SlotStatus.published,
-            );
-      } on Object {
-        // The post went out; the slot catches up on the next read.
-      }
       message = 'Published to LinkedIn.';
     } on Object catch (e) {
       final String reason = _reasonOf(e);
@@ -502,15 +489,8 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     String message;
     try {
       await ref
-          .read(postLibraryRepositoryProvider)
-          .update(postId, status: PostLibraryStatus.draft, clearSchedule: true);
-      await ref
-          .read(plannerRepositoryProvider)
-          .updateSlot(
-            planId: plan.id,
-            slotIndex: day.slotIndex,
-            status: SlotStatus.generated,
-          );
+          .read(plannerMonthActionsProvider)
+          .backToDraft(plan, day.slotIndex, postId);
       message =
           'Back to draft. ${dayMonth(day.date)}’s post won’t go out until '
           'you approve it again.';

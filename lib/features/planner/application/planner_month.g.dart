@@ -167,3 +167,51 @@ final class PlannerArticleBodyFamily extends $Family
   @override
   String toString() => r'plannerArticleBodyProvider';
 }
+
+@ProviderFor(plannerMonthActions)
+final plannerMonthActionsProvider = PlannerMonthActionsProvider._();
+
+final class PlannerMonthActionsProvider
+    extends
+        $FunctionalProvider<
+          PlannerMonthActions,
+          PlannerMonthActions,
+          PlannerMonthActions
+        >
+    with $Provider<PlannerMonthActions> {
+  PlannerMonthActionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'plannerMonthActionsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$plannerMonthActionsHash();
+
+  @$internal
+  @override
+  $ProviderElement<PlannerMonthActions> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  PlannerMonthActions create(Ref ref) {
+    return plannerMonthActions(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(PlannerMonthActions value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<PlannerMonthActions>(value),
+    );
+  }
+}
+
+String _$plannerMonthActionsHash() =>
+    r'f32883268204b51deb99e64fd4118b8c9b9ed889';

@@ -1,5 +1,8 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../posts/data/post_library_repositories.dart'
+    show postLibraryRepositoryProvider;
+import '../../posts/domain/post_library_repository.dart';
 import '../data/planner_repositories.dart';
 import '../domain/plan_slot.dart';
 import '../domain/planner_repository.dart';
@@ -111,3 +114,49 @@ Future<PlannerMonthRead> plannerMonth(Ref ref, PlannerMonth month) async {
 Future<String> plannerArticleBody(Ref ref, int week, int season) => ref
     .watch(plannerRepositoryProvider)
     .fetchArticleBody(week: week, season: season);
+
+/// The month's card actions — approve, publish now, back to draft — on any
+/// week of the month, not only the week the planner controller holds.
+class PlannerMonthActions {
+  const PlannerMonthActions(this._planner, this._posts);
+
+  final PlannerRepository _planner;
+  final PostLibraryRepository _posts;
+
+  Future<ApproveResult> approve(WeekPlan plan, int slotIndex) =>
+      _planner.approveSlot(planId: plan.id, slotIndex: slotIndex);
+
+  /// Publishes the post, then marks its day published. A failed slot write
+  /// after LinkedIn took the post is left for the next read to show.
+  Future<void> publish(WeekPlan plan, int slotIndex, String postId) async {
+    await _posts.publish(postId);
+    try {
+      await _planner.updateSlot(
+        planId: plan.id,
+        slotIndex: slotIndex,
+        status: SlotStatus.published,
+      );
+    } on Object {
+      // The post went out; the slot catches up on the next read.
+    }
+  }
+
+  Future<void> backToDraft(WeekPlan plan, int slotIndex, String postId) async {
+    await _posts.update(
+      postId,
+      status: PostLibraryStatus.draft,
+      clearSchedule: true,
+    );
+    await _planner.updateSlot(
+      planId: plan.id,
+      slotIndex: slotIndex,
+      status: SlotStatus.generated,
+    );
+  }
+}
+
+@riverpod
+PlannerMonthActions plannerMonthActions(Ref ref) => PlannerMonthActions(
+  ref.watch(plannerRepositoryProvider),
+  ref.watch(postLibraryRepositoryProvider),
+);
