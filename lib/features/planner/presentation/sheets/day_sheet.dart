@@ -386,6 +386,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
 
     final String? poster =
         slot.fullImageUrl ?? post?.value?.imageUrl ?? slot.previewImageUrl;
+    final List<String> slides = post?.value?.imageUrls ?? const <String>[];
     final bool editable = slot.status != SlotStatus.published;
 
     return PlannerSheetFrame(
@@ -468,8 +469,62 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               ),
             ],
 
-            // ── The image ────────────────────────────────────────────────
-            if (poster case final String src when src.isNotEmpty) ...<Widget>[
+            // ── The image: a carousel's slides, else the one image ───────
+            if (slides.length > 1) ...<Widget>[
+              const SizedBox(height: 24),
+              Text('Carousel · ${slides.length} slides', style: _label),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 300,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: slides.length,
+                  separatorBuilder: (BuildContext _, int _) =>
+                      const SizedBox(width: 10),
+                  itemBuilder: (BuildContext context, int i) =>
+                      LandingPressable(
+                        onTap: () => showPosterSheet(
+                          context,
+                          imageUrl: slides[i],
+                          title: 'Slide ${i + 1} of ${slides.length}',
+                        ),
+                        semanticLabel:
+                            'Slide ${i + 1} of ${slides.length}. Open it whole',
+                        builder: (BuildContext context, bool pressed) =>
+                            ExcludeSemantics(
+                              child: Container(
+                                clipBehavior: Clip.antiAlias,
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: LandingColors.glassLine,
+                                  ),
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: AspectRatio(
+                                  aspectRatio: 4 / 5,
+                                  child: CachedNetworkImage(
+                                    imageUrl: slides[i],
+                                    fit: BoxFit.cover,
+                                    errorWidget:
+                                        (
+                                          BuildContext _,
+                                          String _,
+                                          Object _,
+                                        ) => Center(
+                                          child: Text(
+                                            'That slide could not be loaded.',
+                                            style: _muted,
+                                          ),
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                      ),
+                ),
+              ),
+            ] else if (poster case final String src
+                when src.isNotEmpty) ...<Widget>[
               const SizedBox(height: 24),
               LandingPressable(
                 onTap: () =>

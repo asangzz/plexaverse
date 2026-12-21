@@ -855,6 +855,10 @@ class NewsPicker extends ConsumerWidget {
                 style: _quiet,
               ),
             ] else ...<Widget>[
+              if (open) ...<Widget>[
+                const SizedBox(height: 8),
+                Text('No pick means the first one.', style: _quiet),
+              ],
               const SizedBox(height: 12),
               for (int i = 0; i < news.candidates.length; i++)
                 Padding(
@@ -891,10 +895,12 @@ class NewsPicker extends ConsumerWidget {
               const SizedBox(height: 12),
               GhostButton(
                 label: busy
-                    ? 'Searching…'
+                    ? 'Looking for this week’s news…'
                     : news == null
                     ? 'Find this week’s news'
-                    : 'Refresh',
+                    : news.candidates.isEmpty
+                    ? 'Look again'
+                    : 'Find newer news',
                 icon: LandingIcons.search,
                 expand: true,
                 busy: busy,
