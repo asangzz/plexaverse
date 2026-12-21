@@ -551,6 +551,558 @@ as String?,
 
 
 /// @nodoc
+mixin _$PostFailure {
+
+ String get kind;/// When it was stopped, when known.
+ DateTime? get at;/// For a held post: the writing rules it still breaks, in words.
+ List<String> get notes;@JsonKey(fromJson: _trueOnly) bool get noAccount;
+/// Create a copy of PostFailure
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PostFailureCopyWith<PostFailure> get copyWith => _$PostFailureCopyWithImpl<PostFailure>(this as PostFailure, _$identity);
+
+  /// Serializes this PostFailure to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostFailure&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.at, at) || other.at == at)&&const DeepCollectionEquality().equals(other.notes, notes)&&(identical(other.noAccount, noAccount) || other.noAccount == noAccount));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,kind,at,const DeepCollectionEquality().hash(notes),noAccount);
+
+@override
+String toString() {
+  return 'PostFailure(kind: $kind, at: $at, notes: $notes, noAccount: $noAccount)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PostFailureCopyWith<$Res>  {
+  factory $PostFailureCopyWith(PostFailure value, $Res Function(PostFailure) _then) = _$PostFailureCopyWithImpl;
+@useResult
+$Res call({
+ String kind, DateTime? at, List<String> notes,@JsonKey(fromJson: _trueOnly) bool noAccount
+});
+
+
+
+
+}
+/// @nodoc
+class _$PostFailureCopyWithImpl<$Res>
+    implements $PostFailureCopyWith<$Res> {
+  _$PostFailureCopyWithImpl(this._self, this._then);
+
+  final PostFailure _self;
+  final $Res Function(PostFailure) _then;
+
+/// Create a copy of PostFailure
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? kind = null,Object? at = freezed,Object? notes = null,Object? noAccount = null,}) {
+  return _then(_self.copyWith(
+kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as String,at: freezed == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
+as DateTime?,notes: null == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
+as List<String>,noAccount: null == noAccount ? _self.noAccount : noAccount // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [PostFailure].
+extension PostFailurePatterns on PostFailure {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _PostFailure value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _PostFailure() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _PostFailure value)  $default,){
+final _that = this;
+switch (_that) {
+case _PostFailure():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _PostFailure value)?  $default,){
+final _that = this;
+switch (_that) {
+case _PostFailure() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String kind,  DateTime? at,  List<String> notes, @JsonKey(fromJson: _trueOnly)  bool noAccount)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _PostFailure() when $default != null:
+return $default(_that.kind,_that.at,_that.notes,_that.noAccount);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String kind,  DateTime? at,  List<String> notes, @JsonKey(fromJson: _trueOnly)  bool noAccount)  $default,) {final _that = this;
+switch (_that) {
+case _PostFailure():
+return $default(_that.kind,_that.at,_that.notes,_that.noAccount);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String kind,  DateTime? at,  List<String> notes, @JsonKey(fromJson: _trueOnly)  bool noAccount)?  $default,) {final _that = this;
+switch (_that) {
+case _PostFailure() when $default != null:
+return $default(_that.kind,_that.at,_that.notes,_that.noAccount);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _PostFailure implements PostFailure {
+  const _PostFailure({this.kind = 'other', this.at, final  List<String> notes = const <String>[], @JsonKey(fromJson: _trueOnly) this.noAccount = false}): _notes = notes;
+  factory _PostFailure.fromJson(Map<String, dynamic> json) => _$PostFailureFromJson(json);
+
+@override@JsonKey() final  String kind;
+/// When it was stopped, when known.
+@override final  DateTime? at;
+/// For a held post: the writing rules it still breaks, in words.
+ final  List<String> _notes;
+/// For a held post: the writing rules it still breaks, in words.
+@override@JsonKey() List<String> get notes {
+  if (_notes is EqualUnmodifiableListView) return _notes;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_notes);
+}
+
+@override@JsonKey(fromJson: _trueOnly) final  bool noAccount;
+
+/// Create a copy of PostFailure
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PostFailureCopyWith<_PostFailure> get copyWith => __$PostFailureCopyWithImpl<_PostFailure>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PostFailureToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostFailure&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.at, at) || other.at == at)&&const DeepCollectionEquality().equals(other._notes, _notes)&&(identical(other.noAccount, noAccount) || other.noAccount == noAccount));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,kind,at,const DeepCollectionEquality().hash(_notes),noAccount);
+
+@override
+String toString() {
+  return 'PostFailure(kind: $kind, at: $at, notes: $notes, noAccount: $noAccount)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PostFailureCopyWith<$Res> implements $PostFailureCopyWith<$Res> {
+  factory _$PostFailureCopyWith(_PostFailure value, $Res Function(_PostFailure) _then) = __$PostFailureCopyWithImpl;
+@override @useResult
+$Res call({
+ String kind, DateTime? at, List<String> notes,@JsonKey(fromJson: _trueOnly) bool noAccount
+});
+
+
+
+
+}
+/// @nodoc
+class __$PostFailureCopyWithImpl<$Res>
+    implements _$PostFailureCopyWith<$Res> {
+  __$PostFailureCopyWithImpl(this._self, this._then);
+
+  final _PostFailure _self;
+  final $Res Function(_PostFailure) _then;
+
+/// Create a copy of PostFailure
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? kind = null,Object? at = freezed,Object? notes = null,Object? noAccount = null,}) {
+  return _then(_PostFailure(
+kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as String,at: freezed == at ? _self.at : at // ignore: cast_nullable_to_non_nullable
+as DateTime?,notes: null == notes ? _self._notes : notes // ignore: cast_nullable_to_non_nullable
+as List<String>,noAccount: null == noAccount ? _self.noAccount : noAccount // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$PostMaterial {
+
+ String get text; String get kind; DateTime? get addedAt;
+/// Create a copy of PostMaterial
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PostMaterialCopyWith<PostMaterial> get copyWith => _$PostMaterialCopyWithImpl<PostMaterial>(this as PostMaterial, _$identity);
+
+  /// Serializes this PostMaterial to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostMaterial&&(identical(other.text, text) || other.text == text)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.addedAt, addedAt) || other.addedAt == addedAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,text,kind,addedAt);
+
+@override
+String toString() {
+  return 'PostMaterial(text: $text, kind: $kind, addedAt: $addedAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PostMaterialCopyWith<$Res>  {
+  factory $PostMaterialCopyWith(PostMaterial value, $Res Function(PostMaterial) _then) = _$PostMaterialCopyWithImpl;
+@useResult
+$Res call({
+ String text, String kind, DateTime? addedAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$PostMaterialCopyWithImpl<$Res>
+    implements $PostMaterialCopyWith<$Res> {
+  _$PostMaterialCopyWithImpl(this._self, this._then);
+
+  final PostMaterial _self;
+  final $Res Function(PostMaterial) _then;
+
+/// Create a copy of PostMaterial
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? text = null,Object? kind = null,Object? addedAt = freezed,}) {
+  return _then(_self.copyWith(
+text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as String,addedAt: freezed == addedAt ? _self.addedAt : addedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [PostMaterial].
+extension PostMaterialPatterns on PostMaterial {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _PostMaterial value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _PostMaterial() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _PostMaterial value)  $default,){
+final _that = this;
+switch (_that) {
+case _PostMaterial():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _PostMaterial value)?  $default,){
+final _that = this;
+switch (_that) {
+case _PostMaterial() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String text,  String kind,  DateTime? addedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _PostMaterial() when $default != null:
+return $default(_that.text,_that.kind,_that.addedAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String text,  String kind,  DateTime? addedAt)  $default,) {final _that = this;
+switch (_that) {
+case _PostMaterial():
+return $default(_that.text,_that.kind,_that.addedAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String text,  String kind,  DateTime? addedAt)?  $default,) {final _that = this;
+switch (_that) {
+case _PostMaterial() when $default != null:
+return $default(_that.text,_that.kind,_that.addedAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _PostMaterial implements PostMaterial {
+  const _PostMaterial({this.text = '', this.kind = '', this.addedAt});
+  factory _PostMaterial.fromJson(Map<String, dynamic> json) => _$PostMaterialFromJson(json);
+
+@override@JsonKey() final  String text;
+@override@JsonKey() final  String kind;
+@override final  DateTime? addedAt;
+
+/// Create a copy of PostMaterial
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PostMaterialCopyWith<_PostMaterial> get copyWith => __$PostMaterialCopyWithImpl<_PostMaterial>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PostMaterialToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostMaterial&&(identical(other.text, text) || other.text == text)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.addedAt, addedAt) || other.addedAt == addedAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,text,kind,addedAt);
+
+@override
+String toString() {
+  return 'PostMaterial(text: $text, kind: $kind, addedAt: $addedAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PostMaterialCopyWith<$Res> implements $PostMaterialCopyWith<$Res> {
+  factory _$PostMaterialCopyWith(_PostMaterial value, $Res Function(_PostMaterial) _then) = __$PostMaterialCopyWithImpl;
+@override @useResult
+$Res call({
+ String text, String kind, DateTime? addedAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$PostMaterialCopyWithImpl<$Res>
+    implements _$PostMaterialCopyWith<$Res> {
+  __$PostMaterialCopyWithImpl(this._self, this._then);
+
+  final _PostMaterial _self;
+  final $Res Function(_PostMaterial) _then;
+
+/// Create a copy of PostMaterial
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? text = null,Object? kind = null,Object? addedAt = freezed,}) {
+  return _then(_PostMaterial(
+text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as String,addedAt: freezed == addedAt ? _self.addedAt : addedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$LibraryPost {
 
  String get id; String? get title; String get content; String? get imageUrl;/// The ~5–15 KB thumbnail the upload pipeline writes. Prefer it in a list;
@@ -559,7 +1111,9 @@ mixin _$LibraryPost {
  PostAuthor? get account;/// Detail payload only: the user edited the text themselves. The publish
 /// gate passes an edited playbook post as it is, so its review is advice,
 /// not a hold — and "Fix with AI" would rewrite the user's own words.
-@JsonKey(fromJson: _trueOnly) bool get contentEdited;
+@JsonKey(fromJson: _trueOnly) bool get contentEdited;/// Detail payload only: why a `failed` post did not go out.
+ PostFailure? get failure;/// Detail payload only: the material it was written from.
+ List<PostMaterial> get writtenFrom;
 /// Create a copy of LibraryPost
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -572,16 +1126,16 @@ $LibraryPostCopyWith<LibraryPost> get copyWith => _$LibraryPostCopyWithImpl<Libr
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&const DeepCollectionEquality().equals(other.imageUrls, imageUrls)&&(identical(other.status, status) || other.status == status)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.metrics, metrics) || other.metrics == metrics)&&(identical(other.account, account) || other.account == account)&&(identical(other.contentEdited, contentEdited) || other.contentEdited == contentEdited));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&const DeepCollectionEquality().equals(other.imageUrls, imageUrls)&&(identical(other.status, status) || other.status == status)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.metrics, metrics) || other.metrics == metrics)&&(identical(other.account, account) || other.account == account)&&(identical(other.contentEdited, contentEdited) || other.contentEdited == contentEdited)&&(identical(other.failure, failure) || other.failure == failure)&&const DeepCollectionEquality().equals(other.writtenFrom, writtenFrom));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,title,content,imageUrl,imageThumbUrl,const DeepCollectionEquality().hash(imageUrls),status,linkedinUrl,createdAt,updatedAt,publishedAt,scheduledFor,metrics,account,contentEdited);
+int get hashCode => Object.hash(runtimeType,id,title,content,imageUrl,imageThumbUrl,const DeepCollectionEquality().hash(imageUrls),status,linkedinUrl,createdAt,updatedAt,publishedAt,scheduledFor,metrics,account,contentEdited,failure,const DeepCollectionEquality().hash(writtenFrom));
 
 @override
 String toString() {
-  return 'LibraryPost(id: $id, title: $title, content: $content, imageUrl: $imageUrl, imageThumbUrl: $imageThumbUrl, imageUrls: $imageUrls, status: $status, linkedinUrl: $linkedinUrl, createdAt: $createdAt, updatedAt: $updatedAt, publishedAt: $publishedAt, scheduledFor: $scheduledFor, metrics: $metrics, account: $account, contentEdited: $contentEdited)';
+  return 'LibraryPost(id: $id, title: $title, content: $content, imageUrl: $imageUrl, imageThumbUrl: $imageThumbUrl, imageUrls: $imageUrls, status: $status, linkedinUrl: $linkedinUrl, createdAt: $createdAt, updatedAt: $updatedAt, publishedAt: $publishedAt, scheduledFor: $scheduledFor, metrics: $metrics, account: $account, contentEdited: $contentEdited, failure: $failure, writtenFrom: $writtenFrom)';
 }
 
 
@@ -592,11 +1146,11 @@ abstract mixin class $LibraryPostCopyWith<$Res>  {
   factory $LibraryPostCopyWith(LibraryPost value, $Res Function(LibraryPost) _then) = _$LibraryPostCopyWithImpl;
 @useResult
 $Res call({
- String id, String? title, String content, String? imageUrl, String? imageThumbUrl, List<String> imageUrls,@JsonKey(unknownEnumValue: PostLibraryStatus.draft) PostLibraryStatus status, String? linkedinUrl, DateTime createdAt, DateTime? updatedAt, DateTime? publishedAt, DateTime? scheduledFor, PostMetrics? metrics, PostAuthor? account,@JsonKey(fromJson: _trueOnly) bool contentEdited
+ String id, String? title, String content, String? imageUrl, String? imageThumbUrl, List<String> imageUrls,@JsonKey(unknownEnumValue: PostLibraryStatus.draft) PostLibraryStatus status, String? linkedinUrl, DateTime createdAt, DateTime? updatedAt, DateTime? publishedAt, DateTime? scheduledFor, PostMetrics? metrics, PostAuthor? account,@JsonKey(fromJson: _trueOnly) bool contentEdited, PostFailure? failure, List<PostMaterial> writtenFrom
 });
 
 
-$PostMetricsCopyWith<$Res>? get metrics;$PostAuthorCopyWith<$Res>? get account;
+$PostMetricsCopyWith<$Res>? get metrics;$PostAuthorCopyWith<$Res>? get account;$PostFailureCopyWith<$Res>? get failure;
 
 }
 /// @nodoc
@@ -609,7 +1163,7 @@ class _$LibraryPostCopyWithImpl<$Res>
 
 /// Create a copy of LibraryPost
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageUrl = freezed,Object? imageThumbUrl = freezed,Object? imageUrls = null,Object? status = null,Object? linkedinUrl = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? publishedAt = freezed,Object? scheduledFor = freezed,Object? metrics = freezed,Object? account = freezed,Object? contentEdited = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageUrl = freezed,Object? imageThumbUrl = freezed,Object? imageUrls = null,Object? status = null,Object? linkedinUrl = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? publishedAt = freezed,Object? scheduledFor = freezed,Object? metrics = freezed,Object? account = freezed,Object? contentEdited = null,Object? failure = freezed,Object? writtenFrom = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -626,7 +1180,9 @@ as DateTime?,scheduledFor: freezed == scheduledFor ? _self.scheduledFor : schedu
 as DateTime?,metrics: freezed == metrics ? _self.metrics : metrics // ignore: cast_nullable_to_non_nullable
 as PostMetrics?,account: freezed == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
 as PostAuthor?,contentEdited: null == contentEdited ? _self.contentEdited : contentEdited // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
+as PostFailure?,writtenFrom: null == writtenFrom ? _self.writtenFrom : writtenFrom // ignore: cast_nullable_to_non_nullable
+as List<PostMaterial>,
   ));
 }
 /// Create a copy of LibraryPost
@@ -652,6 +1208,18 @@ $PostAuthorCopyWith<$Res>? get account {
 
   return $PostAuthorCopyWith<$Res>(_self.account!, (value) {
     return _then(_self.copyWith(account: value));
+  });
+}/// Create a copy of LibraryPost
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PostFailureCopyWith<$Res>? get failure {
+    if (_self.failure == null) {
+    return null;
+  }
+
+  return $PostFailureCopyWith<$Res>(_self.failure!, (value) {
+    return _then(_self.copyWith(failure: value));
   });
 }
 }
@@ -735,10 +1303,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _LibraryPost() when $default != null:
-return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited);case _:
+return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom);case _:
   return orElse();
 
 }
@@ -756,10 +1324,10 @@ return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThu
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom)  $default,) {final _that = this;
 switch (_that) {
 case _LibraryPost():
-return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited);case _:
+return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -776,10 +1344,10 @@ return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThu
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? title,  String content,  String? imageUrl,  String? imageThumbUrl,  List<String> imageUrls, @JsonKey(unknownEnumValue: PostLibraryStatus.draft)  PostLibraryStatus status,  String? linkedinUrl,  DateTime createdAt,  DateTime? updatedAt,  DateTime? publishedAt,  DateTime? scheduledFor,  PostMetrics? metrics,  PostAuthor? account, @JsonKey(fromJson: _trueOnly)  bool contentEdited,  PostFailure? failure,  List<PostMaterial> writtenFrom)?  $default,) {final _that = this;
 switch (_that) {
 case _LibraryPost() when $default != null:
-return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited);case _:
+return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThumbUrl,_that.imageUrls,_that.status,_that.linkedinUrl,_that.createdAt,_that.updatedAt,_that.publishedAt,_that.scheduledFor,_that.metrics,_that.account,_that.contentEdited,_that.failure,_that.writtenFrom);case _:
   return null;
 
 }
@@ -791,7 +1359,7 @@ return $default(_that.id,_that.title,_that.content,_that.imageUrl,_that.imageThu
 @JsonSerializable()
 
 class _LibraryPost extends LibraryPost {
-  const _LibraryPost({required this.id, this.title, this.content = '', this.imageUrl, this.imageThumbUrl, final  List<String> imageUrls = const <String>[], @JsonKey(unknownEnumValue: PostLibraryStatus.draft) this.status = PostLibraryStatus.draft, this.linkedinUrl, required this.createdAt, this.updatedAt, this.publishedAt, this.scheduledFor, this.metrics, this.account, @JsonKey(fromJson: _trueOnly) this.contentEdited = false}): _imageUrls = imageUrls,super._();
+  const _LibraryPost({required this.id, this.title, this.content = '', this.imageUrl, this.imageThumbUrl, final  List<String> imageUrls = const <String>[], @JsonKey(unknownEnumValue: PostLibraryStatus.draft) this.status = PostLibraryStatus.draft, this.linkedinUrl, required this.createdAt, this.updatedAt, this.publishedAt, this.scheduledFor, this.metrics, this.account, @JsonKey(fromJson: _trueOnly) this.contentEdited = false, this.failure, final  List<PostMaterial> writtenFrom = const <PostMaterial>[]}): _imageUrls = imageUrls,_writtenFrom = writtenFrom,super._();
   factory _LibraryPost.fromJson(Map<String, dynamic> json) => _$LibraryPostFromJson(json);
 
 @override final  String id;
@@ -821,6 +1389,17 @@ class _LibraryPost extends LibraryPost {
 /// gate passes an edited playbook post as it is, so its review is advice,
 /// not a hold — and "Fix with AI" would rewrite the user's own words.
 @override@JsonKey(fromJson: _trueOnly) final  bool contentEdited;
+/// Detail payload only: why a `failed` post did not go out.
+@override final  PostFailure? failure;
+/// Detail payload only: the material it was written from.
+ final  List<PostMaterial> _writtenFrom;
+/// Detail payload only: the material it was written from.
+@override@JsonKey() List<PostMaterial> get writtenFrom {
+  if (_writtenFrom is EqualUnmodifiableListView) return _writtenFrom;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_writtenFrom);
+}
+
 
 /// Create a copy of LibraryPost
 /// with the given fields replaced by the non-null parameter values.
@@ -835,16 +1414,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LibraryPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&const DeepCollectionEquality().equals(other._imageUrls, _imageUrls)&&(identical(other.status, status) || other.status == status)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.metrics, metrics) || other.metrics == metrics)&&(identical(other.account, account) || other.account == account)&&(identical(other.contentEdited, contentEdited) || other.contentEdited == contentEdited));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LibraryPost&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl)&&(identical(other.imageThumbUrl, imageThumbUrl) || other.imageThumbUrl == imageThumbUrl)&&const DeepCollectionEquality().equals(other._imageUrls, _imageUrls)&&(identical(other.status, status) || other.status == status)&&(identical(other.linkedinUrl, linkedinUrl) || other.linkedinUrl == linkedinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&(identical(other.metrics, metrics) || other.metrics == metrics)&&(identical(other.account, account) || other.account == account)&&(identical(other.contentEdited, contentEdited) || other.contentEdited == contentEdited)&&(identical(other.failure, failure) || other.failure == failure)&&const DeepCollectionEquality().equals(other._writtenFrom, _writtenFrom));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,title,content,imageUrl,imageThumbUrl,const DeepCollectionEquality().hash(_imageUrls),status,linkedinUrl,createdAt,updatedAt,publishedAt,scheduledFor,metrics,account,contentEdited);
+int get hashCode => Object.hash(runtimeType,id,title,content,imageUrl,imageThumbUrl,const DeepCollectionEquality().hash(_imageUrls),status,linkedinUrl,createdAt,updatedAt,publishedAt,scheduledFor,metrics,account,contentEdited,failure,const DeepCollectionEquality().hash(_writtenFrom));
 
 @override
 String toString() {
-  return 'LibraryPost(id: $id, title: $title, content: $content, imageUrl: $imageUrl, imageThumbUrl: $imageThumbUrl, imageUrls: $imageUrls, status: $status, linkedinUrl: $linkedinUrl, createdAt: $createdAt, updatedAt: $updatedAt, publishedAt: $publishedAt, scheduledFor: $scheduledFor, metrics: $metrics, account: $account, contentEdited: $contentEdited)';
+  return 'LibraryPost(id: $id, title: $title, content: $content, imageUrl: $imageUrl, imageThumbUrl: $imageThumbUrl, imageUrls: $imageUrls, status: $status, linkedinUrl: $linkedinUrl, createdAt: $createdAt, updatedAt: $updatedAt, publishedAt: $publishedAt, scheduledFor: $scheduledFor, metrics: $metrics, account: $account, contentEdited: $contentEdited, failure: $failure, writtenFrom: $writtenFrom)';
 }
 
 
@@ -855,11 +1434,11 @@ abstract mixin class _$LibraryPostCopyWith<$Res> implements $LibraryPostCopyWith
   factory _$LibraryPostCopyWith(_LibraryPost value, $Res Function(_LibraryPost) _then) = __$LibraryPostCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String? title, String content, String? imageUrl, String? imageThumbUrl, List<String> imageUrls,@JsonKey(unknownEnumValue: PostLibraryStatus.draft) PostLibraryStatus status, String? linkedinUrl, DateTime createdAt, DateTime? updatedAt, DateTime? publishedAt, DateTime? scheduledFor, PostMetrics? metrics, PostAuthor? account,@JsonKey(fromJson: _trueOnly) bool contentEdited
+ String id, String? title, String content, String? imageUrl, String? imageThumbUrl, List<String> imageUrls,@JsonKey(unknownEnumValue: PostLibraryStatus.draft) PostLibraryStatus status, String? linkedinUrl, DateTime createdAt, DateTime? updatedAt, DateTime? publishedAt, DateTime? scheduledFor, PostMetrics? metrics, PostAuthor? account,@JsonKey(fromJson: _trueOnly) bool contentEdited, PostFailure? failure, List<PostMaterial> writtenFrom
 });
 
 
-@override $PostMetricsCopyWith<$Res>? get metrics;@override $PostAuthorCopyWith<$Res>? get account;
+@override $PostMetricsCopyWith<$Res>? get metrics;@override $PostAuthorCopyWith<$Res>? get account;@override $PostFailureCopyWith<$Res>? get failure;
 
 }
 /// @nodoc
@@ -872,7 +1451,7 @@ class __$LibraryPostCopyWithImpl<$Res>
 
 /// Create a copy of LibraryPost
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageUrl = freezed,Object? imageThumbUrl = freezed,Object? imageUrls = null,Object? status = null,Object? linkedinUrl = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? publishedAt = freezed,Object? scheduledFor = freezed,Object? metrics = freezed,Object? account = freezed,Object? contentEdited = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = freezed,Object? content = null,Object? imageUrl = freezed,Object? imageThumbUrl = freezed,Object? imageUrls = null,Object? status = null,Object? linkedinUrl = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? publishedAt = freezed,Object? scheduledFor = freezed,Object? metrics = freezed,Object? account = freezed,Object? contentEdited = null,Object? failure = freezed,Object? writtenFrom = null,}) {
   return _then(_LibraryPost(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -889,7 +1468,9 @@ as DateTime?,scheduledFor: freezed == scheduledFor ? _self.scheduledFor : schedu
 as DateTime?,metrics: freezed == metrics ? _self.metrics : metrics // ignore: cast_nullable_to_non_nullable
 as PostMetrics?,account: freezed == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
 as PostAuthor?,contentEdited: null == contentEdited ? _self.contentEdited : contentEdited // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
+as PostFailure?,writtenFrom: null == writtenFrom ? _self._writtenFrom : writtenFrom // ignore: cast_nullable_to_non_nullable
+as List<PostMaterial>,
   ));
 }
 
@@ -916,6 +1497,18 @@ $PostAuthorCopyWith<$Res>? get account {
 
   return $PostAuthorCopyWith<$Res>(_self.account!, (value) {
     return _then(_self.copyWith(account: value));
+  });
+}/// Create a copy of LibraryPost
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PostFailureCopyWith<$Res>? get failure {
+    if (_self.failure == null) {
+    return null;
+  }
+
+  return $PostFailureCopyWith<$Res>(_self.failure!, (value) {
+    return _then(_self.copyWith(failure: value));
   });
 }
 }

@@ -50,7 +50,7 @@ final class PostFilterProvider
   }
 }
 
-String _$postFilterHash() => r'e01caca8b2a49250a3d3bc2d3f4413f05e33464f';
+String _$postFilterHash() => r'9163d5eb5658e0d403280e6292b7d3db1985ae47';
 
 /// Which tab is selected. UI state, so it lives in its own tiny notifier and
 /// [PostLibrary] watches it — selecting a tab re-runs the server-side filter
@@ -117,7 +117,7 @@ final class PostLibraryProvider
   PostLibrary create() => PostLibrary();
 }
 
-String _$postLibraryHash() => r'a4e9f218636fa91cbc4255a6f8eabcd549f3dde9';
+String _$postLibraryHash() => r'6cac989f09480b6d6329475efaab096c5f5cb10b';
 
 /// The post library — the web's `/posts`.
 ///
@@ -451,4 +451,107 @@ abstract class _$PostDetailAction extends $Notifier<PostDetailOp?> {
             >;
     element.handleCreate(ref, () => build(_$args));
   }
+}
+
+/// A tab's count for its pill ("Needs you · 2"): the first page of that
+/// status, as the web counts it — "10+" while more pages exist. Null while
+/// unknown; a failed read is unknown, never 0.
+///
+/// [upcomingOnly] counts only posts whose time is still ahead: an approved
+/// post with no time, or whose time has gone, is not "scheduled".
+
+@ProviderFor(postTabCount)
+final postTabCountProvider = PostTabCountFamily._();
+
+/// A tab's count for its pill ("Needs you · 2"): the first page of that
+/// status, as the web counts it — "10+" while more pages exist. Null while
+/// unknown; a failed read is unknown, never 0.
+///
+/// [upcomingOnly] counts only posts whose time is still ahead: an approved
+/// post with no time, or whose time has gone, is not "scheduled".
+
+final class PostTabCountProvider
+    extends $FunctionalProvider<AsyncValue<String?>, String?, FutureOr<String?>>
+    with $FutureModifier<String?>, $FutureProvider<String?> {
+  /// A tab's count for its pill ("Needs you · 2"): the first page of that
+  /// status, as the web counts it — "10+" while more pages exist. Null while
+  /// unknown; a failed read is unknown, never 0.
+  ///
+  /// [upcomingOnly] counts only posts whose time is still ahead: an approved
+  /// post with no time, or whose time has gone, is not "scheduled".
+  PostTabCountProvider._({
+    required PostTabCountFamily super.from,
+    required PostLibraryFilter super.argument,
+  }) : super(
+         retry: null,
+         name: r'postTabCountProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$postTabCountHash();
+
+  @override
+  String toString() {
+    return r'postTabCountProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<String?> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<String?> create(Ref ref) {
+    final argument = this.argument as PostLibraryFilter;
+    return postTabCount(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is PostTabCountProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$postTabCountHash() => r'056185bf7cb6908d030fd805d834933a1284915e';
+
+/// A tab's count for its pill ("Needs you · 2"): the first page of that
+/// status, as the web counts it — "10+" while more pages exist. Null while
+/// unknown; a failed read is unknown, never 0.
+///
+/// [upcomingOnly] counts only posts whose time is still ahead: an approved
+/// post with no time, or whose time has gone, is not "scheduled".
+
+final class PostTabCountFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<String?>, PostLibraryFilter> {
+  PostTabCountFamily._()
+    : super(
+        retry: null,
+        name: r'postTabCountProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// A tab's count for its pill ("Needs you · 2"): the first page of that
+  /// status, as the web counts it — "10+" while more pages exist. Null while
+  /// unknown; a failed read is unknown, never 0.
+  ///
+  /// [upcomingOnly] counts only posts whose time is still ahead: an approved
+  /// post with no time, or whose time has gone, is not "scheduled".
+
+  PostTabCountProvider call(PostLibraryFilter filter) =>
+      PostTabCountProvider._(argument: filter, from: this);
+
+  @override
+  String toString() => r'postTabCountProvider';
 }

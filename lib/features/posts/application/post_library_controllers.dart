@@ -7,22 +7,19 @@ import '../domain/post_library_repository.dart';
 part 'post_library_controllers.freezed.dart';
 part 'post_library_controllers.g.dart';
 
-/// The library's status tabs.
+/// The library's tabs — the web's `/posts` tabs, in the web's order, each
+/// on the same server-side `?status=` filter (app/(dashboard)/posts/page.tsx
+/// `TABS`). "Scheduled" is the approved posts; "All" sends no filter.
 ///
-/// These are the web's five tabs verbatim — `['All','Published','Pending',
-/// 'Draft','Rejected']` — and they map onto the same server-side `?status=`
-/// filter, so the two platforms show the same rows for the same tab.
-///
-/// Note what is NOT here: `approved`, `scheduled` and `failed` have no tab on
-/// the web either. They are still reachable under "All" and still get their own
-/// signal colour on the card; adding tabs the web does not have would make the
-/// two libraries disagree about what a filter means.
+/// The library opens on [published], as the web does.
 enum PostLibraryFilter {
-  all('All', null),
+  approval('Needs you', PostLibraryStatus.pendingApproval),
+  failed('Didn’t go out', PostLibraryStatus.failed),
+  scheduled('Scheduled', PostLibraryStatus.approved),
   published('Published', PostLibraryStatus.published),
-  pending('Pending', PostLibraryStatus.pendingApproval),
-  draft('Draft', PostLibraryStatus.draft),
-  rejected('Rejected', PostLibraryStatus.rejected);
+  drafts('Drafts', PostLibraryStatus.draft),
+  rejected('Rejected', PostLibraryStatus.rejected),
+  all('All', null);
 
   const PostLibraryFilter(this.label, this.status);
 
@@ -30,6 +27,9 @@ enum PostLibraryFilter {
 
   /// Null for [all] — no `?status=` parameter at all.
   final PostLibraryStatus? status;
+
+  /// The tabs drawn as cards, each with its way out; the rest are tiles.
+  bool get asCards => this == approval || this == failed;
 }
 
 /// The whole library as the screen sees it: every page loaded so far, plus
@@ -59,7 +59,7 @@ abstract class PostLibraryState with _$PostLibraryState {
 @riverpod
 class PostFilter extends _$PostFilter {
   @override
-  PostLibraryFilter build() => PostLibraryFilter.all;
+  PostLibraryFilter build() => PostLibraryFilter.published;
 
   void select(PostLibraryFilter next) {
     if (state != next) state = next;
@@ -135,6 +135,16 @@ class PostLibrary extends _$PostLibrary {
         repo.update(id, status: PostLibraryStatus.approved),
     optimistic: (LibraryPost p) =>
         p.copyWith(status: PostLibraryStatus.approved),
+  );
+
+  /// Approve for a time — `PATCH /posts/{id} {status:'approved',
+  /// scheduledFor}`: "Pick a time" on a post that did not go out.
+  Future<void> approveAt(String id, DateTime at) => _mutate(
+    id,
+    (PostLibraryRepository repo) =>
+        repo.update(id, status: PostLibraryStatus.approved, scheduledFor: at),
+    optimistic: (LibraryPost p) =>
+        p.copyWith(status: PostLibraryStatus.approved, scheduledFor: at),
   );
 
   /// Publish now — `POST /posts/{id}/publish`. Returns the LinkedIn share URL
@@ -427,5 +437,31 @@ class PostDetailAction extends _$PostDetailAction {
     } finally {
       link.close();
     }
+  }
+}
+
+/// A tab's count for its pill ("Needs you · 2"): the first page of that
+/// status, as the web counts it — "10+" while more pages exist. Null while
+/// unknown; a failed read is unknown, never 0.
+///
+/// [upcomingOnly] counts only posts whose time is still ahead: an approved
+/// post with no time, or whose time has gone, is not "scheduled".
+@riverpod
+Future<String?> postTabCount(Ref ref, PostLibraryFilter filter) async {
+  final PostLibraryStatus? status = filter.status;
+  if (status == null) return null;
+  try {
+    final PostPage page = await ref
+        .watch(postLibraryRepositoryProvider)
+        .fetchPage(status: status.wire);
+    final DateTime now = DateTime.now();
+    final int n = filter == PostLibraryFilter.scheduled
+        ? page.posts
+              .where((LibraryPost p) => p.scheduledFor?.isAfter(now) ?? false)
+              .length
+        : page.posts.length;
+    return '$n${page.hasMore ? '+' : ''}';
+  } on Object {
+    return null;
   }
 }

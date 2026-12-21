@@ -114,6 +114,43 @@ abstract class PostAuthor with _$PostAuthor {
 
 bool _trueOnly(Object? v) => v == true;
 
+/// Why a `failed` post did not go out — `PostFailure` in `lib/post-failure.ts`.
+/// Detail payload only; never the raw reason the publish pipeline wrote.
+///
+/// [kind] is `held` (it still breaks a writing rule), `reconnect` (the
+/// LinkedIn connection expired, or none was connected — [noAccount]),
+/// `refused` (LinkedIn said no) or anything else, read as `other`.
+@freezed
+abstract class PostFailure with _$PostFailure {
+  const factory PostFailure({
+    @Default('other') String kind,
+
+    /// When it was stopped, when known.
+    DateTime? at,
+
+    /// For a held post: the writing rules it still breaks, in words.
+    @Default(<String>[]) List<String> notes,
+    @JsonKey(fromJson: _trueOnly) @Default(false) bool noAccount,
+  }) = _PostFailure;
+
+  factory PostFailure.fromJson(Map<String, dynamic> json) =>
+      _$PostFailureFromJson(json);
+}
+
+/// A Substance Bank item a post was written from — the user's own words.
+/// Detail payload only (`writtenFrom` in `DetailedPost`).
+@freezed
+abstract class PostMaterial with _$PostMaterial {
+  const factory PostMaterial({
+    @Default('') String text,
+    @Default('') String kind,
+    DateTime? addedAt,
+  }) = _PostMaterial;
+
+  factory PostMaterial.fromJson(Map<String, dynamic> json) =>
+      _$PostMaterialFromJson(json);
+}
+
 /// A post as the mobile API serves it — `ListedPost` / `DetailedPost` in
 /// `lib/services/post.service.ts`.
 ///
@@ -154,6 +191,12 @@ abstract class LibraryPost with _$LibraryPost {
     /// gate passes an edited playbook post as it is, so its review is advice,
     /// not a hold — and "Fix with AI" would rewrite the user's own words.
     @JsonKey(fromJson: _trueOnly) @Default(false) bool contentEdited,
+
+    /// Detail payload only: why a `failed` post did not go out.
+    PostFailure? failure,
+
+    /// Detail payload only: the material it was written from.
+    @Default(<PostMaterial>[]) List<PostMaterial> writtenFrom,
   }) = _LibraryPost;
 
   factory LibraryPost.fromJson(Map<String, dynamic> json) =>
