@@ -92,9 +92,15 @@ class _PlexaverseAppState extends ConsumerState<PlexaverseApp>
     ) {
       final bool? signedIn = next.value?.signedIn;
       if (signedIn == null || signedIn == _pushSignedIn) return;
+      final bool wasSignedIn = _pushSignedIn ?? false;
       _pushSignedIn = signedIn;
       if (signedIn) {
         unawaited(ref.read(pushRegistrationProvider.notifier).register());
+      } else if (wasSignedIn) {
+        // The session ended. "Log out" already told the server; an expired
+        // session cannot, so the phone drops its token itself and the
+        // previous account's notices stop arriving here.
+        unawaited(ref.read(pushRegistrationProvider.notifier).forgetLocally());
       }
     }, fireImmediately: true);
   }

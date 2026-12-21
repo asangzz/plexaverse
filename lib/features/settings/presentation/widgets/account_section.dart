@@ -554,6 +554,7 @@ class NotificationsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return const SettingsSection(
       title: 'On this phone',
+      lead: 'These are kept on this phone. Your other devices have their own.',
       boxed: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:plexaverse/core/platform/notifications_service.dart';
+import 'package:plexaverse/core/router/app_router.dart';
+import 'package:plexaverse/core/router/zave_routes.dart';
+import 'package:plexaverse/core/storage/app_database.dart';
+import 'package:plexaverse/core/ui/widgets/in_app_notification_overlay.dart';
 import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/notifications/application/push_registration.dart';
 import 'package:plexaverse/features/notifications/data/notification_repositories.dart';
@@ -219,6 +225,115 @@ void main() {
       expect(find.text('Get instant alerts'), findsNothing);
     });
   });
+
+  group('a tapped push', () {
+    late AppDatabase db;
+    late GoRouter router;
+
+    Future<ProviderContainer> mount(WidgetTester tester) async {
+      db = AppDatabase.forTesting(NativeDatabase.memory());
+      Widget page(String name) => Scaffold(body: Text(name));
+      router = GoRouter(
+        initialLocation: '/',
+        routes: <RouteBase>[
+          GoRoute(path: '/', builder: (_, _) => page('splash')),
+          GoRoute(path: '/unlock', builder: (_, _) => page('unlock')),
+          GoRoute(path: '/home', builder: (_, _) => page('home')),
+          GoRoute(
+            path: ZaveRoutes.discoverPeople,
+            builder: (_, _) => page('people'),
+          ),
+          GoRoute(
+            path: ZaveRoutes.notifications,
+            builder: (_, _) => page('inbox'),
+          ),
+        ],
+      );
+      final ProviderContainer c = ProviderContainer(
+        overrides: [
+          notificationsServiceProvider.overrideWithValue(push),
+          notificationRepositoryProvider.overrideWithValue(repo),
+          appDatabaseProvider.overrideWithValue(db),
+          appRouterProvider.overrideWithValue(router),
+        ],
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: c,
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      addTearDown(() async {
+        c.dispose();
+        await tester.runAsync(db.close);
+      });
+      return c;
+    }
+
+    PushMessage tapped(String link) => PushMessage(
+      id: 'm1',
+      title: 'Someone commented',
+      body: 'Open it',
+      data: <String, String>{'link': link},
+    );
+
+    testWidgets('waits past the splash and the unlock, then opens its screen', (
+      WidgetTester tester,
+    ) async {
+      final ProviderContainer c = await mount(tester);
+      final Future<void> opening = c
+          .read(pushRegistrationProvider.notifier)
+          .openFromTap(tapped('/discover/people'));
+      await tester.pumpAndSettle();
+      expect(find.text('splash'), findsOneWidget);
+      router.go('/unlock');
+      await tester.pumpAndSettle();
+      expect(find.text('unlock'), findsOneWidget);
+      router.go('/home');
+      await tester.pumpAndSettle();
+      await opening;
+      await tester.pumpAndSettle();
+      expect(find.text('people'), findsOneWidget);
+      // Taken to it — no banner repeating the notice on top.
+      expect(c.read(inAppNotificationControllerProvider), isNull);
+    });
+
+    testWidgets('a push with no link the app knows opens the inbox', (
+      WidgetTester tester,
+    ) async {
+      final ProviderContainer c = await mount(tester);
+      router.go('/home');
+      await tester.pumpAndSettle();
+      await c.read(pushRegistrationProvider.notifier).openFromTap(tapped(''));
+      await tester.pumpAndSettle();
+      expect(find.text('inbox'), findsOneWidget);
+    });
+  });
+
+  test(
+    'a session that ended without Log out drops the token locally',
+    () async {
+      final _CountingPush counting = _CountingPush();
+      final ProviderContainer c = ProviderContainer(
+        overrides: [
+          notificationsServiceProvider.overrideWithValue(counting),
+          notificationRepositoryProvider.overrideWithValue(repo),
+        ],
+      );
+      addTearDown(c.dispose);
+      await c.read(pushRegistrationProvider.notifier).forgetLocally();
+      expect(counting.deleted, 1);
+      expect(repo.unregistered, isEmpty);
+    },
+  );
+}
+
+class _CountingPush extends NotificationsService {
+  _CountingPush() : super.fake();
+  int deleted = 0;
+
+  @override
+  Future<void> deleteToken() async => deleted++;
 }
 
 class _RecordingRepo extends MockNotificationRepository {

@@ -184,8 +184,14 @@ class NotificationIngestor extends _$NotificationIngestor {
   }
 
   /// Persist [notification] to the inbox and raise the in-app banner. Used by
-  /// the FCM foreground bridge and the debug "simulate" action.
-  Future<void> ingest(AppNotification notification) async {
+  /// the FCM foreground bridge and the debug "simulate" action. A push the
+  /// user TAPPED in the phone's tray passes `banner: false`: they have seen
+  /// it and are being taken to it, so a banner of the same notice on top of
+  /// that screen would only repeat it.
+  Future<void> ingest(
+    AppNotification notification, {
+    bool banner = true,
+  }) async {
     await ref
         .read(appDatabaseProvider)
         .notificationDao
@@ -200,6 +206,7 @@ class NotificationIngestor extends _$NotificationIngestor {
             receivedAt: Value(notification.createdAt),
           ),
         );
+    if (!banner) return;
     ref
         .read(inAppNotificationControllerProvider.notifier)
         .show(

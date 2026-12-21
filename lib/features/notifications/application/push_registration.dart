@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/platform/notifications_service.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/router/route_paths.dart';
 import '../../../core/router/zave_routes.dart';
 import '../../../core/platform/link_opening.dart';
 import '../data/notification_repositories.dart';
@@ -141,6 +144,24 @@ class PushRegistration extends _$PushRegistration {
     }
   }
 
+  /// The session ended without [unregister] (an expired refresh token, a
+  /// deleted account): the server can no longer be told, so this phone's
+  /// token is dropped on the phone alone — FCM then answers UNREGISTERED for
+  /// the old row and the server deletes it. The next sign-in registers a
+  /// fresh token. Never throws.
+  Future<void> forgetLocally() async {
+    try {
+      await ref.read(notificationsServiceProvider).deleteToken();
+    } on Object catch (error, stack) {
+      _warn('Push token drop failed', error: error, stackTrace: stack);
+    } finally {
+      await _refreshSub?.cancel();
+      _refreshSub = null;
+      await _openedSub?.cancel();
+      _openedSub = null;
+    }
+  }
+
   Future<void> _sendToken(NotificationsService push) async {
     final String? token = await push.deviceToken();
     if (token == null || token.isEmpty) return;
@@ -193,13 +214,15 @@ class PushRegistration extends _$PushRegistration {
 
   void _listenForTaps(NotificationsService push) {
     // Tap on a push while backgrounded → open its link.
-    _openedSub ??= push.openedMessages.listen(openFromTap);
+    _openedSub ??= push.openedMessages.listen(
+      (PushMessage m) => unawaited(openFromTap(m)),
+    );
     // The push that cold-started the app (terminated → tap), once a process.
     if (_initialChecked) return;
     _initialChecked = true;
     unawaited(
       push.initialMessage().then((PushMessage? initial) {
-        if (initial != null) openFromTap(initial);
+        if (initial != null) unawaited(openFromTap(initial));
       }, onError: (Object _) {}),
     );
   }
@@ -207,25 +230,59 @@ class PushRegistration extends _$PushRegistration {
   /// Opens a tapped push like an inbox row: the server sends the notice's
   /// WEB link, resolved by [resolveNotificationLink] — an app screen is
   /// pushed, a web-only page opens on the web, and a push with no link the
-  /// app knows opens the notifications list. The tapped push is also a live
-  /// event, so it flows through the ingestor to land in the inbox.
+  /// app knows opens the notifications list. The tapped push also lands in
+  /// the inbox (no banner: the user already saw it and is being taken to it).
+  ///
+  /// It waits while the router holds the cold-start splash or the biometric
+  /// unlock: a route pushed there is redirected away and lost. A tap whose
+  /// gate never opens (2 minutes) only stays in the inbox. Never throws.
   @visibleForTesting
-  void openFromTap(PushMessage message) {
-    unawaited(
-      ref
-          .read(notificationIngestorProvider.notifier)
-          .ingest(ApiNotificationRepository.fromPush(message)),
-    );
-    switch (resolveNotificationLink(
-      pushLinkOf(message),
-      title: message.title,
-    )) {
-      case NoticeInApp(:final String route):
-        ref.read(appRouterProvider).push(route);
-      case NoticeOnWeb(:final String url):
-        unawaited(ref.read(linkOpeningProvider).open(url));
-      case NoticeNowhere():
-        ref.read(appRouterProvider).push(ZaveRoutes.notifications);
+  Future<void> openFromTap(PushMessage message) async {
+    try {
+      unawaited(
+        ref
+            .read(notificationIngestorProvider.notifier)
+            .ingest(ApiNotificationRepository.fromPush(message), banner: false)
+            .catchError((Object _) {}),
+      );
+      final GoRouter router = ref.read(appRouterProvider);
+      await _pastTheGate(router);
+      switch (resolveNotificationLink(
+        pushLinkOf(message),
+        title: message.title,
+      )) {
+        case NoticeInApp(:final String route):
+          unawaited(router.push<void>(route));
+        case NoticeOnWeb(:final String url):
+          unawaited(ref.read(linkOpeningProvider).open(url));
+        case NoticeNowhere():
+          unawaited(router.push<void>(ZaveRoutes.notifications));
+      }
+    } on Object catch (error, stack) {
+      _warn('Push tap could not be opened', error: error, stackTrace: stack);
+    }
+  }
+
+  /// Completes once the router shows neither the splash nor /unlock.
+  static Future<void> _pastTheGate(GoRouter router) async {
+    bool held() {
+      final String path = router.routerDelegate.currentConfiguration.uri.path;
+      return path.isEmpty ||
+          path == RoutePaths.splash ||
+          path == RoutePaths.unlock;
+    }
+
+    if (!held()) return;
+    final Completer<void> open = Completer<void>();
+    void check() {
+      if (!held() && !open.isCompleted) open.complete();
+    }
+
+    router.routerDelegate.addListener(check);
+    try {
+      await open.future.timeout(const Duration(minutes: 2));
+    } finally {
+      router.routerDelegate.removeListener(check);
     }
   }
 
@@ -287,6 +344,33 @@ class PushSetting {
 class PushSettingController extends _$PushSettingController {
   @override
   Future<PushSetting> build() async {
+    // The OS answer can change in the phone's own Settings while the app is
+    // away: read it again on every return (never mid-switch — the iOS prompt
+    // itself pauses and resumes the app). A phone that has just become
+    // allowed, with the switch on, is registered there and then.
+    try {
+      final AppLifecycleListener lifecycle = AppLifecycleListener(
+        onResume: () => unawaited(_recheck()),
+      );
+      ref.onDispose(lifecycle.dispose);
+    } on Object {
+      // No widgets binding (a plain unit test): nothing to listen to.
+    }
+    return _read();
+  }
+
+  Future<void> _recheck() async {
+    final PushSetting? before = state.value;
+    if (before == null || before.busy) return;
+    final PushSetting after = await _read();
+    if (state.value?.busy ?? false) return;
+    state = AsyncData<PushSetting>(after);
+    if (after.on && !before.on) {
+      unawaited(ref.read(pushRegistrationProvider.notifier).register());
+    }
+  }
+
+  Future<PushSetting> _read() async {
     PushPermission permission;
     try {
       permission = await ref.read(notificationsServiceProvider).permission();
