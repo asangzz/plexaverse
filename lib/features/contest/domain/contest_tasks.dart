@@ -206,6 +206,11 @@ abstract class FeedCommentsView with _$FeedCommentsView {
 
     /// The whole deduction a revoke wrote, as a positive number.
     int? pointsDeducted,
+
+    /// A ten-comment day's two halves (owner, 15 Dec 2026): five from
+    /// Discover, the rest the learner's own links. Absent on a five-comment
+    /// day, and from a server that predates it.
+    FeedCommentsHalves? halves,
   }) = _FeedCommentsView;
 
   factory FeedCommentsView.fromJson(Map<String, dynamic> json) =>
@@ -216,6 +221,43 @@ abstract class FeedCommentsView with _$FeedCommentsView {
 
   /// What the next link would pay, 0 once the five are in.
   int get nextShare => links.length < shares.length ? shares[links.length] : 0;
+}
+
+/// One half of a ten-comment day: how many are in, and how many it takes.
+@freezed
+abstract class FeedCommentsHalf with _$FeedCommentsHalf {
+  const factory FeedCommentsHalf({
+    @Default(0) int sent,
+    @Default(0) int cap,
+
+    /// Discover's half only: members' posts left to comment on today.
+    @Default(0) int open,
+  }) = _FeedCommentsHalf;
+
+  factory FeedCommentsHalf.fromJson(Map<String, dynamic> json) =>
+      _$FeedCommentsHalfFromJson(json);
+}
+
+/// `view.halves` — `{discover: {sent, cap, open}, own: {sent, cap}}`. The own
+/// half grows by whatever Discover cannot reach today, so an empty Discover
+/// makes every comment the learner's own (`discover.cap` 0).
+@freezed
+abstract class FeedCommentsHalves with _$FeedCommentsHalves {
+  const FeedCommentsHalves._();
+
+  const factory FeedCommentsHalves({
+    @Default(FeedCommentsHalf()) FeedCommentsHalf discover,
+    @Default(FeedCommentsHalf()) FeedCommentsHalf own,
+  }) = _FeedCommentsHalves;
+
+  factory FeedCommentsHalves.fromJson(Map<String, dynamic> json) =>
+      _$FeedCommentsHalvesFromJson(json);
+
+  /// Discover has room today: draw its row and card.
+  bool get discoverOpen => discover.cap > 0;
+
+  /// The learner's own half is full; a link would be refused HALF_FULL.
+  bool get ownFull => own.cap > 0 && own.sent >= own.cap;
 }
 
 /// Mirrors `FeedCommentSubmitResult['status']`.

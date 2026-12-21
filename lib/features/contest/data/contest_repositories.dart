@@ -148,6 +148,9 @@ class ApiContestRepository implements ContestRepository {
             .post<Map<String, dynamic>>(
               ApiPaths.contestTaskFeedComments,
               data: <String, dynamic>{'link': link},
+              // This build has Discover, so it keeps the web's two halves:
+              // the server refuses a link past the own half (409 HALF_FULL).
+              queryParameters: <String, dynamic>{'halves': '1'},
             );
         return FeedCommentSubmitResult.fromJson(_inner(_body(r), 'result'));
       });
