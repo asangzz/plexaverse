@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/ui/app_icons.dart';
 import '../../../../../core/ui/landing/landing_kit.dart';
-import '../../../../../core/ui/zave/zave_kit.dart';
+import '../../../../../core/ui/zave/zave_image.dart';
 import '../../../domain/contest_dates.dart';
 import '../../../domain/contest_repository.dart';
 import '../../../domain/contest_words.dart';
