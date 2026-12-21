@@ -136,9 +136,19 @@ class NotificationReads extends _$NotificationReads {
 /// after the user opened the thing the count is supposed to make them open.
 final unreadNotificationCountProvider = StreamProvider.autoDispose<int>((ref) {
   ref.watch(notificationSyncProvider);
+  // A notice whose time has passed is never "new": the bell does not count
+  // it (the web's rule, from the feed's `timePassed`).
+  final Map<String, NoticeStatus> statuses = ref.watch(noticeStatusesProvider);
   final dao = ref.watch(appDatabaseProvider).notificationDao;
   return dao.watchAllNotifications().map(
-    (list) => list.where((n) => !n.isRead).length,
+    (list) => list
+        .where(
+          (n) =>
+              !n.isRead &&
+              !(n.remoteId != null &&
+                  (statuses[n.remoteId]?.timePassed ?? false)),
+        )
+        .length,
   );
 });
 
