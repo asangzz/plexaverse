@@ -37,11 +37,16 @@ void main() {
     expect(find.text('Plan this week'), findsOneWidget);
     expect(
       find.text(
-        'This week is not in the Planner yet. Open the Planner to generate it.',
+        'This week is not in the Planner yet. Open the Planner to generate '
+        'it, or fill it from ChatGPT below.',
       ),
       findsOneWidget,
     );
     expect(find.text(kNoPlanLine), findsOneWidget);
+    // The Planner's ChatGPT panel, offered under the days.
+    expect(find.text('Fill this week with ChatGPT (optional)'), findsOneWidget);
+    // Nothing to set up until the week is planned.
+    expect(find.text('Set it up step by step'), findsNothing);
 
     await tester.ensureVisible(find.text('I’ve planned this week'));
     await tester.tap(find.text('I’ve planned this week'));
@@ -54,6 +59,8 @@ void main() {
   ) async {
     await _pump(tester, _Repo(_view()));
     expect(find.text('Writing updates people act on'), findsOneWidget);
+    // A planned week is set up step by step, in the Planner's stepper.
+    expect(find.text('Set it up step by step'), findsOneWidget);
     expect(find.text('Mon 16 Nov · Post'), findsOneWidget);
     expect(find.text('Wed 18 Nov · Post'), findsOneWidget);
     expect(find.text('Thu 19 Nov · Newsletter article'), findsOneWidget);

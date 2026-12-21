@@ -56,7 +56,10 @@ import '../../features/missions/presentation/pages/headline_hook_page.dart';
 import '../../features/missions/presentation/pages/journey_complete_page.dart';
 import '../../features/persona/presentation/pages/persona_page.dart';
 import '../../features/placement/presentation/pages/placement_page.dart';
+import '../../features/planner/application/planner_setup.dart'
+    show SetupStepKind;
 import '../../features/planner/presentation/pages/planner_page.dart';
+import '../../features/planner/presentation/pages/planner_setup_page.dart';
 import '../../features/plexa/presentation/pages/plexa_journey_page.dart';
 import '../../features/posts/presentation/pages/post_detail_page.dart';
 import '../../features/posts/presentation/pages/posts_page.dart';
@@ -345,6 +348,21 @@ GoRouter appRouter(Ref ref) {
         Builder(
           builder: (BuildContext context) => ComposePage(
             onOpenSettings: () => context.push(ZaveRoutes.settings),
+          ),
+        ),
+      ),
+      // "Set up your week" — the levels' "Write <day>'s post" / "Add <day>'s
+      // image" open it on their week, day and step.
+      GoRoute(
+        path: ZaveRoutes.plannerSetup,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CupertinoPage<void>(
+          key: state.pageKey,
+          child: PlannerSetupPage(
+            week: int.tryParse(state.uri.queryParameters['week'] ?? ''),
+            day: int.tryParse(state.uri.queryParameters['day'] ?? ''),
+            step: SetupStepKind.parse(state.uri.queryParameters['step']),
+            fromLevels: state.uri.queryParameters['from'] == 'levels',
           ),
         ),
       ),

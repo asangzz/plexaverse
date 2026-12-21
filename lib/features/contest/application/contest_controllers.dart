@@ -184,13 +184,12 @@ TodayLock todayLock(Ref ref, PathNodeKind kind) {
 /// knowing. Null for a level [canOpen] refuses — locked, missed, revoked,
 /// nothing to do — and for a kind this build does not know.
 ///
-/// A Sunday set-up level ("Write Monday's post", `setup` set) is done in the
-/// Planner, so it opens the Planner tab on its day — `/planner?day=<0..6>`
-/// (0 = Monday), that day's sheet of THIS week, where the post and its image
-/// step both live — a shell branch, gone to rather than pushed
-/// ([isContestTabRoute]). The web's link also names the step and the week
-/// (`/planner?week=&setup=1&day=&step=`); the app's day sheet holds both
-/// steps, and its week is the one holding today.
+/// A set-up level ("Write Monday's post", `setup` set) opens the Planner's
+/// "Set up your week" stepper on its own week, day and step
+/// (`/planner/setup?week=&day=&step=&from=levels` — the web's
+/// `/planner?week=&setup=1&day=&step=`). A SLAY day's "Write" level, whose
+/// server link is the chat Write (`/create?week=&day=`), opens the chat Write
+/// on that day, as the web's does.
 String? contestLevelRoute(PathNode node) {
   if (!canOpen(node)) return null;
   return switch (node.kind) {
@@ -204,20 +203,7 @@ String? contestLevelRoute(PathNode node) {
     PathNodeKind.feedComments => ZaveRoutes.contestFeedComments,
     PathNodeKind.weeklyInvites => ZaveRoutes.contestInvites,
     PathNodeKind.planWeek => switch (node.setup) {
-      final NodeSetup setup => Uri(
-        path: ZaveRoutes.planner,
-        queryParameters: <String, String>{
-          'day': '${setup.dayIndex}',
-          // The planner week the level sets up, as the server's own link
-          // names it (`/planner?week=N&setup=1&…`). Counted on the round's
-          // day, which can differ from the planner's own "this week" (the
-          // user's timezone) for hours around Sunday midnight.
-          if (_hrefWeek(node.href) case final String week) 'week': week,
-          // Per tap: the Planner reopens the day even when it was the last
-          // one linked (the tab keeps its page, so the same URL is no change).
-          'at': '${DateTime.now().millisecondsSinceEpoch}',
-        },
-      ).toString(),
+      final NodeSetup setup => _setupRoute(node, setup),
       null => ZaveRoutes.contestPlan,
     },
     // The Connection Sprint, in levels mode.
@@ -269,6 +255,27 @@ String? contestFirstCommentRoute(NodeFirstComment fc) {
 }
 
 /// The `week=` of a server set-up link, or null.
+/// The stepper (or, for a SLAY day's post, the chat Write) for a set-up level.
+String _setupRoute(PathNode node, NodeSetup setup) {
+  final int? week = int.tryParse(_hrefWeek(node.href) ?? '');
+  final Uri? href = node.href == null ? null : Uri.tryParse(node.href!);
+  if (setup.step == SetupStep.post &&
+      href?.path == ZaveRoutes.create &&
+      week != null) {
+    return ZaveRoutes.createForDay(week, setup.dayIndex);
+  }
+  return ZaveRoutes.plannerSetupFor(
+    week: week,
+    day: setup.dayIndex,
+    step: switch (setup.step) {
+      SetupStep.post => 'post',
+      SetupStep.image => 'image',
+      _ => null,
+    },
+    fromLevels: true,
+  );
+}
+
 String? _hrefWeek(String? href) {
   if (href == null) return null;
   final String? week = Uri.tryParse(href)?.queryParameters['week'];

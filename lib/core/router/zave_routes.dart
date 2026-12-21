@@ -64,6 +64,26 @@ class ZaveRoutes {
   /// The content planner — the week grid built around Thursday's newsletter.
   static const String planner = '/planner';
 
+  /// "Set up your week", one step at a time (the web's `DaySetup`): `week`
+  /// is the planner week, `day` the slot index (Mon = 0), `step` `post` or
+  /// `image`; `from=levels` makes the way back say "Back to Levels".
+  static const String plannerSetup = '/planner/setup';
+
+  static String plannerSetupFor({
+    int? week,
+    int? day,
+    String? step,
+    bool fromLevels = false,
+  }) => Uri(
+    path: plannerSetup,
+    queryParameters: <String, String>{
+      if (week != null) 'week': '$week',
+      if (day != null) 'day': '$day',
+      'step': ?step,
+      if (fromLevels) 'from': 'levels',
+    },
+  ).toString();
+
   /// Compose, personal brand. Nav visibility: personal.
   static const String create = '/create';
 

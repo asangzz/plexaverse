@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../../core/ui/tour_anchor.dart';
 import '../../../preferences/application/preferences_controller.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../../settings/application/settings_controllers.dart';
@@ -1342,13 +1343,35 @@ class _WeekTools extends ConsumerWidget {
               ],
               const SizedBox(height: 10),
               Text(_stats(p), style: muted),
-              if (thisWeek) ...<Widget>[
-                const SizedBox(height: 8),
-                QuietButton(
-                  label: 'Fill this week with ChatGPT',
-                  onPressed: () => showChatGptSheet(context),
-                ),
-              ],
+              const SizedBox(height: 12),
+              // The web's week tools: "Set up your week" (this week and
+              // later — a past week's days have gone out) and the optional
+              // ChatGPT panel. Both are page-tour anchors.
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  if (week.weekNumber >= read.currentWeekNumber)
+                    TourAnchor(
+                      id: 'planner-setup',
+                      child: GhostButton(
+                        label: 'Set up your week',
+                        icon: LandingIcons.sparkle,
+                        onPressed: () => context.push(
+                          ZaveRoutes.plannerSetupFor(week: week.weekNumber),
+                        ),
+                      ),
+                    ),
+                  if (thisWeek)
+                    TourAnchor(
+                      id: 'planner-chatgpt',
+                      child: QuietButton(
+                        label: 'Fill this week with ChatGPT (optional)',
+                        onPressed: () => showChatGptSheet(context),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ],
         ),

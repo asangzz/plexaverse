@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/week/week_shape.dart';
+import '../../../planner/presentation/widgets/planner_extras_panels.dart'
+    show showChatGptSheet;
 import '../../application/plan_week_controllers.dart';
 import '../../domain/contest_repository.dart';
 import '../widgets/level_sheet/level_sheet.dart';
@@ -27,14 +29,12 @@ import '../widgets/skip_level.dart';
 /// yet. A week planned before then keeps its own shape, so a legacy video
 /// day still reads as one ("Video"); no link is asked for it.
 ///
-/// ## What the web has that this does not
+/// ## Set up step by step, and ChatGPT
 ///
-/// The web puts the Planner's ChatGPT connector panel under the list, and
-/// walks a planned week's set-up steps one at a time (`setup`). The app's
-/// read carries no steps and the app has no connector UI, so the page keeps
-/// the list, "Open the Planner" and "I've planned this week" — and the
-/// not-planned line drops its mention of the connector rather than pointing
-/// at a panel that is not there.
+/// As the web's `WeekPlanGuide`: a planned week offers "Set it up step by
+/// step" — the Planner's set-up stepper on this week, from the first step
+/// not done — and every week offers the optional ChatGPT panel ("Fill this
+/// week with ChatGPT"), the Planner's own connector sheet.
 class ContestPlanPage extends ConsumerWidget {
   const ContestPlanPage({super.key});
 
@@ -135,8 +135,21 @@ class _ThisWeek extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'This week is not in the Planner yet. Open the Planner to '
-            'generate it.',
+            'generate it, or fill it from ChatGPT below.',
             style: LevelType.body,
+          ),
+        ] else ...<Widget>[
+          const SizedBox(height: 16),
+          // The web's set-up mode: each post day's post, then its image.
+          PrimaryButton(
+            label: 'Set it up step by step',
+            icon: LandingIcons.sparkle,
+            onPressed: () => context.push(
+              ZaveRoutes.plannerSetupFor(
+                week: view.weekNumber,
+                fromLevels: true,
+              ),
+            ),
           ),
         ],
         const SizedBox(height: 16),
@@ -144,6 +157,14 @@ class _ThisWeek extends StatelessWidget {
           _DayRow(day: day),
           const SizedBox(height: 12),
         ],
+        // The Planner's ChatGPT connector panel, as on the web (optional).
+        Align(
+          alignment: Alignment.centerLeft,
+          child: QuietButton(
+            label: 'Fill this week with ChatGPT (optional)',
+            onPressed: () => showChatGptSheet(context),
+          ),
+        ),
         const SizedBox(height: 20),
         _Completion(view: view),
       ],
