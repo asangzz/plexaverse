@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/logging/app_logger.dart';
 import '../core/router/app_router.dart';
+import '../core/router/auth_gate.dart';
 import '../core/security/privacy_mask_overlay.dart';
 import '../core/sync/sync_engine.dart';
 import '../core/tenant/tenant_config.dart';
@@ -17,6 +18,7 @@ import '../core/theme/zave/zave_theme.dart';
 import '../core/ui/widgets/in_app_notification_overlay.dart';
 import '../core/ui/widgets/offline_overlay.dart';
 import '../core/ui/widgets/open_link.dart';
+import '../features/notifications/application/push_registration.dart';
 import '../features/notifications/presentation/notification_links.dart';
 import '../l10n/gen/app_localizations.dart';
 
@@ -79,7 +81,26 @@ class _PlexaverseAppState extends ConsumerState<PlexaverseApp>
       },
       fireImmediately: true,
     );
+    // Push: register this install whenever a session starts — the one
+    // restored at boot and every sign-in after. `register()` asks the OS
+    // nothing and sends the token only when this phone's switch is on and
+    // notifications are already allowed; sign-out unregisters first
+    // (SignOutController). Best-effort and silent throughout.
+    ref.listenManual<AsyncValue<AuthGate>>(authGateProvider, (
+      _,
+      AsyncValue<AuthGate> next,
+    ) {
+      final bool? signedIn = next.value?.signedIn;
+      if (signedIn == null || signedIn == _pushSignedIn) return;
+      _pushSignedIn = signedIn;
+      if (signedIn) {
+        unawaited(ref.read(pushRegistrationProvider.notifier).register());
+      }
+    }, fireImmediately: true);
   }
+
+  /// The last session state the push listener saw (null before the first).
+  bool? _pushSignedIn;
 
   @override
   void dispose() {

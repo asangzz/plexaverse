@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/router/auth_gate.dart';
 import '../../../core/storage/session_store.dart';
+import '../../notifications/application/push_registration.dart';
 import '../../pricing/application/consistency_reward_controller.dart'
     show consistencyRewardSaveControllerProvider;
 import '../data/auth_repository_providers.dart';
@@ -32,6 +33,16 @@ class SignOutController extends _$SignOutController {
   void build() {}
 
   Future<void> signOut() async {
+    // Forget this install for push while the access token still holds (the
+    // DELETE needs it). Best-effort, silent and time-boxed like the logout.
+    try {
+      await ref
+          .read(pushRegistrationProvider.notifier)
+          .unregister()
+          .timeout(const Duration(seconds: 2));
+    } on Object {
+      // A device the server still lists is pruned on FCM's first UNREGISTERED.
+    }
     // Tell the backend to invalidate the refresh token while the access token
     // is still present. Best-effort and TIME-BOXED: a slow/unreachable backend
     // must not hang "Log out". On timeout/failure we sign out locally anyway.

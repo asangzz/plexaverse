@@ -417,7 +417,11 @@ class _Notices implements NotificationRepository {
   Stream<Never> get incoming => const Stream<Never>.empty();
 
   @override
-  Future<void> registerDevice(String token, {String platform = ''}) async {}
+  Future<void> registerDevice(
+    String token, {
+    String platform = '',
+    String? appVersion,
+  }) async {}
 
   @override
   Future<void> unregisterDevice(String token) async {}
