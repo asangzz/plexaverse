@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/engagement_repository.dart';
 
 /// One drafted comment, editable, with its copy action.
@@ -14,9 +13,8 @@ import '../../domain/engagement_repository.dart';
 /// ## Three deliberate departures
 ///
 /// 1. **The card does not turn green when sent.** The web tints the whole
-///    surface `#00DC82/5`. In Zave, depth is a fill step and colour names a
-///    status — so the status is carried by the dot and its label, the way every
-///    other list row in this app carries one.
+///    surface `#00DC82/5`. Here the status is carried by the dot and its
+///    label, the way every other list row in this app carries one.
 /// 2. **Two actions, not a drawer.** "Copy & open LinkedIn" does what the
 ///    web's copy-then-open-the-panel does; "Find posts" opens the same search
 ///    without copying and without marking the card sent, which is the web's
@@ -108,84 +106,89 @@ class _CommentCardState extends State<CommentCard> {
     final CommentDraft draft = widget.draft;
     final int length = _text.text.length;
 
-    return ZaveCard(
+    final bool over = length > CommentDraft.charLimit;
+
+    return LandingPanel(
+      tone: PanelTone.glass,
+      padding: const EdgeInsets.all(18),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
             children: <Widget>[
-              Text('COMMENT ${widget.index + 1}', style: ZaveType.kicker),
+              LandingLabel('COMMENT ${widget.index + 1}', size: 12),
               const Spacer(),
-              ZaveDot(draft.isSent ? ZaveColors.green : ZaveColors.ink35),
-              SizedBox(width: ZaveSpace.sm),
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: draft.isSent
+                      ? LandingColors.live
+                      : LandingColors.tickOff,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
               Text(
                 draft.isSent ? 'Deployed' : 'Not yet',
-                style: ZaveType.caption.copyWith(
-                  color: draft.isSent ? ZaveColors.green : ZaveColors.ink50,
+                style: LandingType.body(
+                  13,
+                  weight: FontWeight.w600,
+                  color: draft.isSent
+                      ? LandingColors.live
+                      : LandingColors.ink50,
                 ),
               ),
             ],
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 14),
 
           // The web's "Find a post about: {targetPostTitle}". This is a KIND
           // of post, not a real one — nothing in the product knows which post
           // the user will land on.
-          Text('FIND A POST ABOUT', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.xs),
-          Text(draft.targetPostTitle, style: ZaveType.body),
-          SizedBox(height: ZaveSpace.lg),
+          const LandingLabel('FIND A POST ABOUT', size: 12),
+          const SizedBox(height: 4),
+          Text(draft.targetPostTitle, style: LandingType.body(15)),
+          const SizedBox(height: 16),
 
-          ZaveField(
+          LandingField(
+            label: 'Your comment',
+            hideLabel: true,
+            placeholder: 'Your comment',
             controller: _text,
             focusNode: _node,
-            maxLines: 6,
+            multiline: true,
             minLines: 3,
-            hint: 'Your comment',
+            maxLines: 6,
             onChanged: (String value) {
               widget.onChanged(value);
-              // Only the counter depends on the raw length, and the field
-              // repaints itself — this keeps the counter honest without
-              // rebuilding the whole card on every keystroke elsewhere.
+              // Only the counter depends on the raw length.
               setState(() {});
             },
           ),
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 6),
           Text(
             '$length / ${CommentDraft.charLimit}',
-            style: ZaveType.caption.copyWith(
-              // Amber past the limit, never red — Zave has no red, and an
-              // over-long comment is a warning rather than a failure.
-              color: length > CommentDraft.charLimit
-                  ? ZaveColors.amber
-                  : ZaveColors.ink45,
+            style: LandingType.mono(
+              12,
+              // Gold past the limit: a warning, not a failure.
+              color: over ? LandingColors.xp : LandingColors.ink45,
             ),
           ),
 
-          SizedBox(height: ZaveSpace.lg),
-          // Stacked, not side by side.
-          //
-          // A ghost button spends 82 points before its label: 26 of padding
-          // each side, a 20-point icon, a 10-point gap. Two of them in a row
-          // inside a card (24 of card padding each side, 12 between) leave
-          // about 89 points each — roughly nine characters of Manrope 16.
-          //
-          // That is why the old "Copy search" rendered as "Copy s...": the
-          // secondary button has been truncating since before these labels
-          // changed. Widening the flex only moved the ellipsis. Full width
-          // gives each label ~272 points and stays correct on a 375-point
-          // iPhone SE, where a side-by-side pair cannot fit either label.
-          ZaveButton(
+          const SizedBox(height: 16),
+          // Stacked, not side by side: two labelled buttons in a row cannot
+          // fit either label on a 375-point phone.
+          GhostButton(
             label: _justCopied ? 'Copied' : 'Copy & open LinkedIn',
-            icon: Icon(_justCopied ? AppIcons.check : AppIcons.copy),
+            icon: _justCopied ? LandingIcons.check : LandingIcons.copy,
             expand: true,
             onPressed: draft.hasText ? _copy : null,
           ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveButton(
+          const SizedBox(height: 10),
+          QuietButton(
             label: 'Find posts',
-            icon: const Icon(AppIcons.search),
-            expand: true,
+            icon: LandingIcons.search,
             onPressed: draft.searchKeywords.isEmpty
                 ? null
                 : widget.onOpenSearch,

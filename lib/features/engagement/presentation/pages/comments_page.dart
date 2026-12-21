@@ -5,9 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/links/linkedin.dart';
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/week/comment_targets.dart';
 import '../../application/engagement_controllers.dart';
 import '../../domain/engagement_repository.dart';
@@ -123,14 +122,12 @@ class CommentsPage extends ConsumerWidget {
     final bool claimable =
         m != null && !m.isCompleted && data != null && sent >= target;
 
-    return ZaveScaffold(
-      largeTitle: 'Comment on posts',
-      leading: ZaveIconButton(
-        icon: const Icon(AppIcons.back),
-        tooltip: 'Back to the roadmap',
-        onPressed: () => _leave(context),
+    return LandingScaffold(
+      header: LandingBackHeader(
+        onBack: () => _leave(context),
+        backLabel: 'Back to the roadmap',
       ),
-      bottomBar: data == null
+      bottom: data == null
           ? null
           : FinishStepBar(
               done: sent,
@@ -141,8 +138,8 @@ class CommentsPage extends ConsumerWidget {
               onFinish: claimable ? () => _finish(context, ref, m) : null,
             ),
       body: RefreshIndicator(
-        color: ZaveColors.white,
-        backgroundColor: ZaveColors.deep,
+        color: LandingColors.white,
+        backgroundColor: LandingColors.black,
         onRefresh: () async {
           ref
             ..invalidate(engagementProgressProvider)
@@ -151,19 +148,21 @@ class CommentsPage extends ConsumerWidget {
           await ref.read(commentsControllerProvider(topic).future);
         },
         child: batch.when(
-          loading: () => ZaveScrollView(
+          loading: () => _Scroll(
             children: <Widget>[
+              const _Title(),
               if (goldenHour) ...<Widget>[
                 const GoldenHourBanner(),
-                SizedBox(height: ZaveSpace.xl),
+                const SizedBox(height: 24),
               ],
               const EngagementSkeleton(),
             ],
           ),
-          error: (Object error, StackTrace _) => ZaveScrollView(
+          error: (Object error, StackTrace _) => _Scroll(
             children: <Widget>[
+              const _Title(),
               _header(m),
-              SizedBox(height: ZaveSpace.xl),
+              const SizedBox(height: 24),
               EngagementBlocked(
                 failure: _asFailure(error),
                 onRetry: () =>
@@ -200,47 +199,48 @@ class CommentsPage extends ConsumerWidget {
       commentsControllerProvider(topic).notifier,
     );
 
-    return ZaveScrollView(
+    return _Scroll(
       children: <Widget>[
+        const _Title(),
         if (goldenHour) ...<Widget>[
           const GoldenHourBanner(),
-          SizedBox(height: ZaveSpace.xl),
+          const SizedBox(height: 24),
         ],
 
         _header(mission),
-        SizedBox(height: ZaveSpace.xl),
+        const SizedBox(height: 24),
 
         if (batch.topic.isNotEmpty) ...<Widget>[
-          Text('TODAY’S TOPIC', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.sm),
-          Text(batch.topic, style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.lg),
+          const LandingLabel('TODAY’S TOPIC', size: 12),
+          const SizedBox(height: 8),
+          Text(batch.topic, style: LandingType.cardTitle),
+          const SizedBox(height: 16),
         ],
 
         Text(
           '$sent / $target deployed — copy each comment and post it on '
           'relevant content.',
-          style: ZaveType.bodyMuted,
+          style: LandingType.body(15, color: LandingColors.ink62),
         ),
 
-        SizedBox(height: ZaveSpace.xl),
+        const SizedBox(height: 24),
         // The curated half, ABOVE the generated one, because it is the better
         // work: a real post by a real person, with a comment written against
         // what they actually said. The drafts below are written against a KIND
         // of post, so the user has to go and find one that fits.
         const TopVoicesSection(),
-        SizedBox(height: ZaveSpace.xl),
+        const SizedBox(height: 24),
         // A rule, not a heading: the two halves are one habit and one count,
         // and a second heading would read as a second task.
-        Container(height: 1, color: ZaveColors.rule),
+        Container(height: 1, color: LandingColors.hairline),
         if (batch.cached) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 8),
           const CachedBatchNote(),
         ],
 
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 16),
         const NewSetUnavailable(),
-        SizedBox(height: ZaveSpace.xl),
+        const SizedBox(height: 24),
 
         if (batch.isEmpty)
           const _NothingGenerated()
@@ -282,10 +282,10 @@ class CommentsPage extends ConsumerWidget {
               // web's separate `openSearch`, for the same reason.
               onOpenSearch: () => _openSearch(context, ref, batch, i),
             ),
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 12),
           ],
 
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 16),
         const HowItWorksCard(
           steps: <String>[
             'Copy & open LinkedIn — the comment goes to your clipboard and '
@@ -395,8 +395,43 @@ class _NothingGenerated extends StatelessWidget {
   const _NothingGenerated();
 
   @override
-  Widget build(BuildContext context) => const ZaveEmptyState(
-    title: 'No comments came back',
-    body: 'Pull down to ask again. Nothing was charged.',
+  Widget build(BuildContext context) => LandingPanel(
+    padding: const EdgeInsets.all(20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const LandingCardTitle(title: 'No comments came back'),
+        const SizedBox(height: 8),
+        Text(
+          'Pull down to ask again. Nothing was charged.',
+          style: LandingType.body(15, color: LandingColors.ink62),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The page's title, the board's display heading.
+class _Title extends StatelessWidget {
+  const _Title();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.only(bottom: 20),
+    child: LandingPageTitle('Comment on posts'),
+  );
+}
+
+/// The page's scrolling column, always scrollable so pull-to-refresh works.
+class _Scroll extends StatelessWidget {
+  const _Scroll({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+    children: children,
   );
 }

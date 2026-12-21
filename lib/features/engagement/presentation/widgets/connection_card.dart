@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/engagement_repository.dart';
 
 /// One connection target: who to look for, and the note already written.
@@ -68,102 +67,118 @@ class _ConnectionCardState extends State<ConnectionCard> {
   Widget build(BuildContext context) {
     final ConnectionTarget target = widget.target;
 
-    return ZaveCard(
+    return LandingPanel(
+      tone: PanelTone.glass,
+      padding: const EdgeInsets.all(18),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
             children: <Widget>[
-              Text('TARGET ${widget.index + 1}', style: ZaveType.kicker),
+              LandingLabel('TARGET ${widget.index + 1}', size: 12),
               const Spacer(),
-              ZaveDot(target.isSent ? ZaveColors.green : ZaveColors.ink35),
-              SizedBox(width: ZaveSpace.sm),
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: target.isSent
+                      ? LandingColors.live
+                      : LandingColors.tickOff,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
               Text(
                 target.isSent ? 'Sent' : 'Not yet',
-                style: ZaveType.caption.copyWith(
-                  color: target.isSent ? ZaveColors.green : ZaveColors.ink50,
+                style: LandingType.body(
+                  13,
+                  weight: FontWeight.w600,
+                  color: target.isSent
+                      ? LandingColors.live
+                      : LandingColors.ink50,
                 ),
               ),
             ],
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 12),
 
-          Text(target.role, style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.xs),
+          Text(target.role, style: LandingType.cardTitle),
+          const SizedBox(height: 4),
           Text(
             target.company,
-            style: ZaveType.label.copyWith(color: ZaveColors.peri),
+            style: LandingType.body(
+              15,
+              weight: FontWeight.w600,
+              color: LandingColors.lavender,
+            ),
           ),
 
           if (target.isDirectMessage) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            const ZavePill(
-              label: 'Direct message · premium profile',
-              color: ZaveColors.amber,
-              leading: ZaveDot(ZaveColors.amber),
-            ),
-          ],
-
-          SizedBox(height: ZaveSpace.lg),
-          Text('SEARCH LINKEDIN FOR', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.sm),
-          Container(
-            width: double.infinity,
-            padding: ZaveSpace.inputPad,
-            decoration: ZaveSurface.codeBlock,
-            child: Text(target.searchQuery, style: ZaveType.mono),
-          ),
-
-          SizedBox(height: ZaveSpace.lg),
-          Text('THE NOTE', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.sm),
-          Container(
-            width: double.infinity,
-            padding: ZaveSpace.rowPad,
-            decoration: ZaveSurface.row,
-            child: Text(
-              target.note,
-              style: ZaveType.body.copyWith(fontStyle: FontStyle.italic),
-            ),
-          ),
-          if (target.showsNoteCounter) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
-            Text(
-              '${target.note.length} / ${ConnectionTarget.noteLimit}',
-              style: ZaveType.caption.copyWith(
-                // Amber near and past the cap. Never red: Zave has none, and
-                // an over-long note is a warning, not a destructive state.
-                color: target.isNoteNearLimit
-                    ? ZaveColors.amber
-                    : ZaveColors.ink45,
+            const SizedBox(height: 12),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: LandingChip(
+                label: 'Direct message · premium profile',
+                dot: LandingColors.xp,
               ),
             ),
           ],
 
-          SizedBox(height: ZaveSpace.lg),
-          // Stacked, not side by side.
-          //
-          // A ghost button spends 82 points before its label: 26 of padding
-          // each side, a 20-point icon, a 10-point gap. Two of them in a row
-          // inside a card (24 of card padding each side, 12 between) leave
-          // about 89 points each — roughly nine characters of Manrope 16.
-          //
-          // That is why the old "Copy search" rendered as "Copy s...": the
-          // secondary button has been truncating since before these labels
-          // changed. Widening the flex only moved the ellipsis. Full width
-          // gives each label ~272 points and stays correct on a 375-point
-          // iPhone SE, where a side-by-side pair cannot fit either label.
-          ZaveButton(
+          const SizedBox(height: 16),
+          const LandingLabel('SEARCH LINKEDIN FOR', size: 12),
+          const SizedBox(height: 8),
+          LandingPanel(
+            tone: PanelTone.plain,
+            radius: 14,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: SelectableText(
+              target.searchQuery,
+              style: LandingType.mono(13, color: LandingColors.ink88),
+            ),
+          ),
+
+          const SizedBox(height: 16),
+          const LandingLabel('THE NOTE', size: 12),
+          const SizedBox(height: 8),
+          LandingPanel(
+            tone: PanelTone.lavender,
+            radius: 20,
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              target.note,
+              style: LandingType.body(
+                15,
+                color: LandingColors.lavenderInk,
+              ).copyWith(fontStyle: FontStyle.italic),
+            ),
+          ),
+          if (target.showsNoteCounter) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              '${target.note.length} / ${ConnectionTarget.noteLimit}',
+              style: LandingType.mono(
+                12,
+                // Gold near and past the cap: a warning, not a failure.
+                color: target.isNoteNearLimit
+                    ? LandingColors.xp
+                    : LandingColors.ink45,
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 16),
+          // Stacked, not side by side: two labelled buttons in a row cannot
+          // fit either label on a 375-point phone.
+          GhostButton(
             label: _justCopied ? 'Copied' : 'Copy & open LinkedIn',
-            icon: Icon(_justCopied ? AppIcons.check : AppIcons.copy),
+            icon: _justCopied ? LandingIcons.check : LandingIcons.copy,
             expand: true,
             onPressed: target.note.isEmpty ? null : _copy,
           ),
-          SizedBox(height: ZaveSpace.md),
-          ZaveButton(
+          const SizedBox(height: 10),
+          QuietButton(
             label: 'Find people',
-            icon: const Icon(AppIcons.search),
-            expand: true,
+            icon: LandingIcons.search,
             // Gated on the resolved URL, not on `searchQuery`: a target
             // can carry the server's URL with an empty query, and that
             // one is perfectly openable.

@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,9 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/plan/plan_limit_sheet.dart';
 import '../../../../core/plan/plan_refusal.dart';
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../contest/application/connect_controllers.dart';
 import '../../../contest/application/contest_controllers.dart';
 import '../../../contest/domain/contest_repository.dart'
@@ -111,14 +108,12 @@ class ConnectionsPage extends ConsumerWidget {
     final bool claimable =
         m != null && !m.isCompleted && data != null && sent >= target;
 
-    return ZaveScaffold(
-      largeTitle: 'Connections',
-      leading: ZaveIconButton(
-        icon: const Icon(AppIcons.back),
-        tooltip: 'Back to the roadmap',
-        onPressed: () => _leave(context),
+    return LandingScaffold(
+      header: LandingBackHeader(
+        onBack: () => _leave(context),
+        backLabel: 'Back to the roadmap',
       ),
-      bottomBar: data == null
+      bottom: data == null
           ? null
           : FinishStepBar(
               done: sent,
@@ -129,8 +124,8 @@ class ConnectionsPage extends ConsumerWidget {
               onFinish: claimable ? () => _finish(context, ref, m) : null,
             ),
       body: RefreshIndicator(
-        color: ZaveColors.white,
-        backgroundColor: ZaveColors.deep,
+        color: LandingColors.white,
+        backgroundColor: LandingColors.black,
         onRefresh: () async {
           ref
             ..invalidate(engagementProgressProvider)
@@ -138,13 +133,17 @@ class ConnectionsPage extends ConsumerWidget {
           await ref.read(connectionsControllerProvider.future);
         },
         child: batch.when(
-          loading: () => const ZaveScrollView(
-            children: <Widget>[EngagementSkeleton(rows: 4)],
-          ),
-          error: (Object error, StackTrace _) => ZaveScrollView(
+          loading: () => const _Scroll(
             children: <Widget>[
+              _Title('Connections'),
+              EngagementSkeleton(rows: 4),
+            ],
+          ),
+          error: (Object error, StackTrace _) => _Scroll(
+            children: <Widget>[
+              const _Title('Connections'),
               _header(m),
-              SizedBox(height: ZaveSpace.xl),
+              const SizedBox(height: 24),
               EngagementBlocked(
                 failure: _asFailure(error),
                 onRetry: () => ref.invalidate(connectionsControllerProvider),
@@ -182,30 +181,31 @@ class ConnectionsPage extends ConsumerWidget {
       connectionsControllerProvider.notifier,
     );
 
-    return ZaveScrollView(
+    return _Scroll(
       children: <Widget>[
+        const _Title('Connections'),
         _header(mission),
-        SizedBox(height: ZaveSpace.xl),
+        const SizedBox(height: 24),
 
         if (batch.profession.isNotEmpty) ...<Widget>[
-          Text('AIMED AT', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.sm),
-          Text(batch.profession, style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.lg),
+          const LandingLabel('AIMED AT', size: 12),
+          const SizedBox(height: 8),
+          Text(batch.profession, style: LandingType.cardTitle),
+          const SizedBox(height: 16),
         ],
 
         Text(
           '$sent / $target sent — send each request on LinkedIn.',
-          style: ZaveType.bodyMuted,
+          style: LandingType.body(15, color: LandingColors.ink62),
         ),
         if (batch.cached) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 8),
           const CachedBatchNote(),
         ],
 
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 16),
         const NewSetUnavailable(),
-        SizedBox(height: ZaveSpace.xl),
+        const SizedBox(height: 24),
 
         if (batch.isEmpty)
           const _NothingGenerated()
@@ -235,12 +235,12 @@ class ConnectionsPage extends ConsumerWidget {
               onOpenSearch: () =>
                   _openSearch(context, ref, batch.connections[i]),
             ),
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 12),
           ],
 
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 16),
         const FreePlanRuleCard(),
-        SizedBox(height: ZaveSpace.md),
+        const SizedBox(height: 12),
         const HowItWorksCard(
           steps: <String>[
             'Copy & open LinkedIn — the note goes to your clipboard and '
@@ -340,9 +340,46 @@ class _NothingGenerated extends StatelessWidget {
   const _NothingGenerated();
 
   @override
-  Widget build(BuildContext context) => const ZaveEmptyState(
-    title: 'No targets came back',
-    body: 'Pull down to ask again. Nothing was charged.',
+  Widget build(BuildContext context) => LandingPanel(
+    padding: const EdgeInsets.all(20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const LandingCardTitle(title: 'No targets came back'),
+        const SizedBox(height: 8),
+        Text(
+          'Pull down to ask again. Nothing was charged.',
+          style: LandingType.body(15, color: LandingColors.ink62),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The page's title, the board's display heading.
+class _Title extends StatelessWidget {
+  const _Title(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: LandingPageTitle(text),
+  );
+}
+
+/// The page's scrolling column, always scrollable so pull-to-refresh works.
+class _Scroll extends StatelessWidget {
+  const _Scroll({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+    children: children,
   );
 }
 
@@ -353,10 +390,9 @@ const String _contestLead =
     'Send each request with its note, then finish to collect your XP.';
 
 /// Back to the levels — where the level was opened, and where Finish goes.
-Widget _backToContest(BuildContext context) => ZaveIconButton(
-  icon: const Icon(AppIcons.back),
-  tooltip: 'Back to your levels',
-  onPressed: () => context.go(ZaveRoutes.contest),
+Widget _backToContest(BuildContext context) => LandingBackHeader(
+  backLabel: 'Back to your levels',
+  onBack: () => context.go(ZaveRoutes.contest),
 );
 
 /// The level's gate, read off the path before anything else.
@@ -376,11 +412,11 @@ class _ContestConnectGate extends ConsumerWidget {
     );
     final String? locked = lock.locked;
     if (!lock.pending && locked == null) return const _ContestConnections();
-    return ZaveScaffold(
-      title: 'Connect with leaders',
-      leading: _backToContest(context),
-      body: ZaveScrollView(
+    return LandingScaffold(
+      header: _backToContest(context),
+      body: _Scroll(
         children: <Widget>[
+          const _Title('Connect with leaders'),
           if (locked != null)
             LockedNotice(detail: locked)
           else
@@ -421,10 +457,9 @@ class _ContestConnections extends ConsumerWidget {
     final int target = data?.targetCount ?? 5;
     final bool ready = data != null && !data.isEmpty && sent >= target;
 
-    return ZaveScaffold(
-      title: 'Connect with leaders',
-      leading: _backToContest(context),
-      bottomBar: data == null
+    return LandingScaffold(
+      header: _backToContest(context),
+      bottom: data == null
           ? null
           : _ContestFinishBar(
               done: sent,
@@ -436,8 +471,8 @@ class _ContestConnections extends ConsumerWidget {
               onFinish: ready ? () => _finish(context, ref) : null,
             ),
       body: RefreshIndicator(
-        color: ZaveColors.white,
-        backgroundColor: ZaveColors.deep,
+        color: LandingColors.white,
+        backgroundColor: LandingColors.black,
         onRefresh: () async {
           // The day's set is replayed, never replaced: there is no new set
           // to ask for in the contest.
@@ -449,13 +484,24 @@ class _ContestConnections extends ConsumerWidget {
           }
         },
         child: batch.when(
-          loading: () => const ZaveScrollView(
-            children: <Widget>[EngagementSkeleton(rows: 4)],
-          ),
-          error: (Object error, StackTrace _) => ZaveScrollView(
+          loading: () => const _Scroll(
             children: <Widget>[
-              Text(_contestLead, style: ZaveType.lead),
-              SizedBox(height: ZaveSpace.xl),
+              _Title('Connect with leaders'),
+              EngagementSkeleton(rows: 4),
+            ],
+          ),
+          error: (Object error, StackTrace _) => _Scroll(
+            children: <Widget>[
+              const _Title('Connect with leaders'),
+              Text(
+                _contestLead,
+                style: LandingType.body(
+                  17,
+                  height: 1.5,
+                  color: LandingColors.ink88,
+                ),
+              ),
+              const SizedBox(height: 24),
               EngagementBlocked(
                 failure: _asFailure(error),
                 onRetry: () => ref.invalidate(contestConnectTargetsProvider),
@@ -482,26 +528,30 @@ class _ContestConnections extends ConsumerWidget {
     final ContestConnectTargets targets = ref.read(
       contestConnectTargetsProvider.notifier,
     );
-    return ZaveScrollView(
+    return _Scroll(
       children: <Widget>[
-        Text(_contestLead, style: ZaveType.lead),
-        SizedBox(height: ZaveSpace.xl),
+        const _Title('Connect with leaders'),
+        Text(
+          _contestLead,
+          style: LandingType.body(17, height: 1.5, color: LandingColors.ink88),
+        ),
+        const SizedBox(height: 24),
         if (batch.profession.isNotEmpty) ...<Widget>[
-          Text('AIMED AT', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.sm),
-          Text(batch.profession, style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.lg),
+          const LandingLabel('AIMED AT', size: 12),
+          const SizedBox(height: 8),
+          Text(batch.profession, style: LandingType.cardTitle),
+          const SizedBox(height: 16),
         ],
         Text(
           '$sent / ${batch.targetCount} sent — send each request on LinkedIn.',
-          style: ZaveType.bodyMuted,
+          style: LandingType.body(15, color: LandingColors.ink62),
         ),
         // No "new set" control: the contest's set is one a day.
         if (batch.cached) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 8),
           const CachedBatchNote(),
         ],
-        SizedBox(height: ZaveSpace.xl),
+        const SizedBox(height: 24),
         if (batch.isEmpty)
           const _NothingGenerated()
         else
@@ -529,11 +579,11 @@ class _ContestConnections extends ConsumerWidget {
                 batch.connections[i],
               ),
             ),
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 12),
           ],
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 16),
         const FreePlanRuleCard(),
-        SizedBox(height: ZaveSpace.md),
+        const SizedBox(height: 12),
         const HowItWorksCard(
           steps: <String>[
             'Copy & open LinkedIn — the note goes to your clipboard and '
@@ -622,76 +672,77 @@ class _ContestFinishBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? refused = error;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: ZaveSurface.headerBlurSigma,
-          sigmaY: ZaveSurface.headerBlurSigma,
-        ),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            color: ZaveGlass.headerFill,
-            border: Border(
-              top: BorderSide(color: ZaveGlass.headerBorder, width: 1),
-            ),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                ZaveSpace.gutter,
-                ZaveSpace.lg,
-                ZaveSpace.gutter,
-                ZaveSpace.lg,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final bool met = done >= total;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: LandingColors.black,
+        border: Border(top: BorderSide(color: LandingColors.hairline)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
                 children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Text(
-                        '$done / $total sent',
-                        style: ZaveType.label.copyWith(
-                          color: done >= total
-                              ? ZaveColors.mint
-                              : ZaveColors.ink62,
-                        ),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      '$done / $total sent',
+                      style: LandingType.body(
+                        14,
+                        weight: FontWeight.w600,
+                        color: met ? LandingColors.live : LandingColors.ink62,
                       ),
-                      SizedBox(width: ZaveSpace.md),
-                      Expanded(
-                        child: Wrap(
-                          spacing: ZaveSpace.sm,
-                          runSpacing: ZaveSpace.sm,
-                          alignment: WrapAlignment.end,
-                          children: <Widget>[
-                            for (int i = 0; i < total; i++)
-                              ZaveDot(
-                                i < done ? ZaveColors.green : ZaveColors.ink35,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                  if (note != null) ...<Widget>[
-                    SizedBox(height: ZaveSpace.sm),
-                    Text(note!, style: ZaveType.caption),
-                  ],
-                  if (refused != null) ...<Widget>[
-                    SizedBox(height: ZaveSpace.sm),
-                    SheetAlert(message: refused, backToPath: locked),
-                  ],
-                  SizedBox(height: ZaveSpace.md),
-                  ZaveButton.primary(
-                    label: 'Finish and collect XP',
-                    expand: true,
-                    busy: busy,
-                    onPressed: onFinish,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ExcludeSemantics(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.end,
+                        children: <Widget>[
+                          for (int i = 0; i < total; i++)
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: i < done
+                                    ? LandingColors.live
+                                    : LandingColors.tickOff,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
+              if (note != null) ...<Widget>[
+                const SizedBox(height: 6),
+                Text(
+                  note!,
+                  style: LandingType.body(13, color: LandingColors.ink55),
+                ),
+              ],
+              if (refused != null) ...<Widget>[
+                const SizedBox(height: 8),
+                SheetAlert(message: refused, backToPath: locked),
+              ],
+              const SizedBox(height: 12),
+              PrimaryButton(
+                label: 'Finish and collect XP',
+                expand: true,
+                busy: busy,
+                onPressed: onFinish,
+              ),
+            ],
           ),
         ),
       ),

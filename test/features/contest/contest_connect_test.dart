@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:plexaverse/core/plan/plan_refusal.dart';
 import 'package:plexaverse/core/platform/link_opening.dart';
 import 'package:plexaverse/core/router/zave_routes.dart';
-import 'package:plexaverse/core/ui/zave/zave_kit.dart';
+import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/contest/data/contest_repositories.dart';
 import 'package:plexaverse/features/contest/domain/contest_repository.dart';
 import 'package:plexaverse/features/contest/domain/contest_words.dart';
@@ -252,8 +252,8 @@ List<String> _captureClipboard(WidgetTester tester) {
   return writes;
 }
 
-Finder _iconButton(String tooltip) => find.byWidgetPredicate(
-  (Widget w) => w is ZaveIconButton && w.tooltip == tooltip,
+Finder _iconButton(String label) => find.byWidgetPredicate(
+  (Widget w) => w is LandingIconButton && w.label == label,
 );
 
 final ConnectionBatch _batch = ConnectionBatch(

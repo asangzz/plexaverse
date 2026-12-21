@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/engagement_repository.dart';
 
 /// The loading list for either habit screen.
 ///
 /// The cards occupy the space their content will, so nothing jumps when the
-/// batch lands, and one [ZaveShimmer] sweep crosses the heading and all three
-/// cards together — the wrapper sits here rather than on each card, so the
-/// screen reads as one thing arriving.
+/// batch lands; one group announces the load to a screen reader.
 class EngagementSkeleton extends StatelessWidget {
   const EngagementSkeleton({this.rows = 3, super.key});
 
@@ -17,17 +14,18 @@ class EngagementSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveShimmer(
+    return LandingSkeletonGroup(
+      label: 'Loading today’s list',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const ZaveSkeleton.bar(width: 120),
-          SizedBox(height: ZaveSpace.md),
-          const ZaveSkeleton.bar(widthFactor: 0.8, height: 30),
-          SizedBox(height: ZaveSpace.xl),
+          const LandingSkeleton(width: 120),
+          const SizedBox(height: 12),
+          const LandingSkeleton(width: 260, height: 30),
+          const SizedBox(height: 24),
           for (int i = 0; i < rows; i++) ...<Widget>[
-            const _CardSkeleton(),
-            SizedBox(height: ZaveSpace.md),
+            const LandingSkeleton(height: 132),
+            const SizedBox(height: 12),
           ],
         ],
       ),
@@ -35,26 +33,18 @@ class EngagementSkeleton extends StatelessWidget {
   }
 }
 
-class _CardSkeleton extends StatelessWidget {
-  const _CardSkeleton();
+/// A small coloured dot before a label.
+class _Dot extends StatelessWidget {
+  const _Dot(this.color);
+
+  final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    return ZaveCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const ZaveSkeleton.bar(widthFactor: 0.55),
-          SizedBox(height: ZaveSpace.md),
-          const ZaveSkeleton.bar(widthFactor: 1),
-          SizedBox(height: ZaveSpace.sm),
-          const ZaveSkeleton.bar(widthFactor: 0.9),
-          SizedBox(height: ZaveSpace.sm),
-          const ZaveSkeleton.bar(widthFactor: 0.4),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    width: 8,
+    height: 8,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
 }
 
 /// The card both habit screens show when a generation is refused.
@@ -66,8 +56,8 @@ class _CardSkeleton extends StatelessWidget {
 /// into one "something went wrong" is how a user ends up on the pricing page
 /// to fix a missing job title.
 ///
-/// Amber throughout. **Zave has no red**, and none of these is destructive —
-/// each is a state the user can walk out of.
+/// Gold, never red: none of these is destructive — each is a state the user
+/// can walk out of.
 class EngagementBlocked extends StatelessWidget {
   const EngagementBlocked({
     required this.failure,
@@ -96,7 +86,7 @@ class EngagementBlocked extends StatelessWidget {
         failure.refusal?.message ??
             failure.message ??
             'Daily suggestions come with a Plexaverse plan.',
-        ZaveButton.brand(label: 'See plans', onPressed: onSeePlans),
+        PrimaryButton(label: 'See plans', onPressed: onSeePlans),
       ),
       // No button: the only remedy is time, and the line under the title
       // says how much. "Try again" would be refused the same way.
@@ -114,36 +104,34 @@ class EngagementBlocked extends StatelessWidget {
         'Add your headline or profession in settings, and this screen can find '
             'people worth reaching out to. Without it the list would be '
             'generic, so nothing was generated.',
-        ZaveButton(label: 'Complete profile', onPressed: onCompleteProfile),
+        GhostButton(label: 'Complete profile', onPressed: onCompleteProfile),
       ),
       EngagementBlock.unavailable => (
         'COULD NOT LOAD',
         'That did not come back',
         failure.message ??
             'The connection dropped, or the model refused. Try again.',
-        ZaveButton(label: 'Try again', onPressed: onRetry),
+        GhostButton(label: 'Try again', onPressed: onRetry),
       ),
     };
 
-    return ZaveCard(
+    return LandingPanel(
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              const ZaveDot(ZaveColors.amber),
-              SizedBox(width: ZaveSpace.sm),
-              Text(kicker, style: ZaveType.kicker),
+              const _Dot(LandingColors.xp),
+              const SizedBox(width: 8),
+              LandingLabel(kicker, size: 12, color: LandingColors.xp),
             ],
           ),
-          SizedBox(height: ZaveSpace.md),
-          Text(title, style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.md),
-          Text(body, style: ZaveType.bodyMuted),
-          if (action != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
-            action,
-          ],
+          const SizedBox(height: 12),
+          Text(title, style: LandingType.cardTitle),
+          const SizedBox(height: 8),
+          Text(body, style: LandingType.body(15, color: LandingColors.ink62)),
+          if (action != null) ...<Widget>[const SizedBox(height: 16), action],
         ],
       ),
     );
@@ -161,7 +149,7 @@ class CachedBatchNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     "Today's set — come back any time, it stays until tomorrow.",
-    style: ZaveType.caption,
+    style: LandingType.body(13, color: LandingColors.ink55),
   );
 }
 
@@ -179,34 +167,26 @@ class NewSetUnavailable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: ZaveSpace.rowPad,
-      decoration: ZaveSurface.row,
-      child: Row(
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 20,
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'New set',
-                  style: ZaveType.label.copyWith(color: ZaveColors.ink45),
-                ),
-                SizedBox(height: ZaveSpace.xs),
-                Text(
-                  'Asking for a different set is not available on mobile yet. '
-                  "Today's set is here whenever you come back.",
-                  style: ZaveType.caption,
-                ),
-              ],
+          Text(
+            'New set',
+            style: LandingType.body(
+              15,
+              weight: FontWeight.w600,
+              color: LandingColors.ink45,
             ),
           ),
-          SizedBox(width: ZaveSpace.md),
-          // Disabled on purpose — see the class doc. `null` is what dims it.
-          const ZaveIconButton(
-            icon: Icon(AppIcons.refresh),
-            tooltip: 'New set (unavailable on mobile)',
-            onPressed: null,
+          const SizedBox(height: 4),
+          Text(
+            'Asking for a different set is not available on mobile yet. '
+            "Today's set is here whenever you come back.",
+            style: LandingType.body(13, color: LandingColors.ink55),
           ),
         ],
       ),
@@ -232,43 +212,51 @@ class HowItWorksCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
+    return LandingPanel(
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('HOW IT WORKS', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.lg),
+          const LandingLabel('HOW IT WORKS', size: 12),
+          const SizedBox(height: 16),
           for (int i = 0; i < steps.length; i++) ...<Widget>[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 SizedBox(
-                  width: ZaveSpace.xl,
-                  child: Text('${i + 1}', style: ZaveType.num),
+                  width: 28,
+                  child: Text(
+                    '${i + 1}',
+                    style: LandingType.mono(14, color: LandingColors.ink55),
+                  ),
                 ),
                 Expanded(
                   child: Text(
                     steps[i],
-                    style: ZaveType.caption.copyWith(color: ZaveColors.ink62),
+                    style: LandingType.body(14, color: LandingColors.ink62),
                   ),
                 ),
               ],
             ),
-            if (i < steps.length - 1) SizedBox(height: ZaveSpace.md),
+            if (i < steps.length - 1) const SizedBox(height: 12),
           ],
-          SizedBox(height: ZaveSpace.lg),
-          Container(
-            padding: ZaveSpace.rowPad,
-            decoration: ZaveSurface.row,
+          const SizedBox(height: 16),
+          LandingPanel(
+            tone: PanelTone.glass,
+            radius: 16,
+            padding: const EdgeInsets.all(14),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const ZaveDot(ZaveColors.amber),
-                SizedBox(width: ZaveSpace.md),
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: _Dot(LandingColors.xp),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     handoff,
-                    style: ZaveType.caption.copyWith(color: ZaveColors.ink62),
+                    style: LandingType.body(14, color: LandingColors.ink62),
                   ),
                 ),
               ],
@@ -280,7 +268,7 @@ class HowItWorksCard extends StatelessWidget {
   }
 }
 
-/// The amber rule box on `/connections`.
+/// The gold rule box on `/connections`.
 ///
 /// Kept verbatim in substance because it is the single most expensive thing a
 /// user can get wrong here: LinkedIn's free plan caps personalised connection
@@ -291,26 +279,30 @@ class FreePlanRuleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
+    return LandingPanel(
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
+          const Row(
             children: <Widget>[
-              const ZaveDot(ZaveColors.amber),
-              SizedBox(width: ZaveSpace.sm),
-              Text(
-                'LINKEDIN FREE PLAN RULE',
-                style: ZaveType.kicker.copyWith(color: ZaveColors.amber),
+              _Dot(LandingColors.xp),
+              SizedBox(width: 8),
+              Flexible(
+                child: LandingLabel(
+                  'LINKEDIN FREE PLAN RULE',
+                  size: 12,
+                  color: LandingColors.xp,
+                ),
               ),
             ],
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 12),
           Text(
             'Send these personalised notes only to Premium accounts — the ones '
             'with the gold badge. For ordinary accounts, send the request with '
             'no note at all.',
-            style: ZaveType.bodyMuted,
+            style: LandingType.body(15, color: LandingColors.ink62),
           ),
         ],
       ),

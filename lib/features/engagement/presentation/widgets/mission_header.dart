@@ -1,10 +1,9 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
 import '../../../../core/responsive/screen_util.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/engagement_repository.dart';
 
 /// The mission header both habit screens open with.
@@ -45,51 +44,66 @@ class MissionHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
+        LandingLabel(
           m == null ? 'DAILY HABIT' : 'DAY ${m.levelId} · STEP ${m.stepId}',
-          style: ZaveType.kicker,
+          size: 12,
         ),
-        SizedBox(height: ZaveSpace.md),
-        Text(m?.description ?? fallbackDescription, style: ZaveType.lead),
-        SizedBox(height: ZaveSpace.lg),
-        Wrap(
-          spacing: ZaveSpace.sm,
-          runSpacing: ZaveSpace.sm,
-          children: <Widget>[
-            if (m != null && m.isCompleted)
-              const ZavePill(
-                label: 'Already claimed today',
-                color: ZaveColors.green,
-                leading: ZaveDot(ZaveColors.green),
-              ),
-          ],
+        const SizedBox(height: 10),
+        Text(
+          m?.description ?? fallbackDescription,
+          style: LandingType.body(17, height: 1.5, color: LandingColors.ink88),
         ),
+        if (m != null && m.isCompleted) ...<Widget>[
+          const SizedBox(height: 14),
+          const LandingChip(
+            label: 'Already claimed today',
+            dot: LandingColors.live,
+          ),
+        ],
         if (m == null) ...<Widget>[
-          SizedBox(height: ZaveSpace.lg),
-          Container(
-            padding: ZaveSpace.rowPad,
-            decoration: ZaveSurface.row,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                // Amber, not red: Zave has no red, and "no step today" is a
-                // waiting state rather than a failure.
-                const ZaveDot(ZaveColors.amber),
-                SizedBox(width: ZaveSpace.md),
-                Expanded(
-                  child: Text(
-                    "Today's roadmap has no step for this habit, so there is "
-                    'nothing to complete. Everything else here still works.',
-                    style: ZaveType.caption.copyWith(color: ZaveColors.ink62),
-                  ),
-                ),
-              ],
+          const SizedBox(height: 16),
+          _Note(
+            dot: LandingColors.xp,
+            child: Text(
+              "Today's roadmap has no step for this habit, so there is "
+              'nothing to complete. Everything else here still works.',
+              style: LandingType.body(14, color: LandingColors.ink62),
             ),
           ),
         ],
       ],
     );
   }
+}
+
+/// A glass row with a status dot — the kit's quiet notice.
+class _Note extends StatelessWidget {
+  const _Note({required this.dot, required this.child});
+
+  final Color dot;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LandingPanel(
+    tone: PanelTone.glass,
+    radius: 20,
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: child),
+      ],
+    ),
+  );
 }
 
 /// The golden-hour banner — the 60 minutes after the user's own post goes out,
@@ -105,30 +119,17 @@ class GoldenHourBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: ZaveSpace.rowPad,
-      decoration: ZaveSurface.row,
-      child: Row(
+    return _Note(
+      dot: LandingColors.xp,
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const ZaveDot(ZaveColors.amber),
-          SizedBox(width: ZaveSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'GOLDEN HOUR',
-                  style: ZaveType.kicker.copyWith(color: ZaveColors.amber),
-                ),
-                SizedBox(height: ZaveSpace.xs),
-                Text(
-                  '60 minutes to amplify your post. Comment on niche posts now, '
-                  'while LinkedIn is still surfacing your content.',
-                  style: ZaveType.caption.copyWith(color: ZaveColors.ink62),
-                ),
-              ],
-            ),
+          const LandingLabel('GOLDEN HOUR', size: 12, color: LandingColors.xp),
+          const SizedBox(height: 4),
+          Text(
+            '60 minutes to amplify your post. Comment on niche posts now, '
+            'while LinkedIn is still surfacing your content.',
+            style: LandingType.body(14, color: LandingColors.ink62),
           ),
         ],
       ),
@@ -143,7 +144,7 @@ class GoldenHourBanner extends StatelessWidget {
 /// exactly (`r=45`, `strokeWidth=8`, `-rotate-90`, `strokeLinecap="round"`).
 ///
 /// The web sweeps it in an indigo→green gradient. Zave has no indigo and no
-/// decorative gradients, so the arc is flat [ZaveColors.green]: the ring counts
+/// decorative gradients, so the arc is flat [LandingColors.live]: the ring counts
 /// work that is DONE, and green is what done means in this palette.
 class EngagementProgressRing extends StatelessWidget {
   const EngagementProgressRing({
@@ -155,7 +156,7 @@ class EngagementProgressRing extends StatelessWidget {
   final int done;
   final int total;
 
-  /// The web's `w-36 h-36` — 144px. There is no Zave token for a ring
+  /// The web's `w-36 h-36` — 144px. There is no kit token for a ring
   /// diameter, so the figure is named once here and scaled with the rest of
   /// the layout rather than repeated at a call site.
   static const double _diameter = 144;
@@ -177,9 +178,9 @@ class EngagementProgressRing extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Text('$done', style: ZaveType.h2),
-              SizedBox(height: ZaveSpace.xs),
-              Text('/ $total', style: ZaveType.kicker),
+              Text('$done', style: LandingType.display(32)),
+              const SizedBox(height: 4),
+              LandingLabel('/ $total', size: 12),
             ],
           ),
         ),
@@ -202,7 +203,7 @@ class _RingPainter extends CustomPainter {
     final Paint track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..color = ZaveGlass.hover;
+      ..color = LandingColors.ghostHover;
     canvas.drawArc(arc, 0, math.pi * 2, false, track);
 
     if (progress <= 0) return;
@@ -211,7 +212,7 @@ class _RingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
-      ..color = ZaveColors.green;
+      ..color = LandingColors.live;
     canvas.drawArc(arc, -math.pi / 2, math.pi * 2 * progress, false, done);
   }
 
@@ -230,7 +231,7 @@ class _RingPainter extends CustomPainter {
 /// that closes the mission rides in a bar that is always reachable, and the
 /// ring and the how-it-works copy stay in the body where they belong.
 ///
-/// One primary button per screen is a Zave rule, and this is that button — so
+/// One primary button per screen is the kit's rule, and this is that button — so
 /// nothing else on either habit screen is white.
 class FinishStepBar extends StatelessWidget {
   const FinishStepBar({
@@ -260,72 +261,73 @@ class FinishStepBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: ZaveSurface.headerBlurSigma,
-          sigmaY: ZaveSurface.headerBlurSigma,
-        ),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            color: ZaveGlass.headerFill,
-            border: Border(
-              top: BorderSide(color: ZaveGlass.headerBorder, width: 1),
-            ),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                ZaveSpace.gutter,
-                ZaveSpace.lg,
-                ZaveSpace.gutter,
-                ZaveSpace.lg,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final bool met = done >= total;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: LandingColors.black,
+        border: Border(top: BorderSide(color: LandingColors.hairline)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
                 children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Text(
-                        '$done / $total $unit',
-                        style: ZaveType.label.copyWith(
-                          color: done >= total
-                              ? ZaveColors.mint
-                              : ZaveColors.ink62,
-                        ),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      '$done / $total $unit',
+                      style: LandingType.body(
+                        14,
+                        weight: FontWeight.w600,
+                        color: met ? LandingColors.live : LandingColors.ink62,
                       ),
-                      SizedBox(width: ZaveSpace.md),
-                      Expanded(
-                        child: Wrap(
-                          spacing: ZaveSpace.sm,
-                          runSpacing: ZaveSpace.sm,
-                          alignment: WrapAlignment.end,
-                          children: <Widget>[
-                            for (int i = 0; i < total; i++)
-                              ZaveDot(
-                                i < done ? ZaveColors.green : ZaveColors.ink35,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                  if (note != null) ...<Widget>[
-                    SizedBox(height: ZaveSpace.sm),
-                    Text(note!, style: ZaveType.caption),
-                  ],
-                  SizedBox(height: ZaveSpace.md),
-                  ZaveButton.primary(
-                    label: 'Finish step',
-                    expand: true,
-                    busy: busy,
-                    onPressed: onFinish,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ExcludeSemantics(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.end,
+                        children: <Widget>[
+                          for (int i = 0; i < total; i++)
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: i < done
+                                    ? LandingColors.live
+                                    : LandingColors.tickOff,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
+              if (note != null) ...<Widget>[
+                const SizedBox(height: 6),
+                Text(
+                  note!,
+                  style: LandingType.body(13, color: LandingColors.ink55),
+                ),
+              ],
+              const SizedBox(height: 12),
+              PrimaryButton(
+                label: 'Finish step',
+                expand: true,
+                busy: busy,
+                onPressed: onFinish,
+              ),
+            ],
           ),
         ),
       ),
