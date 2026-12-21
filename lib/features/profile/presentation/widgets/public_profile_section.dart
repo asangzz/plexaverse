@@ -3,9 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../contest/domain/shoutout_words.dart'
     show kAdultDeclarationLabel;
 import '../../../settings/presentation/widgets/settings_section.dart';
@@ -176,18 +175,24 @@ class _PublicProfileSectionState extends ConsumerState<PublicProfileSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        ZaveField(
+        LandingField(
           controller: _handle,
           label: 'Your handle',
-          prefix: Text(kPublicProfileHost, style: ZaveType.caption),
+          placeholder: 'your-name',
           keyboardType: TextInputType.url,
           textInputAction: TextInputAction.done,
           enabled: !save.saving,
           onChanged: _onHandleChanged,
           error: handleProblem,
-          helper: handleProblem == null ? handleLine : null,
+          hint: handleProblem == null ? handleLine : null,
         ),
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 8),
+        // The address the handle makes, as it is typed (the web's prefix).
+        Text(
+          '$kPublicProfileHost${typed.isEmpty ? '…' : typed}',
+          style: LandingType.mono(12, color: LandingColors.ink50),
+        ),
+        const SizedBox(height: 16),
         _Choice(
           value: agreed,
           title: kPublicProfileToggleLabel,
@@ -200,7 +205,7 @@ class _PublicProfileSectionState extends ConsumerState<PublicProfileSection> {
                 },
         ),
         if (agreed && needAdult) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 12),
           _Choice(
             value: _adult,
             title: kAdultDeclarationLabel,
@@ -209,25 +214,25 @@ class _PublicProfileSectionState extends ConsumerState<PublicProfileSection> {
                 : (bool next) => setState(() => _adult = next),
           ),
         ],
-        SizedBox(height: ZaveSpace.md),
-        Text(kPublicProfileAutomaticLine, style: ZaveType.caption),
-        SizedBox(height: ZaveSpace.sm),
-        Text(kPublicProfileWithdrawLine, style: ZaveType.caption),
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 12),
+        Text(kPublicProfileAutomaticLine, style: _caption),
+        const SizedBox(height: 6),
+        Text(kPublicProfileWithdrawLine, style: _caption),
+        const SizedBox(height: 16),
         Wrap(
-          spacing: ZaveSpace.md,
-          runSpacing: ZaveSpace.sm,
+          spacing: 10,
+          runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            ZaveButton(
+            PrimaryButton(
               label: save.saving ? 'Saving…' : 'Save',
               busy: save.saving,
               onPressed: canSave ? onSave : null,
             ),
             if (published != null)
-              ZaveButton(
+              GhostButton(
                 label: 'View my page',
-                icon: const Icon(AppIcons.openExternal),
+                trailingIcon: LandingIcons.external,
                 onPressed: () => openLinkAndReport(
                   context,
                   ref,
@@ -237,18 +242,18 @@ class _PublicProfileSectionState extends ConsumerState<PublicProfileSection> {
           ],
         ),
         if (save.saved case final String said) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          Semantics(liveRegion: true, child: Text(said, style: ZaveType.body)),
-        ],
-        if (save.error case final String said) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
+          const SizedBox(height: 8),
           Semantics(
             liveRegion: true,
             child: Text(
               said,
-              style: ZaveType.caption.copyWith(color: ZaveColors.amber),
+              style: LandingType.body(15, color: LandingColors.live),
             ),
           ),
+        ],
+        if (save.error case final String said) ...<Widget>[
+          const SizedBox(height: 8),
+          Semantics(liveRegion: true, child: Text(said, style: _error)),
         ],
         const SettingsDivider(),
         _CvBlock(ready: data.cvReady),
@@ -270,38 +275,42 @@ class _CvBlock extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          'Your CV',
-          style: ZaveType.body.copyWith(fontWeight: FontWeight.w600),
-        ),
-        SizedBox(height: ZaveSpace.xs),
-        Text(kCvDownloadLine, style: ZaveType.caption),
-        SizedBox(height: ZaveSpace.md),
+        Text('Your CV', style: LandingType.body(16, weight: FontWeight.w600)),
+        const SizedBox(height: 4),
+        Text(kCvDownloadLine, style: _caption),
+        const SizedBox(height: 12),
         if (ready)
-          ZaveButton(
+          GhostButton(
             label: 'Download ATS CV',
-            icon: const Icon(AppIcons.download),
+            icon: LandingIcons.download,
             busy: cv.busy,
             onPressed: cv.busy
                 ? null
                 : ref.read(cvDownloadActionsProvider.notifier).download,
           )
         else
-          Text(kCvEmptyAppMessage, style: ZaveType.body),
-        if (error != null) ...<Widget>[
-          SizedBox(height: ZaveSpace.sm),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              error,
-              style: ZaveType.caption.copyWith(color: ZaveColors.amber),
+          Text(
+            kCvEmptyAppMessage,
+            style: LandingType.body(
+              15,
+              height: 1.5,
+              color: LandingColors.ink88,
             ),
           ),
+        if (error != null) ...<Widget>[
+          const SizedBox(height: 8),
+          Semantics(liveRegion: true, child: Text(error, style: _error)),
         ],
       ],
     );
   }
 }
+
+TextStyle get _caption =>
+    LandingType.body(13, height: 1.45, color: LandingColors.ink50);
+
+TextStyle get _error =>
+    LandingType.body(14, height: 1.45, color: LandingColors.error);
 
 /// One choice and its switch: its name, the words agreed to under it.
 class _Choice extends StatelessWidget {
@@ -327,16 +336,23 @@ class _Choice extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(title, style: ZaveType.body),
+              Text(
+                title,
+                style: LandingType.body(
+                  15,
+                  weight: FontWeight.w600,
+                  height: 1.4,
+                ),
+              ),
               if (b != null) ...<Widget>[
-                SizedBox(height: ZaveSpace.xs),
-                Text(b, style: ZaveType.caption),
+                const SizedBox(height: 4),
+                Text(b, style: _caption),
               ],
             ],
           ),
         ),
-        SizedBox(width: ZaveSpace.lg),
-        ZaveSwitch(value: value, semanticLabel: title, onChanged: onChanged),
+        const SizedBox(width: 16),
+        LandingSwitch(value: value, label: title, onChanged: onChanged),
       ],
     );
   }

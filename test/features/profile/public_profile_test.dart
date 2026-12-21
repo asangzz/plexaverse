@@ -10,7 +10,7 @@ import 'package:plexaverse/core/network/dio_client.dart';
 import 'package:plexaverse/core/network/interceptors/error_interceptor.dart';
 import 'package:plexaverse/core/platform/image_sharing.dart';
 import 'package:plexaverse/core/platform/link_opening.dart';
-import 'package:plexaverse/core/ui/zave/zave_kit.dart';
+import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/profile/data/profile_repositories.dart';
 import 'package:plexaverse/features/profile/domain/profile_handle.dart';
 import 'package:plexaverse/features/profile/domain/public_profile.dart';
@@ -239,11 +239,11 @@ void main() {
       expect(find.text('priya-sharma'), findsOneWidget);
       final Finder publish = find.byWidgetPredicate(
         (Widget w) =>
-            w is ZaveSwitch && w.semanticLabel == kPublicProfileToggleLabel,
+            w is LandingSwitch && w.label == kPublicProfileToggleLabel,
       );
-      expect(tester.widget<ZaveSwitch>(publish).value, isFalse);
-      final Finder save = find.widgetWithText(ZaveButton, 'Save');
-      expect(tester.widget<ZaveButton>(save).onPressed, isNull);
+      expect(tester.widget<LandingSwitch>(publish).value, isFalse);
+      final Finder save = find.widgetWithText(PrimaryButton, 'Save');
+      expect(tester.widget<PrimaryButton>(save).onPressed, isNull);
 
       await tester.tap(publish);
       await _settle(tester);
@@ -264,13 +264,13 @@ void main() {
       await tester.tap(
         find.byWidgetPredicate(
           (Widget w) =>
-              w is ZaveSwitch && w.semanticLabel == kPublicProfileToggleLabel,
+              w is LandingSwitch && w.label == kPublicProfileToggleLabel,
         ),
       );
       await _settle(tester);
       expect(
         tester
-            .widget<ZaveButton>(find.widgetWithText(ZaveButton, 'Save'))
+            .widget<PrimaryButton>(find.widgetWithText(PrimaryButton, 'Save'))
             .onPressed,
         isNull,
       );
@@ -288,12 +288,12 @@ void main() {
       await _settle(tester, ms: 600);
       final Finder publish = find.byWidgetPredicate(
         (Widget w) =>
-            w is ZaveSwitch && w.semanticLabel == kPublicProfileToggleLabel,
+            w is LandingSwitch && w.label == kPublicProfileToggleLabel,
       );
       await tester.tap(publish);
       await _settle(tester);
       final int readsBefore = race.settingsReads;
-      await tester.tap(find.widgetWithText(ZaveButton, 'Save'));
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Save'));
       await _settle(tester);
       expect(race.writes, <String>['publish:asha-r']);
       expect(race.settingsReads, greaterThan(readsBefore), reason: 're-read');
@@ -302,7 +302,7 @@ void main() {
         tester.widget<TextField>(find.byType(TextField)).controller!.text,
         'asha-r',
       );
-      expect(tester.widget<ZaveSwitch>(publish).value, isTrue);
+      expect(tester.widget<LandingSwitch>(publish).value, isTrue);
     });
 
     testWidgets('a published page: View my page opens it; un-ticking and '
@@ -318,11 +318,11 @@ void main() {
       await tester.tap(
         find.byWidgetPredicate(
           (Widget w) =>
-              w is ZaveSwitch && w.semanticLabel == kPublicProfileToggleLabel,
+              w is LandingSwitch && w.label == kPublicProfileToggleLabel,
         ),
       );
       await _settle(tester);
-      await tester.tap(find.widgetWithText(ZaveButton, 'Save'));
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Save'));
       await _settle(tester);
       expect(repo.writes, <String>['unpublish']);
       expect(
