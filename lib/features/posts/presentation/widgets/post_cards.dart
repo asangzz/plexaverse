@@ -1,0 +1,383 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/router/zave_routes.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../settings/application/settings_controllers.dart';
+import '../../application/post_library_controllers.dart';
+import '../../domain/library_post.dart';
+import '../post_words.dart';
+import 'post_kit.dart';
+import 'schedule_sheet.dart';
+
+// The library's cards (LandingPostsDidntGo, LandingPostsStates1/2; the web's
+// components/posts/PostCards.tsx): an ink panel, padding 18/18/20, gap 12 —
+// the chip and the mono kicker, the Manrope 22 title, then the state's own
+// line and actions. Every action is real.
+
+/// A post waiting for the user's OK, with its own Approve.
+class NeedsCard extends StatelessWidget {
+  const NeedsCard({
+    required this.post,
+    required this.busy,
+    required this.onApprove,
+    required this.onOpen,
+    super.key,
+  });
+
+  final LibraryPost post;
+  final bool busy;
+  final VoidCallback onApprove;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final String title = tileText(post).title;
+    final bool timed = post.scheduledFor?.isAfter(DateTime.now()) ?? false;
+    return LandingPanel(
+      tone: PanelTone.ink,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          PostCardHead(post),
+          const SizedBox(height: 12),
+          PostHeading(title, size: 22, height: 1.08, em: -0.04),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              // A post whose time has gone needs a new time first: its own
+              // page asks for one (the web's "Choose a time").
+              PrimaryButton(
+                label: timed
+                    ? (busy ? 'Approving…' : 'Approve')
+                    : 'Choose a time',
+                busy: busy,
+                semanticLabel: timed ? 'Approve “$title”' : null,
+                onPressed: busy ? null : (timed ? onApprove : onOpen),
+              ),
+              PostTextLink(label: 'Read the whole post', onTap: onOpen),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A post that did not go out, with its reason and its way out. The reason
+/// is the post's own read (`failure`); while it loads the reason's place is
+/// held, and a failed read says so with Try again.
+class FailedCard extends ConsumerStatefulWidget {
+  const FailedCard({
+    required this.post,
+    required this.onOpen,
+    this.head = true,
+    this.readLink = true,
+    super.key,
+  });
+
+  final LibraryPost post;
+  final VoidCallback onOpen;
+
+  /// Draw the chip, the kicker and the title (false on the post's own page,
+  /// whose header already draws them).
+  final bool head;
+
+  /// "Read the whole post" (the list's card; the post's page has the post).
+  final bool readLink;
+
+  @override
+  ConsumerState<FailedCard> createState() => _FailedCardState();
+}
+
+class _FailedCardState extends ConsumerState<FailedCard> {
+  bool _publishing = false;
+  bool _picking = false;
+  ({bool ok, String text})? _message;
+
+  LibraryPost get post => widget.post;
+
+  Future<void> _publish() async {
+    setState(() {
+      _publishing = true;
+      _message = null;
+    });
+    try {
+      await ref.read(postLibraryProvider.notifier).publish(post.id);
+      ref.invalidate(postDetailProvider(post.id));
+      if (mounted) {
+        setState(() => _message = (ok: true, text: 'Published to LinkedIn.'));
+      }
+    } on Object {
+      if (mounted) {
+        setState(
+          () => _message = (ok: false, text: 'Could not publish that post.'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _publishing = false);
+    }
+  }
+
+  Future<void> _pick() async {
+    final String day = shortDay(post.scheduledFor ?? post.createdAt);
+    final ScheduleChoice? choice = await pickSchedule(
+      context,
+      heading: 'Pick a time',
+      description:
+          '${day.isEmpty ? 'This' : '$day\u2019s'} post didn\u2019t go out. When should it go out?',
+      confirmLabel: 'Approve for this time',
+    );
+    final DateTime? at = choice?.when;
+    if (at == null || !mounted) return;
+    setState(() {
+      _picking = true;
+      _message = null;
+    });
+    try {
+      await ref.read(postLibraryProvider.notifier).approveAt(post.id, at);
+      if (mounted) {
+        setState(
+          () => _message = (
+            ok: true,
+            text: 'Approved. It goes out at the time you picked.',
+          ),
+        );
+      }
+    } on Object {
+      if (mounted) {
+        setState(
+          () => _message = (ok: false, text: 'Could not change the schedule.'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AsyncValue<LibraryPost> detail = ref.watch(
+      postDetailProvider(post.id),
+    );
+    final AsyncValue<List<Object?>> accounts = ref.watch(
+      linkedinAccountsControllerProvider,
+    );
+    final PostFailure? failure = detail.value?.failure;
+    final ({String why, String line, String? when})? words = failure == null
+        ? null
+        : failureWords(failure);
+    final bool reconnectKind = failure?.kind == 'reconnect';
+    final bool held = failure?.kind == 'held';
+    final bool accountsKnown = accounts.hasValue;
+    final bool noAccountNow = accountsKnown && accounts.requireValue.isEmpty;
+    final bool connectedNow = accountsKnown && !noAccountNow;
+    final bool needsReconnect = reconnectKind && !connectedNow;
+    final bool busy = _publishing || _picking;
+
+    final List<Widget> body = <Widget>[];
+    if (detail.hasError && !detail.hasValue) {
+      body.add(
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  'Couldn\u2019t load why this post didn\u2019t go out.',
+                  style: LandingType.body(
+                    14,
+                    height: 1.6,
+                    color: LandingColors.ink88,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            GhostButton(
+              label: 'Try again',
+              onPressed: () => ref.invalidate(postDetailProvider(post.id)),
+            ),
+          ],
+        ),
+      );
+    } else if (!detail.hasValue) {
+      body.add(
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints c) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              LandingSkeleton(width: c.maxWidth * 0.86),
+              const SizedBox(height: 8),
+              LandingSkeleton(width: c.maxWidth * 0.62, height: 12),
+            ],
+          ),
+        ),
+      );
+    } else {
+      if (words != null) {
+        body.add(
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: LandingColors.glass,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: LandingColors.glassLine),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Why',
+                  style: LandingType.mono(13, color: LandingColors.ink62),
+                ),
+                const SizedBox(height: 4),
+                Text(words.why, style: LandingType.body(15, height: 1.6)),
+                if (words.when != null)
+                  Text(
+                    words.when!,
+                    style: LandingType.body(
+                      13,
+                      height: 1.6,
+                      color: LandingColors.ink55,
+                    ),
+                  ),
+                if (reconnectKind && connectedNow)
+                  Text(
+                    'LinkedIn is connected now, so it can go out.',
+                    style: LandingType.body(
+                      13,
+                      height: 1.6,
+                      color: LandingColors.ink88,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      } else {
+        // The app's old card line, for a failed post the server gave no reason for.
+        body.add(
+          Text(
+            'The last publish attempt failed. Publishing again is safe \u2014 nothing reached LinkedIn.',
+            style: LandingType.body(
+              14,
+              height: 1.6,
+              color: LandingColors.ink88,
+            ),
+          ),
+        );
+      }
+      body.add(const SizedBox(height: 12));
+      if (needsReconnect) {
+        body.addAll(<Widget>[
+          PrimaryButton(
+            label: noAccountNow
+                ? 'Connect LinkedIn and try again'
+                : 'Reconnect and try again',
+            size: LandingButtonSize.lg,
+            expand: true,
+            onPressed: () => context.push(ZaveRoutes.accounts),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${noAccountNow ? 'After you connect' : 'After you reconnect'}, you choose: publish now, or pick a time.',
+            style: LandingType.body(
+              13,
+              height: 1.6,
+              color: LandingColors.ink55,
+            ),
+          ),
+        ]);
+      } else if (held) {
+        body.add(
+          GhostButton(
+            label: 'Edit',
+            size: LandingButtonSize.lg,
+            expand: true,
+            onPressed: widget.onOpen,
+          ),
+        );
+      } else {
+        body.add(
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: PrimaryButton(
+                  label: _publishing
+                      ? 'Publishing…'
+                      : (reconnectKind ? 'Publish now' : 'Try again'),
+                  busy: _publishing,
+                  size: LandingButtonSize.lg,
+                  expand: true,
+                  onPressed: busy ? null : _publish,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GhostButton(
+                  label: 'Pick a time',
+                  busy: _picking,
+                  size: LandingButtonSize.lg,
+                  expand: true,
+                  onPressed: busy ? null : _pick,
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+    }
+
+    return LandingPanel(
+      tone: PanelTone.ink,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (widget.head) ...<Widget>[
+            PostCardHead(detail.value ?? post),
+            const SizedBox(height: 12),
+            PostHeading(
+              tileText(post).title,
+              size: 22,
+              height: 1.08,
+              em: -0.04,
+            ),
+            const SizedBox(height: 12),
+          ],
+          ...body,
+          Semantics(
+            liveRegion: true,
+            child: _message == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      _message!.text,
+                      style: LandingType.body(
+                        13,
+                        weight: FontWeight.w600,
+                        height: 1.6,
+                        color: _message!.ok
+                            ? LandingColors.ink88
+                            : LandingColors.error,
+                      ),
+                    ),
+                  ),
+          ),
+          if (widget.readLink) ...<Widget>[
+            const SizedBox(height: 4),
+            PostTextLink(label: 'Read the whole post', onTap: widget.onOpen),
+          ],
+        ],
+      ),
+    );
+  }
+}

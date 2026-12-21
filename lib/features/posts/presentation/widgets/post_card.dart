@@ -1,345 +1,187 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../../core/ui/zave/zave_image.dart';
 import '../../domain/library_post.dart';
-import '../post_signal.dart';
+import '../post_words.dart';
+import 'post_kit.dart';
 
-/// `Sep 18, 2026` — the web's
-/// `toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})`.
-final DateFormat kPostDateFormat = DateFormat('MMM d, yyyy');
-
-/// One row of the post library.
+/// One post as a tile in the library's two columns (LandingPosts; the web's
+/// components/posts/PostTile.tsx).
 ///
-/// The web ships two layouts for this row — a stacked one under its `sm`
-/// breakpoint and a three-column one above it. A phone renders the stacked one,
-/// so that is what this is: thumbnail beside the meta and title, body below,
-/// actions on their own line.
-///
-/// Restated in Zave rather than transcribed: the web's `.dark-card` list with
-/// `divide-y` hairlines becomes separate glass cards, because Zave has no
-/// divided list and a card IS how this system groups a row's content.
-class PostCard extends StatelessWidget {
-  const PostCard({
+/// A panel in the board's cycle of tones and shapes — night 4:5, ink 1:1,
+/// night-corner 3:4 — with the mono kicker and the Manrope title; a post with
+/// an image shows it between them and the tile grows to fit. Under the tile:
+/// the day and its figure. A post waiting for the user's OK keeps its own
+/// Approve and Delete (CLAUDE.md: every post keeps its own Approve); a
+/// published post keeps "Open on LinkedIn" from the app's old row.
+class PostTile extends StatelessWidget {
+  const PostTile({
     required this.post,
+    required this.look,
     required this.onOpen,
+    this.withStatus = false,
+    this.busy = false,
     this.onApprove,
     this.onDelete,
     this.onOpenLinkedIn,
-    this.busy = false,
     super.key,
   });
 
   final LibraryPost post;
+
+  /// The tile's place in the cycle (column × 2 + row).
+  final int look;
+  final bool withStatus;
+  final bool busy;
   final VoidCallback onOpen;
-
-  /// Null when the post is already published or approved — the web hides the
-  /// Approve button in exactly those two cases.
   final VoidCallback? onApprove;
-
   final VoidCallback? onDelete;
-
-  /// The web's "View on LinkedIn" link, which this now is rather than
-  /// approximates: the URL opens in the LinkedIn app through the same
-  /// App Link / Universal Link hand-off the web's `target="_blank"` uses.
-  /// Copying is the fallback when nothing on the device can open it — see
-  /// `core/platform/link_opening.dart`.
-  ///
-  /// Null when there is no URL, which is every unpublished post.
   final VoidCallback? onOpenLinkedIn;
 
-  /// A mutation is in flight for this post.
-  final bool busy;
+  static const List<PanelTone> _tones = <PanelTone>[
+    PanelTone.night,
+    PanelTone.ink,
+    PanelTone.nightCorner,
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final ({Color color, String label}) signal = postSignal(post.status);
-    final String? thumb = post.imageSrc;
+    final ({String label, String title}) text = tileText(post);
+    final (int, double) cycle = tileCycle[look % tileCycle.length];
+    final String? image = post.imageSrc;
+    final String day = tileDate(post);
+    final String? figure = tileFigure(post, withStatus: withStatus);
+    final bool approvable = needsApprove(post) && onApprove != null;
 
-    return ZaveCard(
-      onTap: onOpen,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              // A circle either way.
-              //
-              // `ZaveRowCircle` exists so every row in the app opens on the
-              // same 44pt disc and the titles hang on one line down the page.
-              // A text-only post rendered no leading at all, so its title
-              // started 56pt to the left of the post above it — and the post
-              // list is precisely where the two kinds alternate.
-              if (thumb != null)
-                _Thumbnail(url: thumb, count: post.allImages.length)
-              else
-                const ZaveRowCircle(icon: AppIcons.create),
-              SizedBox(width: ZaveSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        ZaveDot(signal.color),
-                        SizedBox(width: ZaveSpace.sm),
-                        Text(
-                          signal.label.toUpperCase(),
-                          style: ZaveType.kicker.copyWith(color: signal.color),
-                        ),
-                        SizedBox(width: ZaveSpace.md),
-                        Expanded(
-                          child: Text(
-                            kPostDateFormat.format(post.displayDate),
-                            style: ZaveType.caption,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: ZaveSpace.sm),
-                    Text(
-                      post.displayTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      // `.navItem` metrics — Manrope 16/600. The nearest token
-                      // to the web's 16px/500 white row title; ZaveType.h3
-                      // (20/800) is the card-heading role and reads far too
-                      // heavy repeated down a list.
-                      style: ZaveType.navLabel.copyWith(
-                        color: ZaveColors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          if (post.content.trim().isNotEmpty) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            Text(
-              post.content,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              // The web clamps this at 14px; Zave's reading face starts at 17
-              // (`ZaveType.body`), so the excerpt takes the muted body step
-              // rather than a size that is not in the scale.
-              style: ZaveType.bodyMuted,
-            ),
-          ],
-
-          if (post.isPublished && post.metrics != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            _Metrics(metrics: post.metrics!),
-          ],
-
-          SizedBox(height: ZaveSpace.lg),
-          _Actions(
-            post: post,
-            busy: busy,
-            onApprove: onApprove,
-            onDelete: onDelete,
-            onOpenLinkedIn: onOpenLinkedIn,
-          ),
-        ],
+    final Widget kicker = Text(
+      text.label,
+      style: LandingType.mono(12, color: LandingColors.ink62),
+    );
+    final Widget title = Text(
+      text.title,
+      maxLines: image != null ? 3 : 6,
+      overflow: TextOverflow.ellipsis,
+      style: LandingType.display(
+        17,
+        weight: FontWeight.w800,
+        em: -0.02,
+        height: 1.15,
       ),
     );
-  }
-}
 
-/// The post's image, with a count badge when it is a carousel.
-class _Thumbnail extends StatelessWidget {
-  const _Thumbnail({required this.url, required this.count});
-
-  final String url;
-
-  /// Total images on the post; the badge only appears above one.
-  final int count;
-
-  /// A circle, at the same 44pt every list row in the app opens with.
-  ///
-  /// It was a 64px rounded square ported from the web. The reference has no
-  /// square thumbnails anywhere — every row, whether it leads with a photo, an
-  /// icon or a letter, opens with the same disc, and that shared diameter is
-  /// what lines the titles up down a scrolling page. A square here made the
-  /// post list the one list that did not.
-  static const double _size = ZaveRowCircle.size;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: _size,
-      width: _size,
-      child: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          ClipOval(
-            child: ZaveImage(
-              tone: ZaveImageTone.quiet,
-              source: url,
-              fit: BoxFit.cover,
-            ),
-          ),
-          if (count > 1)
-            Positioned(
-              right: ZaveSpace.xs,
-              bottom: ZaveSpace.xs,
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: ZaveSpace.sm,
-                  vertical: ZaveSpace.xs / 2,
+    final Widget panel = LandingPanel(
+      tone: _tones[cycle.$1],
+      padding: const EdgeInsets.all(16),
+      child: image != null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                kicker,
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: AspectRatio(
+                    aspectRatio: 4 / 5,
+                    child: PostImage(url: image),
+                  ),
                 ),
-                decoration: BoxDecoration(
-                  // `.mono` block fill — black at 35%. The nearest token to the
-                  // web's `bg-black/70`; Zave has no darker scrim.
-                  color: ZaveGlass.codeFill,
-                  borderRadius: ZaveRadius.pillBr,
-                ),
-                child: Text(
-                  '+${count - 1}',
-                  style: ZaveType.caption.copyWith(color: ZaveColors.white),
-                ),
+                const SizedBox(height: 10),
+                title,
+              ],
+            )
+          : AspectRatio(
+              aspectRatio: cycle.$2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  kicker,
+                  Flexible(child: title),
+                ],
               ),
             ),
-        ],
-      ),
     );
-  }
-}
 
-/// Impressions and comments for a published post — the web's desktop row shows
-/// exactly these two.
-class _Metrics extends StatelessWidget {
-  const _Metrics({required this.metrics});
-
-  final PostMetrics metrics;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        _MetricChip(
-          icon: AppIcons.eye,
-          value: NumberFormat.decimalPattern().format(metrics.impressions),
-        ),
-        SizedBox(width: ZaveSpace.lg),
-        _MetricChip(icon: AppIcons.comment, value: '${metrics.comments}'),
-      ],
-    );
-  }
-}
-
-class _MetricChip extends StatelessWidget {
-  const _MetricChip({required this.icon, required this.value});
-
-  final IconData icon;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Icon(icon, size: 16, color: ZaveColors.ink50),
-        SizedBox(width: ZaveSpace.sm),
-        Text(value, style: ZaveType.caption),
-      ],
-    );
-  }
-}
-
-/// The row's action bar.
-///
-/// One primary action at most, per Zave's one-white-button rule: Approve when
-/// the post needs it, and otherwise a static state. Everything else is a glass
-/// icon button.
-class _Actions extends StatelessWidget {
-  const _Actions({
-    required this.post,
-    required this.busy,
-    this.onApprove,
-    this.onDelete,
-    this.onOpenLinkedIn,
-  });
-
-  final LibraryPost post;
-  final bool busy;
-  final VoidCallback? onApprove;
-  final VoidCallback? onDelete;
-  final VoidCallback? onOpenLinkedIn;
-
-  @override
-  Widget build(BuildContext context) {
-    // Exactly one leading element, and it fills the row so the delete button is
-    // always in the same place on every card. `busy` is passed to the button
-    // rather than nulling `onPressed`: ZaveButton keeps a busy button at full
-    // opacity (so its spinner stays visible) and disabled-dims only a button
-    // with no handler at all.
-    final Widget? leading;
-
-    // A button fills the row; a pill is a label and stays its own width.
-    final bool fills;
-
-    if (onApprove != null) {
-      fills = true;
-      leading = ZaveButton(
-        label: 'Approve',
-        kind: ZaveButtonKind.primarySmall,
-        busy: busy,
-        expand: true,
-        onPressed: onApprove,
-      );
-    } else if (post.isReady) {
-      // Static — a state, not a control, so a pill rather than a chip.
-      fills = false;
-      leading = const ZavePill(
-        label: 'Ready to publish',
-        color: ZaveColors.scheduled,
-        leading: ZaveDot(ZaveColors.scheduled),
-      );
-    } else if (post.isPublished && post.linkedinUrl != null) {
-      fills = true;
-      leading = ZaveButton(
-        label: 'View on LinkedIn',
-        icon: const Icon(AppIcons.openExternal),
-        onPressed: onOpenLinkedIn,
-      );
-    } else {
-      fills = false;
-      leading = null;
-    }
-
-    return Row(
-      children: <Widget>[
-        if (leading != null)
-          Expanded(
-            child: fills
-                ? leading
-                : Align(alignment: Alignment.centerLeft, child: leading),
-          )
-        else
-          const Spacer(),
-        if (onDelete != null) ...<Widget>[
-          SizedBox(width: ZaveSpace.sm),
-          ZaveIconButton(
-            icon: const Icon(AppIcons.delete),
-            tooltip: 'Delete post',
-            onPressed: busy ? null : onDelete,
+        LandingPressable(
+          onTap: onOpen,
+          semanticLabel: '${text.label}: ${text.title}',
+          builder: (BuildContext context, bool pressed) =>
+              Opacity(opacity: pressed ? 0.85 : 1, child: panel),
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  day,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: LandingType.body(13, color: LandingColors.ink55),
+                ),
+              ),
+              if (figure != null)
+                Flexible(
+                  child: Text(
+                    figure,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: LandingType.body(13, color: LandingColors.ink88),
+                  ),
+                ),
+            ],
           ),
-        ],
+        ),
+        if (approvable || (onOpenLinkedIn != null && post.linkedinUrl != null))
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: <Widget>[
+                if (approvable)
+                  Expanded(
+                    child: PrimaryButton(
+                      label: busy ? 'Approving…' : 'Approve',
+                      busy: busy,
+                      expand: true,
+                      semanticLabel: 'Approve “${text.title}”',
+                      onPressed: busy ? null : onApprove,
+                    ),
+                  ),
+                if (!approvable) const Spacer(),
+                if (approvable && onDelete != null)
+                  LandingIconButton(
+                    glyph: postTrashGlyph,
+                    label: 'Delete “${text.title}”',
+                    tone: LandingIconButtonTone.ghost,
+                    iconSize: 16,
+                    onPressed: busy ? null : onDelete,
+                  ),
+                if (onOpenLinkedIn != null && post.linkedinUrl != null)
+                  LandingIconButton(
+                    glyph: LandingIcons.external,
+                    label: 'Open “${text.title}” on LinkedIn',
+                    tone: LandingIconButtonTone.ghost,
+                    iconSize: 16,
+                    onPressed: onOpenLinkedIn,
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }
 }
 
-/// The post's images, as the detail screen shows them.
-///
-/// Exported from here so one loader serves the list thumbnail, the preview's
-/// single image and its carousel — and so the `data:` branch they all depend
-/// on cannot be fixed in one of the three and missed in the others.
+/// A post's image from its stored URL — a `data:` poster (older posts) or our
+/// Storage URL. Decoded by [ZaveImage]'s shared cache; a malformed `data:`
+/// URL draws nothing and never throws.
 class PostImage extends StatelessWidget {
   const PostImage({required this.url, this.fit = BoxFit.cover, super.key});
 
