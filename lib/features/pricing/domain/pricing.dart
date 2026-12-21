@@ -160,9 +160,9 @@ class PricingPlan {
     popular: false,
     badge: null,
     features: <String>[
-      'Every AI feature, with a daily allowance',
-      'Daily AI Post + Image generation',
-      '1000-Day Gamified Roadmap',
+      'AI writing and images, each with its own allowance',
+      'AI posts for your planned week, with a free designed card',
+      '1000-day LinkedIn roadmap',
       'AI Profile Optimizer',
       'Post Analytics Dashboard',
       'Smart post scheduling & calendar',
@@ -182,9 +182,11 @@ class PricingPlan {
     popular: true,
     badge: 'Most Advanced',
     features: <String>[
-      'Every AI feature, with a daily allowance',
+      'Every AI feature, each with its own allowance',
       inheritanceRow,
       'Company Post AI Generator',
+      // AI posters are company pages' only (owner, 14 Dec 2026).
+      'AI posters in your page’s style',
       'Community Inbox (AI comment replies)',
       'Company Page Analytics',
       'Priority Support — 24h response',
