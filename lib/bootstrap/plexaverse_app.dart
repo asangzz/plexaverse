@@ -13,6 +13,8 @@ import '../core/tenant/tenant_controller.dart';
 import '../core/theme/zave/zave_theme.dart';
 import '../core/ui/widgets/in_app_notification_overlay.dart';
 import '../core/ui/widgets/offline_overlay.dart';
+import '../core/ui/widgets/open_link.dart';
+import '../features/notifications/presentation/notification_links.dart';
 import '../l10n/gen/app_localizations.dart';
 
 // The biometric app-lock lives in the auth feature slice (feature-auth.md):
@@ -172,7 +174,19 @@ class _PlexaverseAppState extends ConsumerState<PlexaverseApp>
             // navigator, so it routes through the GoRouter instance rather
             // than `Navigator.of`.
             child: InAppNotificationOverlay(
-              onOpen: (route) => router.push(route),
+              // A push carries the web's link, like an inbox row: resolved
+              // the same way, so a web-only page opens on the web and a link
+              // the app does not know opens nothing (never "Page not found").
+              onOpen: (String route) {
+                switch (resolveNotificationLink(route)) {
+                  case NoticeInApp(route: final String inApp):
+                    router.push(inApp);
+                  case NoticeOnWeb(:final String url):
+                    unawaited(openLinkKeepingClipboard(ref, url));
+                  case NoticeNowhere():
+                    break;
+                }
+              },
               child: child,
             ),
           ),
