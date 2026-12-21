@@ -14,21 +14,24 @@ import '../../../home/presentation/widgets/connection_checkpoint.dart';
 import '../../../persona/application/persona_controller.dart';
 import '../../../pricing/application/billing_state_controller.dart';
 import '../../../pricing/application/pricing_controller.dart';
-import '../../../pricing/domain/billing_state.dart';
 import '../../../preferences/application/preferences_controller.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../../settings/application/settings_controllers.dart';
 import '../../../settings/domain/settings_entities.dart';
 import '../../../settings/presentation/widgets/account_section.dart'
     show confirmDeleteAccount, confirmSignOut, exportMyData;
+import '../../application/free_guide_controllers.dart';
 import '../../application/profile_controllers.dart';
+import '../../application/profile_level_controllers.dart';
+import '../../domain/free_guide.dart';
+import '../../domain/profile_steps.dart';
 import '../profile_format.dart';
 import '../widgets/linkedin_pdf_sheet.dart';
 import '../widgets/profile_consistency_card.dart';
 import '../widgets/profile_kit.dart';
+import '../widgets/profile_gst_card.dart';
 import '../widgets/profile_plan_card.dart';
 import '../widgets/public_page_sheets.dart';
-import 'profile_steps_page.dart';
 import 'public_page_page.dart';
 
 /// The signed-in Profile page — the dock's fifth section (the web's
@@ -43,11 +46,51 @@ import 'public_page_page.dart';
 /// the posts LinkedIn confirmed.
 ///
 /// A dock page: the shell draws the header, the dock and the system bars.
-class ProfilePage extends ConsumerWidget {
-  const ProfilePage({super.key});
+class ProfilePage extends ConsumerStatefulWidget {
+  const ProfilePage({this.editPdf = false, super.key});
+
+  /// `?edit=pdf` (the web's ProfileClient): open the LinkedIn PDF sheet
+  /// once, as Edit profile would.
+  final bool editPdf;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends ConsumerState<ProfilePage> {
+  bool _pdfOpened = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _maybeOpenPdf();
+  }
+
+  @override
+  void didUpdateWidget(ProfilePage old) {
+    super.didUpdateWidget(old);
+    if (widget.editPdf && !old.editPdf) _pdfOpened = false;
+    _maybeOpenPdf();
+  }
+
+  void _maybeOpenPdf() {
+    if (!widget.editPdf || _pdfOpened) return;
+    _pdfOpened = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final bool? cvReady = ref
+          .read(publicProfileSettingsControllerProvider)
+          .value
+          ?.cvReady;
+      await editLinkedInProfile(context, cvReady: cvReady);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Held while the page is up: the hero that reads it scrolls out of the
+    // list's cache, and Edit profile's "Your background" fills from it.
+    ref.listen(preferencesControllerProvider, (Object? _, Object? _) {});
     final AsyncValue<AccountSnapshot> account = ref.watch(
       accountSnapshotProvider,
     );
@@ -73,6 +116,7 @@ class ProfilePage extends ConsumerWidget {
             ProfileConsistencyCard(),
             ProfilePlanCard(),
             SizedBox(height: 12),
+            ProfileGstCard(),
             _Rows(),
             _Actions(),
             // The web profile's Growth card: the roadmap's weekly
@@ -88,6 +132,21 @@ class ProfilePage extends ConsumerWidget {
   }
 }
 
+/// "Edit profile": the LinkedIn PDF; "Type my role instead" opens "Your
+/// background". Also what `?edit=pdf` opens.
+Future<void> editLinkedInProfile(
+  BuildContext context, {
+  required bool? cvReady,
+}) async {
+  final PdfSheetOutcome outcome = await showLinkedInPdfSheet(
+    context,
+    cvReady: cvReady,
+  );
+  if (outcome == PdfSheetOutcome.typeRole && context.mounted) {
+    await showBackgroundSheet(context);
+  }
+}
+
 /// Every read this page draws, read again.
 void _refresh(WidgetRef ref) {
   ref
@@ -98,7 +157,10 @@ void _refresh(WidgetRef ref) {
     ..invalidate(connectionSummaryProvider)
     ..invalidate(publishedPostCountProvider)
     ..invalidate(autopayStatusProvider)
-    ..invalidate(billingStateProvider);
+    ..invalidate(billingStateProvider)
+    ..invalidate(taxDocumentsProvider)
+    ..invalidate(profileLevelsProvider)
+    ..invalidate(freeGuideProvider);
 }
 
 /// "Couldn’t load your profile" — LandingProfileStates1's second state: a
@@ -274,7 +336,8 @@ class _Rows extends ConsumerWidget {
     final PublicProfileSettings? page = ref
         .watch(publicProfileSettingsControllerProvider)
         .value;
-    final BillingState? gst = ref.watch(billingStateProvider).value;
+    final ProfileLevelsView? steps = ref.watch(profileLevelsProvider).value;
+    final GuideView? guide = ref.watch(freeGuideProvider).value;
     final PracticeOverview? english = ref
         .watch(practiceOverviewControllerProvider)
         .value;
@@ -298,20 +361,23 @@ class _Rows extends ConsumerWidget {
         onTap: () => context.push(ZaveRoutes.businessEnglish),
         chevron: english == null || !english.configured || !english.entitled,
       ),
-      if (gst != null && (gst.isIndia || gst.stateCode != null))
-        _ProfileRow(
-          label: 'GST details',
-          value: gst.stateName != null && gst.stateCode != null
-              ? '${gst.stateName} (${gst.stateCode})'
-              : 'Not set yet',
-          onTap: settings,
-        ),
       _ProfileRow(
         label: 'Your LinkedIn profile',
-        chevron: true,
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const ProfileStepsPage()),
+        value: steps == null
+            ? null
+            : '${profileStepOrder.where(steps.isDone).length} of '
+                  '${profileStepOrder.length} done',
+        onTap: () => context.push(
+          '${ZaveRoutes.profileLinkedIn}?step=${steps?.firstStep() ?? 'headline'}',
         ),
+        chevron: steps == null,
+      ),
+      _ProfileRow(
+        label: 'Your free guide',
+        value: guide == null ? null : (guide.ready ? 'Made' : 'Not made yet'),
+        live: guide?.showOnPage ?? false,
+        onTap: () => context.push(ZaveRoutes.profileGuide),
+        chevron: guide == null,
       ),
       _ProfileRow(label: 'Settings', onTap: settings, chevron: true),
     ];
@@ -481,15 +547,8 @@ class _ActionsState extends ConsumerState<_Actions> {
 
   /// "Edit profile": the LinkedIn PDF; "Type my role instead" opens "Your
   /// background".
-  Future<void> _edit(bool? cvReady) async {
-    final PdfSheetOutcome outcome = await showLinkedInPdfSheet(
-      context,
-      cvReady: cvReady,
-    );
-    if (outcome == PdfSheetOutcome.typeRole && mounted) {
-      await showBackgroundSheet(context);
-    }
-  }
+  Future<void> _edit(bool? cvReady) =>
+      editLinkedInProfile(context, cvReady: cvReady);
 
   @override
   Widget build(BuildContext context) {

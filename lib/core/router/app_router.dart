@@ -61,6 +61,8 @@ import '../../features/plexa/presentation/pages/plexa_journey_page.dart';
 import '../../features/posts/presentation/pages/post_detail_page.dart';
 import '../../features/posts/presentation/pages/posts_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
+import '../../features/profile/presentation/pages/free_guide_page.dart';
+import '../../features/profile/presentation/pages/profile_step_chat_page.dart';
 import '../../features/profile/presentation/pages/public_article_page.dart';
 import '../../features/profile/presentation/pages/public_profile_view_page.dart';
 import '../../features/settings/presentation/pages/accounts_page.dart';
@@ -262,7 +264,10 @@ GoRouter appRouter(Ref ref) {
                 path: ZaveRoutes.profile,
                 pageBuilder: (context, state) => NoTransitionPage<void>(
                   key: state.pageKey,
-                  child: const ProfilePage(),
+                  // `?edit=pdf` (the web's) opens the LinkedIn PDF sheet once.
+                  child: ProfilePage(
+                    editPdf: state.uri.queryParameters['edit'] == 'pdf',
+                  ),
                 ),
               ),
             ],
@@ -482,6 +487,18 @@ GoRouter appRouter(Ref ref) {
         ),
       ),
       _fullScreen(ZaveRoutes.contestGuides, const GuideLibraryPage()),
+      GoRoute(
+        path: ZaveRoutes.profileLinkedIn,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CupertinoPage<void>(
+          key: state.pageKey,
+          child: ProfileStepChatPage(
+            step: state.uri.queryParameters['step'],
+            origin: ProfileStepOrigin.profile,
+          ),
+        ),
+      ),
+      _fullScreen(ZaveRoutes.profileGuide, const FreeGuidePage()),
       // Which piece is claimed is the query, as the path's node built it. The
       // occurrence is opaque and goes back to the server as it came.
       GoRoute(

@@ -455,7 +455,6 @@ class ApiPaths {
   /// `{taskId, message}` → `{claim}`. Every revoke can be appealed once.
   static const String contestAppeals = '/contest/appeals';
 
-
   /// POST `{text}` or multipart `file` → `{family, draft, match}`: a post's
   /// shape, NOT saved. Gated as a post (402).
   static const String structuresSteal = '/structures/steal';
@@ -566,6 +565,7 @@ class ApiPaths {
 
   /// GET `{declared}`; POST `{confirm: true}` — the 18+ declaration.
   static const String userAdult = '/user/adult';
+
   /// GET `?page=&newsletter=` → the whole public page of `<handle>`, as a
   /// visitor reads it (`/profile/<handle>/full`); 404 NOT_FOUND.
   static String profileFull(String handle) =>
@@ -584,6 +584,24 @@ class ApiPaths {
   /// `/headline-grade`, `/draft` `{step}`, `/refine` `{step, current,
   /// instruction}` (402 on a plan refusal).
   static const String profileSteps = '/profile-steps';
+
+  /// The first-week profile levels' own view and save (the web's
+  /// `/api/contest/tasks/profile`): GET → `{view: ProfileLevelsView}`; POST
+  /// `{step, value?}` → `{result: {view, alreadyDone}}`. Saving here is what
+  /// finishes the level (the `/profile-steps` saves do not).
+  static const String contestTaskProfile = '/contest/tasks/profile';
+
+  /// The free guide (the web's `/api/guide/**`). GET / PUT `{title?,
+  /// promise?, outline?, use?}` → GuideView; `/ideas` POST, `/outline` POST
+  /// `{title, promise, instruction?}` (402 on a plan refusal); `/show` PUT
+  /// `{show}` (the only grant of `public_guide`); `/pdf` GET → the PDF
+  /// itself; `/upload` POST multipart `file` / DELETE.
+  static const String guide = '/guide';
+  static const String guideIdeas = '/guide/ideas';
+  static const String guideOutline = '/guide/outline';
+  static const String guideShow = '/guide/show';
+  static const String guidePdf = '/guide/pdf';
+  static const String guideUpload = '/guide/upload';
 
   // ── Placement ───────────────────────────────────────────────────────────
   // The placement test that sets the lesson level. Same vocabulary rule as the

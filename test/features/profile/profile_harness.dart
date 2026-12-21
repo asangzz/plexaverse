@@ -85,6 +85,7 @@ Future<ProfileWorld> pumpProfile(
   WidgetTester tester,
   ProfileWorld world, {
   bool accountNeverLoads = false,
+  bool editPdf = false,
 }) async {
   tester.view.physicalSize = const Size(1170, 5000);
   tester.view.devicePixelRatio = 3;
@@ -112,7 +113,7 @@ Future<ProfileWorld> pumpProfile(
       GoRoute(
         path: ZaveRoutes.profile,
         builder: (BuildContext c, GoRouterState s) =>
-            const Scaffold(body: ProfilePage()),
+            Scaffold(body: ProfilePage(editPdf: editPdf)),
       ),
       GoRoute(
         path: ZaveRoutes.settings,

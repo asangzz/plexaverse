@@ -6,20 +6,29 @@ import '../../../core/config/env.dart';
 import '../../../core/network/api_paths.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/failure.dart';
+import '../../../core/plan/plan_refusal.dart';
 import '../domain/profile_steps.dart';
 
-/// The LinkedIn profile steps' seam — `/api/mobile/v1/profile-steps/**`.
+/// The LinkedIn profile steps' seam — the first-week profile levels
+/// (`/api/mobile/v1/contest/tasks/profile`, whose save finishes the level)
+/// and Plexa's helpers (`/api/mobile/v1/profile-steps/**`).
+///
+/// A plan refusal (no plan, or the period's limit used) is thrown as the
+/// [PlanRefusal] itself, so the screen opens the plan sheet; anything else
+/// as a [ProfileStepFailure] in the server's words, with its code.
 abstract class ProfileStepsRepository {
   Future<ProfileSteps> fetch();
-  Future<ProfileSteps> saveHeadline(String headline);
-  Future<ProfileSteps> saveAbout(String about);
-  Future<ProfileSteps> markBannerUpdated();
+  Future<ProfileLevelsView> fetchLevels();
+
+  /// Saves a step (`headline` / `about` with their text; `banner`, `guide`
+  /// with none) and records the level done.
+  Future<ProfileLevelsView> saveLevel(String step, [String? value]);
   Future<HeadlineGrade> gradeHeadline(String? headline);
-  Future<String> draftAbout();
+  Future<AboutDraft> draftAbout();
   Future<List<BannerLine>> draftBannerLines();
 
   /// [step] is `headline` | `about` | `banner`.
-  Future<String> refine(String step, String current, String instruction);
+  Future<RefinedText> refine(String step, String current, String instruction);
 }
 
 class ApiProfileStepsRepository implements ProfileStepsRepository {
@@ -39,20 +48,26 @@ class ApiProfileStepsRepository implements ProfileStepsRepository {
     } on ProfileStepFailure {
       rethrow;
     } on DioException catch (e) {
+      final PlanRefusal? no = PlanRefusal.fromDioException(e);
+      if (no != null) throw no;
       final Object? err = e.error;
       final Failure? f = err is Failure ? err : null;
       final String said = f?.message?.trim() ?? '';
-      final bool limit = const <String>{
-        'LIMIT_REACHED',
-        'INSUFFICIENT_XP',
-        'NOT_ENTITLED',
-      }.contains(f?.errorCode);
       throw ProfileStepFailure(switch (f) {
         NetworkFailure() => 'No connection. Check your network and try again.',
         AuthFailure() => 'Your session expired. Sign in again.',
         _ => said.isEmpty ? 'That did not come through. Try again.' : said,
-      }, limit: limit);
+      }, code: f?.errorCode);
     }
+  }
+
+  static ProfileLevelsView _view(Map<String, dynamic> d) {
+    final Object? v =
+        d['view'] ?? (d['result'] is Map ? d['result']['view'] : null);
+    if (v is! Map) {
+      throw const ProfileStepFailure('That did not come through. Try again.');
+    }
+    return ProfileLevelsView.fromJson(v.cast<String, dynamic>());
   }
 
   @override
@@ -61,33 +76,22 @@ class ApiProfileStepsRepository implements ProfileStepsRepository {
   );
 
   @override
-  Future<ProfileSteps> saveHeadline(String headline) async =>
-      ProfileSteps.fromJson(
+  Future<ProfileLevelsView> fetchLevels() async => _view(
+    await _send(
+      () => _client.get<Map<String, dynamic>>(ApiPaths.contestTaskProfile),
+    ),
+  );
+
+  @override
+  Future<ProfileLevelsView> saveLevel(String step, [String? value]) async =>
+      _view(
         await _send(
-          () => _client.put<Map<String, dynamic>>(
-            '${ApiPaths.profileSteps}/headline',
-            data: <String, dynamic>{'headline': headline},
+          () => _client.post<Map<String, dynamic>>(
+            ApiPaths.contestTaskProfile,
+            data: <String, dynamic>{'step': step, 'value': ?value},
           ),
         ),
       );
-
-  @override
-  Future<ProfileSteps> saveAbout(String about) async => ProfileSteps.fromJson(
-    await _send(
-      () => _client.put<Map<String, dynamic>>(
-        '${ApiPaths.profileSteps}/about',
-        data: <String, dynamic>{'about': about},
-      ),
-    ),
-  );
-
-  @override
-  Future<ProfileSteps> markBannerUpdated() async => ProfileSteps.fromJson(
-    await _send(
-      () =>
-          _client.post<Map<String, dynamic>>('${ApiPaths.profileSteps}/banner'),
-    ),
-  );
 
   @override
   Future<HeadlineGrade> gradeHeadline(String? headline) async =>
@@ -104,14 +108,26 @@ class ApiProfileStepsRepository implements ProfileStepsRepository {
       );
 
   @override
-  Future<String> draftAbout() async {
+  Future<AboutDraft> draftAbout() async {
     final Map<String, dynamic> d = await _send(
       () => _client.post<Map<String, dynamic>>(
         '${ApiPaths.profileSteps}/draft',
         data: <String, dynamic>{'step': 'about'},
       ),
     );
-    return (d['text'] as String?)?.trim() ?? '';
+    return AboutDraft(
+      text: (d['text'] as String?)?.trim() ?? '',
+      checks: <AboutCheck>[
+        if (d['checks'] is List)
+          for (final Object? c in d['checks'] as List)
+            if (c is Map && c['key'] is String)
+              AboutCheck(
+                key: c['key'] as String,
+                pass: c['pass'] == true,
+                note: (c['note'] as String?) ?? '',
+              ),
+      ],
+    );
   }
 
   @override
@@ -134,7 +150,11 @@ class ApiProfileStepsRepository implements ProfileStepsRepository {
   }
 
   @override
-  Future<String> refine(String step, String current, String instruction) async {
+  Future<RefinedText> refine(
+    String step,
+    String current,
+    String instruction,
+  ) async {
     final Map<String, dynamic> d = await _send(
       () => _client.post<Map<String, dynamic>>(
         '${ApiPaths.profileSteps}/refine',
@@ -145,24 +165,29 @@ class ApiProfileStepsRepository implements ProfileStepsRepository {
         },
       ),
     );
-    return (d['text'] as String?)?.trim() ?? '';
+    return RefinedText(
+      text: (d['text'] as String?)?.trim() ?? '',
+      part: d['part'] as String?,
+    );
   }
 }
 
 /// In-memory steps for the mock flavor and the tests. Plays the server's
-/// rules: a save is the text, trimmed; nothing invented.
+/// rules: a save is the text, trimmed, and finishes the level; the guide is
+/// done only once one is made; nothing invented. Sample words say so.
 class FakeProfileStepsRepository implements ProfileStepsRepository {
   FakeProfileStepsRepository({
     this.latency = const Duration(milliseconds: 300),
-    this.steps = const ProfileSteps(headline: 'Data analyst'),
+    this.levels = const ProfileLevelsView(headline: 'Sample: data analyst'),
     this.refuse,
   });
 
   final Duration latency;
-  ProfileSteps steps;
+  ProfileLevelsView levels;
 
-  /// When set, every AI step answers this.
-  ProfileStepFailure? refuse;
+  /// When set, every AI call throws it (a PlanRefusal or a
+  /// [ProfileStepFailure]).
+  Object? refuse;
 
   final List<String> writes = <String>[];
 
@@ -173,52 +198,50 @@ class FakeProfileStepsRepository implements ProfileStepsRepository {
   @override
   Future<ProfileSteps> fetch() async {
     await _wait();
-    return steps;
+    return ProfileSteps(
+      headline: levels.headline,
+      about: levels.about,
+      guideMade: levels.hasGuide,
+    );
   }
 
   @override
-  Future<ProfileSteps> saveHeadline(String headline) async {
+  Future<ProfileLevelsView> fetchLevels() async {
     await _wait();
-    writes.add('headline:${headline.trim()}');
-    steps = ProfileSteps(
-      headline: headline.trim(),
-      about: steps.about,
-      headlineSavedAt: DateTime.now(),
-      aboutSavedAt: steps.aboutSavedAt,
-      bannerUpdatedAt: steps.bannerUpdatedAt,
-      guideMade: steps.guideMade,
-    );
-    return steps;
+    return levels;
   }
 
   @override
-  Future<ProfileSteps> saveAbout(String about) async {
+  Future<ProfileLevelsView> saveLevel(String step, [String? value]) async {
     await _wait();
-    writes.add('about');
-    steps = ProfileSteps(
-      headline: steps.headline,
-      about: about.trim(),
-      headlineSavedAt: steps.headlineSavedAt,
-      aboutSavedAt: DateTime.now(),
-      bannerUpdatedAt: steps.bannerUpdatedAt,
-      guideMade: steps.guideMade,
+    if (step == 'guide' && !levels.hasGuide) {
+      throw const ProfileStepFailure(
+        'Make your free guide first.',
+        code: 'NOT_READY',
+      );
+    }
+    writes.add(value == null ? 'save:$step' : 'save:$step:${value.trim()}');
+    final List<ProfileLevelStep> steps = levels.steps.isEmpty
+        ? levels.steps
+        : <ProfileLevelStep>[
+            for (final ProfileLevelStep s in levels.steps)
+              s.step == step
+                  ? ProfileLevelStep(
+                      step: s.step,
+                      done: true,
+                      dayKey: s.dayKey,
+                      day: s.day,
+                      when: s.when,
+                    )
+                  : s,
+          ];
+    return levels = ProfileLevelsView(
+      steps: steps,
+      headline: step == 'headline' ? value?.trim() : levels.headline,
+      about: step == 'about' ? value?.trim() : levels.about,
+      hasGuide: levels.hasGuide,
+      guideTitle: levels.guideTitle,
     );
-    return steps;
-  }
-
-  @override
-  Future<ProfileSteps> markBannerUpdated() async {
-    await _wait();
-    writes.add('banner');
-    steps = ProfileSteps(
-      headline: steps.headline,
-      about: steps.about,
-      headlineSavedAt: steps.headlineSavedAt,
-      aboutSavedAt: steps.aboutSavedAt,
-      bannerUpdatedAt: DateTime.now(),
-      guideMade: steps.guideMade,
-    );
-    return steps;
   }
 
   @override
@@ -227,35 +250,50 @@ class FakeProfileStepsRepository implements ProfileStepsRepository {
     if (refuse != null) throw refuse!;
     writes.add('grade');
     return HeadlineGrade(
-      headline: headline ?? steps.headline ?? '',
+      headline: headline ?? levels.headline ?? '',
       checks: const <String, HeadlineCheck>{
         'what': HeadlineCheck(pass: true, note: 'Says what you do.'),
         'proof': HeadlineCheck(pass: false, note: 'No proof yet.'),
         'number': HeadlineCheck(pass: false, note: 'No number yet.'),
-        'length': HeadlineCheck(pass: true, note: '12 of 220.'),
+        'length': HeadlineCheck(pass: true, note: '20 of 220.'),
       },
       rewrites: const <HeadlineRewrite>[
         HeadlineRewrite(
-          text: 'Data analyst for retail teams | Reports a manager acts on',
+          text:
+              'Sample: data analyst for retail teams | Reports a manager acts on',
           parts: <String>['what', 'proof'],
-          length: 57,
+          length: 65,
         ),
         HeadlineRewrite(
-          text: 'I turn sales data into one-page decisions | 5 years in retail',
+          text:
+              'Sample: I turn sales data into one-page decisions | 5 years in retail',
           parts: <String>['what', 'number'],
-          length: 61,
+          length: 69,
         ),
       ],
     );
   }
 
   @override
-  Future<String> draftAbout() async {
+  Future<AboutDraft> draftAbout() async {
     await _wait();
     if (refuse != null) throw refuse!;
     writes.add('draft:about');
-    return 'Most sales reports are read once and forgotten.\n\n'
-        'I rebuild them so a manager can act on one page.';
+    return const AboutDraft(
+      text:
+          'Sample: most sales reports are read once and forgotten.\n\n'
+          'I rebuild them so a manager can act on one page.\n\n'
+          'Message me if your report needs a second look.',
+      checks: <AboutCheck>[
+        AboutCheck(key: 'problem', pass: true, note: 'Opens with the reader.'),
+        AboutCheck(
+          key: 'result',
+          pass: false,
+          note: 'No result with a number in it.',
+        ),
+        AboutCheck(key: 'next', pass: true, note: 'Says how to reach you.'),
+      ],
+    );
   }
 
   @override
@@ -264,17 +302,21 @@ class FakeProfileStepsRepository implements ProfileStepsRepository {
     if (refuse != null) throw refuse!;
     writes.add('draft:banner');
     return const <BannerLine>[
-      BannerLine(text: 'Reports a manager acts on', part: 'what'),
-      BannerLine(text: 'One page, one decision', part: 'proof'),
+      BannerLine(text: 'Sample: reports a manager acts on', part: 'what'),
+      BannerLine(text: 'Sample: one page, one decision', part: 'proof'),
     ];
   }
 
   @override
-  Future<String> refine(String step, String current, String instruction) async {
+  Future<RefinedText> refine(
+    String step,
+    String current,
+    String instruction,
+  ) async {
     await _wait();
     if (refuse != null) throw refuse!;
     writes.add('refine:$step');
-    return '$current (shorter)';
+    return RefinedText(text: '$current (sample change)');
   }
 }
 
