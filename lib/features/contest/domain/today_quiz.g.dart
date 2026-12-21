@@ -120,6 +120,7 @@ _TodayQuiz _$TodayQuizFromJson(Map<String, dynamic> json) => _TodayQuiz(
   score: json['score'] == null
       ? null
       : QuizScore.fromJson(json['score'] as Map<String, dynamic>),
+  dayCredit: (json['dayCredit'] as num?)?.toInt(),
   finishBonus: json['finishBonus'] == null
       ? null
       : FinishBonus.fromJson(json['finishBonus'] as Map<String, dynamic>),
@@ -147,6 +148,7 @@ Map<String, dynamic> _$TodayQuizToJson(_TodayQuiz instance) =>
       'answered': instance.answered.map((e) => e.toJson()).toList(),
       'completed': instance.completed,
       'score': instance.score?.toJson(),
+      'dayCredit': instance.dayCredit,
       'finishBonus': instance.finishBonus?.toJson(),
       'scoringPaused': instance.scoringPaused,
       'dayKey': instance.dayKey,

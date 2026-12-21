@@ -10,6 +10,7 @@ import '../../../application/contest_controllers.dart';
 import '../../../application/lesson_controllers.dart';
 import '../../../domain/contest_repository.dart';
 import '../../../domain/contest_words.dart';
+import '../../../domain/lesson_rules.dart';
 import 'lesson_summary.dart';
 import 'lesson_ui.dart';
 
@@ -68,14 +69,27 @@ class LessonScore extends ConsumerWidget {
     final WeekReward? weekReward = todayPath?.weekReward;
     // The day's chest, when the path carries one still to collect.
     final PathNode? chest = todayPath?.dayChest;
+    // The round's rules, only for this lesson's own round.
+    final LessonRules? fetched = ref.watch(lessonRulesProvider).value;
+    final LessonRules? rules =
+        fetched != null && fetched.contestId == quiz.contestId ? fetched : null;
+    final int? ruleChest = (rules?.dayReward ?? 0) > 0
+        ? rules!.dayReward
+        : null;
+    final int? chestXp = chest != null && chest.points > 0
+        ? chest.points
+        : ruleChest;
     final bool showChest =
         chest != null &&
-        chest.points > 0 &&
+        chestXp != null &&
         chest.state != PathNodeState.done &&
         chest.state != PathNodeState.unavailable;
 
     final QuizScore? score = quiz.score;
     final int? points = quiz.completed && score != null ? score.points : null;
+    // The day credit ("Lesson finished") is its own event, kept out of the
+    // quiz's points; the total adds it back, as the web's does.
+    final int? dayCredit = points == null ? null : (quiz.dayCredit ?? 0);
     final String? tomorrow = tomorrowLine(quiz);
     final FinishBonus? finish = quiz.finishBonus;
     final int unscored = answers
@@ -175,6 +189,12 @@ class LessonScore extends ConsumerWidget {
                               quiet: bonus == 0,
                             );
                           }(),
+                        if (dayCredit != null && dayCredit > 0)
+                          _XpRow(
+                            title: 'Lesson finished',
+                            line: dayCreditLine(rules, dayCredit, streak),
+                            figure: contestXp(dayCredit),
+                          ),
                         const SizedBox(height: 14),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -187,7 +207,7 @@ class LessonScore extends ConsumerWidget {
                               ),
                             ),
                             Text(
-                              contestXp(points),
+                              contestXp(points + (dayCredit ?? 0)),
                               style: LandingType.display(
                                 30,
                                 em: -0.04,
@@ -236,7 +256,7 @@ class LessonScore extends ConsumerWidget {
               children: <InlineSpan>[
                 const TextSpan(text: 'Day complete chest: '),
                 TextSpan(
-                  text: contestXp(chest.points),
+                  text: contestXp(chestXp),
                   style: const TextStyle(
                     color: LandingColors.xp,
                     fontWeight: FontWeight.w700,

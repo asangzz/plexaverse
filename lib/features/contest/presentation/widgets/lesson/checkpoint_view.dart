@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../domain/contest_words.dart';
+import '../../../domain/lesson_rules.dart';
 import 'lesson_shell.dart';
 import 'lesson_ui.dart';
 
@@ -39,8 +40,21 @@ class CheckpointView extends StatelessWidget {
     required this.onQuit,
     required this.onSkipNext,
     required this.skipping,
+    this.nextUpTo,
+    this.finishUpTo,
+    this.timezone,
     super.key,
   });
+
+  /// The most the next part can pay ("· up to 60 XP"), when the round's
+  /// rules are in and scoring runs.
+  final int? nextUpTo;
+
+  /// The most finishing the lesson can still add, when the rules are in.
+  final int? finishUpTo;
+
+  /// The round's timezone: "by 12:00 am IST".
+  final String? timezone;
 
   /// The part just finished, 1-based.
   final int part;
@@ -74,8 +88,11 @@ class CheckpointView extends StatelessWidget {
     final int next = part + 1;
     final int? s = streak;
     final String keepLine =
-        '${s != null && s > 0 ? 'Your ${formatCount(s)} ${s == 1 ? 'day' : 'days'} in a row need every part $kByDayEnd.' : 'A day in a row needs every part $kByDayEnd.'}'
-        ' Part $next stays open $kUntilDayEnd.';
+        '${s != null && s > 0 ? 'Your ${formatCount(s)} ${s == 1 ? 'day' : 'days'} in a row need every part ${byDayEnd(timezone)}.' : 'A day in a row needs every part ${byDayEnd(timezone)}.'}'
+        ' Part $next stays open ${dayEndLabel(timezone) != null ? 'until then' : 'until the day ends'}.';
+    final int? upTo = nextUpTo;
+    final int? finish = finishUpTo;
+    final int? streakAfter = s == null ? null : s + 1;
     final int totalRight = soFar.fold(
       0,
       (int a, CheckpointPart p) => a + p.right,
@@ -166,14 +183,57 @@ class CheckpointView extends StatelessWidget {
                 style: LandingType.display(22, em: -0.035, height: 1.1),
               ),
               const SizedBox(height: 8),
-              Text(
-                '${formatCount(nextLeft)} ${nextLeft == 1 ? 'question' : 'questions'}',
+              Text.rich(
+                TextSpan(
+                  text:
+                      '${formatCount(nextLeft)} ${nextLeft == 1 ? 'question' : 'questions'}',
+                  children: <InlineSpan>[
+                    if (upTo != null && upTo > 0) ...<InlineSpan>[
+                      const TextSpan(text: ' · up to '),
+                      TextSpan(
+                        text: '${formatCount(upTo)} XP',
+                        style: const TextStyle(
+                          color: LandingColors.xp,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
                 style: LandingType.body(
                   15,
                   height: 1.55,
                   color: LandingColors.ink88,
                 ),
               ),
+              if (finish != null &&
+                  finish > 0 &&
+                  streakAfter != null) ...<Widget>[
+                const SizedBox(height: 8),
+                Text.rich(
+                  TextSpan(
+                    text: 'Finishing the lesson adds up to ',
+                    children: <InlineSpan>[
+                      TextSpan(
+                        text: '${formatCount(finish)} XP',
+                        style: const TextStyle(
+                          color: LandingColors.xp,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      TextSpan(
+                        text:
+                            ' and makes it ${formatCount(streakAfter)} ${streakAfter == 1 ? 'day' : 'days'} in a row.',
+                      ),
+                    ],
+                  ),
+                  style: LandingType.body(
+                    13,
+                    height: 1.6,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               const _DashedRule(),
               const SizedBox(height: 12),

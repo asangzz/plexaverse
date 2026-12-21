@@ -12,6 +12,7 @@ import '../../domain/contest_dates.dart';
 import '../../domain/contest_repository.dart';
 import '../../domain/contest_words.dart';
 import '../../domain/lesson_parts.dart';
+import '../../domain/lesson_rules.dart';
 import '../widgets/lesson/checkpoint_view.dart';
 import '../widgets/lesson/lesson_question.dart';
 import '../widgets/lesson/lesson_score.dart';
@@ -110,6 +111,14 @@ class _ContestLessonPageState extends ConsumerState<ContestLessonPage> {
     final LessonRun actions = ref.read(lessonRunProvider.notifier);
 
     final TodayQuiz? quiz = run.quiz;
+    // The round's rules, only when they are this lesson's round's (the web's
+    // `sameRound`); the timezone is the round's either way.
+    final LessonRules? fetched = ref.watch(lessonRulesProvider).value;
+    final LessonRules? rules =
+        fetched != null && quiz != null && fetched.contestId == quiz.contestId
+        ? fetched
+        : null;
+    final String? timezone = fetched?.timezone;
     if (quiz?.dayKey != _startedDay) {
       _startedDay = quiz?.dayKey;
       _started.clear();
@@ -133,7 +142,13 @@ class _ContestLessonPageState extends ConsumerState<ContestLessonPage> {
       screen = switch (run.at) {
         AtScore() => _Score(run: run, actions: actions, onQuit: _quit),
         AtParked() => _Parked(run: run, actions: actions, onQuit: _quit),
-        AtQuestion(:final int index) => _player(run, index, actions),
+        AtQuestion(:final int index) => _player(
+          run,
+          index,
+          actions,
+          rules: rules,
+          timezone: timezone,
+        ),
       };
     }
 
@@ -156,6 +171,7 @@ class _ContestLessonPageState extends ConsumerState<ContestLessonPage> {
                     asking - 1 < run.partStates.length &&
                     run.partStates[asking - 1].answeredInPart > 0,
                 error: _skipError,
+                timezone: timezone,
                 busy: run.work == LessonWork.skipping,
                 onSkip: () => _skip(asking),
                 onCancel: () => setState(() {
@@ -170,7 +186,13 @@ class _ContestLessonPageState extends ConsumerState<ContestLessonPage> {
   }
 
   /// A question — or its part's start screen, or the checkpoint over it.
-  Widget _player(LessonRunState run, int index, LessonRun actions) {
+  Widget _player(
+    LessonRunState run,
+    int index,
+    LessonRun actions, {
+    required LessonRules? rules,
+    required String? timezone,
+  }) {
     final LessonPart? checkpoint = run.shownCheckpoint;
     final List<PublicQuizItem> questions = run.questions;
     final List<LessonPart> parts = lessonPartBounds(questions.length);
@@ -181,6 +203,11 @@ class _ContestLessonPageState extends ConsumerState<ContestLessonPage> {
     final ContestPath? path = ref.watch(contestPathProvider).value;
     final int? streak = ref.watch(contestOverviewProvider).value?.entry?.streak;
     final bool skipping = run.work == LessonWork.skipping;
+    final TodayQuiz? q = run.quiz;
+    final bool scoring = !(q?.scoringPaused ?? false);
+    final String? band = q?.band;
+    // What a right answer pays at today's band, from the round's rules.
+    final int? perRight = band == null ? null : rules?.byBand[band];
 
     void ask(int k) => setState(() {
       _asking = k;
@@ -235,6 +262,10 @@ class _ContestLessonPageState extends ConsumerState<ContestLessonPage> {
           for (int j = here.start; j < here.end; j++) questions[j],
         ].where((PublicQuizItem q) => q.isOwn).length,
         streak: streak,
+        right: perRight,
+        wrongSet: rules?.wrongSet,
+        wrongOwn: rules?.wrongOwn,
+        timezone: timezone,
         onStart: () => setState(() => _started.add(here.index)),
         onQuit: _quit,
         onSkip: canSkip ? () => ask(k) : null,
@@ -260,6 +291,7 @@ class _ContestLessonPageState extends ConsumerState<ContestLessonPage> {
       onNext: actions.next,
       onQuit: _quit,
       onSkipPart: skipHere ? () => ask(here.index + 1) : null,
+      rules: rules,
     );
     if (checkpoint == null) return question;
     final int nextIndex = checkpoint.index + 1;
@@ -268,6 +300,13 @@ class _ContestLessonPageState extends ConsumerState<ContestLessonPage> {
         run.partStates[nextIndex].state == LessonPartState.today;
     final LessonPart next = parts[nextIndex];
     final CheckpointPart thisPart = doneOf(checkpoint);
+    final int nextLeft = <int>[
+      for (int j = next.start; j < next.end; j++) j,
+    ].where((int j) => !run.answers.containsKey(questions[j].id)).length;
+    final int rightSoFar = run.answers.values
+        .where((LessonAnswer a) => a.correct)
+        .length;
+    final FinishBonus? bonus = q?.finishBonus;
 
     return Stack(
       children: <Widget>[
@@ -287,9 +326,20 @@ class _ContestLessonPageState extends ConsumerState<ContestLessonPage> {
               for (final LessonPart p in parts)
                 if (fullyAnswered(p)) doneOf(p),
             ],
-            nextLeft: <int>[for (int j = next.start; j < next.end; j++) j]
-                .where((int j) => !run.answers.containsKey(questions[j].id))
-                .length,
+            nextLeft: nextLeft,
+            nextUpTo: scoring && perRight != null ? perRight * nextLeft : null,
+            finishUpTo: scoring && streak != null
+                ? finishUpTo(
+                    rules,
+                    finishBonus: bonus == null
+                        ? null
+                        : (points: bonus.points, minCorrect: bonus.minCorrect),
+                    rightSoFar: rightSoFar,
+                    left: questions.length - run.answers.length,
+                    streakAfter: streak + 1,
+                  )
+                : null,
+            timezone: timezone,
             nextLevel: lessonPartLevel(path, nextIndex + 1)?.n,
             streak: streak,
             onContinue: () {

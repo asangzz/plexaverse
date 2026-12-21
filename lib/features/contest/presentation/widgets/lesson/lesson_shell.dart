@@ -286,10 +286,14 @@ class LessonVerdictSheet extends StatefulWidget {
     required this.note,
     required this.last,
     required this.onContinue,
+    this.costLine = 'Only your first try counts.',
     super.key,
   });
 
   final LessonVerdict verdict;
+
+  /// Under a wrong verdict's title: what a wrong first try costs.
+  final String? costLine;
 
   /// "+12 XP", "Not scored", or null for nothing to say.
   final String? figure;
@@ -398,6 +402,7 @@ class _LessonVerdictSheetState extends State<LessonVerdictSheet> {
                     verdict: widget.verdict,
                     figure: widget.figure,
                     note: widget.note,
+                    costLine: widget.costLine,
                   ),
                 ),
               ),
@@ -416,11 +421,13 @@ class _VerdictBody extends StatelessWidget {
     required this.verdict,
     required this.figure,
     required this.note,
+    required this.costLine,
   });
 
   final LessonVerdict verdict;
   final String? figure;
   final String? note;
+  final String? costLine;
 
   @override
   Widget build(BuildContext context) {
@@ -467,15 +474,17 @@ class _VerdictBody extends StatelessWidget {
               style: LandingType.body(16, height: 1.55),
             )
           else ...<Widget>[
-            Text(
-              'Only your first try counts.',
-              style: LandingType.body(
-                13,
-                height: 1.6,
-                color: LandingColors.ink62,
+            if (costLine case final String cost) ...<Widget>[
+              Text(
+                cost,
+                style: LandingType.body(
+                  13,
+                  height: 1.6,
+                  color: LandingColors.ink62,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
+              const SizedBox(height: 8),
+            ],
             Text(
               'Right answer: “${verdict.solution}”',
               style: LandingType.body(16, height: 1.5),

@@ -160,6 +160,10 @@ class FakeContestWorld {
   bool _setOnly = false;
   final List<_Given> _answers = <_Given>[];
   bool _lessonCredited = false;
+
+  /// What the day credit paid, once the lesson is finished (the server's
+  /// `dayCredit`, kept out of the quiz's own points).
+  int? _dayCreditPaid;
   bool _finishBonusPaid = false;
 
   bool _commentOpened = false;
@@ -1618,6 +1622,7 @@ class FakeContestWorld {
         wrong: _answers.length - correct,
         points: paid + (_finishBonusPaid ? 20 : 0),
       ),
+      dayCredit: _dayCreditPaid,
       finishBonus: const FinishBonus(points: 20, minCorrect: 9),
       scoringPaused: _scoringPaused,
       dayKey: _todayKey,
@@ -1734,6 +1739,7 @@ class FakeContestWorld {
       _streak += 1;
       if (_streak > _bestStreak) _bestStreak = _streak;
       final int credit = 50 + (_streak > 20 ? 20 : _streak) * 10;
+      _dayCreditPaid = credit;
       final int rights = _answers.where((_Given a) => a.correct).length;
       final int bonus = rights >= 9 ? 20 : 0;
       _finishBonusPaid = bonus > 0;
