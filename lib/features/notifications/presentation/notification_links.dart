@@ -7,9 +7,8 @@ import '../../../core/router/zave_routes.dart';
 ///
 /// - [NoticeInApp] — an app screen (the web's `/levels/…` through the
 ///   router's own [ZaveRoutes.levelsAlias]);
-/// - [NoticeOnWeb] — a page only the web has (Discover, the appeals and the
-///   rules, someone's public page), opened on www.plexaverse.com as the
-///   shell's menu footer links are;
+/// - [NoticeOnWeb] — a page only the web has (the levels' rules), opened on
+///   www.plexaverse.com as the shell's menu footer links are;
 /// - [NoticeNowhere] — no link, or one this table does not know: the tap only
 ///   marks the notice read.
 sealed class NoticeTarget {
@@ -99,9 +98,50 @@ const Map<String, String> _renamed = <String, String>{
   ZaveRoutes.seasonComplete: ZaveRoutes.journeyComplete,
 };
 
-/// The levels' pages that exist only on the web (the app's menu footer
-/// opens the same two).
-const Set<String> _levelsOnWeb = <String>{'appeals', 'rules'};
+/// The levels' pages that exist only on the web. The appeals are the app's
+/// own page now: a removal notice opens the removed claim there, read-only
+/// with its reason, the XP taken and the appeal.
+const Set<String> _levelsOnWeb = <String>{'rules'};
+
+/// Money words in a /settings notice's title — the web's MONEY_TITLE, the
+/// same rule the inbox files a notice under "Money" by.
+final RegExp _moneyTitle = RegExp(
+  r'autopay|refund|invoice|credit note|voucher|tax|₹|free month|payment|debit',
+  caseSensitive: false,
+);
+
+/// A tax document's notice (an invoice, a credit note, a refund voucher).
+final RegExp _documentTitle = RegExp(
+  r'invoice|credit note|voucher|tax',
+  caseSensitive: false,
+);
+
+/// The Plan & billing card a money notice is about. The server writes a plain
+/// `/settings` for every money notice, so the title says which (as the inbox
+/// reads it); a `#…` section, when there is one, wins.
+String? _billingFocus(String fragment, String? title) {
+  switch (fragment) {
+    case 'debit' || 'invoices' || 'gst' || 'allowances':
+      return fragment;
+    case 'billing':
+      return null;
+  }
+  final String t = title ?? '';
+  if (fragment.isNotEmpty || !_moneyTitle.hasMatch(t)) return null;
+  if (_documentTitle.hasMatch(t)) return 'invoices';
+  if (RegExp(r'free month', caseSensitive: false).hasMatch(t)) {
+    return 'allowances';
+  }
+  return 'debit';
+}
+
+const Set<String> _billingFragments = <String>{
+  'billing',
+  'debit',
+  'invoices',
+  'gst',
+  'allowances',
+};
 
 /// A public page's handle — the web's handle shape. Every page of the site
 /// is a reserved handle, so a single segment that is no app screen and has
@@ -111,7 +151,10 @@ final RegExp _handle = RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$');
 
 final RegExp _postId = RegExp(r'^/posts/[^/]+$');
 
-NoticeTarget resolveNotificationLink(String? link) {
+/// [title] is the notice's own title: a money notice links a plain
+/// `/settings`, and its title is what says it is about billing (the web's
+/// notificationDisplay files it under "Money" the same way).
+NoticeTarget resolveNotificationLink(String? link, {String? title}) {
   final String raw = link?.trim() ?? '';
   if (raw.isEmpty) return const NoticeNowhere();
   final Uri? parsed = Uri.tryParse(raw);
@@ -133,8 +176,8 @@ NoticeTarget resolveNotificationLink(String? link) {
       .where((String s) => s.isNotEmpty)
       .toList(growable: false);
   final Map<String, String> query = parsed.queryParameters;
-  // The fragment (`/settings#billing`) names a section of a web page; the
-  // app's screen opens at its top.
+  // A fragment names a section of a web page; the app's screen opens at its
+  // top — except Plan & billing, whose cards a money notice opens on.
   String inApp(String to) =>
       Uri(path: to, queryParameters: query.isEmpty ? null : query).toString();
 
@@ -164,6 +207,18 @@ NoticeTarget resolveNotificationLink(String? link) {
       'settings' => ZaveRoutes.discoverSettings,
       _ => ZaveRoutes.discover,
     });
+  }
+
+  // Money: Plan & billing, on the card the notice is about (the web's
+  // `/settings/billing#debit` …, and old `/settings#billing` links).
+  final String fragment = parsed.fragment.toLowerCase();
+  if (path == '/settings/billing' ||
+      (path == ZaveRoutes.settings &&
+          (_billingFragments.contains(fragment) ||
+              (fragment.isEmpty && _moneyTitle.hasMatch(title ?? ''))))) {
+    return NoticeInApp(
+      ZaveRoutes.settingsBillingAt(_billingFocus(fragment, title)),
+    );
   }
 
   final String? renamed = _renamed[path];

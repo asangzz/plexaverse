@@ -66,6 +66,7 @@ import '../../features/profile/presentation/pages/public_profile_view_page.dart'
 import '../../features/settings/presentation/pages/accounts_page.dart';
 import '../../features/pricing/presentation/pages/pricing_page.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
+import '../../features/settings/presentation/widgets/billing_focus.dart';
 import '../../features/studio/presentation/pages/studio_page.dart';
 import '../../features/studio/presentation/pages/template_creator_page.dart';
 import '../../features/studio/presentation/pages/title_creator_page.dart';
@@ -359,6 +360,17 @@ GoRouter appRouter(Ref ref) {
       _fullScreen(ZaveRoutes.notifications, const NotificationsPage()),
       _fullScreen(ZaveRoutes.persona, const PersonaPage()),
       _fullScreen(ZaveRoutes.settings, const SettingsPage()),
+      GoRoute(
+        path: ZaveRoutes.settingsBilling,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            CupertinoPage<void>(
+              key: state.pageKey,
+              child: SettingsBillingPage(
+                focus: BillingFocus.parse(state.uri.queryParameters['focus']),
+              ),
+            ),
+      ),
       _fullScreen(
         ZaveRoutes.plexa,
         const PlexaJourneyPage(exitToDashboard: true),

@@ -88,6 +88,8 @@ void main() {
           '/contest',
           '/contest/lesson',
           '/discover/activity',
+          '/contest/appeals',
+          '/settings/billing',
         ])
           GoRoute(
             path: path,
@@ -270,7 +272,7 @@ void main() {
       expect(reads.markedRead, <int>[8]);
     });
 
-    testWidgets('the appeal button opens the web’s appeals page', (
+    testWidgets('the appeal button opens the removed claim in the app', (
       WidgetTester tester,
     ) async {
       await pumpPage(
@@ -287,10 +289,25 @@ void main() {
 
       await tester.tap(find.text('See why and appeal'));
       await tester.pumpAndSettle();
-      expect(opened.urls, <String>[
-        'https://www.plexaverse.com/levels/appeals',
-      ]);
+      expect(find.text('page /contest/appeals'), findsOneWidget);
+      expect(opened.urls, isEmpty);
       expect(reads.markedRead, <int>[9]);
+    });
+
+    testWidgets('a money notice opens Plan & billing', (
+      WidgetTester tester,
+    ) async {
+      await pumpPage(
+        tester,
+        () => Stream.value(<NotificationsTableData>[
+          row(11, title: 'Invoice PX/2627/000001', route: '/settings'),
+        ]),
+      );
+
+      await tester.tap(find.text('Invoice PX/2627/000001'));
+      await tester.pumpAndSettle();
+      expect(find.text('page /settings/billing'), findsOneWidget);
+      expect(reads.markedRead, <int>[11]);
     });
 
     testWidgets('an unknown link only marks the notice read', (

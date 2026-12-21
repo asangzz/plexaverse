@@ -21,15 +21,68 @@ void main() {
     expect(r('/levels/no-such-page'), const NoticeInApp('/contest'));
   });
 
-  test('the appeals and the rules open on the web', () {
-    const NoticeTarget appeals = NoticeOnWeb(
-      'https://www.plexaverse.com/levels/appeals',
-    );
-    expect(r('/levels/appeals'), appeals);
-    expect(r('/contest/appeals'), appeals);
+  test(
+    'a removal notice opens the app’s appeals; the rules open on the web',
+    () {
+      // The revoke and the appeal-decision notices link /levels/appeals: the
+      // removed claim, read-only with its reason, the XP taken and the appeal.
+      expect(r('/levels/appeals'), const NoticeInApp('/contest/appeals'));
+      expect(r('/contest/appeals'), const NoticeInApp('/contest/appeals'));
+      expect(
+        r('/levels/rules'),
+        const NoticeOnWeb('https://www.plexaverse.com/levels/rules'),
+      );
+    },
+  );
+
+  test('money notices open Plan & billing on the card they are about', () {
+    NoticeTarget m(String title, [String link = '/settings']) =>
+        resolveNotificationLink(link, title: title);
     expect(
-      r('/levels/rules'),
-      const NoticeOnWeb('https://www.plexaverse.com/levels/rules'),
+      m('UPI AutoPay: ₹399 on 9 Dec'),
+      const NoticeInApp('/settings/billing?focus=debit'),
+    );
+    expect(
+      m('UPI AutoPay is paused'),
+      const NoticeInApp('/settings/billing?focus=debit'),
+    );
+    expect(
+      m('Refund on its way'),
+      const NoticeInApp('/settings/billing?focus=debit'),
+    );
+    expect(
+      m('Invoice PX/2627/000001'),
+      const NoticeInApp('/settings/billing?focus=invoices'),
+    );
+    expect(
+      m('Credit note PXC/2627/000002'),
+      const NoticeInApp('/settings/billing?focus=invoices'),
+    );
+    expect(
+      m('You earned a free month'),
+      const NoticeInApp('/settings/billing?focus=allowances'),
+    );
+    // A section in the link wins; old #billing opens the page at its top.
+    expect(
+      m('Anything', '/settings#gst'),
+      const NoticeInApp('/settings/billing?focus=gst'),
+    );
+    expect(
+      m('Anything', '/settings#billing'),
+      const NoticeInApp('/settings/billing'),
+    );
+    expect(
+      m('Anything', '/settings/billing#invoices'),
+      const NoticeInApp('/settings/billing?focus=invoices'),
+    );
+    // Not money: Settings itself.
+    expect(
+      m("We couldn't learn your writing style"),
+      const NoticeInApp('/settings'),
+    );
+    expect(
+      m('Auto-post paused — you missed approving the last 3 posts'),
+      const NoticeInApp('/settings'),
     );
   });
 
@@ -80,7 +133,7 @@ void main() {
   });
 
   test('a section anchor is dropped; old names land on today’s screens', () {
-    expect(r('/settings#billing'), const NoticeInApp('/settings'));
+    expect(r('/settings#consent'), const NoticeInApp('/settings'));
     expect(r('/dashboard'), const NoticeInApp('/contest'));
     expect(r('/schedule'), const NoticeInApp('/schedules'));
     expect(r('/odyssey'), const NoticeInApp('/roadmap'));

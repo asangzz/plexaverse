@@ -191,8 +191,8 @@ class _PlexaverseAppState extends ConsumerState<PlexaverseApp>
               // A push carries the web's link, like an inbox row: resolved
               // the same way, so a web-only page opens on the web and a link
               // the app does not know opens nothing (never "Page not found").
-              onOpen: (String route) {
-                switch (resolveNotificationLink(route)) {
+              onOpen: (String route, String title) {
+                switch (resolveNotificationLink(route, title: title)) {
                   case NoticeInApp(route: final String inApp):
                     router.push(inApp);
                   case NoticeOnWeb(:final String url):
