@@ -14,6 +14,7 @@ import '../../application/planner_controller.dart';
 import '../../domain/plan_slot.dart';
 import '../../domain/planner_repository.dart';
 import '../../domain/post_formats.dart';
+import '../../domain/poster_styles.dart';
 
 /// The playbook week's parts of a day's sheet (PLANNER_REDESIGN.md §3):
 /// what the day is FOR, the review with "Fix with AI", the image step by the
@@ -350,6 +351,32 @@ class _SlotImageStepState extends ConsumerState<SlotImageStep> {
   /// The user's tick on "send this photo to OpenAI". Never sent unasked.
   bool _consent = false;
 
+  /// "Try another design": the number of the card last drawn here.
+  int _designNo = 0;
+
+  /// A company page's poster style picked on this step (null: the day's,
+  /// else the company's default).
+  String? _pickedStyle;
+
+  Future<void> _textOnly(bool on) => _runAction(
+    context,
+    () => ref
+        .read(plannerControllerProvider.notifier)
+        .setTextOnly(widget.slotIndex, on),
+  );
+
+  /// Draws the next design of the card; the server picks the look by number.
+  Future<void> _anotherDesign() async {
+    final int next = _designNo + 1;
+    await _runAction(
+      context,
+      () => ref
+          .read(plannerControllerProvider.notifier)
+          .makeImage(widget.slotIndex, SlotImageMode.card, variant: next),
+    );
+    if (mounted) setState(() => _designNo = next);
+  }
+
   Future<void> _pick(ImageSourceKind source) async {
     final PlannerNotes notes = ref.read(plannerNotesProvider.notifier);
     notes.clear(widget.slotIndex, SlotWork.photo);
@@ -398,6 +425,7 @@ class _SlotImageStepState extends ConsumerState<SlotImageStep> {
             widget.slotIndex,
             mode,
             consent: mode == SlotImageMode.reference && _consent,
+            posterStyle: mode == SlotImageMode.poster ? _pickedStyle : null,
           ),
     );
   }
@@ -529,11 +557,95 @@ class _SlotImageStepState extends ConsumerState<SlotImageStep> {
               busy: making,
               onPressed: busy ? null : () => _make(SlotImageMode.card),
             ),
+            if (hasImage) ...<Widget>[
+              const SizedBox(height: 8),
+              QuietButton(
+                label: making
+                    ? 'Designing another card…'
+                    : 'Try another design',
+                icon: LandingIcons.retry,
+                onPressed: busy ? null : _anotherDesign,
+              ),
+            ],
           ],
         ]);
       case ImageKind.aiPoster:
+        final PlannerImageDefaults defaults =
+            ref.watch(plannerControllerProvider).value?.imageDefaults ??
+            const PlannerImageDefaults();
+        final String style = resolvePosterStyle(
+          _pickedStyle,
+          slot.posterStyle,
+          defaults.defaultPosterStyle,
+        );
         body.addAll(<Widget>[
           Text('An AI poster made from the post.', style: _body),
+          // A company page picks its poster's look; everyone else gets the
+          // designed card from the same button (the server decides).
+          if (defaults.companyPage && !published) ...<Widget>[
+            const SizedBox(height: 12),
+            Text('Poster style', style: _label),
+            const SizedBox(height: 8),
+            Semantics(
+              label: 'Poster style',
+              container: true,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  for (final PosterStyleOption o in kPosterStyles)
+                    LandingPressable(
+                      onTap: busy
+                          ? null
+                          : () => setState(() => _pickedStyle = o.id),
+                      enabled: !busy,
+                      semanticLabel:
+                          '${o.label}. ${o.blurb}${o.id == style ? '. Selected' : ''}',
+                      builder: (BuildContext context, bool pressed) =>
+                          Container(
+                            constraints: const BoxConstraints(
+                              minHeight: LandingSize.hit,
+                            ),
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: o.id == style
+                                  ? LandingColors.white
+                                  : pressed
+                                  ? LandingColors.ghostHover
+                                  : LandingColors.glass,
+                              border: Border.all(
+                                color: o.id == style
+                                    ? LandingColors.white
+                                    : LandingColors.ghostLine,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: ExcludeSemantics(
+                              child: Text(
+                                o.label,
+                                style: LandingType.body(
+                                  13.5,
+                                  weight: FontWeight.w700,
+                                  color: o.id == style
+                                      ? LandingColors.black
+                                      : LandingColors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              kPosterStyles
+                  .firstWhere((PosterStyleOption o) => o.id == style)
+                  .blurb,
+              style: _quiet,
+            ),
+          ],
           if (slot.hasPost && !published) ...<Widget>[
             const SizedBox(height: 12),
             GhostButton(
@@ -554,7 +666,35 @@ class _SlotImageStepState extends ConsumerState<SlotImageStep> {
           child: Text('Image · ${kind.label}', style: _label),
         ),
         const SizedBox(height: 8),
-        ...body,
+        if (slot.textOnly) ...<Widget>[
+          Text(
+            'No image · Text only. This post goes out as text.',
+            style: _body,
+          ),
+          if (!published) ...<Widget>[
+            const SizedBox(height: 12),
+            GhostButton(
+              label: making ? 'Saving…' : 'Add an image',
+              icon: LandingIcons.image,
+              busy: making,
+              onPressed: busy ? null : () => _textOnly(false),
+            ),
+          ],
+        ] else ...<Widget>[
+          ...body,
+          if (slot.hasPost && !published) ...<Widget>[
+            const SizedBox(height: 8),
+            QuietButton(
+              label: 'No image · Text only',
+              onPressed: busy ? null : () => _textOnly(true),
+            ),
+            if (hasImage)
+              Text(
+                'This post already has an image. Text only removes it.',
+                style: _quiet,
+              ),
+          ],
+        ],
         if (!slot.hasPost && kind != ImageKind.photo) ...<Widget>[
           const SizedBox(height: 8),
           Text('Write the post first — then make its image.', style: _quiet),
