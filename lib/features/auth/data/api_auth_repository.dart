@@ -86,6 +86,7 @@ class ApiAuthRepository implements AuthRepository {
     required bool acceptedNotice,
     required String noticeVersion,
     Map<String, bool> consents = const <String, bool>{},
+    bool isAdult = false,
     String? referralCode,
   }) async {
     try {
@@ -101,6 +102,9 @@ class ApiAuthRepository implements AuthRepository {
           'acceptedNotice': acceptedNotice,
           'noticeVersion': noticeVersion,
           'consents': consents,
+          // The 18+ box: only the literal `true`, and only when ticked (the
+          // server refuses any other value it is sent).
+          if (isAdult) 'isAdult': true,
           if (referralCode != null && referralCode.isNotEmpty)
             'referralCode': referralCode,
         },
@@ -154,7 +158,11 @@ class ApiAuthRepository implements AuthRepository {
     return switch (auth) {
       _AuthCancelled() => const GoogleCancelled(),
       _AuthFailed(:final String? message) => GoogleFailure(message: message),
-      _AuthCode(:final String code, :final String state, :final String verifier) =>
+      _AuthCode(
+        :final String code,
+        :final String state,
+        :final String verifier,
+      ) =>
         await _guardGoogle(
           () => _exchange(code: code, state: state, verifier: verifier),
         ),
@@ -206,8 +214,9 @@ class ApiAuthRepository implements AuthRepository {
         case WebAuthFailure():
           return const _AuthFailed();
         case WebAuthSuccess(:final callbackUrl):
-          final Map<String, String> params =
-              Uri.parse(callbackUrl).queryParameters;
+          final Map<String, String> params = Uri.parse(
+            callbackUrl,
+          ).queryParameters;
 
           // The user pressed Cancel on Google's own screen.
           if (params['error'] == 'access_denied') return const _AuthCancelled();
@@ -223,11 +232,7 @@ class ApiAuthRepository implements AuthRepository {
           // it turns a server rejection into a local abort.
           if (state != issuedState) return const _AuthFailed();
 
-          return _AuthCode(
-            code: code,
-            state: state!,
-            verifier: pkce.verifier,
-          );
+          return _AuthCode(code: code, state: state!, verifier: pkce.verifier);
       }
     } on DioException catch (e) {
       return _AuthFailed(message: _messageOf(e));
@@ -238,7 +243,9 @@ class ApiAuthRepository implements AuthRepository {
 
   /// Wraps the post-browser server call in the same never-throw contract the
   /// browser half already honours.
-  Future<GoogleResult> _guardGoogle(Future<GoogleResult> Function() body) async {
+  Future<GoogleResult> _guardGoogle(
+    Future<GoogleResult> Function() body,
+  ) async {
     try {
       return await body();
     } on DioException catch (e) {
@@ -332,7 +339,11 @@ class ApiAuthRepository implements AuthRepository {
     return switch (auth) {
       _AuthCancelled() => const GoogleLinkCancelled(),
       _AuthFailed(:final String? message) => GoogleLinkFailed(message: message),
-      _AuthCode(:final String code, :final String state, :final String verifier) =>
+      _AuthCode(
+        :final String code,
+        :final String state,
+        :final String verifier,
+      ) =>
         await _guardLink(() async {
           final response = await _client.post<Map<String, dynamic>>(
             ApiPaths.linkGoogle,
@@ -371,8 +382,9 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   static GoogleProfile _profile(Object? raw) {
-    final Map<String, dynamic> m =
-        raw is Map<String, dynamic> ? raw : const <String, dynamic>{};
+    final Map<String, dynamic> m = raw is Map<String, dynamic>
+        ? raw
+        : const <String, dynamic>{};
     return GoogleProfile(
       email: (m['email'] as String?) ?? '',
       name: m['name'] as String?,
@@ -439,7 +451,6 @@ class ApiAuthRepository implements AuthRepository {
     throw FormatException('Expected a JSON object, got ${value.runtimeType}');
   }
 }
-
 
 /// Result of the browser half of the Google hand-off — private to this file
 /// because it is a step, not an outcome: both callers translate it into their

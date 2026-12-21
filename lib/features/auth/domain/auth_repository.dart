@@ -221,6 +221,10 @@ abstract class AuthRepository {
   /// consent under DPDP s6 cannot be inferred from silence. [consents] carries
   /// the optional purposes, keyed by the server's purpose strings; an absent
   /// key is a refusal.
+  ///
+  /// [isAdult] is the "I am 18 or older" box (the web's register, lib/adult.ts
+  /// on the server). Sent only when ticked; the server records it with the
+  /// account, so onboarding does not ask again.
   Future<RegisterResult> register({
     required String name,
     required String email,
@@ -228,6 +232,7 @@ abstract class AuthRepository {
     required bool acceptedNotice,
     required String noticeVersion,
     Map<String, bool> consents = const <String, bool>{},
+    bool isAdult = false,
     String? referralCode,
   });
 

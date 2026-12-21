@@ -18,6 +18,7 @@ class _Repo implements AuthRepository {
   RegisterResult registerResult = const RegisterNetworkFailure();
   GoogleResult googleResult = const GoogleCancelled();
   int registerCalls = 0;
+  bool? lastIsAdult;
 
   @override
   Future<SignInResult> signIn({
@@ -33,9 +34,11 @@ class _Repo implements AuthRepository {
     required bool acceptedNotice,
     required String noticeVersion,
     Map<String, bool> consents = const <String, bool>{},
+    bool isAdult = false,
     String? referralCode,
   }) async {
     registerCalls++;
+    lastIsAdult = isAdult;
     return registerResult;
   }
 
@@ -170,7 +173,7 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
   });
 
-  testWidgets('Create account waits for the required box', (
+  testWidgets('Create account waits for the two required boxes', (
     WidgetTester tester,
   ) async {
     final _Repo repo = await _pump(tester);
@@ -181,7 +184,12 @@ void main() {
     // The notice line, word for word.
     expect(find.text(kNoticeLabel, findRichText: true), findsOneWidget);
     expect(find.text(kConsentSettingsLine), findsOneWidget);
-    const String reason = 'Tick the required box to create your account.';
+    expect(find.text(kAdultLabel, findRichText: true), findsNothing);
+    expect(
+      find.text('$kAdultLabel $kAdultReason', findRichText: true),
+      findsOneWidget,
+    );
+    const String reason = 'Tick the two required boxes to create your account.';
     expect(find.text(reason), findsOneWidget);
 
     await _fill(tester, 'Full name', 'Riya Kapoor');
@@ -195,7 +203,19 @@ void main() {
     await tester.ensureVisible(find.text(kNoticeLabel, findRichText: true));
     await tester.tap(find.text(kNoticeLabel, findRichText: true));
     await tester.pump();
+    // The notice alone is not enough: the 18+ box is required too.
+    expect(find.text(reason), findsOneWidget);
+    await tester.tap(
+      find.text('$kAdultLabel $kAdultReason', findRichText: true),
+    );
+    await tester.pump();
     expect(find.text(reason), findsNothing);
+
+    await tester.ensureVisible(find.text('Create account').last);
+    await tester.tap(find.text('Create account').last);
+    await tester.pump();
+    expect(repo.registerCalls, 1);
+    expect(repo.lastIsAdult, isTrue);
   });
 
   testWidgets('an email with an account offers Sign in instead', (
@@ -215,6 +235,13 @@ void main() {
     await _fill(tester, 'Password', 'password123');
     await tester.ensureVisible(find.text(kNoticeLabel, findRichText: true));
     await tester.tap(find.text(kNoticeLabel, findRichText: true));
+    await tester.pump();
+    final Finder adult = find.text(
+      '$kAdultLabel $kAdultReason',
+      findRichText: true,
+    );
+    await tester.ensureVisible(adult);
+    await tester.tap(adult);
     await tester.pump();
     await tester.ensureVisible(find.text('Create account').last);
     await tester.tap(find.text('Create account').last);

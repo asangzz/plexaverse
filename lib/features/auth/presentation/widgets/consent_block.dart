@@ -6,7 +6,11 @@ import '../../domain/auth_repository.dart';
 
 /// What the user decided on the notice.
 class ConsentDecision {
-  const ConsentDecision({required this.acceptedNotice, required this.consents});
+  const ConsentDecision({
+    required this.acceptedNotice,
+    required this.consents,
+    this.isAdult = false,
+  });
 
   /// The required, unticked-by-default acceptance. Without it there is no
   /// account — the server refuses, and so does the mock.
@@ -16,8 +20,27 @@ class ConsentDecision {
   /// false entry is a refusal, and is recorded as one.
   final Map<String, bool> consents;
 
+  /// "I am 18 or older" — asked on the email sign-up only (the web's
+  /// register refuses without it). The Google sign-up asks it in onboarding.
+  final bool isAdult;
+
   bool get isComplete => acceptedNotice;
+
+  ConsentDecision copyWith({
+    bool? acceptedNotice,
+    Map<String, bool>? consents,
+    bool? isAdult,
+  }) => ConsentDecision(
+    acceptedNotice: acceptedNotice ?? this.acceptedNotice,
+    consents: consents ?? this.consents,
+    isAdult: isAdult ?? this.isAdult,
+  );
 }
+
+/// The 18+ box, word for word (web `lib/adult.ts`
+/// ADULT_DECLARATION_LABEL / ADULT_DECLARATION_REASON).
+const String kAdultLabel = 'I am 18 or older.';
+const String kAdultReason = 'Plexaverse is only for people aged 18 or older.';
 
 /// The required notice line, word for word — legal copy, kept aligned with
 /// the web's `app/login/LoginClient.tsx` so one notice version means one set
@@ -68,6 +91,7 @@ class ConsentBlock extends StatefulWidget {
     this.purposes = const <ConsentPurposeOption>[],
     this.onOpenPrivacy,
     this.compact = false,
+    this.askAdult = false,
     super.key,
   });
 
@@ -82,6 +106,9 @@ class ConsentBlock extends StatefulWidget {
   final VoidCallback? onOpenPrivacy;
 
   final bool compact;
+
+  /// Draw the "I am 18 or older" box first, as the web's sign-up does.
+  final bool askAdult;
 
   @override
   State<ConsentBlock> createState() => _ConsentBlockState();
@@ -98,21 +125,18 @@ class _ConsentBlockState extends State<ConsentBlock> {
     super.dispose();
   }
 
-  void _setAccepted(bool value) => widget.onChanged(
-    ConsentDecision(acceptedNotice: value, consents: widget.decision.consents),
-  );
+  void _setAccepted(bool value) =>
+      widget.onChanged(widget.decision.copyWith(acceptedNotice: value));
+
+  void _setAdult(bool value) =>
+      widget.onChanged(widget.decision.copyWith(isAdult: value));
 
   void _setPurpose(String purpose, bool value) {
     final Map<String, bool> next = Map<String, bool>.of(
       widget.decision.consents,
     );
     next[purpose] = value;
-    widget.onChanged(
-      ConsentDecision(
-        acceptedNotice: widget.decision.acceptedNotice,
-        consents: next,
-      ),
-    );
+    widget.onChanged(widget.decision.copyWith(consents: next));
   }
 
   TextStyle _text(Color color) => LandingType.body(
@@ -166,6 +190,31 @@ class _ConsentBlockState extends State<ConsentBlock> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        if (widget.askAdult)
+          LandingCheckRow(
+            label: 'Required. $kAdultLabel $kAdultReason',
+            labelWidget: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _kicker('Required'),
+                const SizedBox(height: 4),
+                Text.rich(
+                  TextSpan(
+                    style: _text(LandingColors.ink88),
+                    children: const <InlineSpan>[
+                      TextSpan(text: '$kAdultLabel '),
+                      TextSpan(
+                        text: kAdultReason,
+                        style: TextStyle(color: LandingColors.ink62),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            value: widget.decision.isAdult,
+            onChanged: _setAdult,
+          ),
         LandingCheckRow(
           label: 'Required. $kNoticeLabel',
           labelWidget: notice,

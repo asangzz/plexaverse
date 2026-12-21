@@ -283,6 +283,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
       password: _passwordCtrl.text,
       acceptedNotice: _consent.acceptedNotice,
       consents: _consent.consents,
+      isAdult: _consent.isAdult,
       referralCode: referral.isEmpty ? null : referral,
     );
     if (!mounted) return;
@@ -381,6 +382,10 @@ class _AuthPageState extends ConsumerState<AuthPage>
     }
   }
 
+  /// The sign-up's required boxes — the 18+ declaration and the notice —
+  /// both ticked: the web's submit gate, and the server's.
+  bool get _boxesTicked => _consent.isAdult && _consent.isComplete;
+
   /// Still `setState`: the mode swaps the whole form — title, fields, the
   /// consent boxes, the bar — so the rebuild IS the screen.
   void _setMode(_AuthMode next) {
@@ -424,7 +429,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
       );
     }
 
-    final bool canSubmit = !anyBusy && (isSignIn || _consent.isComplete);
+    final bool canSubmit = !anyBusy && (isSignIn || _boxesTicked);
     final double gap = isSignIn ? 12 : 10;
 
     return LandingScaffold(
@@ -543,6 +548,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                   // print. DPDP s5 wants it before collection.
                   ConsentBlock(
                     compact: true,
+                    askAdult: true,
                     decision: _consent,
                     onOpenPrivacy: _openPrivacy,
                     onChanged: (ConsentDecision d) =>
@@ -562,8 +568,10 @@ class _AuthPageState extends ConsumerState<AuthPage>
               : notice?.kind == AuthNoticeKind.offline
               ? 'Try again'
               : (isSignIn ? 'Continue' : 'Create account');
-          final bool needsBox = !isSignIn && !_consent.isComplete;
-          const String reason = 'Tick the required box to create your account.';
+          final bool needsBox = !isSignIn && !_boxesTicked;
+          // The web's words (LoginClient): two required boxes in India.
+          const String reason =
+              'Tick the two required boxes to create your account.';
           return AuthBar(
             padding: isSignIn
                 ? const EdgeInsets.fromLTRB(16, 12, 16, 14)
