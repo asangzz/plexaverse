@@ -284,7 +284,11 @@ class PlanChoiceCard extends StatelessWidget {
 
 // ─── The shape ─────────────────────────────────────────────────────────────
 
-/// Plexa's pick on top, then every structure by category, then the steal.
+/// The shape step, as the web's `StructureCard`: the shape the post will be
+/// written in on top ("Recommended for this post" while it is Plexa's pick,
+/// else "Your pick"), every structure by category (Plexa's pick tagged
+/// "Recommended"), then the steal, folded behind "Steal one". "Write my post"
+/// is [StructureWriteBar], pinned at the foot by the page.
 class StructurePicker extends StatelessWidget {
   const StructurePicker({
     required this.structures,
@@ -292,7 +296,6 @@ class StructurePicker extends StatelessWidget {
     required this.recommendedId,
     required this.reason,
     required this.onSelect,
-    required this.onWrite,
     required this.stealController,
     required this.onStealText,
     required this.onStealScreenshot,
@@ -307,7 +310,6 @@ class StructurePicker extends StatelessWidget {
   final String? recommendedId;
   final String? reason;
   final ValueChanged<String> onSelect;
-  final VoidCallback onWrite;
   final TextEditingController stealController;
   final VoidCallback onStealText;
   final VoidCallback onStealScreenshot;
@@ -318,35 +320,42 @@ class StructurePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<WriteStructure> all = structures.all;
-    WriteStructure? recommended;
     WriteStructure? selected;
     for (final WriteStructure s in all) {
-      if (s.id == recommendedId) recommended = s;
       if (s.id == selectedId) selected = s;
     }
-    final List<WriteStructure> rest = all
-        .where((WriteStructure s) => s.id != recommendedId)
-        .toList();
+    final bool isRecommended = selected != null && selected.id == recommendedId;
+    final String kicker = selected != null
+        ? 'Or pick another shape'
+        : structures.familyLabel.isNotEmpty
+        ? 'Shapes proven in ${structures.familyLabel}'
+        : 'Proven shapes';
+    final List<({StructureRole? role, List<WriteStructure> items})> rows =
+        structuresByRole(all);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (recommended != null) ...<Widget>[
+        if (selected != null) ...<Widget>[
           Text(
-            'Recommended for this post',
+            isRecommended ? 'Recommended for this post' : 'Your pick',
             style: LandingType.mono(12, color: LandingColors.ink62),
           ),
           const SizedBox(height: 8),
           _StructureTile(
-            structure: recommended,
-            selected: selectedId == recommended.id,
-            recommended: true,
-            reason: reason,
-            onTap: disabled ? null : () => onSelect(recommended!.id),
+            structure: selected,
+            selected: true,
+            recommended: isRecommended,
+            reason: isRecommended ? reason : null,
+            onTap: null,
           ),
           const SizedBox(height: 16),
         ],
+        if (rows.isNotEmpty) ...<Widget>[
+          Text(kicker, style: LandingType.mono(12, color: LandingColors.ink62)),
+          const SizedBox(height: 12),
+        ],
         for (final ({StructureRole? role, List<WriteStructure> items}) row
-            in structuresByRole(rest)) ...<Widget>[
+            in rows) ...<Widget>[
           Semantics(
             header: true,
             child: Text(
@@ -368,10 +377,13 @@ class StructurePicker extends StatelessWidget {
                   for (int i = 0; i < row.items.length; i++) ...<Widget>[
                     if (i > 0) const SizedBox(width: 10),
                     SizedBox(
-                      width: 236,
+                      width: 240,
                       child: _StructureTile(
                         structure: row.items[i],
                         selected: selectedId == row.items[i].id,
+                        tag: row.items[i].id == recommendedId
+                            ? 'Recommended'
+                            : null,
                         onTap: disabled
                             ? null
                             : () => onSelect(row.items[i].id),
@@ -384,21 +396,6 @@ class StructurePicker extends StatelessWidget {
           ),
           const SizedBox(height: 16),
         ],
-        Text(
-          selected != null
-              ? 'Shape: ${selected.name}'
-              : 'Plexa chooses the shape as it writes',
-          style: LandingType.body(14, color: LandingColors.ink62),
-        ),
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: PrimaryButton(
-            label: 'Write my post',
-            onPressed: disabled || stealing ? null : onWrite,
-          ),
-        ),
-        const SizedBox(height: 20),
         _StealPanel(
           controller: stealController,
           onText: onStealText,
@@ -412,6 +409,54 @@ class StructurePicker extends StatelessWidget {
   }
 }
 
+/// "Write my post" pinned at the foot of the shape step (the board's bar
+/// and the web's sticky one), with the shape it will be written in.
+class StructureWriteBar extends StatelessWidget {
+  const StructureWriteBar({
+    required this.shapeName,
+    required this.onWrite,
+    this.disabled = false,
+    super.key,
+  });
+
+  /// The selected shape's name; null when Plexa chooses as it writes.
+  final String? shapeName;
+  final VoidCallback onWrite;
+  final bool disabled;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: LandingColors.black,
+      border: Border(top: BorderSide(color: LandingColors.hairline)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          PrimaryButton(
+            label: 'Write my post',
+            expand: true,
+            onPressed: disabled ? null : onWrite,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            shapeName != null
+                ? 'Shape: $shapeName'
+                : 'Plexa chooses the shape as it writes',
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: LandingType.mono(12, color: LandingColors.ink62),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _StructureTile extends StatelessWidget {
   const _StructureTile({
     required this.structure,
@@ -419,11 +464,15 @@ class _StructureTile extends StatelessWidget {
     required this.onTap,
     this.recommended = false,
     this.reason,
+    this.tag,
   });
 
   final WriteStructure structure;
   final bool selected;
   final bool recommended;
+
+  /// A lavender pill above the card's lines ("Recommended").
+  final String? tag;
   final String? reason;
   final VoidCallback? onTap;
 
@@ -440,7 +489,7 @@ class _StructureTile extends StatelessWidget {
       enabled: onTap != null,
       selected: selected,
       semanticLabel:
-          '${structure.name}${structure.own ? ', yours' : ''}. ${structure.sequence}${recommended ? '. Recommended' : ''}',
+          '${structure.name}${structure.own ? ', yours' : ''}. ${structure.sequence}${recommended || tag != null ? '. Recommended' : ''}',
       onTap: onTap ?? () {},
       builder: (BuildContext context, bool pressed) => Container(
         padding: const EdgeInsets.all(14),
@@ -456,6 +505,26 @@ class _StructureTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
+            if (tag != null) ...<Widget>[
+              Container(
+                constraints: const BoxConstraints(minHeight: 24),
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: LandingSurfaces.lavender,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  tag!,
+                  style: LandingType.mono(
+                    11,
+                    weight: FontWeight.w700,
+                    color: LandingColors.lavenderInk,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             Row(
               children: <Widget>[
                 Expanded(
@@ -514,7 +583,7 @@ class _StructureTile extends StatelessWidget {
   }
 }
 
-class _StealPanel extends StatelessWidget {
+class _StealPanel extends StatefulWidget {
   const _StealPanel({
     required this.controller,
     required this.onText,
@@ -532,80 +601,119 @@ class _StealPanel extends StatelessWidget {
   final bool disabled;
 
   @override
-  Widget build(BuildContext context) => LandingPanel(
-    tone: PanelTone.glass,
-    radius: 24,
-    padding: const EdgeInsets.all(16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Text(
-          'Steal a post’s structure',
-          style: LandingType.body(15, weight: FontWeight.w700),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Paste a post you liked or add a screenshot. Plexa keeps its shape, never its words.',
-          style: LandingType.body(
-            13,
-            lineHeight: 19,
-            color: LandingColors.ink55,
-          ),
-        ),
-        const SizedBox(height: 12),
-        LandingField(
-          label: 'The post you liked',
-          controller: controller,
-          multiline: true,
-          minLines: 3,
-          maxLength: 6000,
-          enabled: !busy && !disabled,
-        ),
-        if (error != null) ...<Widget>[
-          const SizedBox(height: 8),
-          AlertLine(error!),
-        ],
-        const SizedBox(height: 10),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (BuildContext context, TextEditingValue v, _) {
-            final String t = v.text.trim();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  'The text and the screenshot are read once and not kept.'
-                  '${t.isNotEmpty && t.length < 80 ? ' Paste at least 80 characters.' : ''}',
-                  style: LandingType.body(
-                    13,
-                    lineHeight: 19,
-                    color: LandingColors.ink55,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ChatActions(
+  State<_StealPanel> createState() => _StealPanelState();
+}
+
+/// Folded behind "Steal one", as on the web (only the fold is held here — a
+/// UI flag; the steal itself lives in the controller).
+class _StealPanelState extends State<_StealPanel> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool open = _open || widget.busy || widget.error != null;
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 24,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    PrimaryButton(
-                      label: 'Read its structure',
-                      busy: busy,
-                      onPressed: busy || disabled || t.length < 80
-                          ? null
-                          : onText,
+                    Text(
+                      'Steal a post’s structure',
+                      style: LandingType.body(15, weight: FontWeight.w700),
                     ),
-                    GhostButton(
-                      label: 'Add a screenshot',
-                      icon: LandingIcons.image,
-                      onPressed: busy || disabled ? null : onScreenshot,
+                    const SizedBox(height: 2),
+                    Text(
+                      'Paste a post you liked or add a screenshot. Plexa keeps its shape, never its words.',
+                      style: LandingType.body(
+                        13,
+                        lineHeight: 19,
+                        color: LandingColors.ink55,
+                      ),
                     ),
                   ],
                 ),
+              ),
+              if (!open) ...<Widget>[
+                const SizedBox(width: 10),
+                GhostButton(
+                  label: 'Steal one',
+                  onPressed: widget.disabled
+                      ? null
+                      : () => setState(() => _open = true),
+                ),
               ],
-            );
-          },
-        ),
-      ],
-    ),
-  );
+            ],
+          ),
+          if (open) ...<Widget>[
+            const SizedBox(height: 12),
+            LandingField(
+              label: 'The post you liked',
+              placeholder: 'Paste the post here…',
+              controller: widget.controller,
+              multiline: true,
+              minLines: 5,
+              maxLength: 6000,
+              enabled: !widget.busy && !widget.disabled,
+            ),
+            const SizedBox(height: 8),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: widget.controller,
+              builder: (BuildContext context, TextEditingValue v, _) {
+                final String t = v.text.trim();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      'The text and the screenshot are read once and not kept.'
+                      '${t.isNotEmpty && t.length < 80 ? ' Paste at least 80 characters.' : ''}',
+                      style: LandingType.body(
+                        13,
+                        lineHeight: 19,
+                        color: LandingColors.ink55,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ChatActions(
+                      children: <Widget>[
+                        PrimaryButton(
+                          label: 'Read its structure',
+                          busy: widget.busy,
+                          onPressed:
+                              widget.busy || widget.disabled || t.length < 80
+                              ? null
+                              : widget.onText,
+                        ),
+                        GhostButton(
+                          label: 'Add a screenshot',
+                          icon: LandingIcons.image,
+                          onPressed: widget.busy || widget.disabled
+                              ? null
+                              : widget.onScreenshot,
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+            if (widget.error != null) ...<Widget>[
+              const SizedBox(height: 8),
+              AlertLine(widget.error!),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 // ─── The draft ─────────────────────────────────────────────────────────────

@@ -183,13 +183,19 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
         : null;
 
     return LandingScaffold(
-      bottomSafe: s.composerMode == null,
+      bottomSafe: s.composerMode == null && !_shapeBarShown(s),
       header: _Header(
         line: planned != null
             ? '${planned.weekday}’s post'
             : 'Topic, shape, then your post',
       ),
-      bottom: s.composerMode == null || s.step == ChatStep.writing
+      bottom: _shapeBarShown(s)
+          ? StructureWriteBar(
+              shapeName: _selectedShapeName(s),
+              onWrite: _chat.writeSelected,
+              disabled: s.step == ChatStep.writing || s.stealing,
+            )
+          : s.composerMode == null || s.step == ChatStep.writing
           ? null
           : _Composer(
               controller: _composer,
@@ -221,6 +227,24 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
         ],
       ),
     );
+  }
+
+  /// The shape step's "Write my post" bar shows while its cards do.
+  bool _shapeBarShown(WriteChatState s) =>
+      s.hasTopic &&
+      widget.week == null &&
+      s.step == ChatStep.structure &&
+      !s.structureChosen &&
+      !s.recommending &&
+      !s.structuresLoading &&
+      s.structures != null;
+
+  String? _selectedShapeName(WriteChatState s) {
+    for (final WriteStructure x
+        in s.structures?.all ?? const <WriteStructure>[]) {
+      if (x.id == s.selectedId) return x.name;
+    }
+    return null;
   }
 
   List<Widget> _transcript(
@@ -354,7 +378,6 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
                       recommendedId: picked?.id,
                       reason: s.pick?.reason,
                       onSelect: _chat.selectStructure,
-                      onWrite: _chat.writeSelected,
                       stealController: _steal,
                       onStealText: () => _chat.stealText(_steal.text.trim()),
                       onStealScreenshot: _stealScreenshot,
@@ -709,14 +732,15 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Row(
         children: <Widget>[
-          if (nav.canPop()) ...<Widget>[
-            LandingIconButton(
-              glyph: LandingIcons.close,
-              label: 'Close',
-              onPressed: () => nav.maybePop(),
-            ),
-            const SizedBox(width: 12),
-          ],
+          // Always there, as on the web: back where the user came from, else
+          // the Planner (the web's closeTarget).
+          LandingIconButton(
+            glyph: LandingIcons.close,
+            label: 'Close',
+            onPressed: () =>
+                nav.canPop() ? nav.maybePop() : context.go(ZaveRoutes.planner),
+          ),
+          const SizedBox(width: 12),
           const PlexaAvatar(),
           const SizedBox(width: 10),
           Expanded(
