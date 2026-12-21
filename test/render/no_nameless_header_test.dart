@@ -116,15 +116,9 @@ void main() {
     };
     expect(named, containsAll(<String>['title', 'largeTitle']));
 
-    // Settings is the page whose `largeTitle` sits behind a two-line comment
-    // containing a comma — the exact shape that defeated the first parser.
-    final Set<String> settings = all
-        .firstWhere(
-          ((String, int, Set<String>) r) =>
-              r.$1.endsWith('settings_page.dart'),
-        )
-        .$3;
-    expect(settings, contains('largeTitle'));
+    // Settings used to pin the comma-in-a-comment case here; it is a
+    // Landing page now and draws no ZaveScaffold, so `named` above is the
+    // guard that the parser still reads `largeTitle`.
   });
 
   test('no page draws a header holding only a back arrow', () {
