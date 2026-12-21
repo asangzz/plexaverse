@@ -2,8 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plexaverse/features/engagement/application/engagement_controllers.dart';
 import 'package:plexaverse/features/engagement/data/engagement_repositories.dart';
-import 'package:plexaverse/features/engagement/domain/comment_draft.dart';
-import 'package:plexaverse/features/engagement/domain/connection_target.dart';
 import 'package:plexaverse/features/engagement/domain/engagement_repository.dart';
 
 class _Refusing extends FakeEngagementRepository {
