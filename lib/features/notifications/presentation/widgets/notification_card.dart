@@ -40,8 +40,19 @@ class NotificationCard extends StatelessWidget {
     this.showRead = false,
     this.onAction,
     this.onDelete,
+    this.timePassed = false,
+    this.outcome,
     super.key,
   });
+
+  /// The "Time passed" chip: the notice asked for something, its window is
+  /// over and it was not done.
+  final bool timePassed;
+
+  /// The read row's outcome line after its green "Done" (e.g. ": LinkedIn
+  /// published it at 2:05 pm."): it takes the message's place and the
+  /// button goes.
+  final String? outcome;
 
   final NotificationsTableData notification;
   final DateTime now;
@@ -68,23 +79,32 @@ class NotificationCard extends StatelessWidget {
       notificationTime(n.receivedAt, now),
       read: !isNew && showRead,
     );
-    final NotificationAction? action = onAction == null
+    final NotificationAction? action = onAction == null || outcome != null
         ? null
         : notificationAction(route: n.payload, type: n.type, title: n.title);
     final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final List<String> said = <String>[
+      if (timePassed) 'Time passed',
       if (isNew) 'New',
       if (meta.isNotEmpty) meta,
       n.title,
-      if (n.body.trim().isNotEmpty) n.body.trim(),
+      if (outcome != null)
+        'Done$outcome'
+      else if (n.body.trim().isNotEmpty)
+        n.body.trim(),
     ];
 
     Widget words(bool pressed) => ExcludeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          _MetaLine(isNew: isNew, type: n.type, meta: meta),
+          _MetaLine(
+            isNew: isNew,
+            type: n.type,
+            meta: meta,
+            timePassed: timePassed,
+          ),
           const SizedBox(height: 6),
           Text(
             n.title,
@@ -95,7 +115,30 @@ class NotificationCard extends StatelessWidget {
               color: isNew ? LandingColors.white : LandingColors.ink88,
             ),
           ),
-          if (n.body.trim().isNotEmpty) ...<Widget>[
+          if (outcome != null) ...<Widget>[
+            const SizedBox(height: 6),
+            Text.rich(
+              TextSpan(
+                children: <InlineSpan>[
+                  TextSpan(
+                    text: 'Done',
+                    style: LandingType.body(
+                      14,
+                      weight: FontWeight.w700,
+                      height: 1.6,
+                      color: LandingColors.live,
+                    ),
+                  ),
+                  TextSpan(text: outcome),
+                ],
+              ),
+              style: LandingType.body(
+                14,
+                height: 1.6,
+                color: LandingColors.ink62,
+              ),
+            ),
+          ] else if (n.body.trim().isNotEmpty) ...<Widget>[
             const SizedBox(height: 6),
             Text(
               n.body.trim(),
@@ -203,11 +246,13 @@ class _MetaLine extends StatelessWidget {
     required this.isNew,
     required this.type,
     required this.meta,
+    this.timePassed = false,
   });
 
   final bool isNew;
   final String type;
   final String meta;
+  final bool timePassed;
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -215,6 +260,7 @@ class _MetaLine extends StatelessWidget {
     runSpacing: 6,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: <Widget>[
+      if (timePassed) const _Chip('Time passed'),
       if (isNew) ...<Widget>[
         Container(
           width: 8,
@@ -243,6 +289,16 @@ class NewChip extends StatelessWidget {
   const NewChip({super.key});
 
   @override
+  Widget build(BuildContext context) => const _Chip('New');
+}
+
+/// The meta line's glass chip — "New", "Time passed".
+class _Chip extends StatelessWidget {
+  const _Chip(this.label);
+
+  final String label;
+
+  @override
   // No `alignment`: a Container that aligns its child grows to the widest it
   // may be, and inside the meta line's Wrap that is the whole card.
   Widget build(BuildContext context) => Container(
@@ -254,7 +310,7 @@ class NewChip extends StatelessWidget {
       border: Border.all(color: LandingColors.glassLine),
     ),
     child: Text(
-      'New',
+      label,
       style: LandingType.body(
         12.5,
         weight: FontWeight.w600,

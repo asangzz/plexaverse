@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plexaverse/core/config/env.dart';
 import 'package:plexaverse/core/ui/landing/landing_kit.dart';
+import 'package:plexaverse/features/persona/data/persona_writes_repository.dart';
 import 'package:plexaverse/features/posts/application/post_library_controllers.dart';
 import 'package:plexaverse/features/posts/data/post_library_repositories.dart';
 import 'package:plexaverse/features/posts/domain/post_library_repository.dart';
 import 'package:plexaverse/features/posts/presentation/pages/post_detail_page.dart';
 import 'package:plexaverse/features/posts/presentation/pages/posts_page.dart';
 import 'package:plexaverse/features/posts/presentation/post_words.dart';
+import 'package:plexaverse/features/settings/data/settings_repositories.dart';
+import 'package:plexaverse/features/settings/domain/settings_entities.dart';
 
 /// Your posts on the Landing kit, at the narrowest phone: the title, the
 /// web's tabs with counts, tiles, the card tabs with their way out, the
@@ -38,6 +41,8 @@ void main() {
     WidgetTester tester,
     _Repo repo, {
     Widget home = const PostsPage(),
+    FakePersonaWritesRepository? writes,
+    _Settings? settings,
   }) async {
     tester.view.physicalSize = const Size(375, 667) * 3;
     tester.view.devicePixelRatio = 3;
@@ -47,6 +52,10 @@ void main() {
         overrides: [
           postLibraryRepositoryProvider.overrideWithValue(repo),
           envProvider.overrideWithValue(Env.mock),
+          if (writes != null)
+            personaWritesRepositoryProvider.overrideWithValue(writes),
+          if (settings != null)
+            settingsRepositoryProvider.overrideWithValue(settings),
         ],
         child: MaterialApp(home: home),
       ),
@@ -76,6 +85,8 @@ void main() {
     expect(find.text('Your posts'), findsOneWidget);
     expect(find.text('Published'), findsWidgets);
     expect(find.text('Needs you · 1'), findsOneWidget);
+    // The kicker: the library's exact figures (GET /posts/counts).
+    expect(find.text('1 published · 0 scheduled'), findsOneWidget);
     expect(find.text('Ask me'), findsOneWidget);
     expect(find.text('Poll'), findsOneWidget);
     expect(find.text('Wait for me'), findsNothing);
@@ -230,6 +241,139 @@ void main() {
     expect(find.text('Published to LinkedIn.'), findsOneWidget);
   });
 
+  testWidgets('a held post on a planner day offers Fix with AI and Edit', (
+    WidgetTester tester,
+  ) async {
+    await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          'h1',
+          PostLibraryStatus.failed,
+          title: 'Held',
+          failure: PostFailure(
+            kind: 'held',
+            at: now,
+            notes: const <String>['No hype words.'],
+          ),
+        ).copyWith(
+          plannedSlot: const PostPlannedSlot(weekNumber: 3, dayIndex: 0),
+          review: const PostReview(errors: <String>['No hype words.']),
+        ),
+      ]),
+      home: const PostDetailPage(postId: 'h1'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Fix with AI'), findsOneWidget);
+    expect(find.text('Edit'), findsWidgets);
+    await tester.dragUntilVisible(
+      find.text('Review: one writing rule to fix'),
+      find.byType(Scrollable).first,
+      const Offset(0, -200),
+    );
+    expect(find.text('Review: one writing rule to fix'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+  });
+
+  testWidgets('Reconnect and try again connects in place, then offers it', (
+    WidgetTester tester,
+  ) async {
+    final _Settings settings = _Settings();
+    await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          'r1',
+          PostLibraryStatus.failed,
+          title: 'Expired',
+          failure: PostFailure(kind: 'reconnect', at: now),
+        ),
+      ]),
+      home: const PostDetailPage(postId: 'r1'),
+      settings: settings,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Reconnect and try again'), findsOneWidget);
+    expect(find.text('Publish now'), findsNothing);
+
+    await tester.tap(find.text('Reconnect and try again'));
+    await tester.pumpAndSettle();
+    expect(settings.connects, 1);
+    expect(find.text('Reconnect and try again'), findsNothing);
+    expect(
+      find.text('LinkedIn is connected now, so it can go out.'),
+      findsOneWidget,
+    );
+    expect(find.text('Publish now'), findsWidgets);
+  });
+
+  testWidgets('a held post the user rewrote can go out now', (
+    WidgetTester tester,
+  ) async {
+    await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          'h2',
+          PostLibraryStatus.failed,
+          title: 'Rewritten',
+          failure: PostFailure(kind: 'held', at: now),
+        ).copyWith(contentEdited: true),
+      ]),
+      home: const PostDetailPage(postId: 'h2'),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Fixed: it keeps the writing rules now. Pick a time for it.'),
+      findsOneWidget,
+    );
+    expect(find.text('Fix with AI'), findsNothing);
+    expect(find.text('Publish now'), findsWidgets);
+  });
+
+  testWidgets('a published post: the reach you saw, saved for the post', (
+    WidgetTester tester,
+  ) async {
+    final FakePersonaWritesRepository writes = FakePersonaWritesRepository();
+    await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post('p1', PostLibraryStatus.published, title: 'Out there').copyWith(
+          review: const PostReview(ok: true),
+          reach: const PostReach(impressions: 1240),
+          reachMeasuredAt: now.subtract(const Duration(days: 2)),
+        ),
+      ]),
+      home: const PostDetailPage(postId: 'p1'),
+      writes: writes,
+    );
+    expect(find.text('Review: passes the writing rules'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('Save the new numbers'),
+      find.byType(Scrollable).first,
+      const Offset(0, -200),
+    );
+    expect(find.text('The reach you saw'), findsOneWidget);
+    expect(find.text('1,240'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(LandingField, 'Reactions'), 'x');
+    await tester.tap(find.text('Save the new numbers'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use whole numbers only, like 1,240.'), findsOneWidget);
+    expect(writes.readings, isEmpty);
+
+    await tester.enterText(
+      find.widgetWithText(LandingField, 'Reactions'),
+      '38',
+    );
+    await tester.tap(find.text('Save the new numbers'));
+    await tester.pumpAndSettle();
+    expect(writes.readings.single.postId, 'p1');
+    expect(writes.readings.single.impressions, 1240);
+    expect(writes.readings.single.reactions, 38);
+    expect(writes.readings.single.comments, isNull);
+  });
+
   group('writes are sent even when the library list is not loaded', () {
     ProviderContainer container(_Repo repo) {
       final ProviderContainer c = ProviderContainer(
@@ -350,4 +494,25 @@ class _Repo implements PostLibraryRepository {
 
   @override
   Future<void> delete(String id) async => deleted.add(id);
+}
+
+/// LinkedIn's account dead until the in-place reconnect runs.
+class _Settings extends FakeSettingsRepository {
+  int connects = 0;
+
+  @override
+  Future<List<LinkedinAccount>> fetchLinkedinAccounts() async =>
+      <LinkedinAccount>[
+        LinkedinAccount(
+          id: 'li',
+          profileName: 'Me',
+          needsReconnect: connects == 0,
+        ),
+      ];
+
+  @override
+  Future<ConnectOutcome> connectLinkedin({required String type}) async {
+    connects++;
+    return const ConnectSucceeded();
+  }
 }

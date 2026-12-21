@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../../core/router/zave_routes.dart';
+import '../../../../core/plan/plan_limit_sheet.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../planner/domain/planner_repository.dart'
+    show PlannerActionFailure;
+import '../../../pricing/application/pricing_controller.dart'
+    show planAllowancesProvider;
+import '../../../pricing/domain/allowance.dart';
 import '../../../settings/application/settings_controllers.dart';
+import '../../../settings/application/settings_write_controller.dart';
+import '../../../settings/domain/settings_entities.dart';
 import '../../application/post_library_controllers.dart';
 import '../../domain/library_post.dart';
 import '../post_words.dart';
@@ -113,7 +119,7 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     // The card leaves the tree once the post is no longer failed, so the
     // ref may already be gone.
     if (!mounted) return;
-    ref.invalidate(postTabCountProvider);
+    ref.invalidate(postCountsProvider);
     setState(
       () => _message = outcome.error == null
           ? (ok: true, text: 'Published to LinkedIn.')
@@ -137,11 +143,69 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     // The card leaves the tree once the post is no longer failed, so the
     // ref may already be gone.
     if (!mounted) return;
-    ref.invalidate(postTabCountProvider);
+    ref.invalidate(postCountsProvider);
     setState(
       () => _message = problem == null
           ? (ok: true, text: 'Approved. It goes out at the time you picked.')
           : (ok: false, text: 'Could not change the schedule.'),
+    );
+  }
+
+  /// "Reconnect and try again", in place (the web runs LinkedIn's sign-in
+  /// and comes back to this card): the app's LinkedIn hand-off for the
+  /// personal account, after which the account list is read again and the
+  /// card offers Publish now / Pick a time. A closed browser is silent.
+  Future<void> _reconnect() async {
+    setState(() => _message = null);
+    final ConnectOutcome outcome = await ref
+        .read(settingsWriteControllerProvider.notifier)
+        .connectLinkedin('personal');
+    if (!mounted) return;
+    switch (outcome) {
+      case ConnectSucceeded():
+        ref.invalidate(postDetailProvider(post.id));
+      case ConnectCancelled():
+        break;
+      case ConnectFailed(:final String? message):
+        setState(
+          () => _message = (
+            ok: false,
+            text: message ?? 'Could not connect LinkedIn. Try again.',
+          ),
+        );
+    }
+  }
+
+  /// Fix with AI — the planner's refine for the day this post fills. A plan
+  /// refusal opens the plan sheet; anything else is said on the card.
+  Future<void> _refine(PostPlannedSlot slot) async {
+    setState(() => _message = null);
+    final outcome = await _actions.refine(slot);
+    if (!mounted) return;
+    final Object? error = outcome.error;
+    if (error is PlannerActionFailure && error.refusal != null) {
+      await PlanLimitSheet.show(context, error.refusal!);
+      return;
+    }
+    setState(
+      () => _message = error != null
+          ? (
+              ok: false,
+              text: error is PlannerActionFailure && error.message != null
+                  ? error.message!
+                  : 'Could not fix this post.',
+            )
+          : (outcome.result?.ok ?? false)
+          ? (
+              ok: true,
+              text:
+                  'Fixed. It keeps the writing rules now \u2014 pick a time for it.',
+            )
+          : (
+              ok: false,
+              text:
+                  'It still breaks a rule. Edit it yourself, or try once more.',
+            ),
     );
   }
 
@@ -150,8 +214,13 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     final AsyncValue<LibraryPost> detail = ref.watch(
       postDetailProvider(post.id),
     );
-    final AsyncValue<List<Object?>> accounts = ref.watch(
+    final AsyncValue<List<LinkedinAccount>> accounts = ref.watch(
       linkedinAccountsControllerProvider,
+    );
+    final bool connecting = ref.watch(
+      settingsWriteControllerProvider.select(
+        (Set<String> open) => open.contains(SettingsWrite.linkedin('personal')),
+      ),
     );
     final PostFailure? failure = detail.value?.failure;
     final ({String why, String line, String? when})? words = failure == null
@@ -159,14 +228,30 @@ class _FailedCardState extends ConsumerState<FailedCard> {
         : failureWords(failure);
     final bool reconnectKind = failure?.kind == 'reconnect';
     final bool held = failure?.kind == 'held';
+    // A held post the user rewrote, or whose review passes now, can go out.
+    final bool fixed = held && (detail.value?.heldFixed ?? false);
+    final PostPlannedSlot? slot = detail.value?.plannedSlot;
+    final Allowance? fixes = held && !fixed && slot != null
+        ? ref
+              .watch(planAllowancesProvider)
+              .value
+              ?.rows
+              .where((Allowance a) => a.key == 'ai_refine_post')
+              .firstOrNull
+        : null;
     final bool accountsKnown = accounts.hasValue;
     final bool noAccountNow = accountsKnown && accounts.requireValue.isEmpty;
-    final bool connectedNow = accountsKnown && !noAccountNow;
+    // What LinkedIn needs NOW (the web's `isConnected`): an account that can
+    // still publish, not merely a row whose token has died.
+    final bool connectedNow =
+        accountsKnown &&
+        accounts.requireValue.any((LinkedinAccount a) => a.isHealthy);
     final bool needsReconnect = reconnectKind && !connectedNow;
     final PostDetailOp? running = ref.watch(postDetailActionProvider(post.id));
     final bool busy = running != null;
     final bool publishing = running == PostDetailOp.publish;
     final bool picking = running == PostDetailOp.schedule;
+    final bool refining = running == PostDetailOp.refine;
 
     final List<Widget> body = <Widget>[];
     if (detail.hasError && !detail.hasValue) {
@@ -208,7 +293,18 @@ class _FailedCardState extends ConsumerState<FailedCard> {
         ),
       );
     } else {
-      if (words != null) {
+      if (held && fixed) {
+        body.add(
+          Text(
+            'Fixed: it keeps the writing rules now. Pick a time for it.',
+            style: LandingType.body(
+              14,
+              height: 1.6,
+              color: LandingColors.ink88,
+            ),
+          ),
+        );
+      } else if (words != null) {
         body.add(
           Container(
             width: double.infinity,
@@ -269,9 +365,10 @@ class _FailedCardState extends ConsumerState<FailedCard> {
             label: noAccountNow
                 ? 'Connect LinkedIn and try again'
                 : 'Reconnect and try again',
+            busy: connecting,
             size: LandingButtonSize.lg,
             expand: true,
-            onPressed: () => context.push(ZaveRoutes.accounts),
+            onPressed: connecting || busy ? null : _reconnect,
           ),
           const SizedBox(height: 8),
           Text(
@@ -283,15 +380,48 @@ class _FailedCardState extends ConsumerState<FailedCard> {
             ),
           ),
         ]);
-      } else if (held) {
+      } else if (held && !fixed) {
         body.add(
-          GhostButton(
-            label: 'Edit',
-            size: LandingButtonSize.lg,
-            expand: true,
-            onPressed: widget.onOpen,
+          Row(
+            children: <Widget>[
+              if (slot != null) ...<Widget>[
+                Expanded(
+                  child: PrimaryButton(
+                    label: refining ? 'Fixing…' : 'Fix with AI',
+                    busy: refining,
+                    size: LandingButtonSize.lg,
+                    expand: true,
+                    onPressed: busy || fixes?.remaining == 0
+                        ? null
+                        : () => _refine(slot),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: GhostButton(
+                  label: 'Edit',
+                  size: LandingButtonSize.lg,
+                  expand: true,
+                  onPressed: busy ? null : widget.onOpen,
+                ),
+              ),
+            ],
           ),
         );
+        if (fixes != null && fixes.enabled && fixes.remaining != null) {
+          body.addAll(<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              '${fixes.remaining} of ${fixes.limit} fixes left ${_periodPhrase(fixes.period)}',
+              style: LandingType.body(
+                13,
+                height: 1.6,
+                color: LandingColors.ink55,
+              ),
+            ),
+          ]);
+        }
       } else {
         body.add(
           Row(
@@ -300,7 +430,7 @@ class _FailedCardState extends ConsumerState<FailedCard> {
                 child: PrimaryButton(
                   label: publishing
                       ? 'Publishing…'
-                      : (reconnectKind ? 'Publish now' : 'Try again'),
+                      : (reconnectKind || held ? 'Publish now' : 'Try again'),
                   busy: publishing,
                   size: LandingButtonSize.lg,
                   expand: true,
@@ -369,3 +499,10 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     );
   }
 }
+
+/// "today" / "this week" / "this month" — the web's `periodPhrase`.
+String _periodPhrase(AllowancePeriod period) => switch (period) {
+  AllowancePeriod.day => 'today',
+  AllowancePeriod.week => 'this week',
+  AllowancePeriod.month => 'this month',
+};

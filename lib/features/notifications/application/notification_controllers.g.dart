@@ -59,7 +59,74 @@ final class NotificationSyncProvider
   }
 }
 
-String _$notificationSyncHash() => r'135940297b19d1aacb6dd944913b8ef60324210b';
+String _$notificationSyncHash() => r'892625cb0d531929a42f1301ee3939fcc1f4831c';
+
+/// Each server notice's window and outcome, from the last sync (the web's
+/// feed). Kept alive so the inbox reads them between syncs; empty until the
+/// first one lands, when every notice reads as current and not yet done.
+
+@ProviderFor(NoticeStatuses)
+final noticeStatusesProvider = NoticeStatusesProvider._();
+
+/// Each server notice's window and outcome, from the last sync (the web's
+/// feed). Kept alive so the inbox reads them between syncs; empty until the
+/// first one lands, when every notice reads as current and not yet done.
+final class NoticeStatusesProvider
+    extends $NotifierProvider<NoticeStatuses, Map<String, NoticeStatus>> {
+  /// Each server notice's window and outcome, from the last sync (the web's
+  /// feed). Kept alive so the inbox reads them between syncs; empty until the
+  /// first one lands, when every notice reads as current and not yet done.
+  NoticeStatusesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'noticeStatusesProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$noticeStatusesHash();
+
+  @$internal
+  @override
+  NoticeStatuses create() => NoticeStatuses();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Map<String, NoticeStatus> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Map<String, NoticeStatus>>(value),
+    );
+  }
+}
+
+String _$noticeStatusesHash() => r'31bf74e3d46573498904e59d1c38d61c0fd9e018';
+
+/// Each server notice's window and outcome, from the last sync (the web's
+/// feed). Kept alive so the inbox reads them between syncs; empty until the
+/// first one lands, when every notice reads as current and not yet done.
+
+abstract class _$NoticeStatuses extends $Notifier<Map<String, NoticeStatus>> {
+  Map<String, NoticeStatus> build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref =
+        this.ref as $Ref<Map<String, NoticeStatus>, Map<String, NoticeStatus>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<Map<String, NoticeStatus>, Map<String, NoticeStatus>>,
+              Map<String, NoticeStatus>,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
 
 /// Marking read, on the server AND in the cache.
 ///
@@ -250,7 +317,7 @@ final class NotificationIngestorProvider
 }
 
 String _$notificationIngestorHash() =>
-    r'7d50e41c9df80c91a11c5d4393444286c883b172';
+    r'22b808cf0eda3b213d6ae2b5892fa80ecca349b7';
 
 /// Bridges a live [AppNotification] (from FCM foreground, or the dev
 /// "simulate" action) into both product surfaces:

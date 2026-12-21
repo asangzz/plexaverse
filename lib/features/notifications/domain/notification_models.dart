@@ -86,6 +86,20 @@ abstract class AppNotification with _$AppNotification {
     /// The server's own `type` (`info`, `warning`, `error`, …), kept as sent.
     /// Null for a push or fixture row, which only carries a [category].
     @JsonKey(includeIfNull: false) String? type,
+
+    /// The feed's `timePassed` (`GET /notifications?include=read`): the
+    /// notice's own window is over. Never "new", filed under Activity.
+    @Default(false) bool timePassed,
+
+    /// The feed's derived outcome — what the notice asked for has happened
+    /// (`published`: LinkedIn published the post; `reconnected`: the account
+    /// is connected again). Null when nothing is known.
+    @JsonKey(includeIfNull: false, readValue: _readOutcomeKind)
+    String? outcomeKind,
+
+    /// When the post went out, for a `published` outcome.
+    @JsonKey(includeIfNull: false, readValue: _readOutcomeAt)
+    DateTime? outcomeAt,
   }) = _AppNotification;
 
   factory AppNotification.fromJson(Map<String, dynamic> json) =>
@@ -110,3 +124,32 @@ Object? _readRead(Map<dynamic, dynamic> json, String key) =>
 
 Object? _readRoute(Map<dynamic, dynamic> json, String key) =>
     json['route'] ?? json['link'];
+
+Object? _readOutcomeKind(Map<dynamic, dynamic> json, String key) {
+  final Object? o = json['outcome'];
+  if (o is Map) return o['kind'];
+  return json[key];
+}
+
+Object? _readOutcomeAt(Map<dynamic, dynamic> json, String key) {
+  final Object? o = json['outcome'];
+  if (o is Map) return o['at'];
+  return json[key];
+}
+
+/// What the inbox knows about a server notice beyond the cached row: its
+/// window passed, or what it asked for was done. Held in memory from the
+/// last sync, keyed by the server id — never stored.
+class NoticeStatus {
+  const NoticeStatus({
+    this.timePassed = false,
+    this.outcomeKind,
+    this.outcomeAt,
+  });
+
+  final bool timePassed;
+  final String? outcomeKind;
+  final DateTime? outcomeAt;
+
+  bool get done => outcomeKind == 'published' || outcomeKind == 'reconnected';
+}

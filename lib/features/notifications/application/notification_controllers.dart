@@ -60,6 +60,15 @@ Future<void> notificationSync(Ref ref) async {
           route: n.route,
         ),
     ]);
+    ref.read(noticeStatusesProvider.notifier).replace(<String, NoticeStatus>{
+      for (final AppNotification n in page.notifications)
+        if (n.timePassed || n.outcomeKind != null)
+          n.id: NoticeStatus(
+            timePassed: n.timePassed,
+            outcomeKind: n.outcomeKind,
+            outcomeAt: n.outcomeAt,
+          ),
+    });
     // Only prune against a COMPLETE first page. With more pages behind the
     // cursor, anything not in page one is not absent — it is just further
     // down, and dropping it would delete the user's older notifications.
@@ -71,6 +80,17 @@ Future<void> notificationSync(Ref ref) async {
   } on Object {
     // Cached page stands. See the doc comment.
   }
+}
+
+/// Each server notice's window and outcome, from the last sync (the web's
+/// feed). Kept alive so the inbox reads them between syncs; empty until the
+/// first one lands, when every notice reads as current and not yet done.
+@Riverpod(keepAlive: true)
+class NoticeStatuses extends _$NoticeStatuses {
+  @override
+  Map<String, NoticeStatus> build() => const <String, NoticeStatus>{};
+
+  void replace(Map<String, NoticeStatus> next) => state = next;
 }
 
 /// Marking read, on the server AND in the cache.
@@ -116,9 +136,19 @@ class NotificationReads extends _$NotificationReads {
 /// after the user opened the thing the count is supposed to make them open.
 final unreadNotificationCountProvider = StreamProvider.autoDispose<int>((ref) {
   ref.watch(notificationSyncProvider);
+  // A notice whose time has passed is never "new": the bell does not count
+  // it (the web's rule, from the feed's `timePassed`).
+  final Map<String, NoticeStatus> statuses = ref.watch(noticeStatusesProvider);
   final dao = ref.watch(appDatabaseProvider).notificationDao;
   return dao.watchAllNotifications().map(
-    (list) => list.where((n) => !n.isRead).length,
+    (list) => list
+        .where(
+          (n) =>
+              !n.isRead &&
+              !(n.remoteId != null &&
+                  (statuses[n.remoteId]?.timePassed ?? false)),
+        )
+        .length,
   );
 });
 

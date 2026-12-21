@@ -7,6 +7,7 @@ import '../../../../core/ui/widgets/open_link.dart';
 import '../../application/persona_controller.dart';
 import '../../application/persona_write_controller.dart';
 import '../../domain/persona_repository.dart';
+import '../../domain/reach_reading.dart';
 import '../widgets/audience_section.dart';
 import '../widgets/identity_section.dart';
 import '../widgets/persona_chrome.dart';
@@ -198,7 +199,14 @@ class _ReachSection extends StatelessWidget {
       lead:
           "LinkedIn doesn't share personal-profile analytics with any app — "
           'but it lets you download them.',
-      child: _ImportReachButton(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _ImportReachButton(),
+          SizedBox(height: 18),
+          _ReachByHand(),
+        ],
+      ),
     );
   }
 }
@@ -221,7 +229,14 @@ class _MaterialSection extends StatelessWidget {
           'Real things that happened to you. Plexa writes posts from these — '
           'and only these. When this runs empty it writes general posts '
           'instead of inventing a story.',
-      child: _body(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const _AddMaterial(),
+          const SizedBox(height: 16),
+          _body(),
+        ],
+      ),
     );
   }
 
@@ -331,14 +346,28 @@ String? _when(DateTime? at, DateTime now) {
 
 /// One item of material: a glass row, a status dot, the text, and a quiet line
 /// of what kind it is and when it happened.
-class _MaterialRow extends StatelessWidget {
+class _MaterialRow extends ConsumerWidget {
   const _MaterialRow({required this.item});
 
   final SubstanceItem item;
 
+  Future<void> _remove(BuildContext context, WidgetRef ref) async {
+    final String? note = await ref
+        .read(personaWriteControllerProvider.notifier)
+        .removeMaterial(item.id);
+    if (note == null || !context.mounted) return;
+    showLandingToast(context, note);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final bool used = item.isUsed;
+    final String removeKey = PersonaWrite.removeMaterial(item.id);
+    final bool removing = ref.watch(
+      personaWriteControllerProvider.select(
+        (Set<String> open) => open.contains(removeKey),
+      ),
+    );
     final List<String> meta = <String>[
       ?_kindLabel(item.kind),
       ?_when(item.happenedAt, DateTime.now()),
@@ -402,9 +431,461 @@ class _MaterialRow extends StatelessWidget {
                 ],
               ),
             ),
+            // Only material not yet written from can go: a used item is the
+            // record of what a post stands on.
+            if (!used)
+              LandingIconButton(
+                glyph: LandingIcons.close,
+                label: 'Remove this material',
+                tone: LandingIconButtonTone.ghost,
+                iconSize: 16,
+                onPressed: removing ? null : () => _remove(context, ref),
+              ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The Substance Bank's add box (the web's "Add something that actually
+/// happened"): the text, its kind, and when it happened, optional.
+class _AddMaterial extends ConsumerStatefulWidget {
+  const _AddMaterial();
+
+  @override
+  ConsumerState<_AddMaterial> createState() => _AddMaterialState();
+}
+
+class _AddMaterialState extends ConsumerState<_AddMaterial> {
+  final TextEditingController _text = TextEditingController();
+  String _kind = 'story';
+  DateTime? _happenedOn;
+
+  static const Map<String, String> _placeholders = <String, String>{
+    'story':
+        'Spent two days chasing a bug that turned out to be a timezone '
+        'default…',
+    'metric':
+        'Cut our deploy time from 40 minutes to 6 by splitting the test '
+        'suite…',
+    'lesson':
+        'Writing the design doc before the code saved us a week of rework on '
+        'the billing change…',
+    'opinion':
+        'Most standups would work better as a written update — here’s why I '
+        'think so…',
+    'project':
+        'Built an internal tool that turns support tickets into a weekly bug '
+        'digest…',
+    'milestone': 'Five years at the company this week — joined as an intern…',
+    'mistake':
+        'I pushed a migration on a Friday evening without a rollback plan, and '
+        'the site was down for an hour…',
+    'news':
+        'The first obligations of a new rule in my field kick in next month, '
+        'and most teams I talk to aren’t ready…',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(_changed);
+  }
+
+  void _changed() => setState(() {});
+
+  @override
+  void dispose() {
+    _text
+      ..removeListener(_changed)
+      ..dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final DateTime now = DateTime.now();
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _happenedOn ?? now,
+      firstDate: DateTime(now.year - 30),
+      lastDate: now,
+      helpText: 'When did this happen?',
+    );
+    if (picked != null && mounted) setState(() => _happenedOn = picked);
+  }
+
+  Future<void> _add() async {
+    final String text = _text.text.trim();
+    final String? note = await ref
+        .read(personaWriteControllerProvider.notifier)
+        .addMaterial(text: text, kind: _kind, happenedAt: _happenedOn);
+    if (!mounted) return;
+    if (note != null) {
+      showLandingToast(context, note);
+      return;
+    }
+    _text.clear();
+    setState(() => _happenedOn = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool saving = ref.watch(
+      personaWriteControllerProvider.select(
+        (Set<String> open) => open.contains(PersonaWrite.addMaterial),
+      ),
+    );
+    final bool ready = _text.text.trim().length >= 10;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        LandingField(
+          label: 'Add something that actually happened',
+          hideLabel: true,
+          controller: _text,
+          placeholder: _placeholders[_kind],
+          multiline: true,
+          minLines: 3,
+          maxLength: 1000,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            for (final MapEntry<String, String> k in _kindLabels.entries)
+              _KindChoice(
+                label: k.value,
+                selected: _kind == k.key,
+                onTap: () => setState(() => _kind = k.key),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: GhostButton(
+                label: _happenedOn == null
+                    ? 'When did this happen? (optional)'
+                    : 'Happened ${_dateWords(_happenedOn!)}',
+                onPressed: _pickDate,
+              ),
+            ),
+            if (_happenedOn != null) ...<Widget>[
+              const SizedBox(width: 8),
+              GhostButton(
+                label: 'Clear',
+                onPressed: () => setState(() => _happenedOn = null),
+              ),
+            ],
+          ],
+        ),
+        if (_kind == 'milestone') ...<Widget>[
+          const SizedBox(height: 8),
+          Text(
+            'A milestone from the last 30 days, with its date, unlocks the '
+            'career highlight reel — a post celebrating it with the moments '
+            'that got you there.',
+            style: LandingType.body(
+              13,
+              height: 1.6,
+              color: LandingColors.ink62,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        PrimaryButton(
+          label: saving ? 'Saving…' : 'Add',
+          busy: saving,
+          expand: true,
+          onPressed: !ready || saving ? null : _add,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Free — adding material never counts against your plan’s limits.',
+          style: LandingType.body(
+            12.5,
+            height: 1.6,
+            color: LandingColors.ink50,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String _dateWords(DateTime d) {
+  const List<String> months = <String>[
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '${d.day} ${months[d.month - 1]} ${d.year}';
+}
+
+/// One kind to pick: a pressed-state pill, at least 44px tall.
+class _KindChoice extends StatelessWidget {
+  const _KindChoice({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? LandingColors.white : LandingColors.glass,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? LandingColors.white : LandingColors.glassLine,
+            ),
+          ),
+          child: Text(
+            label,
+            style: LandingType.body(
+              13,
+              weight: FontWeight.w600,
+              color: selected ? LandingColors.black : LandingColors.ink88,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Can't download the file?" — a screenshot of the analytics read once by
+/// Plexa, or the numbers typed by hand; either way the user confirms the
+/// figures before anything is saved.
+class _ReachByHand extends ConsumerStatefulWidget {
+  const _ReachByHand();
+
+  @override
+  ConsumerState<_ReachByHand> createState() => _ReachByHandState();
+}
+
+class _ReachByHandState extends ConsumerState<_ReachByHand> {
+  bool _open = false;
+  String _source = 'manual';
+  String? _problem;
+  final Map<String, TextEditingController> _fields =
+      <String, TextEditingController>{
+        'impressions': TextEditingController(),
+        'reactions': TextEditingController(),
+        'comments': TextEditingController(),
+        'followers': TextEditingController(),
+      };
+
+  @override
+  void dispose() {
+    for (final TextEditingController c in _fields.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _fill(ParsedReach p) {
+    String show(int? n) => n == null ? '' : '$n';
+    _fields['impressions']!.text = show(p.impressions);
+    _fields['reactions']!.text = show(p.reactions);
+    _fields['comments']!.text = show(p.comments);
+    _fields['followers']!.text = show(p.followers);
+  }
+
+  Future<void> _screenshot() async {
+    final ({ParsedReach? parsed, String? note}) r = await ref
+        .read(personaWriteControllerProvider.notifier)
+        .readReachScreenshots();
+    if (!mounted) return;
+    if (r.parsed == null && r.note == null) return;
+    setState(() {
+      _open = true;
+      _source = r.parsed != null && !r.parsed!.unrecognised
+          ? 'screenshot'
+          : 'manual';
+      if (r.parsed != null && !r.parsed!.unrecognised) _fill(r.parsed!);
+      _problem = r.note;
+    });
+  }
+
+  void _cancel() => setState(() {
+    _open = false;
+    _problem = null;
+    for (final TextEditingController c in _fields.values) {
+      c.clear();
+    }
+  });
+
+  Future<void> _save() async {
+    final Map<String, int?> n = <String, int?>{
+      for (final MapEntry<String, TextEditingController> e in _fields.entries)
+        e.key: parseCount(e.value.text),
+    };
+    if (n.values.contains(invalidCount)) {
+      setState(() => _problem = 'Use whole numbers only, like 1,240.');
+      return;
+    }
+    if (n.values.every((int? v) => v == null)) {
+      setState(() => _problem = 'Type at least one number.');
+      return;
+    }
+    setState(() => _problem = null);
+    final String? note = await ref
+        .read(personaWriteControllerProvider.notifier)
+        .saveReading(
+          ReachReadingInput(
+            impressions: n['impressions'],
+            reactions: n['reactions'],
+            comments: n['comments'],
+            followers: n['followers'],
+            source: _source,
+          ),
+        );
+    if (!mounted) return;
+    if (note != null) {
+      setState(() => _problem = note);
+      return;
+    }
+    _cancel();
+    showLandingToast(context, 'Saved.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool reading = ref.watch(
+      personaWriteControllerProvider.select(
+        (Set<String> open) => open.contains(PersonaWrite.readScreenshot),
+      ),
+    );
+    final bool saving = ref.watch(
+      personaWriteControllerProvider.select(
+        (Set<String> open) => open.contains(PersonaWrite.reading),
+      ),
+    );
+
+    if (!_open) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            'Can’t download the file?',
+            style: LandingType.body(
+              14,
+              weight: FontWeight.w600,
+              color: LandingColors.ink88,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: GhostButton(
+                  label: reading ? 'Reading…' : 'Upload screenshot',
+                  busy: reading,
+                  onPressed: reading ? null : _screenshot,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GhostButton(
+                  label: 'Type the numbers',
+                  onPressed: () => setState(() {
+                    _open = true;
+                    _source = 'manual';
+                  }),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Your export and any screenshot are read once and never saved.',
+            style: LandingType.body(
+              12.5,
+              height: 1.6,
+              color: LandingColors.ink50,
+            ),
+          ),
+        ],
+      );
+    }
+
+    Widget field(String key, String label, String hint) => LandingField(
+      label: label,
+      hint: hint,
+      controller: _fields[key],
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.next,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        field('impressions', 'Impressions', 'How many times it was seen'),
+        const SizedBox(height: 10),
+        field('reactions', 'Reactions', 'Likes and the other reactions'),
+        const SizedBox(height: 10),
+        field('comments', 'Comments', 'Comments on the post'),
+        const SizedBox(height: 10),
+        field('followers', 'Followers', 'Your follower count now'),
+        const SizedBox(height: 10),
+        Text(
+          'Leave anything you can’t see blank. Plexa will not guess a number '
+          'it wasn’t given.',
+          style: LandingType.body(13, height: 1.6, color: LandingColors.ink62),
+        ),
+        if (_problem != null) ...<Widget>[
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _problem!,
+              style: LandingType.body(
+                13,
+                weight: FontWeight.w600,
+                height: 1.6,
+                color: LandingColors.error,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: GhostButton(
+                label: 'Cancel',
+                onPressed: saving ? null : _cancel,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: PrimaryButton(
+                label: saving ? 'Saving…' : 'Save',
+                busy: saving,
+                onPressed: saving ? null : _save,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

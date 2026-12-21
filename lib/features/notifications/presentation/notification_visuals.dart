@@ -2,6 +2,7 @@ import 'package:flutter/painting.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/ui/landing/landing_kit.dart';
+import '../domain/notification_models.dart' show NoticeStatus;
 
 // How a notification is said on the Landing-style notifications page — the
 // app's copy of the web's lib/notification-display.ts. Everything is read off
@@ -134,6 +135,23 @@ String notificationTime(DateTime at, DateTime now) {
       local.day == today.day;
   if (sameDay) return time;
   return '${DateFormat('EEE d MMM').format(local)}, $time';
+}
+
+/// The outcome line after its green "Done" (the web's `outcomeLine`):
+/// ": LinkedIn published it at 2:05 pm." today, "… on Tue 24 Nov, 9:01 am"
+/// on another day, ": LinkedIn is connected again." for an account.
+String noticeOutcomeRest(NoticeStatus status, DateTime now) {
+  if (status.outcomeKind == 'published') {
+    final DateTime? at = status.outcomeAt;
+    final String when = at == null ? '' : notificationTime(at, now);
+    final String said = when.isEmpty
+        ? ''
+        : when.contains(',')
+        ? ' on $when'
+        : ' at $when';
+    return ': LinkedIn published it$said.';
+  }
+  return ': LinkedIn is connected again.';
 }
 
 /// "Posts · 8:00 am", "8:00 am" with no category, "… · read" once read.

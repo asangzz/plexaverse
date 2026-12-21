@@ -10,6 +10,7 @@ import '../../../../core/router/zave_routes.dart';
 import '../../../../core/storage/app_database.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/notification_controllers.dart';
+import '../../domain/notification_models.dart' show NoticeStatus;
 import '../../../../core/ui/widgets/open_link.dart';
 import '../notification_links.dart';
 import '../notification_visuals.dart';
@@ -133,12 +134,20 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       notificationInboxProvider,
     );
     final DateTime now = clock.now();
+    final Map<String, NoticeStatus> statuses = ref.watch(
+      noticeStatusesProvider,
+    );
+    NoticeStatus? statusOf(NotificationsTableData n) =>
+        n.remoteId == null ? null : statuses[n.remoteId];
+    bool passed(NotificationsTableData n) => statusOf(n)?.timePassed ?? false;
     final List<NotificationsTableData> all =
         (inbox.value ?? const <NotificationsTableData>[])
             .where((NotificationsTableData n) => !_removed.contains(n.id))
             .toList(growable: false);
+    // A notice whose time has passed is never "new" (the web's rule): the
+    // count leaves it out and it files under Activity.
     final int newCount = all
-        .where((NotificationsTableData n) => !n.isRead)
+        .where((NotificationsTableData n) => !n.isRead && !passed(n))
         .length;
     final bool loading = !inbox.hasValue && !inbox.hasError;
     final bool failed = !inbox.hasValue && inbox.hasError;
@@ -147,11 +156,11 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     final List<NotificationsTableData> updates = all
         .where(
           (NotificationsTableData n) =>
-              !n.isRead || !n.receivedAt.isBefore(recentFrom),
+              !passed(n) && (!n.isRead || !n.receivedAt.isBefore(recentFrom)),
         )
         .toList(growable: false);
     final List<NotificationsTableData> activity = all
-        .where((NotificationsTableData n) => n.isRead)
+        .where((NotificationsTableData n) => n.isRead || passed(n))
         .toList(growable: false);
     final List<NotificationsTableData> shown = _tab == _NoticeTab.updates
         ? updates
@@ -204,7 +213,12 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
               else
                 for (int i = 0; i < shown.length; i++) ...<Widget>[
                   if (i > 0) const SizedBox(height: 10),
-                  _row(shown[i], index: i, now: now),
+                  _row(
+                    shown[i],
+                    index: i,
+                    now: now,
+                    status: statusOf(shown[i]),
+                  ),
                 ],
               // Live extras, after the board's list: clearing the inbox, and
               // the debug "simulate" the drawer always had.
@@ -240,12 +254,18 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     NotificationsTableData n, {
     required int index,
     required DateTime now,
+    NoticeStatus? status,
   }) {
     final bool updates = _tab == _NoticeTab.updates;
-    final bool isNew = updates && !n.isRead;
+    final bool timePassed = status?.timePassed ?? false;
+    final bool isNew = updates && !n.isRead && !timePassed;
+    final String? outcome = status != null && status.done
+        ? noticeOutcomeRest(status, now)
+        : null;
     final bool hasAction =
+        outcome == null &&
         notificationAction(route: n.payload, type: n.type, title: n.title) !=
-        null;
+            null;
     return NotificationCard(
       key: ValueKey<int>(n.id),
       notification: n,
@@ -258,6 +278,10 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       onTap: hasAction ? () => _markRead(n) : () => _open(n),
       onAction: () => _open(n),
       onDelete: () => _delete(n),
+      // "Time passed" only on a notice that asked for something and was
+      // not done (the web's `showsTimePassed`).
+      timePassed: timePassed && hasAction,
+      outcome: outcome,
     );
   }
 }

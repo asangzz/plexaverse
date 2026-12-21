@@ -76,7 +76,15 @@ class ApiNotificationRepository implements NotificationRepository {
   Future<NotificationPage> fetchInbox({String? cursor, int limit = 20}) async {
     final response = await _client.get<dynamic>(
       ApiPaths.notifications,
-      queryParameters: <String, dynamic>{'limit': limit, 'cursor': ?cursor},
+      // `include=read`: the web's feed — every notice the bell counts and
+      // the last weeks of the rest, each with its `timePassed` and derived
+      // `outcome`. It is one complete page (no cursor), so the sync may
+      // prune against it. An older server ignores the parameter.
+      queryParameters: <String, dynamic>{
+        'include': 'read',
+        'limit': limit,
+        'cursor': ?cursor,
+      },
     );
     // The envelope seam hands back `data` already unwrapped, and `meta`
     // carries the cursor. DioClient exposes meta via its unwrapped envelope,

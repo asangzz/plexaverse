@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
 import '../../application/post_library_controllers.dart';
 import '../../domain/library_post.dart';
+import '../../domain/post_counts.dart';
 import '../post_words.dart';
 import '../widgets/post_card.dart';
 import '../widgets/post_cards.dart';
@@ -22,8 +24,9 @@ import '../widgets/post_kit.dart';
 /// row. Search covers the pages loaded, as on the web; Load more hides while
 /// searching.
 ///
-/// Not drawn: the board's "38 published · 2 scheduled" line — the app has no
-/// read of the published total, and a page's count would be a false figure.
+/// The kicker ("38 published · 2 scheduled") and the tab pills are the
+/// library's exact figures from `GET /posts/counts`; neither is shown until
+/// that read lands, and a failed read shows none.
 class PostsPage extends ConsumerStatefulWidget {
   const PostsPage({super.key});
 
@@ -72,7 +75,7 @@ class _PostsPageState extends ConsumerState<PostsPage> {
   Future<void> _approve(LibraryPost post) async {
     try {
       await ref.read(postLibraryProvider.notifier).approve(post.id);
-      ref.invalidate(postTabCountProvider);
+      ref.invalidate(postCountsProvider);
       _toast('Post approved.');
     } on Object {
       _toast('Could not approve that post.');
@@ -91,7 +94,7 @@ class _PostsPageState extends ConsumerState<PostsPage> {
     if (!confirmed) return;
     try {
       await ref.read(postLibraryProvider.notifier).delete(post.id);
-      ref.invalidate(postTabCountProvider);
+      ref.invalidate(postCountsProvider);
       _toast('Post deleted.');
     } on Object {
       _toast('Could not delete that post.');
@@ -107,7 +110,7 @@ class _PostsPageState extends ConsumerState<PostsPage> {
 
   Future<void> _refresh() async {
     ref.invalidate(postLibraryProvider);
-    ref.invalidate(postTabCountProvider);
+    ref.invalidate(postCountsProvider);
     try {
       await ref.read(postLibraryProvider.future);
     } on Object {
@@ -128,11 +131,24 @@ class _PostsPageState extends ConsumerState<PostsPage> {
       _asOf = DateTime.now();
     }
 
+    final PostCounts? counts = ref.watch(postCountsProvider).value;
+    final NumberFormat number = NumberFormat.decimalPattern('en_IN');
     String tabLabel(PostLibraryFilter f) {
-      if (!f.asCards && f != PostLibraryFilter.scheduled) return f.label;
-      final String? n = ref.watch(postTabCountProvider(f)).value;
-      return n != null && n != '0' ? '${f.label} · $n' : f.label;
+      final int? n = counts == null
+          ? null
+          : switch (f) {
+              PostLibraryFilter.approval => counts.pendingApproval,
+              PostLibraryFilter.failed => counts.failed,
+              PostLibraryFilter.scheduled => counts.scheduled,
+              _ => null,
+            };
+      return n != null && n > 0 ? '${f.label} · ${number.format(n)}' : f.label;
     }
+
+    final String? kicker = counts == null
+        ? null
+        : '${number.format(counts.published)} published · '
+              '${number.format(counts.scheduled)} scheduled';
 
     final List<LibraryPost> all = library.value?.posts ?? const <LibraryPost>[];
     final List<LibraryPost> shown = _filter(all);
@@ -149,7 +165,31 @@ class _PostsPageState extends ConsumerState<PostsPage> {
       Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: <Widget>[
-          const Expanded(child: PostHeading('Your posts')),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                // The board's mono kicker; its line is held while the
+                // figures load so the title does not jump.
+                SizedBox(
+                  height: 18,
+                  child: kicker == null
+                      ? const SizedBox.shrink()
+                      : Text(
+                          kicker,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: LandingType.mono(
+                            14,
+                            color: LandingColors.ink50,
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 6),
+                const PostHeading('Your posts'),
+              ],
+            ),
+          ),
           const SizedBox(width: 12),
           LandingIconButton(
             glyph: _searchOpen ? LandingIcons.close : LandingIcons.search,
