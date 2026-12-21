@@ -98,6 +98,9 @@ void main() {
   test('a refusal on open reaches the page as itself, not wrapped', () async {
     final ProviderContainer c = ProviderContainer(
       overrides: [engagementRepositoryProvider.overrideWithValue(_Refusing())],
+      // As the app's root container (bootstrap.dart): Riverpod's own retry is
+      // off, so a refusal settles the future instead of retrying forever.
+      retry: (int _, Object _) => null,
     );
     addTearDown(c.dispose);
     c.listen(commentsControllerProvider(null), (_, _) {});
