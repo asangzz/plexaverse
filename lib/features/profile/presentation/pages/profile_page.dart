@@ -16,6 +16,7 @@ import '../../../pricing/application/billing_state_controller.dart';
 import '../../../pricing/application/pricing_controller.dart';
 import '../../../preferences/application/preferences_controller.dart';
 import '../../../preferences/domain/user_preferences.dart';
+import '../../../pricing/domain/billing_state.dart';
 import '../../../settings/application/settings_controllers.dart';
 import '../../../settings/domain/settings_entities.dart';
 import '../../../settings/presentation/widgets/account_section.dart'
@@ -23,10 +24,9 @@ import '../../../settings/presentation/widgets/account_section.dart'
 import '../../application/free_guide_controllers.dart';
 import '../../application/profile_controllers.dart';
 import '../../application/profile_level_controllers.dart';
-import '../../domain/free_guide.dart';
-import '../../domain/profile_steps.dart';
 import '../profile_format.dart';
 import '../widgets/linkedin_pdf_sheet.dart';
+import '../widgets/linkedin_steps_card.dart';
 import '../widgets/profile_consistency_card.dart';
 import '../widgets/profile_kit.dart';
 import '../widgets/profile_gst_card.dart';
@@ -108,23 +108,30 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         onRefresh: () async => _refresh(ref),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
+          // Keep every section built: the GST row scrolls to its card.
+          cacheExtent: 6000,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: const <Widget>[
-            _LoadAlert(),
-            _ProfileHero(),
-            SizedBox(height: 12),
-            ProfileConsistencyCard(),
-            ProfilePlanCard(),
-            SizedBox(height: 12),
-            ProfileGstCard(),
-            _Rows(),
-            _Actions(),
+          children: <Widget>[
+            const _LoadAlert(),
+            const _ProfileHero(),
+            const SizedBox(height: 12),
+            const ProfileConsistencyCard(),
+            const ProfilePlanCard(),
+            const SizedBox(height: 12),
+            const _Rows(),
+            const _Actions(),
+            // The full sections, as the web's phone draws them under the
+            // summary: the four LinkedIn steps, growth, then GST details.
+            const SizedBox(height: 24),
+            const LinkedInStepsCard(),
             // The web profile's Growth card: the roadmap's weekly
             // connections check-in, its count and graph.
-            SizedBox(height: 24),
-            ConnectionCheckpoint(),
-            SizedBox(height: 24),
-            _DataPrivacy(),
+            const SizedBox(height: 24),
+            const ConnectionCheckpoint(),
+            const SizedBox(height: 24),
+            KeyedSubtree(key: _gstKey, child: const ProfileGstCard()),
+            const SizedBox(height: 12),
+            const _DataPrivacy(),
           ],
         ),
       ),
@@ -328,6 +335,9 @@ class _ProfileHero extends ConsumerWidget {
 /// LandingProfile's rows: a name and its state, each opening Settings, where
 /// the section lives — and Business English practice, opening the practice
 /// page, with today's calls left from its own overview.
+/// GST details, which its row scrolls to (the web's `#gst-card`).
+final GlobalKey _gstKey = GlobalKey(debugLabel: 'profile-gst');
+
 class _Rows extends ConsumerWidget {
   const _Rows();
 
@@ -336,11 +346,10 @@ class _Rows extends ConsumerWidget {
     final PublicProfileSettings? page = ref
         .watch(publicProfileSettingsControllerProvider)
         .value;
-    final ProfileLevelsView? steps = ref.watch(profileLevelsProvider).value;
-    final GuideView? guide = ref.watch(freeGuideProvider).value;
     final PracticeOverview? english = ref
         .watch(practiceOverviewControllerProvider)
         .value;
+    final BillingState? gst = ref.watch(billingStateProvider).value;
     void settings() => context.push(ZaveRoutes.settings);
 
     final List<Widget> rows = <Widget>[
@@ -349,7 +358,7 @@ class _Rows extends ConsumerWidget {
           label: 'Public profile',
           value: page.published ? 'On' : 'Off',
           live: page.published,
-          onTap: settings,
+          onTap: () => context.push(ZaveRoutes.settingsPublicProfile),
         ),
       _ProfileRow(
         label: 'Business English practice',
@@ -361,24 +370,28 @@ class _Rows extends ConsumerWidget {
         onTap: () => context.push(ZaveRoutes.businessEnglish),
         chevron: english == null || !english.configured || !english.entitled,
       ),
-      _ProfileRow(
-        label: 'Your LinkedIn profile',
-        value: steps == null
-            ? null
-            : '${profileStepOrder.where(steps.isDone).length} of '
-                  '${profileStepOrder.length} done',
-        onTap: () => context.push(
-          '${ZaveRoutes.profileLinkedIn}?step=${steps?.firstStep() ?? 'headline'}',
+      // The web's rule: asked of India buyers, or shown once one is on
+      // record; it opens GST details further down the page.
+      if (gst != null && (gst.isIndia || gst.stateCode != null))
+        _ProfileRow(
+          label: 'GST details',
+          value: gst.stateName != null && gst.stateCode != null
+              ? '${gst.stateName} (${gst.stateCode})'
+              : 'Not set yet',
+          onTap: () {
+            final BuildContext? c = _gstKey.currentContext;
+            if (c == null) return;
+            final bool still =
+                MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+            Scrollable.ensureVisible(
+              c,
+              duration: still
+                  ? Duration.zero
+                  : const Duration(milliseconds: 400),
+              curve: Curves.easeOutCubic,
+            );
+          },
         ),
-        chevron: steps == null,
-      ),
-      _ProfileRow(
-        label: 'Your free guide',
-        value: guide == null ? null : (guide.ready ? 'Made' : 'Not made yet'),
-        live: guide?.showOnPage ?? false,
-        onTap: () => context.push(ZaveRoutes.profileGuide),
-        chevron: guide == null,
-      ),
       _ProfileRow(label: 'Settings', onTap: settings, chevron: true),
     ];
     return Column(
