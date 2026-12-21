@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../../../../core/ui/landing/landing_kit.dart';
 import '../../../domain/contest_repository.dart';
@@ -142,10 +143,15 @@ class PathNodeButton extends StatelessWidget {
     this.expanded = false,
     this.side = LabelSide.right,
     this.labelWidth = ChainLane.labelCapLevel,
+    this.tapRegion,
     super.key,
   });
 
   final PathNode node;
+
+  /// The [TapRegion] group its presses belong to (the open card's), so a
+  /// press on its disc, label or bubble is not a press outside the card.
+  final Object? tapRegion;
 
   /// Its number in the day — Level 1, Level 2 …
   final int level;
@@ -235,89 +241,182 @@ class PathNodeButton extends StatelessWidget {
       ),
     );
 
-    final Widget body = Stack(
-      clipBehavior: Clip.none,
-      children: <Widget>[
-        if (current)
-          Positioned(
-            left: -8,
-            top: -8,
-            child: CustomPaint(
-              size: const Size(68, 68),
-              painter: _CurrentRing(
-                node.kind == PathNodeKind.lesson ? progress : 0,
+    final bool off = disabled;
+    // Every part a learner can see is part of the button, as on the web
+    // (the label and the bubble sit inside `LevelChain.tsx`'s <button>): the
+    // disc, the Start bubble and the label each take the press. A passed
+    // level opens no card, but pressing it still closes any other.
+    Widget press(Widget child) {
+      final Widget detector = GestureDetector(
+        onTap: onPressed,
+        behavior: HitTestBehavior.opaque,
+        child: child,
+      );
+      final Object? group = tapRegion;
+      return group == null
+          ? detector
+          : TapRegion(groupId: group, child: detector);
+    }
+
+    return _SpillSemantics(
+      properties: SemanticsProperties(
+        button: true,
+        enabled: !off,
+        expanded: off ? null : expanded,
+        label: semanticsLabel,
+        onTap: off ? null : onPressed,
+      ),
+      child: _SpillStack(
+        children: <Widget>[
+          if (current)
+            Positioned(
+              left: -8,
+              top: -8,
+              child: IgnorePointer(
+                child: CustomPaint(
+                  size: const Size(68, 68),
+                  painter: _CurrentRing(
+                    node.kind == PathNodeKind.lesson ? progress : 0,
+                  ),
+                ),
+              ),
+            ),
+          press(
+            SizedBox(
+              width: ChainLane.disc,
+              height: ChainLane.disc,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  face,
+                  if (disc.dashed && disc.line != null)
+                    CustomPaint(
+                      size: const Size(ChainLane.disc, ChainLane.disc),
+                      painter: _DashedCircle(disc.line!, disc.width),
+                    ),
+                  if (node.state == PathNodeState.skipped)
+                    const Positioned(
+                      right: -4,
+                      top: -4,
+                      child: _Badge(LandingColors.lavender),
+                    ),
+                  if (node.state == PathNodeState.pending)
+                    const Positioned(
+                      right: -4,
+                      top: -4,
+                      child: _Badge(LandingColors.xp),
+                    ),
+                ],
               ),
             ),
           ),
-        face,
-        if (disc.dashed && disc.line != null)
-          CustomPaint(
-            size: const Size(ChainLane.disc, ChainLane.disc),
-            painter: _DashedCircle(disc.line!, disc.width),
-          ),
-        if (node.state == PathNodeState.skipped)
-          const Positioned(
-            right: -4,
-            top: -4,
-            child: _Badge(LandingColors.lavender),
-          ),
-        if (node.state == PathNodeState.pending)
-          const Positioned(right: -4, top: -4, child: _Badge(LandingColors.xp)),
-        if (current)
-          Positioned(
-            left: -100,
-            right: -100,
-            bottom: ChainLane.disc + 10,
-            child: Center(
-              child: _StartBubble(node.started ? 'Continue' : 'Start'),
+          if (current)
+            Positioned(
+              left: -100,
+              right: -100,
+              bottom: ChainLane.disc + 10,
+              child: Center(
+                child: press(_StartBubble(node.started ? 'Continue' : 'Start')),
+              ),
+            ),
+          _placeLabel(
+            side: side,
+            child: press(
+              ChainLabel(
+                width: labelWidth,
+                side: side,
+                tone: tone,
+                name: levelName(node),
+                kicker: <InlineSpan>[
+                  TextSpan(text: k.level),
+                  if (k.xp case final String xp) ...<InlineSpan>[
+                    const TextSpan(text: ' · '),
+                    TextSpan(
+                      text: xp,
+                      style: earned
+                          ? const TextStyle(color: LandingColors.xp)
+                          : null,
+                    ),
+                  ],
+                  if (k.state case final String s) TextSpan(text: ' · $s'),
+                ],
+              ),
             ),
           ),
-        _placeLabel(
-          side: side,
-          child: ChainLabel(
-            width: labelWidth,
-            side: side,
-            tone: tone,
-            name: levelName(node),
-            kicker: <InlineSpan>[
-              TextSpan(text: k.level),
-              if (k.xp case final String xp) ...<InlineSpan>[
-                const TextSpan(text: ' · '),
-                TextSpan(
-                  text: xp,
-                  style: earned
-                      ? const TextStyle(color: LandingColors.xp)
-                      : null,
-                ),
-              ],
-              if (k.state case final String s) TextSpan(text: ' · $s'),
-            ],
-          ),
-        ),
-      ],
-    );
-
-    final bool off = disabled;
-    return Semantics(
-      button: true,
-      enabled: !off,
-      expanded: off ? null : expanded,
-      label: semanticsLabel,
-      excludeSemantics: true,
-      onTap: off ? null : onPressed,
-      child: GestureDetector(
-        // A passed level opens no card, but pressing it still closes any
-        // other (the web's rule).
-        onTap: onPressed,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          width: ChainLane.disc,
-          height: ChainLane.disc,
-          child: body,
-        ),
+        ],
       ),
     );
   }
+}
+
+/// Hit-tests its children wherever they are drawn, not only inside its own
+/// box: a level's label and Start bubble are drawn outside its 52px disc
+/// (`Clip.none`), and a plain box drops a press there before its children
+/// see it. Its own empty area still takes nothing.
+mixin _HitsWhereDrawn on RenderBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (hitTestChildren(result, position: position) ||
+        (size.contains(position) && hitTestSelf(position))) {
+      result.add(BoxHitTestEntry(this, position));
+      return true;
+    }
+    return false;
+  }
+}
+
+/// [Semantics] whose children take presses outside its box.
+class _SpillSemantics extends Semantics {
+  const _SpillSemantics({required super.properties, super.child})
+    : super.fromProperties(excludeSemantics: true);
+
+  @override
+  RenderSemanticsAnnotations createRenderObject(BuildContext context) =>
+      _RenderSpillSemantics(
+        properties: properties,
+        container: container,
+        explicitChildNodes: explicitChildNodes,
+        excludeSemantics: excludeSemantics,
+        blockUserActions: blockUserActions,
+        localeForSubtree: localeForSubtree,
+        textDirection: Directionality.maybeOf(context),
+      );
+}
+
+class _RenderSpillSemantics extends RenderSemanticsAnnotations
+    with _HitsWhereDrawn {
+  _RenderSpillSemantics({
+    required super.properties,
+    super.container,
+    super.explicitChildNodes,
+    super.excludeSemantics,
+    super.blockUserActions,
+    super.localeForSubtree,
+    super.textDirection,
+  });
+}
+
+/// A [Stack] drawn with `Clip.none` whose children take presses wherever
+/// they are drawn.
+class _SpillStack extends Stack {
+  const _SpillStack({super.children}) : super(clipBehavior: Clip.none);
+
+  @override
+  RenderStack createRenderObject(BuildContext context) => _RenderSpillStack(
+    alignment: alignment,
+    textDirection: textDirection ?? Directionality.maybeOf(context),
+    fit: fit,
+    clipBehavior: clipBehavior,
+  );
+}
+
+class _RenderSpillStack extends RenderStack with _HitsWhereDrawn {
+  _RenderSpillStack({
+    super.alignment,
+    super.textDirection,
+    super.fit,
+    super.clipBehavior,
+  });
 }
 
 /// A label placed beside a 52px tile or disc, centred on it vertically.

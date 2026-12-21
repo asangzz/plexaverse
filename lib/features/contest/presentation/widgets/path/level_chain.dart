@@ -337,7 +337,7 @@ class _LevelChainState extends ConsumerState<LevelChain> {
           final int dayIndex = days.indexOf(day);
           final bool passed = isDayPassed(node);
           final bool open = openId == node.id;
-          final Widget button = PathNodeButton(
+          item = PathNodeButton(
             key: e.current ? _currentKey : ValueKey<String>('level-${node.id}'),
             node: node,
             level: e.level,
@@ -357,12 +357,10 @@ class _LevelChainState extends ConsumerState<LevelChain> {
             side: p.side,
             labelWidth: labelMaxWidth(p, width),
             onPressed: () => _toggle(node),
+            // A passed level is outside the card's region: a press on it
+            // closes the card, as a press anywhere else does.
+            tapRegion: passed ? null : _cardRegion,
           );
-          // A passed level is outside the card's region: a press on it
-          // closes the card, as a press anywhere else does.
-          item = passed
-              ? button
-              : TapRegion(groupId: _cardRegion, child: button);
           if (open && !passed) {
             card = Padding(
               padding: EdgeInsets.only(
