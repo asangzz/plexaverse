@@ -1,41 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/router/zave_routes.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/reimagine_controller.dart';
 import '../../domain/studio_template.dart';
 import '../widgets/ai_tool_image.dart';
-import '../widgets/ai_tool_note.dart';
-import '../widgets/ai_tool_sheet.dart';
-import '../widgets/template_gallery.dart';
+import '../widgets/template_customizer_sheet.dart';
+import '../widgets/template_gallery.dart'
+    show categoryLabel, studioCategoryLabels;
 
-/// **Reimagine** — the web's `/reimagine`.
+/// **Reimagine** — the web's `/reimagine`, in the Landing style.
 ///
-/// Browse the globally-published Studio templates and copy one into your own
-/// designs. Nav visibility is `admin` in v1; the nav gates it, the screen does
-/// not.
+/// Browse the published Studio templates. Each one opens a sheet with the
+/// web's two actions: **Customize** (the web's Preview — fill the template's
+/// title, subtitle and image, render a PNG, share it) and **Use template**
+/// (copy it into your designs, then open the copy in Studio at
+/// `/studio?project=<id>`, as the web redirects).
 ///
-/// ## What this screen can and cannot do, and why
-///
-/// The web page offers two things per tile: **Use Template** (copy → open
-/// Studio) and **Preview** (open `TemplateCustomizer`, fill the design's named
-/// layers, export a PNG). Only the first has a mobile route.
-/// `GET /studio/templates/[id]` and `POST /studio/customize` are not in
-/// `api_paths.dart`, so the customizer is reported as a missing endpoint
-/// rather than stubbed — a live-preview panel wired to nothing would be the
-/// worst version of this screen.
-///
-/// The copy action works end to end, and stops one step short of the web's:
-/// the web redirects to `/studio?project=<id>`, and this app has no Studio
-/// canvas to redirect to. So the sheet confirms where the copy went instead of
-/// pretending to navigate.
-///
-/// ## The mobile hole this fixes
-///
-/// On the web BOTH of a tile's buttons live inside a `group-hover` overlay and
-/// the card itself has no click handler, so `/reimagine` is completely
-/// non-functional on a touch device. Here the tile IS the control.
+/// On the web both actions sit in a hover overlay, so the page does nothing
+/// on a touch screen. Here the tile is the control.
 class ReimaginePage extends ConsumerWidget {
   const ReimaginePage({super.key});
 
@@ -44,275 +29,327 @@ class ReimaginePage extends ConsumerWidget {
     final AsyncValue<List<StudioTemplate>> gallery = ref.watch(
       reimagineControllerProvider,
     );
-    final String? selected = ref.watch(reimagineCategoryProvider);
 
-    return ZaveScaffold(
-      largeTitle: 'Reimagine',
-      subtitle: 'Browse designs and make them yours',
+    return LandingScaffold(
+      header: const LandingBackHeader(),
       body: RefreshIndicator(
-        color: ZaveColors.white,
-        backgroundColor: ZaveColors.deep,
+        color: LandingColors.white,
+        backgroundColor: LandingColors.black,
         onRefresh: () async {
           ref.invalidate(reimagineControllerProvider);
           await ref.read(reimagineControllerProvider.future);
         },
-        child: gallery.when(
-          loading: () => ZaveScrollView(
-            children: <Widget>[
-              const _Intro(),
-              SizedBox(height: ZaveSpace.xl),
-              const GallerySkeleton(aspectRatio: 4 / 3),
-            ],
-          ),
-          error: (Object e, StackTrace _) => ZaveScrollView(
-            children: <Widget>[
-              const _Intro(),
-              SizedBox(height: ZaveSpace.xl),
-              GalleryError(
-                onRetry: () => ref.invalidate(reimagineControllerProvider),
-              ),
-            ],
-          ),
-          data: (List<StudioTemplate> templates) =>
-              _Body(templates: templates, selected: selected),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+          children: <Widget>[
+            const LandingPageTitle('Reimagine', eyebrow: 'STUDIO TEMPLATES'),
+            const SizedBox(height: 12),
+            Text(
+              'Browse designs and make them yours. Fill one in here, or copy '
+              'it into your designs and open it in Studio.',
+              style: LandingType.body(15, color: LandingColors.ink62),
+            ),
+            const SizedBox(height: 24),
+            ...gallery.when(
+              loading: () => <Widget>[
+                const LandingSkeletonGroup(
+                  label: 'Loading templates',
+                  child: Column(
+                    children: <Widget>[
+                      LandingSkeleton(height: 220),
+                      SizedBox(height: 16),
+                      LandingSkeleton(height: 220),
+                    ],
+                  ),
+                ),
+              ],
+              error: (Object e, StackTrace _) => <Widget>[
+                _Message(
+                  title: 'The templates did not load',
+                  body: 'Check your connection and try again.',
+                  action: GhostButton(
+                    label: 'Try again',
+                    onPressed: () =>
+                        ref.invalidate(reimagineControllerProvider),
+                  ),
+                ),
+              ],
+              data: (List<StudioTemplate> templates) => <Widget>[
+                _Gallery(templates: templates),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _Body extends ConsumerWidget {
-  const _Body({required this.templates, required this.selected});
+class _Gallery extends ConsumerWidget {
+  const _Gallery({required this.templates});
 
   final List<StudioTemplate> templates;
-  final String? selected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final String? selected = ref.watch(reimagineCategoryProvider);
     final List<String> categories = studioCategoriesOf(templates);
     final List<StudioTemplate> visible = selected == null
         ? templates
         : templates
               .where((StudioTemplate t) => t.category == selected)
               .toList(growable: false);
+    void select(String? c) =>
+        ref.read(reimagineCategoryProvider.notifier).select(c);
 
-    final TemplateCopyState copy = ref.watch(templateCopyControllerProvider);
+    if (templates.isEmpty) {
+      return const _Message(
+        title: 'Templates are on their way',
+        body:
+            'There are no published Studio templates yet. When there are, '
+            'they show up here.',
+      );
+    }
 
-    return ZaveScrollView(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const _Intro(),
-        SizedBox(height: ZaveSpace.xl),
-
-        if (copy.copied != null) ...<Widget>[
-          _CopiedBanner(
-            name: copy.copied!.name,
-            onDismiss: () =>
-                ref.read(templateCopyControllerProvider.notifier).dismiss(),
+        if (categories.isNotEmpty) ...<Widget>[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: <Widget>[
+                ChipToggle(
+                  label: 'All',
+                  pressed: selected == null,
+                  showCheck: false,
+                  onPressed: () => select(null),
+                ),
+                for (final String c in categories) ...<Widget>[
+                  const SizedBox(width: 8),
+                  ChipToggle(
+                    label: categoryLabel(studioCategoryLabels, c).name,
+                    pressed: selected == c,
+                    showCheck: false,
+                    onPressed: () => select(c),
+                  ),
+                ],
+              ],
+            ),
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 20),
         ],
-        if (copy.error != null) ...<Widget>[
-          ZaveCard(
-            child: AiToolNote(title: 'Copy failed', message: copy.error!),
-          ),
-          SizedBox(height: ZaveSpace.lg),
-        ],
-
-        CategoryBar(
-          categories: categories,
-          selected: selected,
-          labels: studioCategoryLabels,
-          onSelect: (String? c) =>
-              ref.read(reimagineCategoryProvider.notifier).select(c),
-        ),
-        if (categories.isNotEmpty) SizedBox(height: ZaveSpace.xl),
-
-        if (templates.isEmpty)
-          const GalleryEmpty(
-            title: 'Templates are on their way',
-            message:
-                'There are no published Studio templates yet. When there are, '
-                'they show up here and you can copy any of them into your own '
-                'designs.',
-          )
-        else if (visible.isEmpty)
-          const GalleryEmpty(
+        if (visible.isEmpty)
+          _Message(
             title: 'Nothing in this category',
-            message: 'Try another category, or go back to all templates.',
+            body: 'Try another category, or go back to all templates.',
+            action: GhostButton(
+              label: 'Show all',
+              onPressed: () => select(null),
+            ),
           )
         else
           for (final StudioTemplate t in visible) ...<Widget>[
-            TemplateTile(
-              title: t.name,
-              description: t.description,
-              imageUrl: t.thumbnail,
-              imageLabel: t.sizeLabel,
-              // 4:3, the web's Studio-template tile. Festive uses 1:1; the two
-              // galleries differ in exactly this and it is worth keeping.
-              aspectRatio: 4 / 3,
-              badge: t.category == null
-                  ? null
-                  : categoryLabel(studioCategoryLabels, t.category!).name,
-              onTap: () =>
-                  AiToolSheet.show<void>(context, _TemplateSheet(template: t)),
-            ),
-            SizedBox(height: ZaveSpace.md),
+            _Tile(template: t),
+            const SizedBox(height: 16),
           ],
       ],
     );
   }
 }
 
-/// The page's own heading block — the web's emoji + h1 + "AI Spark" pill +
-/// subtitle + two feature pills.
-///
-/// The gradient pill does not survive the port. In Zave a fill means a status,
-/// and "AI Spark" is a name, not a state; the two feature pills (`Free to
-/// copy`, `Full Studio editing`) are statements about the templates, so they
-/// stay as static [ZavePill]s, which is what a non-tappable label is in this
-/// system.
-class _Intro extends StatelessWidget {
-  const _Intro();
+class _Tile extends StatelessWidget {
+  const _Tile({required this.template});
+
+  final StudioTemplate template;
 
   @override
-  // The lead sentence that used to open this block is now the scaffold's
-  // subtitle. Keeping it here as well put the same sentence on screen twice,
-  // once in the collapsing header and once directly under it.
-  Widget build(BuildContext context) => Wrap(
-    spacing: ZaveSpace.sm,
-    runSpacing: ZaveSpace.sm,
-    children: const <Widget>[
-      ZavePill(
-        label: 'Free to copy',
-        color: ZaveColors.green,
-        leading: ZaveDot(ZaveColors.green),
+  Widget build(BuildContext context) {
+    final String? category = template.category;
+    return LandingPressable(
+      onTap: () => LandingSheet.show<void>(
+        context,
+        builder: (BuildContext _) => _TemplateSheet(template: template),
       ),
-      ZavePill(label: 'Edit in Studio on the web', color: ZaveColors.ink62),
-    ],
-  );
+      semanticLabel: 'Open ${template.name}',
+      builder: (BuildContext context, bool pressed) => AnimatedOpacity(
+        duration: const Duration(milliseconds: 120),
+        opacity: pressed ? 0.8 : 1,
+        child: LandingPanel(
+          tone: PanelTone.glass,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: AiToolImage(
+                  source: template.thumbnail,
+                  aspectRatio: 4 / 3,
+                  label: template.sizeLabel,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            template.name,
+                            style: LandingType.body(
+                              17,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const LandingIcon(
+                          LandingIcons.chevronRight,
+                          size: 18,
+                          color: LandingColors.ink55,
+                        ),
+                      ],
+                    ),
+                    if (template.description?.isNotEmpty ?? false) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        template.description!,
+                        style: LandingType.body(14, color: LandingColors.ink62),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: <Widget>[
+                        LandingChip(label: template.sizeLabel),
+                        if (category != null)
+                          LandingChip(
+                            label: categoryLabel(
+                              studioCategoryLabels,
+                              category,
+                            ).name,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-/// What a tile opens: the design at size, its facts, and the one action this
-/// screen has.
-///
-/// One white button, as Zave requires — and it is the right one. The web's
-/// second CTA ("Preview") opens the template customizer, which has no mobile
-/// route; saying so here is the honest form of that button.
+/// A tile's sheet: the design at size and its two actions.
 class _TemplateSheet extends ConsumerWidget {
   const _TemplateSheet({required this.template});
 
   final StudioTemplate template;
 
+  Future<void> _use(BuildContext context, WidgetRef ref) async {
+    await ref.read(templateCopyControllerProvider.notifier).copy(template);
+    final TemplateCopyState after = ref.read(templateCopyControllerProvider);
+    final StudioTemplate? copied = after.copied;
+    if (copied == null || !context.mounted) return;
+    final GoRouter router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    ref.read(templateCopyControllerProvider.notifier).dismiss();
+    // The web's redirect: the copy, open in Studio.
+    await router.push('${ZaveRoutes.studio}?project=${copied.id}');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final TemplateCopyState copy = ref.watch(templateCopyControllerProvider);
     final bool copying = copy.isCopying(template.id);
-    final bool done = copy.didCopy(template.id);
 
-    return AiToolSheet(
-      children: <Widget>[
-        Text('STUDIO TEMPLATE', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
-        Text(template.name, style: ZaveType.h2),
-        if (template.description != null &&
-            template.description!.isNotEmpty) ...<Widget>[
-          SizedBox(height: ZaveSpace.md),
-          Text(template.description!, style: ZaveType.bodyMuted),
-        ],
-        SizedBox(height: ZaveSpace.xl),
-        ClipRRect(
-          borderRadius: ZaveRadius.cardSmBr,
-          child: AiToolImage(
-            source: template.thumbnail,
-            aspectRatio: 4 / 3,
-            fit: BoxFit.contain,
-            label: template.sizeLabel,
+    return LandingSheet(
+      title: template.name,
+      description: template.description,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: AiToolImage(
+              source: template.thumbnail,
+              aspectRatio: 4 / 3,
+              fit: BoxFit.contain,
+              label: template.sizeLabel,
+            ),
           ),
-        ),
-        SizedBox(height: ZaveSpace.lg),
-        Wrap(
-          spacing: ZaveSpace.sm,
-          runSpacing: ZaveSpace.sm,
-          children: <Widget>[
-            ZavePill(label: template.sizeLabel, color: ZaveColors.ink62),
-            if (template.category != null)
-              ZavePill(
-                label: categoryLabel(
-                  studioCategoryLabels,
-                  template.category!,
-                ).name,
-                color: ZaveColors.ink62,
+          const SizedBox(height: 12),
+          Text(
+            '${template.sizeLabel} px',
+            style: LandingType.mono(12, color: LandingColors.ink55),
+          ),
+          const SizedBox(height: 20),
+          if (copy.error != null) ...<Widget>[
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                copy.error!,
+                style: LandingType.body(14, color: LandingColors.error),
               ),
+            ),
+            const SizedBox(height: 12),
           ],
-        ),
-        SizedBox(height: ZaveSpace.xl),
-        ZaveButton(
-          label: done ? 'Copied to your designs' : 'Copy to my designs',
-          kind: ZaveButtonKind.primary,
-          expand: true,
-          busy: copying,
-          onPressed: done || copy.busy
-              ? null
-              : () => ref
-                    .read(templateCopyControllerProvider.notifier)
-                    .copy(template),
-        ),
-        SizedBox(height: ZaveSpace.lg),
-        const AiToolNoteRow(
-          title: 'Editing happens on the web',
-          message:
-              'The copy lands in your Studio designs. The canvas editor is '
-              'web-only by design — Plexa Studio is a Fabric.js canvas, and '
-              'a phone port of it was ruled out rather than half-built — so '
-              'open Plexaverse on the web to move and restyle elements.',
-        ),
-      ],
+          PrimaryButton(
+            label: 'Use template',
+            expand: true,
+            busy: copying,
+            onPressed: copy.busy ? null : () => _use(context, ref),
+          ),
+          const SizedBox(height: 10),
+          GhostButton(
+            label: 'Customize',
+            expand: true,
+            onPressed: copy.busy
+                ? null
+                : () {
+                    Navigator.of(context).pop();
+                    LandingSheet.show<void>(
+                      context,
+                      builder: (BuildContext _) =>
+                          TemplateCustomizerSheet(template: template),
+                    );
+                  },
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Use template copies it into your designs and opens it in '
+            'Studio. Customize fills in its words and image and makes a PNG.',
+            style: LandingType.body(13, color: LandingColors.ink55),
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// Confirmation that a copy landed, shown on the gallery after the sheet
-/// closes.
-///
-/// Green, because it names a completed state. The web redirects into Studio at
-/// this point; there is no Studio here to redirect to, so the screen says
-/// where the design went instead.
-class _CopiedBanner extends StatelessWidget {
-  const _CopiedBanner({required this.name, required this.onDismiss});
+class _Message extends StatelessWidget {
+  const _Message({required this.title, required this.body, this.action});
 
-  final String name;
-  final VoidCallback onDismiss;
+  final String title;
+  final String body;
+  final Widget? action;
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
+  Widget build(BuildContext context) => LandingPanel(
+    padding: const EdgeInsets.all(24),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            const ZaveDot(ZaveColors.green),
-            SizedBox(width: ZaveSpace.sm),
-            Expanded(
-              child: Text(
-                'COPIED',
-                style: ZaveType.kicker.copyWith(color: ZaveColors.green),
-              ),
-            ),
-            ZaveIconButton(
-              icon: const Icon(AppIcons.close),
-              tooltip: 'Dismiss',
-              onPressed: onDismiss,
-            ),
-          ],
-        ),
-        SizedBox(height: ZaveSpace.md),
-        Text(name, style: ZaveType.h3),
-        SizedBox(height: ZaveSpace.sm),
-        Text(
-          'It is in your Studio designs. Open Plexaverse on the web to edit '
-          'it.',
-          style: ZaveType.caption,
-        ),
+        LandingCardTitle(title: title),
+        const SizedBox(height: 8),
+        Text(body, style: LandingType.body(15, color: LandingColors.ink62)),
+        if (action != null) ...<Widget>[const SizedBox(height: 16), action!],
       ],
     ),
   );

@@ -12,6 +12,7 @@ import '../domain/ai_tools_repository.dart';
 import '../domain/festive_template.dart';
 import '../domain/headshot_session.dart';
 import '../domain/studio_template.dart';
+import '../domain/template_layers.dart';
 
 /// Dio-backed [AiToolsRepository].
 ///
@@ -121,6 +122,43 @@ class ApiAiToolsRepository implements AiToolsRepository {
     // `StudioTemplate` models the list projection; json_serializable ignores
     // the extra keys, so the same type reads both shapes.
     return StudioTemplate.fromJson(design);
+  });
+
+  @override
+  Future<TemplateLayers> fetchTemplateLayers(String templateId) =>
+      _guard(() async {
+        final Response<Map<String, dynamic>> response = await _client
+            .get<Map<String, dynamic>>(ApiPaths.studioTemplate(templateId));
+        final Object? template = response.data?['template'];
+        return TemplateLayers.fromDesign(
+          template is Map ? template['data'] : null,
+        );
+      });
+
+  @override
+  Future<String> customizeTemplate({
+    required String templateId,
+    String? title,
+    String? subtitle,
+    String? imageData,
+  }) => _guard(() async {
+    final Response<Map<String, dynamic>> response = await _client
+        .post<Map<String, dynamic>>(
+          ApiPaths.studioCustomize,
+          data: <String, dynamic>{
+            'templateId': templateId,
+            'customizations': <String, dynamic>{
+              if (title != null && title.isNotEmpty) 'title': title,
+              if (subtitle != null && subtitle.isNotEmpty) 'subtitle': subtitle,
+              'imageData': ?imageData,
+            },
+          },
+        );
+    final Object? url = response.data?['imageUrl'];
+    if (url is! String || !url.startsWith('data:image/')) {
+      throw const AiToolFailure('The poster did not come back. Try again.');
+    }
+    return url;
   });
 
   @override
@@ -321,6 +359,31 @@ class FakeAiToolsRepository implements AiToolsRepository {
       isPublic: false,
       isTemplate: false,
     );
+  }
+
+  @override
+  Future<TemplateLayers> fetchTemplateLayers(String templateId) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    return const TemplateLayers(
+      hasTitle: true,
+      hasSubtitle: true,
+      hasImage: true,
+      title: 'Three things I learned this quarter',
+      subtitle: 'A short thread',
+    );
+  }
+
+  @override
+  Future<String> customizeTemplate({
+    required String templateId,
+    String? title,
+    String? subtitle,
+    String? imageData,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    // A 1x1 transparent PNG: enough for the preview and the share sheet.
+    return 'data:image/png;base64,'
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
   }
 
   @override
