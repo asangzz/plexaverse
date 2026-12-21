@@ -5,13 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:plexaverse/core/ui/zave/zave_kit.dart';
 import 'package:plexaverse/features/contest/application/contest_controllers.dart';
 import 'package:plexaverse/features/contest/application/contest_home_controllers.dart';
 import 'package:plexaverse/features/contest/data/contest_repositories.dart';
 import 'package:plexaverse/features/contest/domain/contest_repository.dart';
 import 'package:plexaverse/features/contest/domain/levels_words.dart';
-import 'package:plexaverse/features/contest/presentation/widgets/contest_section_bar.dart';
+import 'package:plexaverse/features/contest/presentation/widgets/levels_page_words.dart';
 import 'package:plexaverse/features/contest/presentation/widgets/rail/daily_quests.dart';
 import 'package:plexaverse/features/plexa/presentation/widgets/plexa_moment.dart';
 import 'package:plexaverse/features/settings/data/settings_repositories.dart';
@@ -219,7 +218,7 @@ void main() {
         }),
       ],
     );
-    expect(find.text('Could not load your levels'), findsOneWidget);
+    expect(find.text('Couldn’t load your levels'), findsOneWidget);
     expect(
       find.text('No connection. Check your network and try again.'),
       findsOneWidget,
@@ -266,9 +265,9 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpContestPage(tester, scenario: FakeContestScenario.notJoined);
-    expect(find.text('DAY 11'), findsOneWidget);
-    expect(find.text('WEEK 2 · DAY 11'), findsOneWidget);
-    expect(find.text('Your levels'), findsOneWidget);
+    expect(find.text(kLevelsHeadline), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
+    expect(find.text('XP this round'), findsOneWidget);
     expect(showsMoment(tester, PlexaMomentClip.contestJoined), isTrue);
     for (final String text in allText(tester)) {
       expect(text.toLowerCase().contains('join the'), isFalse, reason: text);
@@ -285,15 +284,13 @@ void main() {
         settingsRepositoryProvider.overrideWithValue(consents),
       ],
     );
-    final Finder toggle = find.byWidgetPredicate(
-      (Widget w) => w is ZaveSwitch && w.semanticLabel == kNameToggleLabel,
-    );
+    final Finder toggle = find.bySemanticsLabel(kNameToggleLabel);
     await Scrollable.ensureVisible(tester.element(toggle), alignment: 0.5);
     await settle(tester);
     expect(find.text(kNameToggleDetail), findsOneWidget);
     expect(
-      tester.widget<ZaveSwitch>(toggle).value,
-      isFalse,
+      tester.getSemantics(toggle),
+      isSemantics(hasToggledState: true, isToggled: false),
       reason: 'consent is an act, so the switch starts off',
     );
     await tester.tap(toggle);
@@ -307,7 +304,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpContestPage(tester, scenario: FakeContestScenario.upcoming);
-    expect(find.text('OPENS 15 NOV 2026'), findsOneWidget);
+    expect(find.text('Opens 15 Nov 2026'), findsOneWidget);
     expect(
       find.text(
         'Level 1 opens on 15 Nov 2026. You are in: there is nothing to join.',
@@ -373,25 +370,24 @@ void main() {
         ),
       ],
     );
-    expect(find.text('OPENS 15 NOV 2026'), findsOneWidget);
+    expect(find.text('Opens 15 Nov 2026'), findsOneWidget);
     expect(find.text('Your levels'), findsOneWidget);
   });
 
-  testWidgets('running: the standing, the week and START on today’s level, '
-      'brought into view', (WidgetTester tester) async {
+  testWidgets('running: Today first, with Start on today’s level in view; '
+      'the standing, the rail and the board follow; This week shows every '
+      'day', (WidgetTester tester) async {
     await pumpContestPage(tester);
-    expect(find.text('DAY 11'), findsOneWidget);
-    expect(find.text('10'), findsWidgets, reason: 'the streak');
-    expect(find.text('1,240 XP'), findsOneWidget);
-    expect(find.text('WEEK 2 · DAY 11'), findsOneWidget);
-    expect(find.text('WED · DAY 11 · TODAY'), findsOneWidget);
-    expect(find.text('SUN · DAY 8'), findsOneWidget);
-    expect(find.text('START'), findsOneWidget);
-    // Today's level is several days down the week, and the page opens on it.
-    final Rect start = tester.getRect(find.text('START'));
+    expect(find.text(kLevelsHeadline), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
+    final Rect start = tester.getRect(find.text('Start'));
     expect(start.top, greaterThan(0));
     expect(start.bottom, lessThan(667));
-    // The rail and the board follow the path.
+    // The standing: days in a row, XP this round, levels done today.
+    expect(find.text('10'), findsWidgets, reason: 'the streak');
+    expect(find.text('days in a row'), findsOneWidget);
+    expect(find.text('1,240'), findsOneWidget);
+    expect(find.text('XP this round'), findsOneWidget);
     for (final String title in <String>[
       'Top 10 win a profile shoutout',
       'Daily quests',
@@ -401,27 +397,12 @@ void main() {
       expect(find.text(title), findsWidgets, reason: title);
     }
     expect(find.text('Finish today’s lesson'), findsOneWidget);
-    expect(find.text('Scoring paused'), findsNothing);
-  });
+    expect(find.text('Scoring is paused.'), findsNothing);
 
-  testWidgets('the section bar takes the learner to each section', (
-    WidgetTester tester,
-  ) async {
-    await pumpContestPage(tester);
-    Finder tab(String label) => find.descendant(
-      of: find.byType(ContestSectionBar),
-      matching: find.text(label),
-    );
-    await tester.tap(tab('Quests'));
+    await tester.tap(find.text(kWeekTab));
     await settle(tester);
-    final double quests = tester.getRect(find.text('Daily quests')).top;
-    expect(quests, lessThan(200), reason: 'brought to the top');
-    await tester.tap(tab('Top learners'));
-    await settle(tester);
-    expect(tester.getRect(find.text('Top learners').last).top, lessThan(200));
-    await tester.tap(tab('Path'));
-    await settle(tester);
-    expect(tester.getRect(find.text('WEEK 2 · DAY 11')).top, lessThan(200));
+    expect(find.text('Wed · Day 11 · Today'), findsOneWidget);
+    expect(find.text('Sun · Day 8'), findsOneWidget);
   });
 
   // Review of 24 Nov 2026 (FL1): there is no join card any more, and a learner
@@ -433,10 +414,11 @@ void main() {
       WidgetTester tester,
     ) async {
       await pumpContestPage(tester, repo: _FreeDaysLeft(12));
+      expect(find.text(freeDaysHeading(12)), findsOneWidget);
       expect(
         find.text(
-          '12 free days of XP left in this round. After that, XP counts only '
-          'while you have a Plexaverse plan — the lessons stay open either way.',
+          'After that, XP and days in a row count only with a plan. Lessons '
+          'stay open.',
         ),
         findsOneWidget,
       );
@@ -444,13 +426,17 @@ void main() {
         find.byKey(const ValueKey<String>('free-days-line')),
         findsOneWidget,
       );
-      expect(find.text('Scoring paused'), findsNothing);
+      expect(find.text('Scoring is paused.'), findsNothing);
     });
 
-    testWidgets('“1 free day”, singular', (WidgetTester tester) async {
+    testWidgets('the last day, said as within a day', (
+      WidgetTester tester,
+    ) async {
       await pumpContestPage(tester, repo: _FreeDaysLeft(1));
-      expect(freeDaysLine(1), startsWith('1 free day of XP left'));
-      expect(find.text(freeDaysLine(1)), findsOneWidget);
+      expect(
+        find.text('Your free days of XP end within a day.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('gone once the days are used up', (WidgetTester tester) async {
@@ -463,7 +449,7 @@ void main() {
 
     testWidgets('never beside the paused notice', (WidgetTester tester) async {
       await pumpContestPage(tester, scenario: FakeContestScenario.paused);
-      expect(find.text('Scoring paused'), findsOneWidget);
+      expect(find.text('Scoring is paused.'), findsOneWidget);
       expect(
         find.byKey(const ValueKey<String>('free-days-line')),
         findsNothing,
@@ -478,10 +464,11 @@ void main() {
       tester,
       scenario: FakeContestScenario.paused,
     );
-    expect(find.text('Scoring paused'), findsOneWidget);
+    expect(find.text('Scoring is paused.'), findsOneWidget);
     expect(
       find.text(
-        'Your 7 free days is over. Lessons stay open, but XP has stopped until you have a plan.',
+        'XP and days in a row have stopped. Lessons stay open. A plan '
+        'restarts both from the day it starts.',
       ),
       findsOneWidget,
     );
@@ -500,12 +487,9 @@ void main() {
         ),
       ],
     );
-    expect(
-      find.text('This week’s path is not ready yet. Refresh in a moment.'),
-      findsOneWidget,
-    );
+    expect(find.text(kWeekNotReady), findsOneWidget);
     expect(find.text('This week is not in yet.'), findsNWidgets(2));
-    expect(find.text('START'), findsNothing);
+    expect(find.text('Start'), findsNothing);
   });
 
   testWidgets('a path that fails is said in words; the prize and board stay', (
@@ -520,7 +504,7 @@ void main() {
         ),
       ],
     );
-    expect(find.text('Could not load this week'), findsOneWidget);
+    expect(find.text('Couldn’t load today’s levels'), findsOneWidget);
     expect(find.text('Top 10 win a profile shoutout'), findsOneWidget);
     expect(find.text('This week is not in yet.'), findsNWidgets(2));
   });
@@ -553,8 +537,9 @@ void main() {
         FakeContestWorld.reset();
         // settle() fails the test on any exception, overflow included.
         await pumpContestPage(tester, scenario: s, size: size);
+        // The page's own scroll (the level chain scrolls inside it).
         await tester.drag(
-          find.byType(SingleChildScrollView),
+          find.byType(Scrollable).first,
           const Offset(0, -4000),
         );
         await settle(tester);
