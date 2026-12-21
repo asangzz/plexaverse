@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/landing/landing_kit.dart';
-import '../../../../core/ui/zave/zave_kit.dart' show ZaveButtonKind;
 import '../../application/billing_state_controller.dart';
 import '../../domain/pricing_repository.dart';
 
@@ -31,7 +30,6 @@ class BillingStatePicker extends StatefulWidget {
     this.busy = false,
     this.error,
     this.submitLabel = 'Save',
-    this.submitKind = ZaveButtonKind.primary,
     this.showQuestion = false,
     this.onCancel,
     super.key,
@@ -53,10 +51,6 @@ class BillingStatePicker extends StatefulWidget {
   /// The button's words. "Continue" in onboarding, "Save and continue"
   /// before a payment.
   final String submitLabel;
-
-  /// Kept for callers (onboarding, the way back). In the Landing kit every
-  /// submit is the white primary button, so it no longer changes the look.
-  final ZaveButtonKind submitKind;
 
   /// Print the question as a heading. Onboarding leaves it to Plexa's line
   /// above the panel.
@@ -376,7 +370,6 @@ class BillingStateForm extends ConsumerWidget {
     this.onCancel,
     this.showQuestion = false,
     this.submitLabel = 'Save',
-    this.submitKind = ZaveButtonKind.primary,
     super.key,
   });
 
@@ -389,7 +382,6 @@ class BillingStateForm extends ConsumerWidget {
   final VoidCallback? onCancel;
   final bool showQuestion;
   final String submitLabel;
-  final ZaveButtonKind submitKind;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -404,7 +396,6 @@ class BillingStateForm extends ConsumerWidget {
           ? billingStateSaveError(save.error!)
           : null,
       submitLabel: submitLabel,
-      submitKind: submitKind,
       showQuestion: showQuestion,
       onSubmit: (String code) async {
         final SavedBillingState? saved = await ref
