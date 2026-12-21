@@ -110,15 +110,18 @@ void main() {
     // make them pass vacuously.
     final List<(String, int, Set<String>)> all = scaffolds().toList();
     // The Landing port moved many pages onto LandingScaffold / LandingBackHeader,
-    // so fewer ZaveScaffolds remain (4 on 21 Dec 2026, after Studio and the
-    // company pages moved); the guard only needs "the scan found some".
+    // so few ZaveScaffolds remain; the guard only needs "the scan found
+    // some".
     expect(all, isNotEmpty);
 
     final Set<String> named = <String>{
       for (final (_, _, Set<String> a) in all)
         ...a.where((String k) => k == 'title' || k == 'largeTitle'),
     };
-    expect(named, containsAll(<String>['title', 'largeTitle']));
+    // Only the Zave styleguide page still draws a ZaveScaffold (21 Dec 2026,
+    // after the mission pages moved to the Landing kit), and it passes
+    // `title`; reading that is the guard that the parser still works.
+    expect(named, contains('title'));
 
     // Settings used to pin the comma-in-a-comment case here; it is a
     // Landing page now and draws no ZaveScaffold, so `named` above is the

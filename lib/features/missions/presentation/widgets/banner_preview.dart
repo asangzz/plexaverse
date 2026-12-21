@@ -2,19 +2,19 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/mission_models.dart';
 
 /// Renders a Studio banner design at whatever size it is given.
 ///
 /// ## Why this draws raw colours and a raw TextStyle
 ///
-/// Everything else in this app is built from Zave tokens, and must be. This
+/// Everything else in this app is built from the Landing kit's tokens, and must be. This
 /// widget is the exception, and the reason is that it is not drawing APP
 /// CHROME — it is drawing the user's artwork. The fills, sizes and weights are
-/// DATA that came from the Studio design, and forcing them onto the Zave scale
+/// DATA that came from the Studio design, and forcing them onto the kit's scale
 /// would render a banner that does not match the one LinkedIn ends up showing.
-/// The card AROUND this preview is ordinary Zave glass.
+/// The card AROUND this preview is ordinary kit glass.
 ///
 /// ## The maths is the web's
 ///
@@ -46,7 +46,7 @@ class BannerPreview extends StatelessWidget {
           final double boxHeight = constraints.maxHeight;
 
           return ClipRRect(
-            borderRadius: ZaveRadius.cardSmBr,
+            borderRadius: BorderRadius.circular(16),
             child: ColoredBox(
               color: parseCssColor(canvas.background) ?? kBannerFallbackGround,
               child: Stack(
@@ -211,7 +211,7 @@ class _ElementText extends StatelessWidget {
           fontSize: size <= 0 ? 1 : size,
           fontWeight: _weight(element.fontWeight),
           height: 1.1,
-          color: parseCssColor(element.fill) ?? ZaveColors.white,
+          color: parseCssColor(element.fill) ?? LandingColors.white,
         ),
       ),
     );

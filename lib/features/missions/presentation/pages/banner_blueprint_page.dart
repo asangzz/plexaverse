@@ -3,9 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/links/linkedin.dart';
-import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/missions_controllers.dart';
 import '../../domain/missions_repository.dart';
 import '../widgets/banner_preview.dart';
@@ -124,133 +123,125 @@ class _BannerBlueprintPageState extends ConsumerState<BannerBlueprintPage> {
       bannerBlueprintControllerProvider,
     );
 
-    return ZaveScaffold(
-      largeTitle: 'Banner Blueprint',
-      leading: ZaveIconButton(
-        icon: const Icon(AppIcons.back),
-        tooltip: 'Back to roadmap',
-        onPressed: () => context.pop(),
-      ),
-      body: ZaveScrollView(
-        children: <Widget>[
-          Text(
-            "Pick a template. Your name and position are filled in "
-            'automatically.',
-            style: ZaveType.lead,
+    return MissionPage(
+      title: 'Banner Blueprint',
+      onBack: () => context.pop(),
+      children: <Widget>[
+        Text(
+          'Pick a template. Your name and position are filled in '
+          'automatically.',
+          style: LandingType.body(16, height: 1.55, color: LandingColors.ink62),
+        ),
+
+        const SizedBox(height: 24),
+
+        // ── Position ──
+        profile.when(
+          loading: () => const MissionSkeleton(height: 96),
+          error: (Object e, StackTrace _) => MissionErrorCard(
+            title: 'Your profile did not load.',
+            detail:
+                'The banner is personalised from your name and position, and '
+                'that read did not come back.',
+            onRetry: () => ref.invalidate(missionProfileControllerProvider),
           ),
+          data: (MissionProfile p) {
+            _seed(p);
+            // No `onChanged`: the carousel listens to this controller
+            // directly, which is the only thing the typed text feeds.
+            return LandingField(
+              controller: _position,
+              label: 'Your position',
+              placeholder: 'e.g. Founder & CEO',
+            );
+          },
+        ),
 
-          SizedBox(height: ZaveSpace.xl),
+        const SizedBox(height: 24),
 
-          // ── Position ──
-          profile.when(
-            loading: () => const MissionSkeleton(height: 96),
-            error: (Object e, StackTrace _) => MissionErrorCard(
-              title: 'Your profile did not load.',
-              detail:
-                  'The banner is personalised from your name and position, and '
-                  'that read did not come back.',
-              onRetry: () => ref.invalidate(missionProfileControllerProvider),
-            ),
-            data: (MissionProfile p) {
-              _seed(p);
-              // No `onChanged`: the carousel listens to this controller
-              // directly, which is the only thing the typed text feeds.
-              return ZaveField(
-                controller: _position,
-                label: 'Your position',
-                hint: 'e.g. Founder & CEO',
-              );
-            },
+        // ── Carousel ──
+        templates.when(
+          loading: () => const MissionSkeleton(height: 180),
+          error: (Object e, StackTrace _) => MissionErrorCard(
+            title: 'Templates did not load.',
+            detail:
+                'The banner templates come from Plexa Studio. Nothing is '
+                'lost — try again.',
+            onRetry: () => ref.invalidate(bannerTemplatesProvider),
           ),
-
-          SizedBox(height: ZaveSpace.xl),
-
-          // ── Carousel ──
-          templates.when(
-            loading: () => const MissionSkeleton(height: 180),
-            error: (Object e, StackTrace _) => MissionErrorCard(
-              title: 'Templates did not load.',
-              detail:
-                  'The banner templates come from Plexa Studio. Nothing is '
-                  'lost — try again.',
-              onRetry: () => ref.invalidate(bannerTemplatesProvider),
-            ),
-            data: (List<BannerTemplate> list) => list.isEmpty
-                ? const _NoTemplates()
-                : ListenableBuilder(
-                    listenable: _carouselInputs,
-                    builder: (BuildContext context, Widget? _) =>
-                        _carousel(list, profile),
-                  ),
-          ),
-
-          SizedBox(height: ZaveSpace.xl),
-
-          if (form.notice case final MissionNotice notice) ...<Widget>[
-            MissionMessage(text: notice.text, tone: notice.tone),
-            SizedBox(height: ZaveSpace.lg),
-          ],
-
-          ZaveCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Padding(
-                      padding: EdgeInsets.only(top: ZaveSpace.xs + 2),
-                      child: const ZaveDot(ZaveColors.peri),
-                    ),
-                    SizedBox(width: ZaveSpace.sm),
-                    Expanded(
-                      child: Text(
-                        'Save the banner, then set it as your LinkedIn '
-                        'cover photo.',
-                        style: ZaveType.caption,
-                      ),
-                    ),
-                  ],
+          data: (List<BannerTemplate> list) => list.isEmpty
+              ? const _NoTemplates()
+              : ListenableBuilder(
+                  listenable: _carouselInputs,
+                  builder: (BuildContext context, Widget? _) =>
+                      _carousel(list, profile),
                 ),
-                SizedBox(height: ZaveSpace.md),
-                const WatchHow(
-                  guide: GuideId.banner,
-                  variant: WatchHowVariant.pill,
-                ),
-                SizedBox(height: ZaveSpace.md),
-                // "…from the LinkedIn app or the web" used to end that
-                // sentence — an instruction to go and find it. The web opens
-                // the bare domain here for the same reason this does: the
-                // cover-photo editor has no addressable URL.
-                ZaveButton(
-                  label: 'Open LinkedIn',
-                  icon: const Icon(AppIcons.openExternal),
-                  expand: true,
-                  onPressed: () =>
-                      openLinkAndReport(context, ref, linkedInHomeUrl),
-                ),
-                SizedBox(height: ZaveSpace.lg),
-                ZaveButton(
-                  label: 'Save this banner',
-                  icon: const Icon(AppIcons.share),
-                  expand: true,
-                  busy: form.saving,
-                  onPressed: form.saving
-                      ? null
-                      : () => _form.saveBanner(_bannerKey),
-                ),
-                SizedBox(height: ZaveSpace.lg),
-                ZaveButton.primary(
-                  label: 'Finish step',
-                  onPressed: _finish,
-                  busy: form.finishing,
-                  expand: true,
-                ),
-              ],
-            ),
-          ),
+        ),
+
+        const SizedBox(height: 24),
+
+        if (form.notice case final MissionNotice notice) ...<Widget>[
+          MissionMessage(text: notice.text, tone: notice.tone),
+          const SizedBox(height: 16),
         ],
-      ),
+
+        MissionCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: MissionDot(LandingColors.lavender),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Save the banner, then set it as your LinkedIn '
+                      'cover photo.',
+                      style: missionBodyStyle,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const WatchHow(
+                guide: GuideId.banner,
+                variant: WatchHowVariant.pill,
+              ),
+              const SizedBox(height: 12),
+              // The web opens the bare domain here for the same reason this
+              // does: the cover-photo editor has no addressable URL.
+              GhostButton(
+                label: 'Open LinkedIn',
+                trailingIcon: LandingIcons.external,
+                expand: true,
+                onPressed: () =>
+                    openLinkAndReport(context, ref, linkedInHomeUrl),
+              ),
+              const SizedBox(height: 10),
+              GhostButton(
+                label: 'Save this banner',
+                icon: LandingIcons.download,
+                expand: true,
+                busy: form.saving,
+                onPressed: form.saving
+                    ? null
+                    : () => _form.saveBanner(_bannerKey),
+              ),
+              const SizedBox(height: 10),
+              PrimaryButton(
+                label: 'Finish step',
+                onPressed: _finish,
+                busy: form.finishing,
+                expand: true,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -287,20 +278,19 @@ class _BannerBlueprintPageState extends ConsumerState<BannerBlueprintPage> {
                   .normalised();
 
               return Padding(
-                padding: EdgeInsets.symmetric(horizontal: ZaveSpace.sm),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: AnimatedOpacity(
-                  duration: ZaveMotion.fast,
-                  curve: ZaveMotion.curve,
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
                   opacity: active ? 1 : 0.4,
                   child: AnimatedScale(
-                    duration: ZaveMotion.fast,
-                    curve: ZaveMotion.curve,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOut,
                     scale: active ? 1 : 0.94,
-                    child: ZaveCard(
-                      // The active card takes the `now` fill step — "this is
-                      // the one" — which is the one correct use of that step.
-                      isNow: active,
-                      padding: EdgeInsets.all(ZaveSpace.md),
+                    child: LandingPanel(
+                      tone: PanelTone.glass,
+                      radius: 24,
+                      padding: const EdgeInsets.all(12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
@@ -315,10 +305,13 @@ class _BannerBlueprintPageState extends ConsumerState<BannerBlueprintPage> {
                                   child: BannerPreview(design: design),
                                 )
                               : BannerPreview(design: design),
-                          SizedBox(height: ZaveSpace.sm),
+                          const SizedBox(height: 8),
                           Text(
-                            template.name.toUpperCase(),
-                            style: ZaveType.kicker,
+                            template.name,
+                            style: LandingType.mono(
+                              12,
+                              color: LandingColors.ink62,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -332,23 +325,25 @@ class _BannerBlueprintPageState extends ConsumerState<BannerBlueprintPage> {
           ),
         ),
 
-        SizedBox(height: ZaveSpace.md),
+        const SizedBox(height: 12),
 
         // Page indicators. The active one stretches rather than changing
         // colour — position is the status here, not hue.
         Center(
           child: Wrap(
-            spacing: ZaveSpace.sm,
+            spacing: 6,
             children: <Widget>[
               for (int i = 0; i < templates.length; i++)
                 AnimatedContainer(
-                  duration: ZaveMotion.fast,
-                  curve: ZaveMotion.curve,
-                  height: 6,
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
+                  height: 4,
                   width: i == index ? 40 : 10,
                   decoration: BoxDecoration(
-                    color: i == index ? ZaveColors.white : ZaveColors.rule,
-                    borderRadius: ZaveRadius.pillBr,
+                    color: i == index
+                        ? LandingColors.white
+                        : LandingColors.tickOff,
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
             ],
@@ -365,9 +360,22 @@ class _NoTemplates extends StatelessWidget {
   const _NoTemplates();
 
   @override
-  Widget build(BuildContext context) => const ZaveEmptyState(
-    kicker: 'NO TEMPLATES YET',
-    title: 'Nothing to start from',
-    body: 'There are no banner templates in the Studio library right now.',
+  Widget build(BuildContext context) => MissionCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const LandingChip(label: 'No templates yet', dot: LandingColors.ink45),
+        const SizedBox(height: 14),
+        Text(
+          'Nothing to start from',
+          style: LandingType.body(17, weight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'There are no banner templates in the Studio library right now.',
+          style: missionBodyStyle,
+        ),
+      ],
+    ),
   );
 }
