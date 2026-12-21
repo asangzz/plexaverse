@@ -1,22 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/headshot_session.dart';
 
-/// The four-node progress strip above the headshot wizard.
-///
-/// The web paints three different steppers across three pages in this family
-/// (bare circles + bars, pills with inner circles, circles + labels +
-/// connectors). This is one, in Zave's own language:
-///
-///   • **current** inverts to solid white with ink numerals — the same
-///     selection language as a chip or the active nav item.
-///   • **done** is [ZaveColors.green], because green means done.
-///   • **ahead** is glass at rest with ink-45 numerals.
-///
-/// It scrolls horizontally, as the web's does, because four labelled nodes do
-/// not fit across a phone.
+/// The four-node progress strip above the headshot wizard, in the Landing
+/// kit: the current step is solid white with black numerals, a done step is
+/// the live green with a check, a step ahead is glass. It scrolls
+/// horizontally, as the web's does, because four labelled nodes do not fit
+/// across a phone.
 class HeadshotStepper extends StatelessWidget {
   const HeadshotStepper({required this.current, super.key});
 
@@ -25,7 +16,7 @@ class HeadshotStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: ZaveSpace.minTapTarget,
+      height: LandingSize.hit,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.zero,
@@ -33,8 +24,9 @@ class HeadshotStepper extends StatelessWidget {
         separatorBuilder: (BuildContext _, int _) => Center(
           child: Container(
             height: 1,
-            width: ZaveSpace.lg,
-            color: ZaveColors.rule,
+            width: 16,
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            color: LandingColors.ghostLine,
           ),
         ),
         itemBuilder: (BuildContext _, int index) {
@@ -64,48 +56,51 @@ class _Node extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color fg = now
-        ? ZaveColors.ink
-        : (done ? ZaveColors.green : ZaveColors.ink45);
+        ? LandingColors.black
+        : (done ? LandingColors.live : LandingColors.ink50);
 
     return Semantics(
-      label: step.label,
+      label:
+          'Step ${index + 1}, ${step.label}'
+          '${now ? ', current' : (done ? ', done' : '')}',
       selected: now,
+      excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           AnimatedContainer(
-            duration: ZaveMotion.fast,
-            curve: ZaveMotion.curve,
-            height: ZaveSpace.iconBtn,
-            width: ZaveSpace.iconBtn,
+            duration: const Duration(milliseconds: 150),
+            height: 32,
+            width: 32,
             decoration: BoxDecoration(
-              color: now ? ZaveColors.white : ZaveGlass.controlFill,
+              color: now ? LandingColors.white : LandingColors.glass,
               shape: BoxShape.circle,
               border: Border.all(
                 color: now
-                    ? ZaveColors.white
-                    : (done ? ZaveColors.green : ZaveGlass.controlBorder),
-                width: 1,
+                    ? LandingColors.white
+                    : (done ? LandingColors.live : LandingColors.glassLine),
               ),
             ),
             child: Center(
               child: done
-                  ? const Icon(
-                      AppIcons.check,
+                  ? const LandingIcon(
+                      LandingIcons.check,
                       size: 16,
-                      color: ZaveColors.green,
+                      color: LandingColors.live,
                     )
                   : Text(
                       '${index + 1}',
-                      style: ZaveType.label.copyWith(color: fg),
+                      style: LandingType.mono(13, color: fg),
                     ),
             ),
           ),
-          SizedBox(width: ZaveSpace.sm),
+          const SizedBox(width: 8),
           Text(
             step.label,
-            style: ZaveType.label.copyWith(
-              color: now ? ZaveColors.white : ZaveColors.ink45,
+            style: LandingType.body(
+              14,
+              weight: now ? FontWeight.w600 : FontWeight.w400,
+              color: now ? LandingColors.white : LandingColors.ink50,
             ),
           ),
         ],

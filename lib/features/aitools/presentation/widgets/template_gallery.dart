@@ -1,64 +1,53 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import 'ai_tool_image.dart';
 
 /// How a category slug is written for a human.
 ///
-/// The web pairs each slug with an emoji AND a two-colour gradient, and paints
-/// the selected chip in that gradient. The emoji and the name carry over; the
-/// gradients do not. Zave's first rule is that colour only ever names a status,
-/// and "this chip is selected" is already said — loudly — by the inversion to
-/// solid white. Ten decorative gradients would be ten colours that mean
-/// nothing, on the one control whose colour already means something.
+/// The web pairs each slug with an emoji and a two-colour gradient. Neither
+/// carries over: the product's copy has no emoji, and in the Landing kit
+/// "this chip is selected" is said by the chip's own pressed state.
 class CategoryLabel {
-  const CategoryLabel(this.emoji, this.name);
+  const CategoryLabel(this.name);
 
-  final String emoji;
   final String name;
 }
 
 /// Reimagine's categories — the Studio design taxonomy.
 const Map<String, CategoryLabel> studioCategoryLabels = <String, CategoryLabel>{
-  'social_media': CategoryLabel('📱', 'Social Media'),
-  'automate_posts_personal': CategoryLabel('📝', 'Automate Posts'),
-  'automate_posts_company': CategoryLabel('🏢', 'Company Posts'),
-  'presentation': CategoryLabel('📊', 'Presentation'),
-  'marketing': CategoryLabel('📣', 'Marketing'),
-  'banner': CategoryLabel('🎨', 'Banner'),
-  'infographic': CategoryLabel('📈', 'Infographic'),
-  'general': CategoryLabel('✨', 'General'),
+  'social_media': CategoryLabel('Social Media'),
+  'automate_posts_personal': CategoryLabel('Automate Posts'),
+  'automate_posts_company': CategoryLabel('Company Posts'),
+  'presentation': CategoryLabel('Presentation'),
+  'marketing': CategoryLabel('Marketing'),
+  'banner': CategoryLabel('Banner'),
+  'infographic': CategoryLabel('Infographic'),
+  'general': CategoryLabel('General'),
 };
 
 /// Festive's categories — occasions.
 const Map<String, CategoryLabel> festiveCategoryLabels =
     <String, CategoryLabel>{
-      'new_year': CategoryLabel('🎆', 'New Year'),
-      'diwali': CategoryLabel('🪔', 'Diwali'),
-      'christmas': CategoryLabel('🎄', 'Christmas'),
-      'holi': CategoryLabel('🎨', 'Holi'),
-      'eid': CategoryLabel('🌙', 'Eid'),
-      'republic_day': CategoryLabel('🇮🇳', 'Republic Day'),
-      'independence_day': CategoryLabel('🇮🇳', 'Independence Day'),
-      'birthday': CategoryLabel('🎂', 'Birthday'),
-      'anniversary': CategoryLabel('💝', 'Anniversary'),
-      'general': CategoryLabel('🎉', 'General'),
+      'new_year': CategoryLabel('New Year'),
+      'diwali': CategoryLabel('Diwali'),
+      'christmas': CategoryLabel('Christmas'),
+      'holi': CategoryLabel('Holi'),
+      'eid': CategoryLabel('Eid'),
+      'republic_day': CategoryLabel('Republic Day'),
+      'independence_day': CategoryLabel('Independence Day'),
+      'birthday': CategoryLabel('Birthday'),
+      'anniversary': CategoryLabel('Anniversary'),
+      'general': CategoryLabel('General'),
     };
 
-/// The label for [slug], falling back to `general` and then to the slug itself
-/// so a category the server grows tomorrow still renders as something legible.
-CategoryLabel categoryLabel(Map<String, CategoryLabel> labels, String slug) {
-  final CategoryLabel? hit = labels[slug];
-  if (hit != null) return hit;
-  final CategoryLabel? fallback = labels['general'];
-  return CategoryLabel(fallback?.emoji ?? '✨', slug.replaceAll('_', ' '));
-}
+/// The label for [slug], falling back to the slug itself so a category the
+/// server grows tomorrow still renders as something legible.
+CategoryLabel categoryLabel(Map<String, CategoryLabel> labels, String slug) =>
+    labels[slug] ?? CategoryLabel(slug.replaceAll('_', ' '));
 
-/// The horizontally-scrolling category filter above a gallery.
-///
-/// "All templates" is the leftmost chip and [selected] `null` means it is on —
-/// the same shape the web uses, with `'all'` as a magic string it then has to
-/// special-case in two places.
+/// The horizontally-scrolling category filter above a gallery. [selected]
+/// `null` means "All".
 class CategoryBar extends StatelessWidget {
   const CategoryBar({
     required this.categories,
@@ -76,45 +65,33 @@ class CategoryBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (categories.isEmpty) return const SizedBox.shrink();
-
-    return SizedBox(
-      height: ZaveSpace.minTapTarget,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        // The bar sits inside a gutter-padded scroll view, so it pads nothing
-        // of its own; the first chip lines up with the heading above it.
-        padding: EdgeInsets.zero,
-        itemCount: categories.length + 1,
-        separatorBuilder: (BuildContext _, int _) =>
-            SizedBox(width: ZaveSpace.sm),
-        itemBuilder: (BuildContext _, int index) {
-          if (index == 0) {
-            return ZaveChip(
-              label: 'All templates',
-              selected: selected == null,
-              onTap: () => onSelect(null),
-            );
-          }
-          final String slug = categories[index - 1];
-          final CategoryLabel label = categoryLabel(labels, slug);
-          return ZaveChip(
-            label: '${label.emoji} ${label.name}',
-            selected: selected == slug,
-            onTap: () => onSelect(slug),
-          );
-        },
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: <Widget>[
+          ChipToggle(
+            label: 'All',
+            pressed: selected == null,
+            showCheck: false,
+            onPressed: () => onSelect(null),
+          ),
+          for (final String slug in categories) ...<Widget>[
+            const SizedBox(width: 8),
+            ChipToggle(
+              label: categoryLabel(labels, slug).name,
+              pressed: selected == slug,
+              showCheck: false,
+              onPressed: () => onSelect(slug),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
-/// One gallery tile.
-///
-/// The web puts BOTH of a Reimagine card's actions behind `group-hover`, so on
-/// a phone the page is completely non-functional — the card itself has no
-/// click handler at all. Here the whole card is the control and it opens a
-/// sheet, which is also what the web's festive gallery does and the only form
-/// that works under a finger.
+/// One gallery tile: the whole card is the control and opens a sheet (the
+/// web hides its actions behind hover, which a finger cannot reach).
 class TemplateTile extends StatelessWidget {
   const TemplateTile({
     required this.title,
@@ -131,12 +108,10 @@ class TemplateTile extends StatelessWidget {
   final String? description;
   final String? imageUrl;
 
-  /// Printed inside the image box when there is no preview — the web shows the
-  /// design's pixel size there.
+  /// Printed inside the image box when there is no preview.
   final String? imageLabel;
 
-  /// 4/3 for Studio designs, 1/1 for festive posters. The two galleries differ
-  /// in exactly this, and it is worth keeping rather than flattening.
+  /// 4/3 for Studio designs, 1/1 for festive posters.
   final double aspectRatio;
 
   /// The category pill over the tile.
@@ -146,55 +121,74 @@ class TemplateTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
+    return LandingPressable(
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Stack(
+      semanticLabel: 'Open $title',
+      builder: (BuildContext context, bool pressed) => AnimatedOpacity(
+        duration: const Duration(milliseconds: 120),
+        opacity: pressed ? 0.8 : 1,
+        child: LandingPanel(
+          tone: PanelTone.glass,
+          radius: 28,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              ClipRRect(
-                borderRadius: ZaveRadius.cardSmBr,
-                child: AiToolImage(
-                  source: imageUrl,
-                  aspectRatio: aspectRatio,
-                  label: imageLabel,
+              Stack(
+                children: <Widget>[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: AiToolImage(
+                      source: imageUrl,
+                      aspectRatio: aspectRatio,
+                      label: imageLabel,
+                    ),
+                  ),
+                  if (badge != null)
+                    Positioned(
+                      top: 10,
+                      left: 10,
+                      child: LandingChip(label: badge!),
+                    ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      style: LandingType.body(17, weight: FontWeight.w700),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (description != null &&
+                        description!.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        description!,
+                        style: LandingType.body(
+                          14,
+                          height: 1.5,
+                          color: LandingColors.ink62,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              if (badge != null)
-                Positioned(
-                  top: ZaveSpace.md,
-                  left: ZaveSpace.md,
-                  child: ZavePill(label: badge!, color: ZaveColors.ink85),
-                ),
             ],
           ),
-          SizedBox(height: ZaveSpace.lg),
-          Text(
-            title,
-            style: ZaveType.h3,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          if (description != null && description!.isNotEmpty) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
-            Text(
-              description!,
-              style: ZaveType.caption,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
 }
 
-/// The gallery's loading state.
-///
-/// Blocks at the tile's own proportions, so the page does not jump when the
-/// real tiles land, under one [ZaveShimmer] sweep for the whole gallery.
+/// The gallery's loading state, at the tile's own proportions.
 class GallerySkeleton extends StatelessWidget {
   const GallerySkeleton({this.count = 3, this.aspectRatio = 1, super.key});
 
@@ -202,26 +196,16 @@ class GallerySkeleton extends StatelessWidget {
   final double aspectRatio;
 
   @override
-  Widget build(BuildContext context) => ZaveShimmer(
+  Widget build(BuildContext context) => LandingSkeletonGroup(
+    label: 'Loading templates',
     child: Column(
       children: <Widget>[
         for (int i = 0; i < count; i++) ...<Widget>[
-          ZaveCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                AspectRatio(
-                  aspectRatio: aspectRatio,
-                  child: const ZaveSkeleton.block(),
-                ),
-                SizedBox(height: ZaveSpace.lg),
-                const ZaveSkeleton.bar(widthFactor: 0.7),
-                SizedBox(height: ZaveSpace.sm),
-                const ZaveSkeleton.bar(widthFactor: 0.45),
-              ],
-            ),
+          AspectRatio(
+            aspectRatio: aspectRatio,
+            child: const LandingSkeleton(radius: 28),
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 16),
         ],
       ],
     ),
@@ -229,9 +213,6 @@ class GallerySkeleton extends StatelessWidget {
 }
 
 /// A gallery that could not load.
-///
-/// Amber, not red — Zave has no red, and a failed fetch is "needs attention",
-/// not a destructive state. The web paints this one in `red-400`.
 class GalleryError extends StatelessWidget {
   const GalleryError({required this.onRetry, this.message, super.key});
 
@@ -239,21 +220,27 @@ class GalleryError extends StatelessWidget {
   final String? message;
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
+  Widget build(BuildContext context) => LandingPanel(
+    tone: PanelTone.glass,
+    radius: 28,
+    padding: const EdgeInsets.all(22),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            const ZaveDot(ZaveColors.amber),
-            SizedBox(width: ZaveSpace.sm),
-            Text('COULD NOT LOAD', style: ZaveType.kicker),
-          ],
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            message ?? 'The templates did not load.',
+            style: LandingType.body(17, weight: FontWeight.w700),
+          ),
         ),
-        SizedBox(height: ZaveSpace.md),
-        Text(message ?? 'The templates did not load.', style: ZaveType.h3),
-        SizedBox(height: ZaveSpace.lg),
-        ZaveButton(label: 'Try again', onPressed: onRetry),
+        const SizedBox(height: 6),
+        Text(
+          'Check your connection and try again.',
+          style: LandingType.body(14, color: LandingColors.ink62),
+        ),
+        const SizedBox(height: 16),
+        GhostButton(label: 'Try again', onPressed: onRetry),
       ],
     ),
   );
@@ -273,14 +260,21 @@ class GalleryEmpty extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) => ZaveEmptyState(
-    // large, as before: this stands where a gallery of large cards was, and
-    // a medium radius here is visibly a different card from the ones it
-    // replaced.
-    size: ZaveCardSize.large,
-    kicker: 'NOTHING HERE YET',
-    title: title,
-    body: message,
-    action: action,
+  Widget build(BuildContext context) => LandingPanel(
+    tone: PanelTone.glass,
+    radius: 28,
+    padding: const EdgeInsets.all(22),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(title, style: LandingType.body(17, weight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(
+          message,
+          style: LandingType.body(14, height: 1.55, color: LandingColors.ink62),
+        ),
+        if (action != null) ...<Widget>[const SizedBox(height: 16), action!],
+      ],
+    ),
   );
 }

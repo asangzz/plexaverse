@@ -6,13 +6,11 @@ import '../../../../core/plan/plan_limit_sheet.dart';
 import '../../../../core/plan/plan_refusal.dart';
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/security/clipboard_policy.dart';
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../home/application/home_controllers.dart';
 import '../../application/title_controller.dart';
 import '../../application/title_creator_state.dart';
 import '../../domain/title_creator.dart';
-import '../widgets/studio_shared.dart';
 
 /// **Profile Title Creator** — the web's `/title-creator`.
 ///
@@ -48,29 +46,29 @@ class TitleCreatorPage extends ConsumerWidget {
       },
     );
 
-    return ZaveScaffold(
-      title: 'Title creator',
-      leading: ZaveIconButton(
-        icon: const Icon(AppIcons.back),
-        tooltip: 'Back',
-        onPressed: () => context.pop(),
-      ),
-      body: ZaveScrollView(
+    return LandingScaffold(
+      header: LandingBackHeader(onBack: () => context.pop()),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
         children: <Widget>[
-          Text('ROADMAP · LEVEL 1', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.md),
+          const LandingPageTitle('Title creator', eyebrow: 'ROADMAP · LEVEL 1'),
+          const SizedBox(height: 12),
           Text(
             'A standout LinkedIn headline, written for whoever you want '
             'reading it.',
-            style: ZaveType.lead,
+            style: LandingType.body(
+              16,
+              height: 1.55,
+              color: LandingColors.ink62,
+            ),
           ),
-          SizedBox(height: ZaveSpace.xl),
+          const SizedBox(height: 20),
           _StepRail(step: state.step),
-          SizedBox(height: ZaveSpace.xl),
+          const SizedBox(height: 20),
 
           if (state.error != null) ...<Widget>[
             _ErrorLine(message: state.error!),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
           ],
 
           switch (state.step) {
@@ -85,11 +83,6 @@ class TitleCreatorPage extends ConsumerWidget {
 }
 
 /// Three segments; the ones you have reached are white.
-///
-/// The web draws numbered circles joined by bars. Zave has no numbered-circle
-/// component and adding one for a single screen would be a new primitive, so
-/// this says the same thing with the language the system already has: a filled
-/// segment is done, a rule-coloured one is not.
 class _StepRail extends StatelessWidget {
   const _StepRail({required this.step});
 
@@ -98,43 +91,43 @@ class _StepRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final int reached = TitleStep.values.indexOf(step);
-    return Row(
-      children: <Widget>[
-        for (int i = 0; i < TitleStep.values.length; i++) ...<Widget>[
-          Expanded(
-            child: Container(
-              height: ZaveSpace.xs,
-              decoration: BoxDecoration(
-                color: i <= reached ? ZaveColors.white : ZaveColors.rule,
-                borderRadius: ZaveRadius.pillBr,
+    return Semantics(
+      label: 'Step ${reached + 1} of ${TitleStep.values.length}',
+      excludeSemantics: true,
+      child: Row(
+        children: <Widget>[
+          for (int i = 0; i < TitleStep.values.length; i++) ...<Widget>[
+            Expanded(
+              child: Container(
+                height: 4,
+                decoration: BoxDecoration(
+                  color: i <= reached
+                      ? LandingColors.white
+                      : LandingColors.tickOff,
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
             ),
-          ),
-          if (i < TitleStep.values.length - 1) SizedBox(width: ZaveSpace.sm),
+            if (i < TitleStep.values.length - 1) const SizedBox(width: 8),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
 
-/// Amber, never red — Zave has no red.
 class _ErrorLine extends StatelessWidget {
   const _ErrorLine({required this.message});
 
   final String message;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: <Widget>[
-      const ZaveDot(ZaveColors.amber),
-      SizedBox(width: ZaveSpace.sm),
-      Expanded(
-        child: Text(
-          message,
-          style: ZaveType.caption.copyWith(color: ZaveColors.amber),
-        ),
-      ),
-    ],
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      message,
+      style: LandingType.body(14, height: 1.5, color: LandingColors.error),
+    ),
   );
 }
 
@@ -162,20 +155,20 @@ class _HeadlineStepState extends ConsumerState<_HeadlineStep> {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        ZaveField(
+        LandingField(
           controller: _controller,
           label: 'Current headline / profession',
-          hint: 'e.g. Product Manager at Tech Co…',
+          placeholder: 'e.g. Product Manager at Tech Co…',
           textInputAction: TextInputAction.done,
           onChanged: (String value) => ref
               .read(titleCreatorControllerProvider.notifier)
               .setHeadline(value),
           onSubmitted: (_) => _next(),
         ),
-        SizedBox(height: ZaveSpace.xl),
-        ZaveButton.primary(
+        const SizedBox(height: 20),
+        PrimaryButton(
           label: 'Next step',
           expand: true,
           busy: widget.state.busy,
@@ -203,27 +196,58 @@ class _PriorityStep extends ConsumerWidget {
         : read;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text('YOUR PROFILE FOCUS', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.sm),
-        Text(profession, style: ZaveType.h3),
-        SizedBox(height: ZaveSpace.xl),
+        const LandingLabel('YOUR PROFILE FOCUS', size: 13),
+        const SizedBox(height: 6),
+        Text(profession, style: LandingType.body(18, weight: FontWeight.w700)),
+        const SizedBox(height: 20),
         for (final TitlePriority option in TitlePriority.values) ...<Widget>[
-          ZaveCard(
+          LandingPressable(
             onTap: () => ref
                 .read(titleCreatorControllerProvider.notifier)
                 .choose(option),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(option.label, style: ZaveType.h3),
-                SizedBox(height: ZaveSpace.sm),
-                Text(option.description, style: ZaveType.bodyMuted),
-              ],
+            semanticLabel: '${option.label}. ${option.description}',
+            builder: (BuildContext context, bool pressed) => Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: LandingColors.glassLine),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          option.label,
+                          style: LandingType.body(17, weight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          option.description,
+                          style: LandingType.body(
+                            14,
+                            height: 1.5,
+                            color: LandingColors.ink62,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const LandingIcon(
+                    LandingIcons.chevronRight,
+                    size: 18,
+                    color: LandingColors.ink62,
+                  ),
+                ],
+              ),
             ),
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 10),
         ],
       ],
     );
@@ -231,7 +255,7 @@ class _PriorityStep extends ConsumerWidget {
 }
 
 /// The measured height of the generated-headline card, so the loading state
-/// reserves the space the result will take. Zave names no skeleton sizes.
+/// reserves the space the result will take.
 const double _resultSkeletonHeight = 160;
 
 /// Step 3 — the headline, why it works, and what to do with it.
@@ -243,30 +267,48 @@ class _ResultStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (state.busy) {
-      return Column(
+      return const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              const ZaveDot(ZaveColors.peri),
-              SizedBox(width: ZaveSpace.sm),
-              Text('ANALYSING PERSONA', style: ZaveType.kicker),
-            ],
+          LandingChip(
+            label: 'Analysing persona',
+            dot: LandingColors.periwinkle,
           ),
-          SizedBox(height: ZaveSpace.lg),
-          const StudioSkeleton(height: _resultSkeletonHeight),
+          SizedBox(height: 16),
+          LandingSkeletonGroup(
+            label: 'Writing your headline',
+            child: LandingSkeleton(height: _resultSkeletonHeight, radius: 28),
+          ),
         ],
       );
     }
 
     final TitleSuggestion? result = state.result;
     if (result == null || result.isEmpty) {
-      return StudioNotice.failure(
-        title: 'No headline came back.',
-        body: 'Pick an audience again and it will have another go.',
-        actionLabel: 'Start over',
-        onAction: () =>
-            ref.read(titleCreatorControllerProvider.notifier).restart(),
+      return LandingPanel(
+        tone: PanelTone.glass,
+        radius: 28,
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'No headline came back.',
+              style: LandingType.body(17, weight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Pick an audience again and it will have another go.',
+              style: LandingType.body(14, color: LandingColors.ink62),
+            ),
+            const SizedBox(height: 16),
+            GhostButton(
+              label: 'Start over',
+              onPressed: () =>
+                  ref.read(titleCreatorControllerProvider.notifier).restart(),
+            ),
+          ],
+        ),
       );
     }
 
@@ -274,63 +316,60 @@ class _ResultStep extends ConsumerWidget {
         state.priority ?? TitlePriority.personalBrand;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        ZaveCard(
-          size: ZaveCardSize.large,
+        LandingPanel(
+          tone: PanelTone.night,
+          padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text(priority.resultKicker.toUpperCase(), style: ZaveType.kicker),
-              SizedBox(height: ZaveSpace.md),
-              Text(result.suggestedTitle, style: ZaveType.h3),
-              SizedBox(height: ZaveSpace.lg),
-              ZaveButton(
+              LandingLabel(priority.resultKicker.toUpperCase(), size: 13),
+              const SizedBox(height: 12),
+              SelectableText(
+                result.suggestedTitle,
+                style: LandingType.display(22, em: -0.02, height: 1.3),
+              ),
+              const SizedBox(height: 18),
+              GhostButton(
                 label: 'Copy headline',
-                icon: const Icon(AppIcons.copy),
+                icon: LandingIcons.copy,
                 expand: true,
                 onPressed: () async {
                   await ClipboardPolicy.copyNonSensitive(result.suggestedTitle);
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text('Copied.', style: ZaveType.body),
-                        backgroundColor: ZaveColors.deep,
-                      ),
-                    );
+                  showLandingToast(context, 'Copied.');
                 },
               ),
             ],
           ),
         ),
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 16),
         if (result.reasoning.isNotEmpty) ...<Widget>[
           _InsightCard(
             kicker: 'Strategic logic',
-            dot: ZaveColors.peri,
+            dot: LandingColors.periwinkle,
             body: result.reasoning,
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 10),
         ],
         if (result.tips.isNotEmpty) ...<Widget>[
           _InsightCard(
             kicker: 'Authority tip',
-            dot: ZaveColors.green,
+            dot: LandingColors.live,
             body: result.tips,
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 10),
         ],
-        SizedBox(height: ZaveSpace.lg),
-        ZaveButton(
+        const SizedBox(height: 16),
+        GhostButton(
           label: 'Try again',
           expand: true,
           onPressed: () =>
               ref.read(titleCreatorControllerProvider.notifier).restart(),
         ),
-        SizedBox(height: ZaveSpace.md),
-        ZaveButton.primary(
+        const SizedBox(height: 10),
+        PrimaryButton(
           label: 'Complete quest',
           expand: true,
           onPressed: () => _complete(context, ref),
@@ -370,19 +409,19 @@ class _InsightCard extends StatelessWidget {
   final String body;
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
+  Widget build(BuildContext context) => LandingPanel(
+    tone: PanelTone.glass,
+    radius: 24,
+    padding: const EdgeInsets.all(20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            ZaveDot(dot),
-            SizedBox(width: ZaveSpace.sm),
-            Expanded(child: Text(kicker.toUpperCase(), style: ZaveType.kicker)),
-          ],
+        LandingChip(label: kicker, dot: dot),
+        const SizedBox(height: 12),
+        Text(
+          body,
+          style: LandingType.body(15, height: 1.55, color: LandingColors.ink88),
         ),
-        SizedBox(height: ZaveSpace.md),
-        Text(body, style: ZaveType.bodyMuted),
       ],
     ),
   );

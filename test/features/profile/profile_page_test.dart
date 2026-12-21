@@ -60,8 +60,10 @@ void main() {
       expect(find.text('Off'), findsOneWidget);
       expect(find.text('GST details'), findsOneWidget);
       expect(find.text('Maharashtra (27)'), findsOneWidget);
-      // The app has no voice practice: no Business English row.
-      expect(find.textContaining('Business English'), findsNothing);
+      // Business English practice, with today's calls left (the mock
+      // overview has used one of three).
+      expect(find.text('Business English practice'), findsOneWidget);
+      expect(find.text('2 calls left today'), findsOneWidget);
       await tapText(tester, 'GST details');
       expect(find.text('Settings page'), findsOneWidget);
     });

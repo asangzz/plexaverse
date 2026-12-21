@@ -110,8 +110,9 @@ void main() {
     // make them pass vacuously.
     final List<(String, int, Set<String>)> all = scaffolds().toList();
     // The Landing port moved many pages onto LandingScaffold / LandingBackHeader,
-    // so fewer ZaveScaffolds remain; the guard only needs "the scan found many".
-    expect(all.length, greaterThan(15));
+    // so fewer ZaveScaffolds remain (11 on 21 Dec 2026); the guard only needs
+    // "the scan found several". Lower it again as the last pages move.
+    expect(all.length, greaterThan(5));
 
     final Set<String> named = <String>{
       for (final (_, _, Set<String> a) in all)

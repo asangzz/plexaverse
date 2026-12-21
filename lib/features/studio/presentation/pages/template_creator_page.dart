@@ -2,32 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/router/zave_routes.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/template_controller.dart';
 import '../../application/template_creator_state.dart';
+import '../../domain/studio_repository.dart';
 import '../widgets/canvas_presets.dart';
 import '../widgets/css_value.dart';
-import '../widgets/studio_shared.dart';
 
-/// **Template Creator** — the web's `/template-creator`.
+/// **Template Creator** — the web's `/template-creator`, in the Landing style.
 ///
-/// A four-step wizard: a reference image, a page size and a visual register, a
-/// confirmation, and the generated template.
-///
-/// ## Two things here do not work, and the screen says which
-///
-/// 1. **The generate call has no mobile route.** The web posts to
-///    `/api/ai/template-creator`; there is no `app/api/mobile/v1/ai/
-///    template-creator/route.ts`. Rather than invent a path and let the 404 be
-///    swallowed, the wizard is built in full and the final step states the
-///    missing endpoint by name.
-/// 2. **There is no photo picker.** The web's dropzone base64s a dropped file.
-///    This build ships no `image_picker`, so the reference and the logo are
-///    given as URLs.
-///
-/// Everything else is real: every choice is held in the shape the endpoint
-/// will want, so wiring it up later is a repository and one call.
+/// Four steps: a reference photo from the library, a page size and a style
+/// (and an optional logo), a check of what will be made, and the new
+/// template, opened in Studio at `/studio?project=<id>`.
 class TemplateCreatorPage extends ConsumerWidget {
   const TemplateCreatorPage({super.key});
 
@@ -37,48 +24,36 @@ class TemplateCreatorPage extends ConsumerWidget {
       templateCreatorControllerProvider,
     );
 
-    return ZaveScaffold(
-      title: 'Template creator',
-      leading: ZaveIconButton(
-        icon: const Icon(AppIcons.back),
-        tooltip: 'Back',
-        onPressed: () => context.pop(),
-      ),
-      body: ZaveScrollView(
+    return LandingScaffold(
+      header: const LandingBackHeader(),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
         children: <Widget>[
-          Text('AI SPARK', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.md),
+          const LandingPageTitle('Template creator', eyebrow: 'PLEXA STUDIO'),
+          const SizedBox(height: 12),
           Text(
-            'Point it at a design you like and it builds you a template you '
-            'can fill.',
-            style: ZaveType.lead,
+            'Show Plexa a design you like and it builds you a template you can '
+            'fill.',
+            style: LandingType.body(15, color: LandingColors.ink62),
           ),
-          SizedBox(height: ZaveSpace.xl),
+          const SizedBox(height: 24),
           _StepRail(step: state.step),
-          SizedBox(height: ZaveSpace.xl),
-
+          const SizedBox(height: 24),
           if (state.error != null) ...<Widget>[
-            Row(
-              children: <Widget>[
-                // Amber, never red — Zave has no red.
-                const ZaveDot(ZaveColors.amber),
-                SizedBox(width: ZaveSpace.sm),
-                Expanded(
-                  child: Text(
-                    state.error!,
-                    style: ZaveType.caption.copyWith(color: ZaveColors.amber),
-                  ),
-                ),
-              ],
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                state.error!,
+                style: LandingType.body(14, color: LandingColors.error),
+              ),
             ),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
           ],
-
           switch (state.step) {
             TemplateStep.upload => _UploadStep(state: state),
             TemplateStep.configure => _ConfigureStep(state: state),
-            TemplateStep.generate ||
-            TemplateStep.result => _GenerateStep(state: state),
+            TemplateStep.generate => _GenerateStep(state: state),
+            TemplateStep.result => _ResultStep(state: state),
           },
         ],
       ),
@@ -92,104 +67,90 @@ class _StepRail extends StatelessWidget {
 
   final TemplateStep step;
 
+  static const List<String> _names = <String>[
+    'Reference',
+    'Configure',
+    'Generate',
+    'Done',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final int reached = TemplateStep.values.indexOf(step);
-    return Row(
-      children: <Widget>[
-        for (int i = 0; i < TemplateStep.values.length; i++) ...<Widget>[
-          Expanded(
-            child: Container(
-              height: ZaveSpace.xs,
-              decoration: BoxDecoration(
-                color: i <= reached ? ZaveColors.white : ZaveColors.rule,
-                borderRadius: ZaveRadius.pillBr,
+    return Semantics(
+      label: 'Step ${reached + 1} of 4, ${_names[reached]}',
+      excludeSemantics: true,
+      child: Row(
+        children: <Widget>[
+          for (int i = 0; i < TemplateStep.values.length; i++) ...<Widget>[
+            Expanded(
+              child: Container(
+                height: 4,
+                decoration: BoxDecoration(
+                  color: i <= reached
+                      ? LandingColors.white
+                      : LandingColors.glassLine,
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
             ),
-          ),
-          if (i < TemplateStep.values.length - 1) SizedBox(width: ZaveSpace.sm),
+            if (i < TemplateStep.values.length - 1) const SizedBox(width: 8),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
 
 /// Step 1 — the reference.
-class _UploadStep extends ConsumerStatefulWidget {
+class _UploadStep extends ConsumerWidget {
   const _UploadStep({required this.state});
 
   final TemplateCreatorState state;
 
   @override
-  ConsumerState<_UploadStep> createState() => _UploadStepState();
-}
-
-class _UploadStepState extends ConsumerState<_UploadStep> {
-  late final TextEditingController _url = TextEditingController(
-    text: widget.state.referenceImageUrl ?? '',
-  );
-
-  @override
-  void dispose() {
-    _url.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final TemplateCreatorController controller = ref.read(
       templateCreatorControllerProvider.notifier,
     );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text('Reference image', style: ZaveType.h3),
-        SizedBox(height: ZaveSpace.md),
-        Text(
-          'A screenshot or design to reimagine. Its layout, colours and '
-          'styling are what the model reads.',
-          style: ZaveType.bodyMuted,
-        ),
-        SizedBox(height: ZaveSpace.xl),
-        if (widget.state.hasReference) ...<Widget>[
-          _ImagePreview(url: widget.state.referenceImageUrl!),
-          SizedBox(height: ZaveSpace.lg),
+    return LandingPanel(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const LandingCardTitle(
+            title: 'Reference image',
+            subtitle:
+                'A screenshot or design to reimagine. Its layout, colours and '
+                'styling are what Plexa reads.',
+          ),
+          const SizedBox(height: 16),
+          if (state.hasReference) ...<Widget>[
+            _ImagePreview(url: state.referenceImage!, label: 'Your reference'),
+            const SizedBox(height: 12),
+          ],
+          GhostButton(
+            label: state.hasReference ? 'Choose another' : 'Choose a photo',
+            icon: LandingIcons.image,
+            expand: true,
+            busy: state.picking,
+            onPressed: state.busy ? null : controller.pickReference,
+          ),
+          const SizedBox(height: 16),
+          PrimaryButton(
+            label: 'Next',
+            expand: true,
+            onPressed: state.hasReference && !state.busy
+                ? controller.next
+                : null,
+          ),
         ],
-        ZaveField(
-          controller: _url,
-          label: 'Image URL',
-          hint: 'https://…',
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (String value) => controller.setReference(value),
-        ),
-        SizedBox(height: ZaveSpace.md),
-        ZaveButton(
-          label: 'Use this image',
-          expand: true,
-          onPressed: () => controller.setReference(_url.text),
-        ),
-        SizedBox(height: ZaveSpace.lg),
-        const StudioUnavailable(
-          title: 'Picking a file from this phone',
-          reason:
-              'Not wired here yet — the web drops a file into a dropzone and '
-              'base64s it. Generating from a description, or pasting a URL, '
-              'both work today.',
-        ),
-        SizedBox(height: ZaveSpace.xl),
-        ZaveButton.primary(
-          label: 'Next: configure',
-          expand: true,
-          onPressed: widget.state.hasReference ? controller.next : null,
-        ),
-      ],
+      ),
     );
   }
 }
 
-/// Step 2 — page size, register, naming, options, branding.
+/// Step 2 — page size, style, naming, options, branding.
 class _ConfigureStep extends ConsumerStatefulWidget {
   const _ConfigureStep({required this.state});
 
@@ -203,14 +164,10 @@ class _ConfigureStepState extends ConsumerState<_ConfigureStep> {
   late final TextEditingController _name = TextEditingController(
     text: widget.state.name,
   );
-  late final TextEditingController _logo = TextEditingController(
-    text: widget.state.logoImageUrl ?? '',
-  );
 
   @override
   void dispose() {
     _name.dispose();
-    _logo.dispose();
     super.dispose();
   }
 
@@ -225,136 +182,137 @@ class _ConfigureStepState extends ConsumerState<_ConfigureStep> {
       orElse: () => TemplateStyle.all.first,
     );
 
+    // One scrolling row per choice: a long label never has to wrap.
+    Widget chips<T>(
+      List<T> options,
+      String Function(T) label,
+      bool Function(T) selected,
+      void Function(T) onTap,
+    ) => SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: <Widget>[
+          for (final T o in options) ...<Widget>[
+            ChipToggle(
+              label: label(o),
+              pressed: selected(o),
+              showCheck: false,
+              onPressed: () => onTap(o),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ],
+      ),
+    );
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text('CANVAS SIZE', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
-        Wrap(
-          spacing: ZaveSpace.sm,
-          runSpacing: ZaveSpace.sm,
-          children: <Widget>[
-            for (final CanvasPreset option in CanvasPreset.all)
-              ZaveChip(
-                label: option.name,
-                selected: option.name == state.preset.name,
-                onTap: () => controller.setPreset(option),
-              ),
-          ],
+        const LandingLabel('CANVAS SIZE', size: 12),
+        const SizedBox(height: 10),
+        chips<CanvasPreset>(
+          CanvasPreset.all,
+          (CanvasPreset p) => p.name,
+          (CanvasPreset p) => p.name == state.preset.name,
+          controller.setPreset,
         ),
-        SizedBox(height: ZaveSpace.sm),
-        Text(state.preset.dimensions, style: ZaveType.caption),
-
-        SizedBox(height: ZaveSpace.xxl),
-        Text('OVERALL STYLE', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
-        Wrap(
-          spacing: ZaveSpace.sm,
-          runSpacing: ZaveSpace.sm,
-          children: <Widget>[
-            for (final TemplateStyle option in TemplateStyle.all)
-              ZaveChip(
-                label: option.name,
-                selected: option.id == state.styleId,
-                onTap: () => controller.setStyle(option.id),
-              ),
-          ],
+        const SizedBox(height: 6),
+        Text(
+          state.preset.dimensions,
+          style: LandingType.mono(12, color: LandingColors.ink55),
         ),
-        SizedBox(height: ZaveSpace.sm),
-        Text(style.description, style: ZaveType.caption),
-
-        SizedBox(height: ZaveSpace.xxl),
-        ZaveField(
-          controller: _name,
+        const SizedBox(height: 24),
+        const LandingLabel('OVERALL STYLE', size: 12),
+        const SizedBox(height: 10),
+        chips<TemplateStyle>(
+          TemplateStyle.all,
+          (TemplateStyle s) => s.name,
+          (TemplateStyle s) => s.id == state.styleId,
+          (TemplateStyle s) => controller.setStyle(s.id),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          style.description,
+          style: LandingType.body(13, color: LandingColors.ink55),
+        ),
+        const SizedBox(height: 24),
+        LandingField(
           label: 'Template name',
-          hint: state.effectiveName,
+          controller: _name,
+          placeholder: state.effectiveName,
           onChanged: controller.setName,
         ),
-
-        SizedBox(height: ZaveSpace.xl),
-        Text('CATEGORY', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
-        Wrap(
-          spacing: ZaveSpace.sm,
-          runSpacing: ZaveSpace.sm,
-          children: <Widget>[
-            for (final String option in kTemplateCategories)
-              ZaveChip(
-                label: categoryLabel(option),
-                selected: option == state.category,
-                onTap: () => controller.setCategory(option),
-              ),
-          ],
+        const SizedBox(height: 24),
+        const LandingLabel('CATEGORY', size: 12),
+        const SizedBox(height: 10),
+        chips<String>(
+          kTemplateCategories,
+          categoryLabel,
+          (String c) => c == state.category,
+          controller.setCategory,
         ),
-
-        SizedBox(height: ZaveSpace.xxl),
-        ZaveCard(
+        const SizedBox(height: 24),
+        LandingPanel(
+          tone: PanelTone.glass,
+          padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
           child: Row(
             children: <Widget>[
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('Include AI content', style: ZaveType.label),
-                    SizedBox(height: ZaveSpace.xs),
+                    Text(
+                      'Include AI content',
+                      style: LandingType.body(16, weight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 2),
                     Text(
                       'Add a heading, a subheading and a call to action.',
-                      style: ZaveType.caption,
+                      style: LandingType.body(13, color: LandingColors.ink55),
                     ),
                   ],
                 ),
               ),
-              SizedBox(width: ZaveSpace.md),
-              ZaveSwitch(
+              LandingSwitch(
                 value: state.includeText,
-                semanticLabel: 'Include AI content',
+                label: 'Include AI content',
                 onChanged: controller.setIncludeText,
               ),
             ],
           ),
         ),
-
-        SizedBox(height: ZaveSpace.xl),
-        Text('BRANDING (OPTIONAL)', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.md),
-        if (state.logoImageUrl != null) ...<Widget>[
-          _ImagePreview(url: state.logoImageUrl!),
-          SizedBox(height: ZaveSpace.md),
-        ],
-        ZaveField(
-          controller: _logo,
-          label: 'Logo URL',
-          hint: 'https://…',
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.done,
-          onSubmitted: controller.setLogo,
-        ),
-        SizedBox(height: ZaveSpace.md),
-        ZaveButton(
-          label: state.logoImageUrl == null ? 'Use this logo' : 'Replace logo',
-          expand: true,
-          onPressed: () => controller.setLogo(_logo.text),
-        ),
-
-        SizedBox(height: ZaveSpace.xxl),
-        ZaveButton.primary(
+        const SizedBox(height: 24),
+        const LandingLabel('BRANDING (OPTIONAL)', size: 12),
+        const SizedBox(height: 10),
+        if (state.logoImage != null) ...<Widget>[
+          _ImagePreview(url: state.logoImage!, label: 'Your logo'),
+          const SizedBox(height: 8),
+          QuietButton(
+            label: 'Remove logo',
+            onPressed: state.busy ? null : controller.clearLogo,
+          ),
+        ] else
+          GhostButton(
+            label: 'Add a logo',
+            icon: LandingIcons.plus,
+            expand: true,
+            busy: state.picking,
+            onPressed: state.busy ? null : controller.pickLogo,
+          ),
+        const SizedBox(height: 28),
+        PrimaryButton(
           label: 'Continue',
           expand: true,
-          onPressed: controller.next,
+          onPressed: state.busy ? null : controller.next,
         ),
-        SizedBox(height: ZaveSpace.md),
-        ZaveButton(label: 'Back', expand: true, onPressed: controller.back),
+        const SizedBox(height: 10),
+        GhostButton(label: 'Back', expand: true, onPressed: controller.back),
       ],
     );
   }
 }
 
-/// Steps 3 and 4 — what would be generated, and why it cannot be yet.
-///
-/// The web's step 3 shows a before/after strip: the reference on the left, an
-/// empty placeholder at the target aspect ratio on the right. That strip is
-/// kept, because it is the clearest statement of what the call would do — and
-/// the right-hand side stays empty for the honest reason.
+/// Step 3 — what will be made, and the call.
 class _GenerateStep extends ConsumerWidget {
   const _GenerateStep({required this.state});
 
@@ -371,44 +329,48 @@ class _GenerateStep extends ConsumerWidget {
     );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        ZaveCard(
+        LandingPanel(
+          padding: const EdgeInsets.all(20),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text('READY TO GENERATE', style: ZaveType.kicker),
-              SizedBox(height: ZaveSpace.md),
-              Text(state.effectiveName, style: ZaveType.h3),
-              SizedBox(height: ZaveSpace.sm),
+              const LandingLabel('READY TO GENERATE', size: 12),
+              const SizedBox(height: 10),
+              Text(state.effectiveName, style: LandingType.cardTitle),
+              const SizedBox(height: 6),
               Text(
                 '${state.preset.dimensions} · ${style.name} · '
                 '${categoryLabel(state.category)}',
-                style: ZaveType.caption,
+                style: LandingType.body(14, color: LandingColors.ink62),
               ),
-              SizedBox(height: ZaveSpace.lg),
+              const SizedBox(height: 16),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
                   if (state.hasReference)
                     Expanded(
-                      child: _ImagePreview(url: state.referenceImageUrl!),
+                      child: _ImagePreview(
+                        url: state.referenceImage!,
+                        label: 'Your reference',
+                      ),
                     ),
-                  SizedBox(width: ZaveSpace.md),
-                  Icon(
-                    AppIcons.forward,
-                    color: ZaveColors.ink45,
-                    size: ZaveSpace.xl,
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: LandingIcon(
+                      LandingIcons.arrowRight,
+                      size: 20,
+                      color: LandingColors.ink45,
+                    ),
                   ),
-                  SizedBox(width: ZaveSpace.md),
                   Expanded(
                     child: AspectRatio(
                       aspectRatio: state.preset.width / state.preset.height,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: ZaveGlass.rest,
-                          border: Border.all(color: ZaveColors.rule, width: 1),
-                          borderRadius: ZaveRadius.cardSmBr,
+                          color: LandingColors.glass,
+                          border: Border.all(color: LandingColors.glassLine),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
                     ),
@@ -418,77 +380,128 @@ class _GenerateStep extends ConsumerWidget {
             ],
           ),
         ),
-        SizedBox(height: ZaveSpace.lg),
-        const StudioUnavailable(
-          title: 'Generating the template',
-          reason:
-              'The mobile API has no template-creator route. The web '
-              'posts to /api/ai/template-creator; there is no '
-              '/api/mobile/v1/ai/template-creator to call, and inventing one '
-              'would just 404 behind a catch.',
-          detail:
-              'Until it exists: the AI Designer inside Studio does build '
-              'a whole design from a written brief, and that does work today.',
+        const SizedBox(height: 20),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            state.generating
+                ? 'Plexa is reading your design and drawing the template. '
+                      'This takes about a minute.'
+                : 'Plexa reads the reference, draws a fresh background and '
+                      'saves the template to your designs.',
+            style: LandingType.body(14, color: LandingColors.ink62),
+          ),
         ),
-        SizedBox(height: ZaveSpace.lg),
-        // Disabled, not hidden. A control the user can see and understand is
-        // worth more than a gap they have to guess at — and when the route
-        // lands, only its `onPressed` changes.
-        const ZaveButton.primary(
+        const SizedBox(height: 16),
+        PrimaryButton(
           label: 'Generate template',
+          icon: LandingIcons.sparkle,
           expand: true,
-          onPressed: null,
+          size: LandingButtonSize.lg,
+          busy: state.generating,
+          onPressed: state.busy ? null : controller.generate,
         ),
-        SizedBox(height: ZaveSpace.md),
-        ZaveButton(label: 'Back', expand: true, onPressed: controller.back),
+        const SizedBox(height: 10),
+        GhostButton(
+          label: 'Back',
+          expand: true,
+          onPressed: state.busy ? null : controller.back,
+        ),
       ],
     );
   }
 }
 
-/// A remote image at its own aspect ratio, on a Zave surface.
+/// Step 4 — the new template, and the way into Studio.
+class _ResultStep extends ConsumerWidget {
+  const _ResultStep({required this.state});
+
+  final TemplateCreatorState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final CreatedTemplate? created = state.created;
+    final TemplateCreatorController controller = ref.read(
+      templateCreatorControllerProvider.notifier,
+    );
+    return LandingPanel(
+      tone: PanelTone.nightCorner,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const LandingChip(label: 'Saved', dot: LandingColors.live),
+          const SizedBox(height: 14),
+          Text(
+            created?.name ?? state.effectiveName,
+            style: LandingType.cardTitle,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'It is in your designs, ready to fill in Studio.',
+            style: LandingType.body(14, color: LandingColors.ink62),
+          ),
+          if (created != null && created.images.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 16),
+            _ImagePreview(url: created.images.first, label: 'The background'),
+          ],
+          const SizedBox(height: 20),
+          PrimaryButton(
+            label: 'Open in Studio',
+            expand: true,
+            onPressed: created == null
+                ? null
+                : () => context.push(
+                    '${ZaveRoutes.studio}?project=${created.id}',
+                  ),
+          ),
+          const SizedBox(height: 10),
+          GhostButton(
+            label: 'Make another',
+            expand: true,
+            onPressed: controller.reset,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A picked or generated image in a 4:3 window.
 class _ImagePreview extends StatelessWidget {
-  const _ImagePreview({required this.url});
+  const _ImagePreview({required this.url, required this.label});
 
   final String url;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final ImageProvider<Object>? provider = studioImageProvider(url);
-
-    return ClipRRect(
-      borderRadius: ZaveRadius.cardSmBr,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: ZaveGlass.rest,
-          border: Border.all(color: ZaveColors.rule, width: 1),
-          borderRadius: ZaveRadius.cardSmBr,
-        ),
-        child: AspectRatio(
-          aspectRatio: _previewAspect,
-          child: provider == null
-              ? Center(
-                  child: Text(
-                    'Could not read that image',
-                    style: ZaveType.caption,
+    final Widget fallback = Center(
+      child: Text(
+        'That image did not load',
+        style: LandingType.body(13, color: LandingColors.ink55),
+      ),
+    );
+    return Semantics(
+      image: true,
+      label: label,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: ColoredBox(
+          color: LandingColors.glass,
+          child: AspectRatio(
+            aspectRatio: 4 / 3,
+            child: provider == null
+                ? fallback
+                : Image(
+                    image: provider,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => fallback,
                   ),
-                )
-              : Image(
-                  image: provider,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => Center(
-                    child: Text(
-                      'That image did not load',
-                      style: ZaveType.caption,
-                    ),
-                  ),
-                ),
+          ),
         ),
       ),
     );
   }
-
-  /// A 4:3 window. The reference's own ratio is unknown until it loads, and a
-  /// box that resizes on load makes the whole step jump.
-  static const double _previewAspect = 4 / 3;
 }

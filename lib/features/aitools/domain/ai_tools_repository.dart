@@ -1,18 +1,15 @@
 import 'festive_template.dart';
 import 'headshot_session.dart';
 import 'studio_template.dart';
+import 'template_layers.dart';
 
 /// The seam between the three AI-tool surfaces and the mobile API.
 ///
 /// Every method maps to exactly one route in `core/network/api_paths.dart`.
 /// Where the web calls something mobile does not expose there is deliberately
 /// **no method here** and the screen says so instead of rendering a dead
-/// control. Three such holes exist in this slice and they are worth naming,
-/// because each one is a feature the web has and the app cannot fake:
+/// control. The holes left in this slice:
 ///
-///   • `GET /studio/templates/[id]` and `POST /studio/customize` — the web's
-///     `TemplateCustomizer` fills a template's named layers and exports a PNG.
-///     Mobile has neither route, so Reimagine offers the copy action only.
 ///   • `POST /ai/studio-reimagine` — the "AI Spark" re-render inside the
 ///     Studio canvas. There is no canvas on the phone and no mobile route.
 ///   • `POST /roadmap/progress` with `{task:'complete_step', levelId, stepId}`
@@ -33,6 +30,19 @@ abstract class AiToolsRepository {
   Future<StudioTemplate> copyStudioTemplate({
     required String sourceId,
     required String name,
+  });
+
+  /// `GET /studio/templates/[id]` — the template's design, read for the
+  /// named layers the customizer can fill (title, subtitle, image).
+  Future<TemplateLayers> fetchTemplateLayers(String templateId);
+
+  /// `POST /studio/customize` — fill those layers and render a PNG on the
+  /// server. Returns it as a `data:` URI; nothing is stored.
+  Future<String> customizeTemplate({
+    required String templateId,
+    String? title,
+    String? subtitle,
+    String? imageData,
   });
 
   /// `GET /festive/templates`.

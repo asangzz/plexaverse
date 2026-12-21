@@ -5,11 +5,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/engagement/top_voice_categories.dart';
 import '../../../../core/plan/plan_refusal.dart';
-import '../../../../core/responsive/screen_util.dart';
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/widgets/open_link.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/engagement_controllers.dart';
 import '../../domain/engagement_repository.dart';
 
@@ -79,18 +77,18 @@ class _TopVoicesSectionState extends ConsumerState<TopVoicesSection> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             _Header(done: value.actedCount, total: value.posts.length),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
             _PostCard(post: post),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
             if (post.hasComment) ...<Widget>[
               _DraftBlock(comment: post.comment!),
-              SizedBox(height: ZaveSpace.lg),
+              const SizedBox(height: 16),
             ] else ...<Widget>[
               const _NoDraftNote(),
-              SizedBox(height: ZaveSpace.lg),
+              const SizedBox(height: 16),
             ],
             _Actions(post: post, copied: _copied, onAct: () => _act(post)),
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
             _Pager(
               index: index,
               posts: value.posts,
@@ -148,10 +146,10 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: <Widget>[
-      Expanded(child: Text('TODAY’S TOP VOICES', style: ZaveType.kicker)),
-      ZavePill(
-        label: '$done/$total${done == total ? ' ✓' : ''}',
-        color: done == total ? ZaveColors.green : ZaveColors.amber,
+      const Expanded(child: LandingLabel('TODAY’S TOP VOICES', size: 12)),
+      LandingChip(
+        label: '$done/$total',
+        dot: done == total ? LandingColors.live : LandingColors.xp,
       ),
     ],
   );
@@ -167,24 +165,29 @@ class _PostCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final String age = post.age();
 
-    return ZaveCard(
+    return LandingPanel(
+      tone: PanelTone.glass,
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
               Container(
-                height: 40.r,
-                width: 40.r,
+                height: 40,
+                width: 40,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: ZaveFill.rest,
-                  border: Border.all(color: ZaveColors.rule),
+                  color: LandingColors.glass,
+                  border: Border.all(color: LandingColors.glassLine),
                 ),
-                child: Text(post.initials, style: ZaveType.label),
+                child: Text(
+                  post.initials,
+                  style: LandingType.body(14, weight: FontWeight.w600),
+                ),
               ),
-              SizedBox(width: ZaveSpace.md),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -194,7 +197,7 @@ class _PostCard extends StatelessWidget {
                       post.authorName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ZaveType.label,
+                      style: LandingType.body(15, weight: FontWeight.w600),
                     ),
                     Text(
                       <String>[
@@ -203,28 +206,36 @@ class _PostCard extends StatelessWidget {
                       ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ZaveType.caption,
+                      style: LandingType.body(13, color: LandingColors.ink55),
                     ),
                   ],
                 ),
               ),
-              // Only the dot here. The category is a long free-text label —
-              // "Corporate Social Responsibility" is thirty characters — and
-              // it was overflowing this row against the author's name. It is
-              // also not what the user is reading for: it explains why the
-              // post was picked, which belongs under the post, not over it.
-              if (post.isActed) const ZaveDot(ZaveColors.green),
+              // Only the dot here: the category is a long label and belongs
+              // under the post.
+              if (post.isActed)
+                Semantics(
+                  label: 'Done',
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: LandingColors.live,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
             ],
           ),
-          SizedBox(height: ZaveSpace.lg),
-          Text(post.postContent, style: ZaveType.body),
+          const SizedBox(height: 16),
+          Text(post.postContent, style: LandingType.body(15, height: 1.6)),
           if (post.category.isNotEmpty) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 16),
             Text(
               'Picked for ${topVoiceCategoryLabel(post.category)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: ZaveType.caption,
+              style: LandingType.body(13, color: LandingColors.ink55),
             ),
           ],
         ],
@@ -241,22 +252,18 @@ class _DraftBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
-      Text('YOUR COMMENT', style: ZaveType.kicker),
-      SizedBox(height: ZaveSpace.sm),
-      Container(
-        width: double.infinity,
-        padding: ZaveSpace.rowPad,
-        decoration: BoxDecoration(
-          gradient: ZaveFill.rest,
-          border: ZaveEdgeBorder(
-            gradient: ZaveEdge.rest,
-            highlight: ZaveEdge.bevel,
-          ),
-          borderRadius: ZaveRadius.cardSmBr,
+      const LandingLabel('YOUR COMMENT', size: 12),
+      const SizedBox(height: 8),
+      LandingPanel(
+        tone: PanelTone.lavender,
+        radius: 20,
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          comment,
+          style: LandingType.body(15, color: LandingColors.lavenderInk),
         ),
-        child: Text(comment, style: ZaveType.body),
       ),
     ],
   );
@@ -271,19 +278,10 @@ class _NoDraftNote extends StatelessWidget {
   const _NoDraftNote();
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: <Widget>[
-      Icon(AppIcons.info, size: 14.sp, color: ZaveColors.ink45),
-      SizedBox(width: ZaveSpace.sm),
-      Expanded(
-        child: Text(
-          'No draft came back for this one — it is still yours for today, so '
-          'open it and write your own.',
-          style: ZaveType.caption,
-        ),
-      ),
-    ],
+  Widget build(BuildContext context) => Text(
+    'No draft came back for this one — it is still yours for today, so '
+    'open it and write your own.',
+    style: LandingType.body(13, color: LandingColors.ink55),
   );
 }
 
@@ -299,14 +297,13 @@ class _Actions extends StatelessWidget {
   final VoidCallback onAct;
 
   @override
-  Widget build(BuildContext context) => ZaveButton.primary(
+  Widget build(BuildContext context) => PrimaryButton(
     // The label names BOTH halves of what the tap does, because the clipboard
-    // write is invisible and a user who does not know it happened will type
-    // the comment out again on the other side.
+    // write is invisible.
     label: post.hasComment
         ? (copied ? 'Copied — open the post' : 'Copy and open')
         : 'Open the post',
-    icon: Icon(copied ? AppIcons.check : AppIcons.linkedin),
+    icon: copied ? LandingIcons.check : LandingIcons.linkedin,
     expand: true,
     onPressed: onAct,
   );
@@ -327,42 +324,52 @@ class _Pager extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: <Widget>[
-      ZaveIconButton(
-        icon: const Icon(AppIcons.chevronLeft),
-        tooltip: 'Previous post',
+      LandingIconButton(
+        glyph: LandingIcons.chevronLeft,
+        label: 'Previous post',
         onPressed: index > 0 ? () => onPick(index - 1) : null,
       ),
       Expanded(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            for (int i = 0; i < posts.length; i++) ...<Widget>[
-              if (i > 0) SizedBox(width: ZaveSpace.sm),
-              GestureDetector(
-                onTap: () => onPick(i),
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  // The dot is 8pt; the tap target around it is not.
-                  padding: EdgeInsets.symmetric(vertical: ZaveSpace.md),
-                  child: Container(
-                    height: 8.r,
-                    width: i == index ? 20.r : 8.r,
-                    decoration: BoxDecoration(
-                      color: posts[i].isActed
-                          ? ZaveColors.green
-                          : (i == index ? ZaveColors.white : ZaveColors.rule),
-                      borderRadius: ZaveRadius.pillBr,
+            for (int i = 0; i < posts.length; i++)
+              Semantics(
+                button: true,
+                selected: i == index,
+                label:
+                    'Post ${i + 1} of ${posts.length}'
+                    '${posts[i].isActed ? ', done' : ''}',
+                child: GestureDetector(
+                  onTap: () => onPick(i),
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    // The dot is 8pt; the tap target around it is not.
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 18,
+                    ),
+                    child: Container(
+                      height: 8,
+                      width: i == index ? 20 : 8,
+                      decoration: BoxDecoration(
+                        color: posts[i].isActed
+                            ? LandingColors.live
+                            : (i == index
+                                  ? LandingColors.white
+                                  : LandingColors.tickOff),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ],
           ],
         ),
       ),
-      ZaveIconButton(
-        icon: const Icon(AppIcons.chevronRight),
-        tooltip: 'Next post',
+      LandingIconButton(
+        glyph: LandingIcons.chevronRight,
+        label: 'Next post',
         onPressed: index < posts.length - 1 ? () => onPick(index + 1) : null,
       ),
     ],
@@ -377,12 +384,13 @@ class _CuratedEmpty extends StatelessWidget {
   final bool hasCategories;
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
+  Widget build(BuildContext context) => LandingPanel(
+    padding: const EdgeInsets.all(20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('TODAY’S TOP VOICES', style: ZaveType.kicker),
-        SizedBox(height: ZaveSpace.sm),
+        const LandingLabel('TODAY’S TOP VOICES', size: 12),
+        const SizedBox(height: 8),
         Text(
           hasCategories
               // Not fixable from here, so it does not pretend to be. The
@@ -391,17 +399,14 @@ class _CuratedEmpty extends StatelessWidget {
                     'count toward the day.'
               : 'Pick the subjects you work in and five curated posts land '
                     'here every morning, each with a comment already written.',
-          style: ZaveType.bodyMuted,
+          style: LandingType.body(15, color: LandingColors.ink62),
         ),
         if (!hasCategories) ...<Widget>[
-          SizedBox(height: ZaveSpace.lg),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ZaveButton(
-              label: 'Choose subjects',
-              trailing: const Icon(AppIcons.chevronRight),
-              onPressed: () => context.push(ZaveRoutes.settings),
-            ),
+          const SizedBox(height: 16),
+          GhostButton(
+            label: 'Choose subjects',
+            trailingIcon: LandingIcons.chevronRight,
+            onPressed: () => context.push(ZaveRoutes.settings),
           ),
         ],
       ],
@@ -426,40 +431,35 @@ class _CuratedUnavailable extends StatelessWidget {
         (f.kind == EngagementBlock.needsPlan ||
             f.kind == EngagementBlock.limitReached);
 
-    return ZaveCard(
+    return LandingPanel(
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('TODAY’S TOP VOICES', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.sm),
+          const LandingLabel('TODAY’S TOP VOICES', size: 12),
+          const SizedBox(height: 8),
           Text(
             refused
                 ? '${refusal?.displayMessage() ?? 'Today’s curated posts need a plan.'} '
                       'The comments below are already written and still count.'
                 : 'Could not load today’s curated posts. The comments below '
                       'still count toward the day.',
-            style: ZaveType.bodyMuted,
+            style: LandingType.body(15, color: LandingColors.ink62),
           ),
           if (!refused) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ZaveButton(
-                label: 'Try again',
-                icon: const Icon(AppIcons.refresh),
-                onPressed: onRetry,
-              ),
+            const SizedBox(height: 16),
+            GhostButton(
+              label: 'Try again',
+              icon: LandingIcons.retry,
+              onPressed: onRetry,
             ),
           ],
           // A limit has no button: the sentence above says when it is back.
           if (refused && !(refusal?.isLimit ?? false)) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ZaveButton.brand(
-                label: 'See plans',
-                onPressed: () => context.push(ZaveRoutes.pricing),
-              ),
+            const SizedBox(height: 16),
+            PrimaryButton(
+              label: 'See plans',
+              onPressed: () => context.push(ZaveRoutes.pricing),
             ),
           ],
         ],
@@ -472,38 +472,20 @@ class _CuratedSkeleton extends StatelessWidget {
   const _CuratedSkeleton();
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: <Widget>[
-      Text('TODAY’S TOP VOICES', style: ZaveType.kicker),
-      SizedBox(height: ZaveSpace.lg),
-      // Rows in the shape of the cards that are coming, not a spinner in a
-      // fixed box. A spinner centred in a 150pt hole tells the user how long
-      // to wait and nothing about what for.
-      ZaveCard(
-        child: ZaveShimmer(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              for (int i = 0; i < 3; i++) ...<Widget>[
-                if (i > 0) SizedBox(height: ZaveSpace.md),
-                Row(
-                  children: <Widget>[
-                    const ZaveSkeleton.circle(),
-                    SizedBox(width: ZaveSpace.md),
-                    Expanded(
-                      child: ZaveSkeleton.bar(
-                        height: ZaveSpace.lg,
-                        widthFactor: 1 - i * 0.18,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    ],
+  Widget build(BuildContext context) => const LandingSkeletonGroup(
+    label: 'Loading today’s top voices',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        LandingLabel('TODAY’S TOP VOICES', size: 12),
+        SizedBox(height: 16),
+        // Rows in the shape of the cards that are coming, not a spinner.
+        LandingSkeleton(height: 56),
+        SizedBox(height: 12),
+        LandingSkeleton(height: 56),
+        SizedBox(height: 12),
+        LandingSkeleton(height: 56),
+      ],
+    ),
   );
 }

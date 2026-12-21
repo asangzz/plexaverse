@@ -1,5 +1,11 @@
+import 'package:dio/dio.dart' show DioException;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/network/failure.dart';
+import '../../../core/plan/plan_refusal.dart';
+import '../../../core/platform/image_picking.dart';
+import '../data/studio_repositories.dart';
+import '../domain/studio_repository.dart';
 import '../presentation/widgets/canvas_presets.dart';
 import 'template_creator_state.dart';
 
@@ -7,42 +13,49 @@ part 'template_controller.g.dart';
 
 /// The Template Creator wizard — the web's `/template-creator`.
 ///
-/// ## Why this controller has no repository
-///
-/// The web's terminal action is `POST /api/ai/template-creator`. **That route
-/// has no mobile counterpart** — there is no `app/api/mobile/v1/ai/
-/// template-creator/route.ts` — so there is nothing for a repository to call.
-///
-/// Rather than invent a path and let the 404 be swallowed by a `catch`, the
-/// wizard is built end to end and the generate step says plainly what is
-/// missing. Every choice the user makes here is real state in the shape the
-/// endpoint will want, so wiring it later is a repository and one call, not a
-/// screen.
+/// A reference photo (and an optional logo) from the photo library, a page
+/// size, a style and a name; then `POST /ai/template-creator` reads the
+/// reference, draws a background and saves a new template design, which
+/// Studio opens.
 @riverpod
 class TemplateCreatorController extends _$TemplateCreatorController {
   @override
   TemplateCreatorState build() => const TemplateCreatorState();
 
-  void setReference(String url) {
-    final String trimmed = url.trim();
-    if (!_looksLikeUrl(trimmed)) {
-      state = state.copyWith(error: 'That does not look like an image URL.');
-      return;
+  /// The reference design, from the photo library.
+  Future<void> pickReference() async {
+    final String? uri = await _pick();
+    if (uri != null && ref.mounted) {
+      state = state.copyWith(referenceImage: uri, clearError: true);
     }
-    state = state.copyWith(referenceImageUrl: trimmed, clearError: true);
   }
 
-  void setLogo(String url) {
-    final String trimmed = url.trim();
-    if (trimmed.isEmpty) {
-      state = state.copyWith(clearLogo: true, clearError: true);
-      return;
+  /// The optional logo, from the photo library.
+  Future<void> pickLogo() async {
+    final String? uri = await _pick();
+    if (uri != null && ref.mounted) {
+      state = state.copyWith(logoImage: uri, clearError: true);
     }
-    if (!_looksLikeUrl(trimmed)) {
-      state = state.copyWith(error: 'That does not look like an image URL.');
-      return;
-    }
-    state = state.copyWith(logoImageUrl: trimmed, clearError: true);
+  }
+
+  void clearLogo() => state = state.copyWith(clearLogo: true);
+
+  Future<String?> _pick() async {
+    if (state.busy) return null;
+    state = state.copyWith(picking: true, clearError: true);
+    final ImagePickResult picked = await ref
+        .read(imagePickingProvider)
+        .pick(ImageSourceKind.gallery);
+    if (!ref.mounted) return null;
+    state = state.copyWith(picking: false);
+    return switch (picked) {
+      PickedImage(:final String dataUri) => dataUri,
+      ImagePickCancelled() => null,
+      ImagePickFailure(:final String? message) => () {
+        state = state.copyWith(error: message ?? 'Could not open your photos.');
+        return null;
+      }(),
+    };
   }
 
   void setPreset(CanvasPreset preset) =>
@@ -71,12 +84,12 @@ class TemplateCreatorController extends _$TemplateCreatorController {
         state = state.copyWith(step: TemplateStep.generate, clearError: true);
       case TemplateStep.generate:
       case TemplateStep.result:
-        // There is nowhere further to go until the endpoint exists.
         break;
     }
   }
 
   void back() {
+    if (state.busy) return;
     switch (state.step) {
       case TemplateStep.upload:
         break;
@@ -88,6 +101,45 @@ class TemplateCreatorController extends _$TemplateCreatorController {
     }
   }
 
-  static bool _looksLikeUrl(String value) =>
-      value.startsWith('http://') || value.startsWith('https://');
+  /// `POST /ai/template-creator`.
+  Future<void> generate() async {
+    final String? reference = state.referenceImage;
+    if (reference == null || state.busy) return;
+    state = state.copyWith(generating: true, clearError: true);
+    try {
+      final CreatedTemplate created = await ref
+          .read(studioRepositoryProvider)
+          .createTemplate(
+            referenceImage: reference,
+            logoImage: state.logoImage,
+            canvas: state.preset.canvas,
+            style: state.styleId,
+            includeText: state.includeText,
+            name: state.effectiveName,
+            category: state.category,
+          );
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        generating: false,
+        created: created,
+        step: TemplateStep.result,
+      );
+    } on Object catch (e) {
+      if (!ref.mounted) return;
+      state = state.copyWith(generating: false, error: _messageOf(e));
+    }
+  }
+
+  /// Start again from the first step.
+  void reset() => state = const TemplateCreatorState();
+
+  static String _messageOf(Object e) {
+    final PlanRefusal? refusal = PlanRefusal.fromError(e);
+    if (refusal != null) return refusal.displayMessage();
+    final Object? inner = e is DioException ? e.error : e;
+    if (inner is Failure && (inner.message ?? '').isNotEmpty) {
+      return inner.message!;
+    }
+    return 'The template did not come back. Try another image.';
+  }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 
 /// What the user typed into the Create Topic form.
 ///
@@ -34,10 +34,8 @@ class NewTopicDraft {
 ///
 /// Returns a [NewTopicDraft] on submit, or null if dismissed.
 Future<NewTopicDraft?> showCreateTopicSheet(BuildContext context) {
-  return showModalBottomSheet<NewTopicDraft>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
+  return LandingSheet.show<NewTopicDraft>(
+    context,
     builder: (BuildContext _) => const _CreateTopicSheet(),
   );
 }
@@ -92,90 +90,52 @@ class _CreateTopicSheetState extends State<_CreateTopicSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
-      ),
-      decoration: BoxDecoration(
-        gradient: ZaveGround.base,
-        border: const Border(
-          top: BorderSide(color: ZaveGlass.headerBorder, width: 1),
-        ),
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(ZaveRadius.cardLg),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          // Lift the form clear of the keyboard; the sheet is a form and the
-          // keyboard is up for the whole time it is open.
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
+    return LandingSheet(
+      title: 'Create Topic',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          LandingField(
+            controller: _name,
+            label: 'Topic name',
+            placeholder: 'e.g., Tech Leadership',
+            error: _nameError,
+            textInputAction: TextInputAction.next,
+            onChanged: (String _) {
+              if (_nameError != null) setState(() => _nameError = null);
+            },
           ),
-          child: SingleChildScrollView(
-            padding: EdgeInsets.all(ZaveSpace.gutter),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Center(
-                  child: Container(
-                    height: 4,
-                    width: 40,
-                    decoration: BoxDecoration(
-                      color: ZaveColors.rule,
-                      borderRadius: ZaveRadius.pillBr,
-                    ),
-                  ),
-                ),
-                SizedBox(height: ZaveSpace.xl),
-                Text('Create Topic', style: ZaveType.h3),
-                SizedBox(height: ZaveSpace.xl),
-                ZaveField(
-                  controller: _name,
-                  label: 'Topic name',
-                  hint: 'e.g., Tech Leadership',
-                  error: _nameError,
-                  textInputAction: TextInputAction.next,
-                  onChanged: (String _) {
-                    if (_nameError != null) setState(() => _nameError = null);
-                  },
-                ),
-                SizedBox(height: ZaveSpace.lg),
-                ZaveField(
-                  controller: _description,
-                  label: 'Description',
-                  hint: 'What should the AI write about?',
-                  maxLines: 4,
-                  minLines: 3,
-                ),
-                SizedBox(height: ZaveSpace.lg),
-                ZaveField(
-                  controller: _keywords,
-                  label: 'Keywords',
-                  hint: 'e.g., AI, productivity, startups',
-                  helper: 'Comma-separated.',
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (String _) => _submit(),
-                ),
-                SizedBox(height: ZaveSpace.xl),
-                ZaveButton(
-                  label: 'Create Topic',
-                  kind: ZaveButtonKind.primarySmall,
-                  expand: true,
-                  onPressed: _submit,
-                ),
-                SizedBox(height: ZaveSpace.md),
-                ZaveButton(
-                  label: 'Cancel',
-                  expand: true,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
+          const SizedBox(height: 16),
+          LandingField(
+            controller: _description,
+            label: 'Description',
+            placeholder: 'What should the AI write about?',
+            multiline: true,
+            minLines: 3,
+            maxLines: 4,
           ),
-        ),
+          const SizedBox(height: 16),
+          LandingField(
+            controller: _keywords,
+            label: 'Keywords',
+            placeholder: 'e.g., AI, productivity, startups',
+            hint: 'Comma-separated.',
+            textInputAction: TextInputAction.done,
+            onSubmitted: (String _) => _submit(),
+          ),
+          const SizedBox(height: 24),
+          PrimaryButton(
+            label: 'Create Topic',
+            expand: true,
+            onPressed: _submit,
+          ),
+          const SizedBox(height: 10),
+          GhostButton(
+            label: 'Cancel',
+            expand: true,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
       ),
     );
   }

@@ -70,6 +70,7 @@ void main() {
     expect(routes, <String>[
       ZaveRoutes.discover,
       ZaveRoutes.posts,
+      ZaveRoutes.businessEnglish,
       ZaveRoutes.persona,
       ZaveRoutes.calendar,
       ZaveRoutes.settings,

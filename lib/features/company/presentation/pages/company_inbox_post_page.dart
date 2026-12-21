@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/company_controllers.dart';
 import '../../domain/company_post.dart';
 import '../../domain/inbox_comment.dart' show InboxComment;
@@ -40,39 +39,36 @@ class CompanyInboxPostPage extends ConsumerWidget {
     ) {
       final String? notice = next.value?.notice;
       if (notice == null || notice == previous?.value?.notice) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(notice)));
+      showLandingToast(context, notice);
       ref.read(inboxControllerProvider(post.urn).notifier).clearNotice();
     });
 
-    return ZaveScaffold(
-      title: 'AI Assisted Replies',
-      leading: ZaveIconButton(
-        icon: const Icon(AppIcons.back),
-        tooltip: 'Back',
-        onPressed: () => Navigator.of(context).maybePop(),
-      ),
-      bottomBar: inbox.value == null || inbox.value!.comments.isEmpty
+    return LandingScaffold(
+      header: LandingBackHeader(onBack: () => Navigator.of(context).maybePop()),
+      bottom: inbox.value == null || inbox.value!.comments.isEmpty
           ? null
           : _InboxFooter(postUrn: post.urn, state: inbox.value!),
       body: RefreshIndicator(
-        color: ZaveColors.white,
-        backgroundColor: ZaveColors.deep,
+        color: LandingColors.white,
+        backgroundColor: LandingColors.black,
         onRefresh: () async {
           ref.invalidate(inboxControllerProvider(post.urn));
         },
-        child: ZaveScrollView(
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: <Widget>[
+            const LandingPageTitle('AI Assisted Replies', size: 30),
+            const SizedBox(height: 20),
             _PostHeader(post: live, ref: ref),
-            SizedBox(height: ZaveSpace.xl),
+            const SizedBox(height: 20),
             ...inbox.when(
               loading: () => <Widget>[
                 Text(
                   'Syncing comments & generating AI drafts...',
-                  style: ZaveType.bodyMuted,
+                  style: LandingType.body(15, color: LandingColors.ink62),
                 ),
-                SizedBox(height: ZaveSpace.lg),
+                const SizedBox(height: 16),
                 const CompanySkeletonList(count: 3, height: 220),
               ],
               error: (Object e, StackTrace _) => <Widget>[
@@ -145,7 +141,7 @@ class CompanyInboxPostPage extends ConsumerWidget {
         ),
       );
       if (i != state.comments.length - 1) {
-        rows.add(SizedBox(height: ZaveSpace.md));
+        rows.add(const SizedBox(height: 12));
       }
     }
     return rows;
@@ -161,44 +157,47 @@ class _PostHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
+    return LandingPanel(
+      tone: PanelTone.glass,
+      radius: 24,
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
             post.text,
-            style: ZaveType.body,
+            style: LandingType.body(15, height: 1.5),
             maxLines: 4,
             overflow: TextOverflow.ellipsis,
           ),
-          SizedBox(height: ZaveSpace.lg),
+          const SizedBox(height: 16),
           Row(
             children: <Widget>[
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('ADVOCACY', style: ZaveType.kicker),
-                    SizedBox(height: ZaveSpace.xs),
+                    const LandingLabel('ADVOCACY', size: 12),
+                    const SizedBox(height: 4),
                     Text(
                       post.isAdvocated
                           ? 'Featured for Advocacy'
                           : 'Feature for Advocacy',
-                      style: ZaveType.caption.copyWith(
-                        // Amber is "waiting" in this palette, which is what a
-                        // featured post is: queued for the team to amplify.
+                      style: LandingType.body(
+                        14,
+                        // Amber: queued for the team to amplify.
                         color: post.isAdvocated
-                            ? ZaveColors.amber
-                            : ZaveColors.ink50,
+                            ? LandingColors.xp
+                            : LandingColors.ink50,
                       ),
                     ),
                   ],
                 ),
               ),
-              SizedBox(width: ZaveSpace.md),
-              ZaveSwitch(
+              const SizedBox(width: 12),
+              LandingSwitch(
                 value: post.isAdvocated,
-                semanticLabel: 'Feature for advocacy',
+                label: 'Feature for advocacy',
                 // The server refuses a post another account already features
                 // (409) or one that is gone (404). Its sentence is shown, or
                 // the switch would flick back with nothing to say why.
@@ -207,9 +206,7 @@ class _PostHeader extends StatelessWidget {
                       .read(companyPostsControllerProvider.notifier)
                       .setAdvocacy(post.id, next);
                   if (failure == null || !context.mounted) return;
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(SnackBar(content: Text(failure)));
+                  showLandingToast(context, failure);
                 },
               ),
             ],
@@ -236,22 +233,17 @@ class _InboxFooter extends ConsumerWidget {
 
     return Container(
       decoration: const BoxDecoration(
-        color: ZaveGlass.headerFill,
-        border: Border(
-          top: BorderSide(color: ZaveGlass.headerBorder, width: 1),
-        ),
+        color: LandingColors.black,
+        border: Border(top: BorderSide(color: LandingColors.hairline)),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: ZaveSpace.gutter,
-            vertical: ZaveSpace.md,
-          ),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
           child: Row(
             children: <Widget>[
               Expanded(
-                child: ZaveButton(
+                child: GhostButton(
                   label: state.allReacted ? 'All reacted' : 'React all',
                   busy: state.reactingAll,
                   expand: true,
@@ -260,9 +252,9 @@ class _InboxFooter extends ConsumerWidget {
                       : notifier.reactAll,
                 ),
               ),
-              SizedBox(width: ZaveSpace.md),
+              const SizedBox(width: 10),
               Expanded(
-                child: ZaveButton(
+                child: PrimaryButton(
                   // The count is the number of drafts that would actually be
                   // sent, not the number of comments on screen. The web
                   // promises "Push {comments.length} Comments" and then sends
@@ -270,7 +262,6 @@ class _InboxFooter extends ConsumerWidget {
                   label: publishable == 1
                       ? 'Push 1 reply'
                       : 'Push $publishable replies',
-                  kind: ZaveButtonKind.primarySmall,
                   busy: state.publishing,
                   expand: true,
                   onPressed: publishable == 0 || state.publishing

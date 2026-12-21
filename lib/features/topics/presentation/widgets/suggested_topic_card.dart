@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/topic.dart';
 
 /// One AI suggestion, with the action that turns it into a real topic.
@@ -31,39 +30,36 @@ class SuggestedTopicCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
+    return LandingPanel(
+      padding: const EdgeInsets.all(18),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(topic.name, style: ZaveType.h3),
+          Text(topic.name, style: LandingType.cardTitle),
           if (topic.description.isNotEmpty) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 10),
             Text(
               topic.description,
-              style: ZaveType.bodyMuted,
-              // The web's `line-clamp-3`.
+              style: LandingType.body(15, color: LandingColors.ink62),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
           ],
           if (topic.keywords.isNotEmpty) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
+            const SizedBox(height: 14),
             Wrap(
-              spacing: ZaveSpace.sm,
-              runSpacing: ZaveSpace.sm,
+              spacing: 8,
+              runSpacing: 8,
               children: <Widget>[
                 for (final String keyword in topic.keywords)
-                  // The web prefixes these with '#'; the saved-topic card does
-                  // not. Kept, because it is what distinguishes a proposal
-                  // from a stored keyword at a glance.
-                  ZavePill(label: '#$keyword', color: ZaveColors.peri),
+                  LandingChip(label: '#$keyword'),
               ],
             ),
           ],
-          SizedBox(height: ZaveSpace.lg),
-          ZaveButton(
+          const SizedBox(height: 16),
+          GhostButton(
             label: 'Add to My Topics',
-            icon: const Icon(AppIcons.add),
+            icon: LandingIcons.plus,
             expand: true,
             busy: busy,
             onPressed: busy ? null : onAdd,

@@ -107,7 +107,7 @@
 	     NSSpeechRecognitionUsageDescription covers turning it into text.
 	     Ship one without the other and the app is killed on first use. -->
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Plexaverse uses your microphone so you can speak a post instead of typing it.</string>
+	<string>Plexaverse uses your microphone so you can speak a post instead of typing it, and to talk with Plexa in Business English practice.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Plexaverse turns what you say into text for your post. Recognition is handled by iOS.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

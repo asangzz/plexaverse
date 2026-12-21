@@ -1,12 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import '../domain/studio_repository.dart';
 import '../presentation/widgets/canvas_presets.dart';
 
 /// The four steps the web's Template Creator walks through.
-///
-/// [result] is reachable only once `POST /ai/template-creator` exists on the
-/// mobile API. It is modelled anyway so the screen's shape is the web's and
-/// the gap is a missing call rather than a missing design.
 enum TemplateStep { upload, configure, generate, result }
 
 /// Everything the Template Creator wizard is holding.
@@ -14,26 +11,27 @@ enum TemplateStep { upload, configure, generate, result }
 class TemplateCreatorState {
   const TemplateCreatorState({
     this.step = TemplateStep.upload,
-    this.referenceImageUrl,
-    this.logoImageUrl,
+    this.referenceImage,
+    this.logoImage,
     this.preset = CanvasPreset.instagramPost,
     this.styleId = 'copy_original',
     this.includeText = true,
     this.name = '',
     this.category = 'social_media',
+    this.picking = false,
+    this.generating = false,
+    this.created,
     this.error,
   });
 
   final TemplateStep step;
 
-  /// The design being reimagined.
-  ///
-  /// The web takes a dropped FILE and base64s it. This build ships no
-  /// photo-library plugin, so the reference arrives as a URL — which is the
-  /// honest option rather than a dropzone that cannot open anything.
-  final String? referenceImageUrl;
+  /// The design being reimagined, from the photo library, as a `data:` URI —
+  /// what the web's dropzone base64s.
+  final String? referenceImage;
 
-  final String? logoImageUrl;
+  /// An optional logo, the same way.
+  final String? logoImage;
   final CanvasPreset preset;
   final String styleId;
 
@@ -43,10 +41,18 @@ class TemplateCreatorState {
   final String name;
   final String category;
 
-  /// Shown in amber, never red.
+  /// A photo picker is open.
+  final bool picking;
+
+  /// `POST /ai/template-creator` is in flight.
+  final bool generating;
+
+  /// What the generate step saved.
+  final CreatedTemplate? created;
   final String? error;
 
-  bool get hasReference => (referenceImageUrl ?? '').isNotEmpty;
+  bool get hasReference => (referenceImage ?? '').isNotEmpty;
+  bool get busy => picking || generating;
 
   /// What the web sends as `templateName` when the field is left blank.
   String get effectiveName {
@@ -58,25 +64,31 @@ class TemplateCreatorState {
 
   TemplateCreatorState copyWith({
     TemplateStep? step,
-    String? referenceImageUrl,
-    String? logoImageUrl,
+    String? referenceImage,
+    String? logoImage,
     CanvasPreset? preset,
     String? styleId,
     bool? includeText,
     String? name,
     String? category,
+    bool? picking,
+    bool? generating,
+    CreatedTemplate? created,
     String? error,
     bool clearError = false,
     bool clearLogo = false,
   }) => TemplateCreatorState(
     step: step ?? this.step,
-    referenceImageUrl: referenceImageUrl ?? this.referenceImageUrl,
-    logoImageUrl: clearLogo ? null : (logoImageUrl ?? this.logoImageUrl),
+    referenceImage: referenceImage ?? this.referenceImage,
+    logoImage: clearLogo ? null : (logoImage ?? this.logoImage),
     preset: preset ?? this.preset,
     styleId: styleId ?? this.styleId,
     includeText: includeText ?? this.includeText,
     name: name ?? this.name,
     category: category ?? this.category,
+    picking: picking ?? this.picking,
+    generating: generating ?? this.generating,
+    created: created ?? this.created,
     error: clearError ? null : (error ?? this.error),
   );
 }

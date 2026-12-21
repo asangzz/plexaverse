@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/company_repository.dart';
 
 /// The one skeleton block every company screen builds its loading state from.
 ///
-/// A block at the height of the thing it stands in for. The sweep comes from
-/// the [ZaveShimmer] that [CompanySkeletonList] puts above it, so a column of
-/// six is crossed once rather than six times.
+/// A block at the height of the thing it stands in for.
 class CompanySkeleton extends StatelessWidget {
   const CompanySkeleton({required this.height, super.key});
 
   final double height;
 
   @override
-  Widget build(BuildContext context) => ZaveSkeleton.block(height: height);
+  Widget build(BuildContext context) =>
+      LandingSkeleton(height: height, radius: 24);
 }
 
 /// A column of [CompanySkeleton]s at one height.
@@ -29,12 +28,13 @@ class CompanySkeletonList extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => ZaveShimmer(
+  Widget build(BuildContext context) => LandingSkeletonGroup(
+    label: 'Loading',
     child: Column(
       children: <Widget>[
         for (int i = 0; i < count; i++) ...<Widget>[
           CompanySkeleton(height: height),
-          if (i != count - 1) SizedBox(height: ZaveSpace.md),
+          if (i != count - 1) const SizedBox(height: 12),
         ],
       ],
     ),
@@ -51,8 +51,8 @@ class CompanySkeletonList extends StatelessWidget {
 /// happened to send, and then greps that sentence for the word "linked" to
 /// decide which button to show.
 ///
-/// Amber throughout, including the dot: Zave has no red, and none of these is
-/// a destructive state — they are all "needs attention".
+/// The XP amber dot throughout: none of these is a destructive state — they
+/// are all "needs attention".
 class CompanyUnavailableCard extends StatelessWidget {
   const CompanyUnavailableCard({
     required this.failure,
@@ -97,50 +97,70 @@ class CompanyUnavailableCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZaveCard(
+    return _StateCard(
+      chip: const LandingChip(label: 'Needs attention', dot: LandingColors.xp),
+      children: <Widget>[
+        Text(_headline, style: _titleStyle),
+        const SizedBox(height: 8),
+        Text(_explanation, style: _bodyStyle),
+        if (failure.message != null) ...<Widget>[
+          const SizedBox(height: 8),
+          // The server's own sentence, kept verbatim — it is more specific
+          // than anything written here can be.
+          Text(
+            failure.message!,
+            style: LandingType.body(13, color: LandingColors.ink50),
+          ),
+        ],
+        if (_canRetry || onOpenSettings != null) ...<Widget>[
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: <Widget>[
+              if (_canRetry)
+                GhostButton(label: 'Try again', onPressed: onRetry),
+              if (onOpenSettings != null)
+                PrimaryButton(
+                  label: 'Open settings',
+                  onPressed: onOpenSettings,
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+TextStyle get _titleStyle => LandingType.body(17, weight: FontWeight.w700);
+
+TextStyle get _bodyStyle =>
+    LandingType.body(14, height: 1.55, color: LandingColors.ink62);
+
+/// The glass card every state here sits in.
+class _StateCard extends StatelessWidget {
+  const _StateCard({required this.children, this.chip});
+
+  final Widget? chip;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LandingPanel(
+    tone: PanelTone.glass,
+    radius: 28,
+    padding: const EdgeInsets.all(22),
+    child: Semantics(
+      liveRegion: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              // Amber, not red: Zave has no red, and a missing connection is
-              // "waiting on you", not a failure.
-              const ZaveDot(ZaveColors.amber),
-              SizedBox(width: ZaveSpace.sm),
-              Text('NEEDS ATTENTION', style: ZaveType.kicker),
-            ],
-          ),
-          SizedBox(height: ZaveSpace.md),
-          Text(_headline, style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.md),
-          Text(_explanation, style: ZaveType.bodyMuted),
-          if (failure.message != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.md),
-            // The server's own sentence, kept verbatim — it is more specific
-            // than anything written here can be.
-            Text(failure.message!, style: ZaveType.caption),
-          ],
-          if (_canRetry || onOpenSettings != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.lg),
-            Row(
-              children: <Widget>[
-                if (_canRetry)
-                  ZaveButton(label: 'Try again', onPressed: onRetry),
-                if (_canRetry && onOpenSettings != null)
-                  SizedBox(width: ZaveSpace.md),
-                if (onOpenSettings != null)
-                  ZaveButton(
-                    label: 'Open settings',
-                    kind: ZaveButtonKind.primarySmall,
-                    onPressed: onOpenSettings,
-                  ),
-              ],
-            ),
-          ],
+          if (chip != null) ...<Widget>[chip!, const SizedBox(height: 12)],
+          ...children,
         ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// The generic "this did not load" card, for a failure that is not a company
@@ -156,23 +176,13 @@ class CompanyErrorCard extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => ZaveCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            const ZaveDot(ZaveColors.amber),
-            SizedBox(width: ZaveSpace.sm),
-            Text('COULD NOT LOAD', style: ZaveType.kicker),
-          ],
-        ),
-        SizedBox(height: ZaveSpace.md),
-        Text(title, style: ZaveType.h3),
-        SizedBox(height: ZaveSpace.lg),
-        ZaveButton(label: 'Try again', onPressed: onRetry),
-      ],
-    ),
+  Widget build(BuildContext context) => _StateCard(
+    chip: const LandingChip(label: 'Could not load', dot: LandingColors.xp),
+    children: <Widget>[
+      Text(title, style: _titleStyle),
+      const SizedBox(height: 16),
+      GhostButton(label: 'Try again', onPressed: onRetry),
+    ],
   );
 }
 
@@ -192,16 +202,15 @@ class CompanyEmptyCard extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => ZaveEmptyState(
-    kicker: 'NOTHING HERE YET',
-    title: title,
-    body: body,
-    action: actionLabel != null && onAction != null
-        ? ZaveButton(
-            label: actionLabel!,
-            kind: ZaveButtonKind.primarySmall,
-            onPressed: onAction,
-          )
-        : null,
+  Widget build(BuildContext context) => _StateCard(
+    children: <Widget>[
+      Text(title, style: _titleStyle),
+      const SizedBox(height: 6),
+      Text(body, style: _bodyStyle),
+      if (actionLabel != null && onAction != null) ...<Widget>[
+        const SizedBox(height: 16),
+        PrimaryButton(label: actionLabel!, onPressed: onAction),
+      ],
+    ],
   );
 }

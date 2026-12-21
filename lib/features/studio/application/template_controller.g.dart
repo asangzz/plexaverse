@@ -10,49 +10,28 @@ part of 'template_controller.dart';
 // ignore_for_file: type=lint, type=warning
 /// The Template Creator wizard — the web's `/template-creator`.
 ///
-/// ## Why this controller has no repository
-///
-/// The web's terminal action is `POST /api/ai/template-creator`. **That route
-/// has no mobile counterpart** — there is no `app/api/mobile/v1/ai/
-/// template-creator/route.ts` — so there is nothing for a repository to call.
-///
-/// Rather than invent a path and let the 404 be swallowed by a `catch`, the
-/// wizard is built end to end and the generate step says plainly what is
-/// missing. Every choice the user makes here is real state in the shape the
-/// endpoint will want, so wiring it later is a repository and one call, not a
-/// screen.
+/// A reference photo (and an optional logo) from the photo library, a page
+/// size, a style and a name; then `POST /ai/template-creator` reads the
+/// reference, draws a background and saves a new template design, which
+/// Studio opens.
 
 @ProviderFor(TemplateCreatorController)
 final templateCreatorControllerProvider = TemplateCreatorControllerProvider._();
 
 /// The Template Creator wizard — the web's `/template-creator`.
 ///
-/// ## Why this controller has no repository
-///
-/// The web's terminal action is `POST /api/ai/template-creator`. **That route
-/// has no mobile counterpart** — there is no `app/api/mobile/v1/ai/
-/// template-creator/route.ts` — so there is nothing for a repository to call.
-///
-/// Rather than invent a path and let the 404 be swallowed by a `catch`, the
-/// wizard is built end to end and the generate step says plainly what is
-/// missing. Every choice the user makes here is real state in the shape the
-/// endpoint will want, so wiring it later is a repository and one call, not a
-/// screen.
+/// A reference photo (and an optional logo) from the photo library, a page
+/// size, a style and a name; then `POST /ai/template-creator` reads the
+/// reference, draws a background and saves a new template design, which
+/// Studio opens.
 final class TemplateCreatorControllerProvider
     extends $NotifierProvider<TemplateCreatorController, TemplateCreatorState> {
   /// The Template Creator wizard — the web's `/template-creator`.
   ///
-  /// ## Why this controller has no repository
-  ///
-  /// The web's terminal action is `POST /api/ai/template-creator`. **That route
-  /// has no mobile counterpart** — there is no `app/api/mobile/v1/ai/
-  /// template-creator/route.ts` — so there is nothing for a repository to call.
-  ///
-  /// Rather than invent a path and let the 404 be swallowed by a `catch`, the
-  /// wizard is built end to end and the generate step says plainly what is
-  /// missing. Every choice the user makes here is real state in the shape the
-  /// endpoint will want, so wiring it later is a repository and one call, not a
-  /// screen.
+  /// A reference photo (and an optional logo) from the photo library, a page
+  /// size, a style and a name; then `POST /ai/template-creator` reads the
+  /// reference, draws a background and saves a new template design, which
+  /// Studio opens.
   TemplateCreatorControllerProvider._()
     : super(
         from: null,
@@ -81,21 +60,14 @@ final class TemplateCreatorControllerProvider
 }
 
 String _$templateCreatorControllerHash() =>
-    r'bfcf5d5f797fb7723fb54ddd2158433f0d17c874';
+    r'0c19659df3f02afa36f110b3cad2b34b56897394';
 
 /// The Template Creator wizard — the web's `/template-creator`.
 ///
-/// ## Why this controller has no repository
-///
-/// The web's terminal action is `POST /api/ai/template-creator`. **That route
-/// has no mobile counterpart** — there is no `app/api/mobile/v1/ai/
-/// template-creator/route.ts` — so there is nothing for a repository to call.
-///
-/// Rather than invent a path and let the 404 be swallowed by a `catch`, the
-/// wizard is built end to end and the generate step says plainly what is
-/// missing. Every choice the user makes here is real state in the shape the
-/// endpoint will want, so wiring it later is a repository and one call, not a
-/// screen.
+/// A reference photo (and an optional logo) from the photo library, a page
+/// size, a style and a name; then `POST /ai/template-creator` reads the
+/// reference, draws a background and saves a new template design, which
+/// Studio opens.
 
 abstract class _$TemplateCreatorController
     extends $Notifier<TemplateCreatorState> {

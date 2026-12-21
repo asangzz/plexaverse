@@ -20,6 +20,7 @@ import '../../features/auth/presentation/pages/unlock_page.dart';
 import '../../features/aitools/presentation/pages/festive_page.dart';
 import '../../features/aitools/presentation/pages/headshots_page.dart';
 import '../../features/aitools/presentation/pages/reimagine_page.dart';
+import '../../features/business_english/presentation/pages/business_english_page.dart';
 import '../../features/calendar/presentation/pages/calendar_page.dart';
 import '../../features/guides/presentation/pages/guide_library_page.dart';
 import '../../features/guides/presentation/widgets/page_tour_host.dart';
@@ -513,6 +514,9 @@ GoRouter appRouter(Ref ref) {
       _fullScreen(ZaveRoutes.companyAutoComment, const CompanyInboxPage()),
       _fullScreen(ZaveRoutes.companyAdvocacy, const CompanyAdvocacyPage()),
       _fullScreen(ZaveRoutes.companyBanner, const CompanyBannerPage()),
+
+      // Business English voice practice (a menu row, everyone).
+      _fullScreen(ZaveRoutes.businessEnglish, const BusinessEnglishPage()),
 
       // ── Admin-only creation tools (v1). Same story as above.
       _fullScreen(ZaveRoutes.reimagine, const ReimaginePage()),

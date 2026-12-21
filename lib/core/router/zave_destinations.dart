@@ -144,6 +144,14 @@ const List<ZaveDestination> zaveDestinations = <ZaveDestination>[
 
   // ── Management ──
   ZaveDestination(
+    // The web sidebar's 'Business English' (visibility both).
+    label: 'Business English',
+    route: ZaveRoutes.businessEnglish,
+    icon: AppIcons.mic,
+    visibility: NavVisibility.both,
+    group: 'Management',
+  ),
+  ZaveDestination(
     label: 'Persona',
     route: ZaveRoutes.persona,
     icon: AppIcons.face,
@@ -242,6 +250,8 @@ const Map<String, String> menuDetails = <String, String>{
   ZaveRoutes.companyAutoComment: 'Comments on your company’s posts',
   ZaveRoutes.persona: 'Who you are, and the stories your posts come from',
   ZaveRoutes.calendar: 'Every post day, month by month',
+  // The web's `Speak with Plexa · ${DAILY_SESSION_LIMIT} calls a day`.
+  ZaveRoutes.businessEnglish: 'Speak with Plexa · 3 calls a day',
   ZaveRoutes.settings: 'Consent, your data, reminders, LinkedIn',
 };
 
@@ -253,6 +263,7 @@ const Map<String, LandingGlyph> menuGlyphs = <String, LandingGlyph>{
   ZaveRoutes.companyAutoComment: LandingIcons.inbox,
   ZaveRoutes.persona: LandingIcons.menuPersona,
   ZaveRoutes.calendar: LandingIcons.menuCalendar,
+  ZaveRoutes.businessEnglish: LandingIcons.mic,
   ZaveRoutes.settings: LandingIcons.menuSettings,
   ZaveRoutes.studio: LandingIcons.studio,
   ZaveRoutes.reimagine: LandingIcons.reimagine,
@@ -267,6 +278,7 @@ const Map<String, LandingGlyph> menuGlyphs = <String, LandingGlyph>{
 const List<String> _menuOrder = <String>[
   ZaveRoutes.discover,
   ZaveRoutes.posts,
+  ZaveRoutes.businessEnglish,
   ZaveRoutes.companyAnalytics,
   ZaveRoutes.companyAutoComment,
   ZaveRoutes.persona,

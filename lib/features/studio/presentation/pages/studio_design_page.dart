@@ -6,6 +6,7 @@ import '../../../../core/security/clipboard_policy.dart';
 import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/zave/zave_kit.dart';
 import '../../application/studio_editor_controller.dart';
+import '../../application/studio_export_controller.dart';
 import '../../application/studio_editor_state.dart';
 import '../../domain/studio_design.dart';
 import '../widgets/ai_designer_sheet.dart';
@@ -53,6 +54,9 @@ class _StudioDesignPageState extends ConsumerState<StudioDesignPage> {
   /// Which layer the preview outlines. Purely a viewing aid, so it is local
   /// state and dies with the screen.
   String? _highlightId;
+
+  /// The canvas's boundary, drawn to a PNG by Export.
+  final GlobalKey _canvasKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +119,10 @@ class _StudioDesignPageState extends ConsumerState<StudioDesignPage> {
 
     return ZaveScrollView(
       children: <Widget>[
-        DesignCanvas(data: data, highlightId: _highlightId),
+        RepaintBoundary(
+          key: _canvasKey,
+          child: DesignCanvas(data: data, highlightId: _highlightId),
+        ),
         SizedBox(height: ZaveSpace.lg),
         _SaveBar(editor: editor, designId: widget.designId),
         SizedBox(height: ZaveSpace.xxl),
@@ -174,13 +181,9 @@ class _StudioDesignPageState extends ConsumerState<StudioDesignPage> {
     );
   }
 
-  /// The export sheet.
-  ///
-  /// "Copy the words" is the one export this build can actually perform, and
-  /// it is the one that matters most here — the text of a poster is what goes
-  /// into a post's body. Saving a PNG to the camera roll and a share sheet
-  /// both need a platform plugin the app does not ship; the sheet says so
-  /// rather than offering a button that does nothing.
+  /// The export sheet: the design as a PNG to the share sheet (saved to
+  /// Photos or sent — the web's Export → PNG), or its words to the clipboard,
+  /// which is what goes into a post's body.
   void _openExport(StudioEditorState editor) {
     final String words = editor.data.textElements
         .map((StudioElement e) => e.textValue.trim())
@@ -191,38 +194,71 @@ class _StudioDesignPageState extends ConsumerState<StudioDesignPage> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (BuildContext sheetContext) => StudioSheet(
-        children: <Widget>[
-          Text('EXPORT', style: ZaveType.kicker),
-          SizedBox(height: ZaveSpace.md),
-          Text(editor.design.name, style: ZaveType.h3),
-          SizedBox(height: ZaveSpace.xl),
-          ZaveButton.primary(
-            label: words.isEmpty ? 'No text to copy' : 'Copy the words',
-            expand: true,
-            onPressed: words.isEmpty
-                ? null
-                : () async {
-                    await ClipboardPolicy.copyNonSensitive(words);
-                    if (!sheetContext.mounted) return;
-                    Navigator.of(sheetContext).pop();
-                    _notify('Copied.');
-                  },
-          ),
-          SizedBox(height: ZaveSpace.lg),
-          const StudioUnavailable(
-            title: 'Saving the image',
-            reason:
-                'Studio renders the design on a canvas here, and nothing in '
-                'the app yet turns that canvas into a PNG to hand to the '
-                'share sheet.',
-            detail:
-                'Until then: open the design in Studio on the web to '
-                'export it.',
-          ),
-        ],
+      builder: (BuildContext sheetContext) => Consumer(
+        builder: (BuildContext context, WidgetRef ref, Widget? _) {
+          final StudioPngExport export = ref.watch(
+            studioPngExportControllerProvider(widget.designId),
+          );
+          return StudioSheet(
+            children: <Widget>[
+              Text('EXPORT', style: ZaveType.kicker),
+              SizedBox(height: ZaveSpace.md),
+              Text(editor.design.name, style: ZaveType.h3),
+              SizedBox(height: ZaveSpace.xl),
+              ZaveButton.primary(
+                label: 'Save or share PNG',
+                expand: true,
+                busy: export.sharing,
+                onPressed: export.sharing ? null : () => _sharePng(editor),
+              ),
+              if (export.error != null) ...<Widget>[
+                SizedBox(height: ZaveSpace.md),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(export.error!, style: ZaveType.caption),
+                ),
+              ],
+              SizedBox(height: ZaveSpace.md),
+              ZaveButton(
+                label: words.isEmpty ? 'No text to copy' : 'Copy the words',
+                expand: true,
+                onPressed: words.isEmpty
+                    ? null
+                    : () async {
+                        await ClipboardPolicy.copyNonSensitive(words);
+                        if (!sheetContext.mounted) return;
+                        Navigator.of(sheetContext).pop();
+                        _notify('Copied.');
+                      },
+              ),
+              SizedBox(height: ZaveSpace.lg),
+              Text(
+                'The PNG is drawn here at ${editor.data.canvas.width.round()} '
+                'px wide. Unsaved edits are in it; save them to keep them.',
+                style: ZaveType.caption,
+              ),
+            ],
+          );
+        },
       ),
     );
+  }
+
+  /// Clears the layer outline so it is not drawn into the PNG, waits a frame,
+  /// then exports.
+  Future<void> _sharePng(StudioEditorState editor) async {
+    if (_highlightId != null) {
+      setState(() => _highlightId = null);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!mounted) return;
+    await ref
+        .read(studioPngExportControllerProvider(widget.designId).notifier)
+        .share(
+          canvasKey: _canvasKey,
+          designName: editor.design.name,
+          width: editor.data.canvas.width,
+        );
   }
 
   /// Swapping an image.

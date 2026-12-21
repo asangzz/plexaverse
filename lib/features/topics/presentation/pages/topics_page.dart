@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/topics_controller.dart';
 import '../../domain/topics_repository.dart';
 import '../widgets/create_topic_sheet.dart';
@@ -83,7 +82,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
             keywords: draft.keywords,
             description: draft.description,
           );
-      _say('Topic created successfully!');
+      _say('Topic created.');
     } on Object {
       _say('Failed to create topic.', isError: true);
     }
@@ -117,7 +116,7 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
     if (!result.ran) return;
     _say(
       result.error == null
-          ? 'Topic "${topic.name}" added!'
+          ? 'Topic "${topic.name}" added.'
           : 'Failed to add topic.',
       isError: result.error != null,
     );
@@ -130,28 +129,26 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
       topicSuggestionsProvider,
     );
 
-    return ZaveScaffold(
-      largeTitle: 'Topics',
-      subtitle: 'Topics for AI-generated content',
+    return LandingScaffold(
       // This screen has no nav entry on either platform — it is opened from a
       // roadmap task or from scheduling — so it needs the way back that a
       // tab would otherwise provide. Guarded, so it is absent if the
       // orchestrator ever parents this route inside the shell instead.
-      leading: context.canPop()
-          ? ZaveIconButton(
-              tooltip: 'Back',
-              icon: const Icon(AppIcons.back),
-              onPressed: () => context.pop(),
-            )
+      header: context.canPop()
+          ? LandingBackHeader(onBack: () => context.pop())
           : null,
       body: RefreshIndicator(
-        color: ZaveColors.white,
-        backgroundColor: ZaveColors.deep,
+        color: LandingColors.white,
+        backgroundColor: LandingColors.black,
         onRefresh: () async {
           ref.invalidate(topicsControllerProvider);
           await ref.read(topicsControllerProvider.future);
         },
-        child: ZaveScrollView(children: _body(topics, suggestions)),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+          children: _body(topics, suggestions),
+        ),
       ),
     );
   }
@@ -167,27 +164,33 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
     final int count = topics.value?.length ?? 0;
 
     return <Widget>[
+      const LandingPageTitle('Topics'),
+      const SizedBox(height: 10),
+      Text(
+        'Topics for AI-generated content',
+        style: LandingType.body(15, color: LandingColors.ink62),
+      ),
+      const SizedBox(height: 24),
       // Stacked, not side by side. The web's own header is `flex flex-wrap`,
       // so this IS its narrow-width rendering — and two pills sharing a phone's
       // width would ellipsize the longer label to the point of saying nothing.
-      ZaveButton(
+      PrimaryButton(
         label: 'Add Topic',
-        kind: ZaveButtonKind.primarySmall,
-        icon: const Icon(AppIcons.add),
+        icon: LandingIcons.plus,
         expand: true,
         onPressed: _create,
       ),
-      SizedBox(height: ZaveSpace.md),
-      ZaveButton(
+      const SizedBox(height: 10),
+      GhostButton(
         label: 'Suggest Topics',
-        icon: const Icon(AppIcons.sparkle),
+        icon: LandingIcons.sparkle,
         expand: true,
         busy: suggestions.suggesting,
         onPressed: suggestions.suggesting ? null : _suggest,
       ),
 
       if (_banner != null) ...<Widget>[
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 16),
         TopicsBanner(message: _banner!, isError: _bannerIsError),
       ],
 
@@ -195,41 +198,41 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
       // at the same count that fires the roadmap step. Gated on `hasValue` so
       // it does not flash "0/3" over a list that is still loading.
       if (topics.hasValue && count < _goal) ...<Widget>[
-        SizedBox(height: ZaveSpace.xl),
+        const SizedBox(height: 24),
         TopicsGoalCard(count: count, target: _goal),
       ],
 
       if (suggestions.items.isNotEmpty) ...<Widget>[
-        SizedBox(height: ZaveSpace.xxl),
+        const SizedBox(height: 32),
         Row(
           children: <Widget>[
-            Expanded(child: Text('AI SUGGESTIONS', style: ZaveType.kicker)),
+            const Expanded(child: LandingLabel('AI SUGGESTIONS', size: 12)),
             // A dismiss control the web does not have, and the one addition
             // on this screen. On the web the panel is a three-column grid you
             // can scroll past in a flick; stacked on a phone it is three
             // full-width cards between the user and their actual topics, and
             // the web's only way out of it — leaving the page — costs a
             // refetch here.
-            ZaveIconButton(
-              tooltip: 'Dismiss suggestions',
-              icon: const Icon(AppIcons.close),
+            LandingIconButton(
+              glyph: LandingIcons.close,
+              label: 'Dismiss suggestions',
               onPressed: () =>
                   ref.read(topicSuggestionsProvider.notifier).clear(),
             ),
           ],
         ),
-        SizedBox(height: ZaveSpace.lg),
+        const SizedBox(height: 16),
         for (final SuggestedTopic suggestion in suggestions.items) ...<Widget>[
           SuggestedTopicCard(
             topic: suggestion,
             busy: suggestions.isAdding(suggestion.name),
             onAdd: () => _addSuggested(suggestion),
           ),
-          SizedBox(height: ZaveSpace.md),
+          const SizedBox(height: 12),
         ],
       ],
 
-      SizedBox(height: ZaveSpace.xxl),
+      const SizedBox(height: 32),
       ...topics.when(
         loading: () => <Widget>[const TopicsSkeleton()],
         error: (Object error, StackTrace _) => <Widget>[
@@ -241,11 +244,11 @@ class _TopicsPageState extends ConsumerState<TopicsPage> {
         data: (List<Topic> list) => list.isEmpty
             ? <Widget>[TopicsEmpty(onCreate: _create)]
             : <Widget>[
-                Text('YOUR TOPICS', style: ZaveType.kicker),
-                SizedBox(height: ZaveSpace.lg),
+                const LandingLabel('YOUR TOPICS', size: 12),
+                const SizedBox(height: 16),
                 for (final Topic topic in list) ...<Widget>[
                   TopicCard(topic: topic),
-                  SizedBox(height: ZaveSpace.md),
+                  const SizedBox(height: 12),
                 ],
               ],
       ),

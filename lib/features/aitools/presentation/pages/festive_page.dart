@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/festive_controller.dart';
 import '../../domain/festive_template.dart';
 import '../widgets/ai_tool_sheet.dart';
@@ -34,35 +34,33 @@ class FestivePage extends ConsumerWidget {
     );
     final String? selected = ref.watch(festiveCategoryProvider);
 
-    return ZaveScaffold(
-      largeTitle: 'Festive',
-      subtitle: 'Occasion posters in a few taps',
+    return LandingScaffold(
+      header: const LandingBackHeader(),
       body: RefreshIndicator(
-        color: ZaveColors.white,
-        backgroundColor: ZaveColors.deep,
+        color: LandingColors.white,
+        backgroundColor: LandingColors.black,
         onRefresh: () async {
           ref.invalidate(festiveControllerProvider);
           await ref.read(festiveControllerProvider.future);
         },
-        child: gallery.when(
-          loading: () => ZaveScrollView(
-            children: <Widget>[
-              const _Intro(),
-              SizedBox(height: ZaveSpace.xl),
-              const GallerySkeleton(),
-            ],
-          ),
-          error: (Object e, StackTrace _) => ZaveScrollView(
-            children: <Widget>[
-              const _Intro(),
-              SizedBox(height: ZaveSpace.xl),
-              GalleryError(
-                onRetry: () => ref.invalidate(festiveControllerProvider),
-              ),
-            ],
-          ),
-          data: (FestiveGallery data) =>
-              _Body(gallery: data, selected: selected),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+          children: <Widget>[
+            const _Intro(),
+            const SizedBox(height: 24),
+            ...gallery.when(
+              loading: () => const <Widget>[GallerySkeleton()],
+              error: (Object e, StackTrace _) => <Widget>[
+                GalleryError(
+                  onRetry: () => ref.invalidate(festiveControllerProvider),
+                ),
+              ],
+              data: (FestiveGallery data) => <Widget>[
+                _Body(gallery: data, selected: selected),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -83,10 +81,9 @@ class _Body extends ConsumerWidget {
               .where((FestiveTemplate t) => t.category == selected)
               .toList(growable: false);
 
-    return ZaveScrollView(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const _Intro(),
-        SizedBox(height: ZaveSpace.xl),
         CategoryBar(
           categories: gallery.categories,
           selected: selected,
@@ -94,7 +91,7 @@ class _Body extends ConsumerWidget {
           onSelect: (String? c) =>
               ref.read(festiveCategoryProvider.notifier).select(c),
         ),
-        if (gallery.categories.isNotEmpty) SizedBox(height: ZaveSpace.xl),
+        if (gallery.categories.isNotEmpty) const SizedBox(height: 20),
 
         if (gallery.templates.isEmpty)
           const GalleryEmpty(
@@ -126,26 +123,29 @@ class _Body extends ConsumerWidget {
                 FestiveCustomizerSheet(template: t),
               ),
             ),
-            SizedBox(height: ZaveSpace.md),
+            const SizedBox(height: 16),
           ],
       ],
     );
   }
 }
 
-/// The heading block — the web's emoji + h1 + "NEW" pill + subtitle.
-///
-/// The title lives in the scaffold's large header, so what is left here is
-/// one line on how it works. The gradient "NEW" pill does not survive the
-/// port: in Zave a fill names a status, and "new" is a marketing label. The
-/// old per-poster XP price went with wallet XP — the plan pays now, and a
-/// limit is explained when it is hit, not before.
+/// The heading block: the page title and one line on how it works. The web's
+/// emoji and gradient "NEW" pill do not carry over (no emoji in copy).
 class _Intro extends StatelessWidget {
   const _Intro();
 
   @override
-  Widget build(BuildContext context) => Text(
-    'Pick an occasion, add your details, and get a poster back in seconds.',
-    style: ZaveType.caption,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: <Widget>[
+      const LandingPageTitle('Festive', eyebrow: 'OCCASION POSTERS'),
+      const SizedBox(height: 12),
+      Text(
+        'Pick an occasion, add your details, and get a poster back in '
+        'seconds.',
+        style: LandingType.body(15, height: 1.55, color: LandingColors.ink62),
+      ),
+    ],
   );
 }

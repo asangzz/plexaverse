@@ -85,6 +85,10 @@ class ZaveRoutes {
   /// Nav visibility: admin.
   static const String festive = '/festive';
 
+  /// Business English voice practice — a live call with Plexa (the web's
+  /// /business-english). Nav visibility: both; a menu row.
+  static const String businessEnglish = '/business-english';
+
   // ── Growth & tools ────────────────────────────────────────────────────────
 
   /// Nav visibility: admin.
