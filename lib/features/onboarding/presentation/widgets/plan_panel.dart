@@ -64,8 +64,13 @@ class PlanPanel extends StatelessWidget {
     this.onCarryOn,
     this.company = false,
     this.stateAsk,
+    this.gstinLine,
     super.key,
   });
+
+  /// The optional buyer GSTIN line beside an India payment (the web's
+  /// `GstinCheckoutLine`), under the button. Never while the State is asked.
+  final Widget? gstinLine;
 
   /// The buyer's GST State, asked in place of the button before the
   /// checkout opens. Null when it is not being asked.
@@ -338,6 +343,10 @@ class PlanPanel extends StatelessWidget {
                     onPressed: onStart,
                   ),
                 ),
+              if (stateAsk == null && gstinLine != null) ...<Widget>[
+                const SizedBox(height: 4),
+                gstinLine!,
+              ],
               const SizedBox(height: 4),
               Text(
                 // No "cancel from Settings": the control is Stop autopay
