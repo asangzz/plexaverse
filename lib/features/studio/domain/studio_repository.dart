@@ -73,4 +73,33 @@ abstract class StudioRepository {
     required String prompt,
     required String aspectRatio,
   });
+
+  /// `POST /ai/template-creator` — the Template Creator's generate step.
+  ///
+  /// [referenceImage] and [logoImage] are `data:` URIs from the photo
+  /// library. The server reads the reference, draws a background and saves a
+  /// new template design; the result names it so Studio can open it.
+  Future<CreatedTemplate> createTemplate({
+    required String referenceImage,
+    String? logoImage,
+    required StudioCanvas canvas,
+    required String style,
+    required bool includeText,
+    required String name,
+    required String category,
+  });
+}
+
+/// What `POST /ai/template-creator` saved: the new design's id and name, and
+/// the background images it drew (data URIs or storage URLs).
+class CreatedTemplate {
+  const CreatedTemplate({
+    required this.id,
+    required this.name,
+    this.images = const <String>[],
+  });
+
+  final String id;
+  final String name;
+  final List<String> images;
 }

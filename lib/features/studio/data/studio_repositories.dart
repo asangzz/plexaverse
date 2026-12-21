@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -168,6 +169,48 @@ class ApiStudioRepository implements StudioRepository {
       throw StateError('ai/image returned no imageUrl');
     }
     return url;
+  }
+
+  @override
+  Future<CreatedTemplate> createTemplate({
+    required String referenceImage,
+    String? logoImage,
+    required StudioCanvas canvas,
+    required String style,
+    required bool includeText,
+    required String name,
+    required String category,
+  }) async {
+    final response = await _client.post<Map<String, dynamic>>(
+      ApiPaths.aiTemplateCreator,
+      data: <String, dynamic>{
+        'referenceImage': referenceImage,
+        'logoImage': ?logoImage,
+        'canvasSize': <String, int>{
+          'width': canvas.width.round(),
+          'height': canvas.height.round(),
+        },
+        'style': style,
+        'includeText': includeText,
+        'templateName': name,
+        'category': category,
+      },
+      // The server reads the reference and draws a background: well over
+      // the default timeout, inside the route's 120 s.
+      options: Options(receiveTimeout: const Duration(seconds: 130)),
+    );
+    final Object? design = response.data?['design'];
+    if (design is! Map || design['id'] is! String) {
+      throw StateError('template-creator returned no design');
+    }
+    final Object? images = response.data?['generatedImages'];
+    return CreatedTemplate(
+      id: design['id'] as String,
+      name: (design['name'] as String?) ?? name,
+      images: images is List
+          ? images.whereType<String>().toList(growable: false)
+          : const <String>[],
+    );
   }
 
   static List<StudioDesign> _designList(Object? raw) {
@@ -417,6 +460,20 @@ class FakeStudioRepository implements StudioRepository {
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     return 'https://images.plexaverse.com/mock/generated.jpg';
+  }
+
+  @override
+  Future<CreatedTemplate> createTemplate({
+    required String referenceImage,
+    String? logoImage,
+    required StudioCanvas canvas,
+    required String style,
+    required bool includeText,
+    required String name,
+    required String category,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    return CreatedTemplate(id: 'mock-created-template', name: name);
   }
 }
 
