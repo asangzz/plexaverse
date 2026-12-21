@@ -232,7 +232,7 @@ final class FirstCommentProvider
   }
 }
 
-String _$firstCommentHash() => r'43be5fc52a48f94d171198e70319fafdb5c4768f';
+String _$firstCommentHash() => r'ea27b3053fc430c4934afcee889d3aed6f43e507';
 
 /// One post's or the article's first comment, with its draft and edit.
 
@@ -288,18 +288,11 @@ abstract class _$FirstComment extends $AsyncNotifier<FirstCommentView> {
   }
 }
 
-/// A first comment's draft or save in flight — beside the comment's own
-/// state, so the stored text stays on screen while it runs.
-
 @ProviderFor(FirstCommentBusy)
 final firstCommentBusyProvider = FirstCommentBusyFamily._();
 
-/// A first comment's draft or save in flight — beside the comment's own
-/// state, so the stored text stays on screen while it runs.
 final class FirstCommentBusyProvider
-    extends $NotifierProvider<FirstCommentBusy, bool> {
-  /// A first comment's draft or save in flight — beside the comment's own
-  /// state, so the stored text stays on screen while it runs.
+    extends $NotifierProvider<FirstCommentBusy, FirstCommentWork> {
   FirstCommentBusyProvider._({
     required FirstCommentBusyFamily super.from,
     required (FirstCommentTarget, String) super.argument,
@@ -326,10 +319,10 @@ final class FirstCommentBusyProvider
   FirstCommentBusy create() => FirstCommentBusy();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(bool value) {
+  Override overrideWithValue(FirstCommentWork value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
+      providerOverride: $SyncValueProvider<FirstCommentWork>(value),
     );
   }
 
@@ -344,18 +337,15 @@ final class FirstCommentBusyProvider
   }
 }
 
-String _$firstCommentBusyHash() => r'772e838191e09aec27d5e9c7918a49042d9aba9d';
-
-/// A first comment's draft or save in flight — beside the comment's own
-/// state, so the stored text stays on screen while it runs.
+String _$firstCommentBusyHash() => r'5c78e060adb31892d4cb9a28f61db5fa6ef60f99';
 
 final class FirstCommentBusyFamily extends $Family
     with
         $ClassFamilyOverride<
           FirstCommentBusy,
-          bool,
-          bool,
-          bool,
+          FirstCommentWork,
+          FirstCommentWork,
+          FirstCommentWork,
           (FirstCommentTarget, String)
         > {
   FirstCommentBusyFamily._()
@@ -367,9 +357,6 @@ final class FirstCommentBusyFamily extends $Family
         isAutoDispose: false,
       );
 
-  /// A first comment's draft or save in flight — beside the comment's own
-  /// state, so the stored text stays on screen while it runs.
-
   FirstCommentBusyProvider call(FirstCommentTarget kind, String id) =>
       FirstCommentBusyProvider._(argument: (kind, id), from: this);
 
@@ -377,24 +364,21 @@ final class FirstCommentBusyFamily extends $Family
   String toString() => r'firstCommentBusyProvider';
 }
 
-/// A first comment's draft or save in flight — beside the comment's own
-/// state, so the stored text stays on screen while it runs.
-
-abstract class _$FirstCommentBusy extends $Notifier<bool> {
+abstract class _$FirstCommentBusy extends $Notifier<FirstCommentWork> {
   late final _$args = ref.$arg as (FirstCommentTarget, String);
   FirstCommentTarget get kind => _$args.$1;
   String get id => _$args.$2;
 
-  bool build(FirstCommentTarget kind, String id);
+  FirstCommentWork build(FirstCommentTarget kind, String id);
   @$mustCallSuper
   @override
   void runBuild() {
-    final ref = this.ref as $Ref<bool, bool>;
+    final ref = this.ref as $Ref<FirstCommentWork, FirstCommentWork>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<bool, bool>,
-              bool,
+              AnyNotifier<FirstCommentWork, FirstCommentWork>,
+              FirstCommentWork,
               Object?,
               Object?
             >;
@@ -457,7 +441,7 @@ final class HookPickerProvider
   }
 }
 
-String _$hookPickerHash() => r'd4c8bdedd72e7ee716f42b97e3c6075b6a6805a9';
+String _$hookPickerHash() => r'1b29bd8df2934a465c6ac39d60bdf6778eee890c';
 
 /// "Try five opening lines" for one written post. Null until asked.
 

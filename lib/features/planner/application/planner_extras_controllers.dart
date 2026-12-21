@@ -1,5 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../posts/application/post_library_controllers.dart'
+    show postDetailProvider;
 import '../data/planner_extras_repositories.dart';
 import '../data/planner_repositories.dart';
 import '../domain/planner_extras.dart';
@@ -85,10 +87,12 @@ class ArticleWrite extends _$ArticleWrite {
       ref.invalidate(plannerMonthProvider);
       ref.invalidate(articleControllerProvider);
       ref.invalidate(plannerArticleBodyProvider(week, season));
-      state = AsyncData<ArticleWritten?>(r);
+      if (ref.mounted) state = AsyncData<ArticleWritten?>(r);
       return r;
     } on Object catch (e, st) {
-      state = AsyncError<ArticleWritten?>(plannerExtrasFailure(e), st);
+      if (ref.mounted) {
+        state = AsyncError<ArticleWritten?>(plannerExtrasFailure(e), st);
+      }
       return null;
     }
   }
@@ -118,29 +122,42 @@ class FirstComment extends _$FirstComment {
   );
 
   Future<void> _write(Future<FirstCommentView> Function() run) async {
-    final FirstCommentBusy busy = ref.read(
+    final FirstCommentBusy work = ref.read(
       firstCommentBusyProvider(kind, id).notifier,
     );
-    if (ref.read(firstCommentBusyProvider(kind, id))) return;
-    busy.set(true);
+    if (ref.read(firstCommentBusyProvider(kind, id)).busy) return;
+    work.set(busy: true);
     try {
-      state = AsyncData<FirstCommentView>(await run());
+      final FirstCommentView view = await run();
+      if (ref.mounted) state = AsyncData<FirstCommentView>(view);
+      work.set(busy: false);
     } on Object catch (e) {
-      throw plannerExtrasFailure(e);
-    } finally {
-      busy.set(false);
+      final PlannerActionFailure failure = plannerExtrasFailure(e);
+      // A plan refusal is the caller's to show (the plan sheet); any other
+      // failure is the fold's line.
+      work.set(
+        busy: false,
+        error: failure.refusal != null
+            ? null
+            : failure.message ?? 'Couldn’t draft the first comment. Try again.',
+      );
+      throw failure;
     }
   }
 }
 
-/// A first comment's draft or save in flight — beside the comment's own
-/// state, so the stored text stays on screen while it runs.
+/// A first comment's draft or save in flight and its last failure — beside
+/// the comment's own state, so the stored text stays on screen meanwhile.
+typedef FirstCommentWork = ({bool busy, String? error});
+
 @Riverpod(keepAlive: true)
 class FirstCommentBusy extends _$FirstCommentBusy {
   @override
-  bool build(FirstCommentTarget kind, String id) => false;
+  FirstCommentWork build(FirstCommentTarget kind, String id) =>
+      (busy: false, error: null);
 
-  void set(bool on) => state = on;
+  void set({required bool busy, String? error}) =>
+      state = (busy: busy, error: error);
 }
 
 /// "Try five opening lines" for one written post. Null until asked.
@@ -154,11 +171,14 @@ class HookPicker extends _$HookPicker {
     if (state.isLoading) return;
     state = const AsyncLoading<List<HookOption>?>();
     try {
-      state = AsyncData<List<HookOption>?>(
-        await ref.read(plannerExtrasRepositoryProvider).hooks(postId),
-      );
+      final List<HookOption> hooks = await ref
+          .read(plannerExtrasRepositoryProvider)
+          .hooks(postId);
+      if (ref.mounted) state = AsyncData<List<HookOption>?>(hooks);
     } on Object catch (e, st) {
-      state = AsyncError<List<HookOption>?>(plannerExtrasFailure(e), st);
+      if (ref.mounted) {
+        state = AsyncError<List<HookOption>?>(plannerExtrasFailure(e), st);
+      }
     }
   }
 
@@ -169,8 +189,9 @@ class HookPicker extends _$HookPicker {
       final HookApplied r = await ref
           .read(plannerExtrasRepositoryProvider)
           .applyHook(postId, hook);
+      ref.invalidate(postDetailProvider(postId));
       ref.invalidate(plannerControllerProvider);
-      state = const AsyncData<List<HookOption>?>(null);
+      if (ref.mounted) state = const AsyncData<List<HookOption>?>(null);
       return r;
     } on Object catch (e) {
       throw plannerExtrasFailure(e);
@@ -192,7 +213,7 @@ class McpConnectionController extends _$McpConnectionController {
     } on Object catch (e) {
       throw plannerExtrasFailure(e);
     } finally {
-      ref.invalidateSelf();
+      if (ref.mounted) ref.invalidateSelf();
     }
   }
 }

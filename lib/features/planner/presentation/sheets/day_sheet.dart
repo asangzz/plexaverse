@@ -11,11 +11,13 @@ import '../../../posts/application/post_library_controllers.dart'
     show postDetailProvider;
 import '../../../posts/domain/library_post.dart';
 import '../../application/planner_controller.dart';
+import '../../domain/planner_extras.dart' show FirstCommentTarget;
 import '../../domain/plan_slot.dart';
 import '../../domain/planner_repository.dart';
 import '../../domain/post_formats.dart' show ImageKind;
 import '../../domain/video_script.dart';
 import '../month/month_model.dart' show dayMonth;
+import '../widgets/planner_extras_panels.dart';
 import '../widgets/playbook_panels.dart';
 import '../widgets/slot_signal.dart';
 import 'planner_sheet_frame.dart';
@@ -523,6 +525,30 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                 ),
                 _ => Text('Loading the post…', style: _muted),
               },
+              // Five other openings (a post still to go out), then the first
+              // comment the user posts under it by hand.
+              if (editable &&
+                  post.hasValue &&
+                  slot.format != 'carousel' &&
+                  postId != null) ...<Widget>[
+                const SizedBox(height: 12),
+                HookPickerPanel(
+                  postId: postId,
+                  onApplied: (String content) {
+                    _body.text = content;
+                    _bodyLoadedText = content;
+                    _bodyDirty.value = false;
+                  },
+                ),
+              ],
+              if (postId != null) ...<Widget>[
+                const SizedBox(height: 12),
+                FirstCommentFold(
+                  kind: FirstCommentTarget.post,
+                  id: postId,
+                  canDraft: editable,
+                ),
+              ],
             ],
 
             // ── The review and the image step (a playbook day) ───────────

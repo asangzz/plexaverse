@@ -9,9 +9,11 @@ import '../../../profile/application/profile_controllers.dart';
 import '../../../profile/domain/public_profile_words.dart';
 import '../../application/planner_controller.dart';
 import '../../application/planner_month.dart';
+import '../../domain/planner_extras.dart' show FirstCommentTarget;
 import '../../domain/weekly_article.dart';
 import '../month/month_model.dart';
 import '../month/month_parts.dart' show MonthGlyphs;
+import '../widgets/planner_extras_panels.dart';
 import 'planner_sheet_frame.dart';
 
 /// "1,240 words · Week 1 of 5": [weekPosition] is 0-based
@@ -290,23 +292,35 @@ class _ArticleSheetState extends ConsumerState<ArticleSheet> {
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
-        child: ArticleSteps(
-          state: state,
-          weekLine: articleWeekLine(
-            words: words,
-            weekPosition: widget.weekPosition,
-            weekCount: widget.weekCount,
-          ),
-          words: words,
-          day: widget.date,
-          publicProfileOn: publicProfileOn,
-          marking: _marking,
-          onCopyTitle: () => _copyTitle(article),
-          onCopyArticle: () => _copyArticle(state),
-          onOpenEditor: _openEditor,
-          onMarkPublished: _markPublished,
-          onNameNewsletter: () => _nameNewsletter(state),
-          onSetReminder: () => _setReminder(state),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            ArticleSteps(
+              state: state,
+              weekLine: articleWeekLine(
+                words: words,
+                weekPosition: widget.weekPosition,
+                weekCount: widget.weekCount,
+              ),
+              words: words,
+              day: widget.date,
+              publicProfileOn: publicProfileOn,
+              marking: _marking,
+              onCopyTitle: () => _copyTitle(article),
+              onCopyArticle: () => _copyArticle(state),
+              onOpenEditor: _openEditor,
+              onMarkPublished: _markPublished,
+              onNameNewsletter: () => _nameNewsletter(state),
+              onSetReminder: () => _setReminder(state),
+            ),
+            // The comment the user posts under the article by hand.
+            const SizedBox(height: 16),
+            FirstCommentFold(
+              kind: FirstCommentTarget.article,
+              id: article.id,
+              canDraft: !article.isPublished,
+            ),
+          ],
         ),
       ),
     );
