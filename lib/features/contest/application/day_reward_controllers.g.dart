@@ -53,7 +53,7 @@ final class DayRewardActionsProvider
   }
 }
 
-String _$dayRewardActionsHash() => r'374accf1f606365ab8d993e924e5a2a0ebce4bee';
+String _$dayRewardActionsHash() => r'537ff171dcdf04c1226eab2fbc6faab3fe3cb953';
 
 /// `POST /contest/day-reward`: one tap collects the chest. A success re-reads
 /// everything XP moves (the standing, the path, the meter); a refusal that

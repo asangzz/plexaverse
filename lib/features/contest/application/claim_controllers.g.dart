@@ -61,7 +61,7 @@ final class ClaimActionsProvider
   }
 }
 
-String _$claimActionsHash() => r'ae9d6e0fd81edda0c24a87dfefccccd1e1f8cfb9';
+String _$claimActionsHash() => r'd4cd4712b7d2a91f9c1a7956baad966a50a569af';
 
 /// `POST /contest/tasks/claim` for one piece.
 

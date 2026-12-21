@@ -55,4 +55,4 @@ final class NotificationsServiceProvider
 }
 
 String _$notificationsServiceHash() =>
-    r'dd7ffeface060d41aec329df2be3bc214c550cb7';
+    r'2f87094a376c61ad4e4e8e1627eb00893e4576b9';

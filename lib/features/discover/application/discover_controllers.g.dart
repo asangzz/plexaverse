@@ -469,7 +469,7 @@ final class DiscoverCommentControllerProvider
 }
 
 String _$discoverCommentControllerHash() =>
-    r'e184e3ceeb20b5cf50bcbe290963460171e70a91';
+    r'5f8a1ceb4bdc534fc4b77b4330f069842d010dc7';
 
 /// One post's comment sheet: draft → copy & open → "I've posted it".
 /// We post nothing: the member posts on LinkedIn themselves.

@@ -116,7 +116,7 @@ final class FeedCommentsActionsProvider
 }
 
 String _$feedCommentsActionsHash() =>
-    r'9adf3a0fba7cb17d8e8beddb67a75b0c1249952c';
+    r'32d4f6104d89b37401038798898d5ef34af0994b';
 
 /// Send ONE of today's comment links: `POST /contest/tasks/feed-comments`.
 

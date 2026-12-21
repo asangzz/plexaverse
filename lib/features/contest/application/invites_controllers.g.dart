@@ -47,7 +47,7 @@ final class InvitesActionsProvider
   }
 }
 
-String _$invitesActionsHash() => r'aa111181548855597b2e29d66c75665a676e4577';
+String _$invitesActionsHash() => r'd624d18b98389922a0904b8255d30fb68e73d95d';
 
 /// Picking and sending the screenshot, with the in-flight and failure state
 /// off the widget — `test/architecture/no_async_state_in_widgets_test.dart`.

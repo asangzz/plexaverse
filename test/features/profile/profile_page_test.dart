@@ -328,6 +328,13 @@ void main() {
       );
       await tapText(tester, 'Done');
       expect(find.text('Add your LinkedIn PDF'), findsNothing);
+      // The page is longer now (the Business English row), so the hero may
+      // have scrolled out of the built list: bring it back first.
+      await tester.scrollUntilVisible(
+        find.text('Product designer'),
+        -300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Product designer'), findsOneWidget, reason: 'hero');
     });
 

@@ -455,8 +455,6 @@ class ApiPaths {
   /// `{taskId, message}` → `{claim}`. Every revoke can be appealed once.
   static const String contestAppeals = '/contest/appeals';
 
-  /// POST `{text, kind, source?}` → 201 `{item}` — one Substance Bank item.
-  static const String substance = '/substance';
 
   /// POST `{text}` or multipart `file` → `{family, draft, match}`: a post's
   /// shape, NOT saved. Gated as a post (402).

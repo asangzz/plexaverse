@@ -298,8 +298,9 @@ mixin _$SubscriptionState {
 /// paid once, 30 days of the plan, no renewal).
  String? get paymentMode; DateTime? get currentPeriodEnd;/// The server's entitlement verdict. Null when the server did not say
 /// (every build of `/auth/me` before it exposes `resolveEntitlement`).
- bool? get entitled;/// `subscription_active` | `recent_purchase` | `granted` |
-/// `never_subscribed` | `lapsed`, as `EntitlementReason` on the server.
+ bool? get entitled;/// `subscription_active` | `subscription_trial` | `recent_purchase` |
+/// `granted` | `never_subscribed` | `lapsed`, as `EntitlementReason` on
+/// the server.
  String? get entitlementReason;/// When the current access ends, for a pass or given plan time.
  DateTime? get accessEndsAt;
 /// Create a copy of SubscriptionState
@@ -513,8 +514,9 @@ class _SubscriptionState extends SubscriptionState {
 /// The server's entitlement verdict. Null when the server did not say
 /// (every build of `/auth/me` before it exposes `resolveEntitlement`).
 @override final  bool? entitled;
-/// `subscription_active` | `recent_purchase` | `granted` |
-/// `never_subscribed` | `lapsed`, as `EntitlementReason` on the server.
+/// `subscription_active` | `subscription_trial` | `recent_purchase` |
+/// `granted` | `never_subscribed` | `lapsed`, as `EntitlementReason` on
+/// the server.
 @override final  String? entitlementReason;
 /// When the current access ends, for a pass or given plan time.
 @override final  DateTime? accessEndsAt;

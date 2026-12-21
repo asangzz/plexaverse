@@ -134,7 +134,7 @@ final class StoriesCheckinProvider
   }
 }
 
-String _$storiesCheckinHash() => r'4a75e21bae2475724a9949bf02367cd404ba307e';
+String _$storiesCheckinHash() => r'a7739d20b13e8bfae0c24dba5ee48c218295ecdd';
 
 /// Plexa's Sunday check-in: four questions, each answer filed in the
 /// Substance Bank (`POST /substance`, source `weekly_chat`); once the week
@@ -190,7 +190,7 @@ final class StealActionsProvider
   }
 }
 
-String _$stealActionsHash() => r'eed517cfaea3c03f5c48e6df5c511f56f7b8ad18';
+String _$stealActionsHash() => r'eecedac7114f5828bfaa3a16881029ccba9f8d33';
 
 abstract class _$StealActions extends $Notifier<StealState> {
   StealState build();
@@ -338,7 +338,7 @@ final class NumbersImportActionsProvider
 }
 
 String _$numbersImportActionsHash() =>
-    r'c331f8f23a435fc27c169bffa6ba317097ce1865';
+    r'31b07591b0d12d45b8f9dfd7252a7ddde96beaa1';
 
 abstract class _$NumbersImportActions extends $Notifier<NumbersImportState> {
   NumbersImportState build();

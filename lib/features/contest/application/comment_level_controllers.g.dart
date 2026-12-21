@@ -195,7 +195,7 @@ final class CommentLevelActionsProvider
 }
 
 String _$commentLevelActionsHash() =>
-    r'30cc6267ad9b18369408861151eeccdd9239f869';
+    r'7801a49063d3b3e77329c2eea6b8b64655af9e88';
 
 /// The comment player: tap a bank word into the next empty blank, tap a
 /// filled blank to send its word back, check the whole sequence, and after a

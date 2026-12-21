@@ -121,7 +121,7 @@ final class ArticleWriteProvider
   }
 }
 
-String _$articleWriteHash() => r'5150737307d92897378d0bf242de062ee9d83d73';
+String _$articleWriteHash() => r'6e3c0d22a4a5ffe2b66e5927376869bdb24d0855';
 
 /// "Write it now" / "Pick another post" on one week's newsletter card.
 /// The state is the write in flight (loading) or its last failure (error,
@@ -232,7 +232,7 @@ final class FirstCommentProvider
   }
 }
 
-String _$firstCommentHash() => r'ea27b3053fc430c4934afcee889d3aed6f43e507';
+String _$firstCommentHash() => r'fa20cee1d4ce30c99743c489399e4104263691bc';
 
 /// One post's or the article's first comment, with its draft and edit.
 
@@ -441,7 +441,7 @@ final class HookPickerProvider
   }
 }
 
-String _$hookPickerHash() => r'1b29bd8df2934a465c6ac39d60bdf6778eee890c';
+String _$hookPickerHash() => r'c008745e7fece0fb7ebe8be5f502066814e70e61';
 
 /// "Try five opening lines" for one written post. Null until asked.
 
@@ -532,7 +532,7 @@ final class McpConnectionControllerProvider
 }
 
 String _$mcpConnectionControllerHash() =>
-    r'79f7de37cc8e0b1f04be220e0f39691c7a39cf4a';
+    r'ba0a0a1174a9bf830c88cdf654f2b5972e07070c';
 
 /// The ChatGPT connector (the planner's "Fill this week with ChatGPT").
 

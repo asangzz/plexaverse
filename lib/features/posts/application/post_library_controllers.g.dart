@@ -117,7 +117,7 @@ final class PostLibraryProvider
   PostLibrary create() => PostLibrary();
 }
 
-String _$postLibraryHash() => r'2f4c6d6ee44ad1511f5c545b71991825a20bc68d';
+String _$postLibraryHash() => r'2bddca4ec258d8d954f781d5db62e92de3c35a42';
 
 /// The post library — the web's `/posts`.
 ///
