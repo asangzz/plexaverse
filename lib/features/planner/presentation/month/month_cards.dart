@@ -1488,29 +1488,27 @@ class _MonthNewsletterCardState extends ConsumerState<MonthNewsletterCard> {
             onPressed: writeBusy ? null : () => _write(),
           )
         else
-          Row(
+          // Wraps on a narrow card: two pills side by side overflowed it.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: <Widget>[
-              Flexible(
-                child: InkPill(
-                  // Editable until it is published (a published one is frozen).
-                  label: posted || !hasArticle ? 'Read it' : 'Read and edit',
-                  glyph: MonthGlyphs.book,
-                  onPressed: hasArticle ? widget.onRead : null,
-                ),
+              InkPill(
+                // Editable until it is published (a published one is frozen).
+                label: posted || !hasArticle ? 'Read it' : 'Read and edit',
+                glyph: MonthGlyphs.book,
+                onPressed: hasArticle ? widget.onRead : null,
               ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: InkPill(
-                  label: switch (_copy) {
-                    _CopyState.copied => 'Copied',
-                    _CopyState.failed => 'Copy blocked',
-                    _CopyState.idle => 'Copy text',
-                  },
-                  glyph: _copy == _CopyState.copied
-                      ? MonthGlyphs.check
-                      : MonthGlyphs.copy,
-                  onPressed: hasArticle ? _onCopy : null,
-                ),
+              InkPill(
+                label: switch (_copy) {
+                  _CopyState.copied => 'Copied',
+                  _CopyState.failed => 'Copy blocked',
+                  _CopyState.idle => 'Copy text',
+                },
+                glyph: _copy == _CopyState.copied
+                    ? MonthGlyphs.check
+                    : MonthGlyphs.copy,
+                onPressed: hasArticle ? _onCopy : null,
               ),
             ],
           ),
