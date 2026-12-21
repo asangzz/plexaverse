@@ -192,6 +192,65 @@ class _JourneyBodyState extends ConsumerState<_JourneyBody> {
   /// the user is still looking at ("You’re seeing what you had at 3:05 pm").
   DateTime? _readAt;
 
+  /// Today's row, and which way it is while out of view (null: in view, or
+  /// not known) — the web's floating "Today" button.
+  final GlobalKey _todayKey = GlobalKey();
+  final ValueNotifier<AxisDirection?> _away = ValueNotifier<AxisDirection?>(
+    null,
+  );
+
+  @override
+  void dispose() {
+    _away.dispose();
+    super.dispose();
+  }
+
+  bool _measureQueued = false;
+
+  /// A scroll moved the list: measure once its new layout is painted (in
+  /// the notification itself the rows still stand where they were).
+  bool _onScroll(ScrollNotification n) {
+    if (_measureQueued) return false;
+    _measureQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureQueued = false;
+      if (mounted) _measure();
+    });
+    return false;
+  }
+
+  /// Where today's row is against the visible list.
+  void _measure() {
+    // Read off the element itself: a row scrolled out of the list's cache
+    // is inactive, and asking it to find its render object throws.
+    final RenderObject? row =
+        (_todayKey.currentContext as Element?)?.renderObject;
+    final RenderObject? list = context.findRenderObject();
+    if (row is! RenderBox || list is! RenderBox || !row.attached) {
+      _away.value = null;
+      return;
+    }
+    final double top = row.localToGlobal(Offset.zero, ancestor: list).dy;
+    final double bottom = top + row.size.height;
+    _away.value = bottom <= 0
+        ? AxisDirection.up
+        : top >= list.size.height
+        ? AxisDirection.down
+        : null;
+  }
+
+  void _goToToday() {
+    final BuildContext? c = _todayKey.currentContext;
+    if (c == null) return;
+    final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    Scrollable.ensureVisible(
+      c,
+      alignment: 0.5,
+      duration: still ? Duration.zero : const Duration(milliseconds: 400),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -253,12 +312,15 @@ class _JourneyBodyState extends ConsumerState<_JourneyBody> {
     final RoadmapPhase phase = phaseForDay(today);
     final bool failedReread = progress.hasError || levels.hasError;
 
-    return RefreshIndicator(
+    final Widget list = RefreshIndicator(
       color: LandingColors.white,
       backgroundColor: LandingColors.inkCardTop,
       onRefresh: _refresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
+        // The page is short: keep every row built, so today's row can be
+        // measured and scrolled back to wherever the list is.
+        cacheExtent: 4000,
         padding: _pagePadding,
         children: <Widget>[
           // A failed re-read keeps the copy on screen and says from when
@@ -276,6 +338,7 @@ class _JourneyBodyState extends ConsumerState<_JourneyBody> {
           RoadmapPath(
             levels: days,
             today: today,
+            todayKey: _todayKey,
             figures: figures,
             figuresKnown: finished.hasValue && !finished.hasError,
             onOpenPlanet: (RoadmapPlanet planet) =>
@@ -305,6 +368,87 @@ class _JourneyBodyState extends ConsumerState<_JourneyBody> {
           // the board's last element, as the web keeps it.
           const PersonaChip(),
         ],
+      ),
+    );
+
+    return Stack(
+      children: <Widget>[
+        NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: list,
+        ),
+        // Shown only while today's row is out of view.
+        ValueListenableBuilder<AxisDirection?>(
+          valueListenable: _away,
+          builder: (BuildContext context, AxisDirection? away, Widget? _) =>
+              away == null
+              ? const SizedBox.shrink()
+              : Positioned(
+                  right: 16,
+                  bottom: 24,
+                  child: _JumpToToday(
+                    up: away == AxisDirection.up,
+                    onTap: _goToToday,
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The web's "Today" arrow (stroke 2.4).
+const LandingGlyph _arrowDown = LandingGlyph(
+  '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  stroke: 2.4,
+);
+
+/// The floating way back to today: a solid ghost pill (it floats over the
+/// timeline's text) with an arrow toward the row and "Today".
+class _JumpToToday extends StatelessWidget {
+  const _JumpToToday({required this.up, required this.onTap});
+
+  final bool up;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LandingPressable(
+      onTap: onTap,
+      semanticLabel: 'Go to today',
+      builder: (BuildContext context, bool pressed) => Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        decoration: BoxDecoration(
+          color: pressed ? const Color(0xFF1F1F1F) : const Color(0xFF141414),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: LandingColors.ghostLine),
+          boxShadow: const <BoxShadow>[
+            BoxShadow(
+              color: Color(0xE6000000),
+              offset: Offset(0, 12),
+              blurRadius: 40,
+              spreadRadius: -12,
+            ),
+          ],
+        ),
+        // Named "Go to today" alone, as the web's aria-label.
+        child: ExcludeSemantics(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              RotatedBox(
+                quarterTurns: up ? 2 : 0,
+                child: const LandingIcon(_arrowDown, size: 16),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Today',
+                style: LandingType.body(15, weight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

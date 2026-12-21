@@ -148,9 +148,12 @@ void main() {
   group('the page', () {
     setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
-    Future<GoRouter> pumpRoadmap(WidgetTester tester) async {
+    Future<GoRouter> pumpRoadmap(
+      WidgetTester tester, {
       // Tall enough that the whole page is built without a scroll.
-      tester.view.physicalSize = const Size(430, 1600) * 3;
+      Size size = const Size(430, 1600),
+    }) async {
+      tester.view.physicalSize = size * 3;
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
 
@@ -204,6 +207,26 @@ void main() {
           findsOneWidget,
         );
         expect(find.textContaining('66-day'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '"Today" shows only while today is out of view, and goes to it',
+      (WidgetTester tester) async {
+        final SemanticsHandle semantics = tester.ensureSemantics();
+        await pumpRoadmap(tester, size: const Size(430, 520));
+        expect(find.bySemanticsLabel('Go to today'), findsNothing);
+        await tester.drag(find.byType(ListView).first, const Offset(0, -900));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump();
+        expect(find.bySemanticsLabel('Go to today'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('Go to today'));
+        for (int i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 120));
+        }
+        await tester.pump();
+        expect(find.bySemanticsLabel('Go to today'), findsNothing);
+        semantics.dispose();
       },
     );
 
