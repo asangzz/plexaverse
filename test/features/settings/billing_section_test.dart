@@ -126,6 +126,7 @@ void main() {
     SubscriptionState subscription, {
     _Billing? repo,
     PlanFacts? facts,
+    Widget section = const BillingSection(preferences: UserPreferences()),
   }) async {
     billing = repo ?? _Billing();
     await tester.pumpWidget(
@@ -150,12 +151,8 @@ void main() {
                 const GeoPricing(personalPrice: 399, companyPrice: 1199),
           ),
         ],
-        child: const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: BillingSection(preferences: UserPreferences()),
-            ),
-          ),
+        child: MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: section)),
         ),
       ),
     );
@@ -363,6 +360,35 @@ void main() {
       expect(text, isNot(contains('See plans')));
       expectNoCancelPromise(text);
       expectNoXp(text);
+    });
+
+    testWidgets('a debit notice lands on the next debit\'s own box, not the '
+        'whole panel (the web\'s id="debit")', (WidgetTester tester) async {
+      final GlobalKey debit = GlobalKey();
+      await pump(
+        tester,
+        trial,
+        repo: _Billing(status: liveTrial()),
+        section: BillingSection(
+          preferences: const UserPreferences(),
+          anchors: <String, GlobalKey>{'debit': debit},
+          fromNotice: true,
+        ),
+      );
+      final Finder box = find.byKey(debit);
+      expect(box, findsOneWidget);
+      expect(
+        find.descendant(of: box, matching: find.text('16 Dec · first debit')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: box, matching: find.text('From your notice')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: box, matching: find.text('Free until 16 Dec')),
+        findsNothing,
+      );
     });
 
     testWidgets('Stop autopay asks first, says the free month is kept, and '

@@ -257,20 +257,22 @@ class BillingSection extends ConsumerWidget {
       children: <Widget>[
         // The mandate, Stop autopay, and the way back once it is off — or,
         // with no UPI AutoPay, the plan on its own.
-        _anchor(
-          'debit',
-          mandate != null && onToken
-              ? AutopayPanel(
-                  status: mandate,
-                  header: head,
-                  fromNotice: fromNotice,
-                )
-              : LandingPanel(
-                  tone: PanelTone.night,
-                  padding: const EdgeInsets.all(20),
-                  child: head,
-                ),
-        ),
+        // A debit notice lands on the next debit's own box (the web's
+        // `id="debit"` on NextDebitBox), never the whole panel; with no
+        // debit drawn there is nothing to land on, as on the web.
+        if (mandate != null && onToken)
+          AutopayPanel(
+            status: mandate,
+            header: head,
+            fromNotice: fromNotice,
+            wrapDebit: (Widget box) => _anchor('debit', box),
+          )
+        else
+          LandingPanel(
+            tone: PanelTone.night,
+            padding: const EdgeInsets.all(20),
+            child: head,
+          ),
         // An unreadable status still says where to go: the UPI app always
         // works.
         if (autopay.hasError && !autopay.isLoading) ...<Widget>[
@@ -641,6 +643,7 @@ class AutopayPanel extends ConsumerStatefulWidget {
     required this.status,
     this.header,
     this.fromNotice = false,
+    this.wrapDebit,
     super.key,
   });
 
@@ -648,6 +651,10 @@ class AutopayPanel extends ConsumerStatefulWidget {
 
   /// Opened from the debit's notice: the next debit is marked.
   final bool fromNotice;
+
+  /// Wraps the next debit's box — the page's anchor and focus for a debit
+  /// notice.
+  final Widget Function(Widget box)? wrapDebit;
 
   /// Drawn at the top of the hero panel — the plan's state and price.
   final Widget? header;
@@ -841,7 +848,9 @@ class _AutopayPanelState extends ConsumerState<AutopayPanel> {
                 ],
                 if (data.nextChargeAt != null) ...<Widget>[
                   const SizedBox(height: 16),
-                  NextDebitBox(status: data, fromNotice: widget.fromNotice),
+                  (widget.wrapDebit ?? (Widget w) => w)(
+                    NextDebitBox(status: data, fromNotice: widget.fromNotice),
+                  ),
                 ],
                 if (!data.inTrial) ...<Widget>[
                   const SizedBox(height: 12),
