@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/plan/plan_refusal.dart';
+import '../../../core/router/auth_gate.dart';
 import '../../contest/application/contest_controllers.dart';
 import '../data/profile_steps_repository.dart';
 import '../domain/profile_steps.dart';
@@ -35,6 +36,7 @@ class ProfileStepWork {
     this.banner = const <BannerLine>[],
     this.refined,
     this.justSaved = false,
+    this.autoDay,
   });
 
   final String? busy;
@@ -55,6 +57,15 @@ class ProfileStepWork {
   /// finished." rather than "This one’s done."
   final bool justSaved;
 
+  /// The India day (`YYYY-MM-DD`) the step's automatic call (the headline's
+  /// grade, the banner's lines) was made — once a day per step, as the web's
+  /// step memo keeps it, so leaving and coming back never spends another of
+  /// the day's free calls (the grade is 3 a day).
+  final String? autoDay;
+
+  /// The automatic call was already made today.
+  bool get autoRanToday => autoDay == indiaDayKey(DateTime.now());
+
   ProfileStepWork copyWith({
     String? Function()? busy,
     String? Function()? error,
@@ -66,6 +77,7 @@ class ProfileStepWork {
     List<BannerLine>? banner,
     RefinedText? Function()? refined,
     bool? justSaved,
+    String? autoDay,
   }) => ProfileStepWork(
     busy: busy == null ? this.busy : busy(),
     error: error == null ? this.error : error(),
@@ -77,13 +89,37 @@ class ProfileStepWork {
     banner: banner ?? this.banner,
     refined: refined == null ? this.refined : refined(),
     justSaved: justSaved ?? this.justSaved,
+    autoDay: autoDay ?? this.autoDay,
   );
 }
 
-@riverpod
+/// The India calendar day of [t] (`YYYY-MM-DD`) — the day the plan's limits
+/// count on (CLAUDE.md §6d).
+String indiaDayKey(DateTime t) {
+  final DateTime ist = t.toUtc().add(const Duration(hours: 5, minutes: 30));
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${ist.year}-${two(ist.month)}-${two(ist.day)}';
+}
+
+/// Kept for the app's life (per account: it rebuilds on sign-in / sign-out),
+/// so Plexa's grade, draft and lines survive leaving the step and coming
+/// back — what the web keeps in its step memo for the day.
+@Riverpod(keepAlive: true)
 class ProfileStepActions extends _$ProfileStepActions {
   @override
-  ProfileStepWork build(String step) => const ProfileStepWork();
+  ProfileStepWork build(String step) {
+    // A new account (sign-out, sign-in) starts afresh; a token refresh,
+    // which reloads the gate with the same answer, does not.
+    ref.listen<AsyncValue<AuthGate>>(authGateProvider, (
+      AsyncValue<AuthGate>? before,
+      AsyncValue<AuthGate> now,
+    ) {
+      final bool? was = before?.value?.signedIn;
+      final bool? is_ = now.value?.signedIn;
+      if (was != null && is_ != null && was != is_) ref.invalidateSelf();
+    });
+    return const ProfileStepWork();
+  }
 
   Future<T?> _run<T>(
     String key,
@@ -120,7 +156,12 @@ class ProfileStepActions extends _$ProfileStepActions {
 
   /// "Write my new headline" / "Write me better ones": the checks and up
   /// to three rewrites, of the saved headline or [pasted].
-  Future<HeadlineGrade?> grade([String? pasted]) async {
+  /// [auto]: the call made on opening the step — once an India day.
+  Future<HeadlineGrade?> grade([String? pasted, bool auto = false]) async {
+    if (auto) {
+      if (state.autoRanToday || state.busy != null) return null;
+      state = state.copyWith(autoDay: indiaDayKey(DateTime.now()));
+    }
     final HeadlineGrade? g = await _run(
       'grade',
       (ProfileStepsRepository r) => r.gradeHeadline(pasted),
@@ -144,7 +185,11 @@ class ProfileStepActions extends _$ProfileStepActions {
   }
 
   /// "Write lines for me".
-  Future<List<BannerLine>?> draftBanner() async {
+  Future<List<BannerLine>?> draftBanner({bool auto = false}) async {
+    if (auto) {
+      if (state.autoRanToday || state.busy != null) return null;
+      state = state.copyWith(autoDay: indiaDayKey(DateTime.now()));
+    }
     final List<BannerLine>? lines = await _run(
       'draft',
       (ProfileStepsRepository r) => r.draftBannerLines(),

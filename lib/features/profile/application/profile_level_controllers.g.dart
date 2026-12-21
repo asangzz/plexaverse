@@ -63,18 +63,28 @@ abstract class _$ProfileLevels extends $AsyncNotifier<ProfileLevelsView> {
   }
 }
 
+/// Kept for the app's life (per account: it rebuilds on sign-in / sign-out),
+/// so Plexa's grade, draft and lines survive leaving the step and coming
+/// back — what the web keeps in its step memo for the day.
+
 @ProviderFor(ProfileStepActions)
 final profileStepActionsProvider = ProfileStepActionsFamily._();
 
+/// Kept for the app's life (per account: it rebuilds on sign-in / sign-out),
+/// so Plexa's grade, draft and lines survive leaving the step and coming
+/// back — what the web keeps in its step memo for the day.
 final class ProfileStepActionsProvider
     extends $NotifierProvider<ProfileStepActions, ProfileStepWork> {
+  /// Kept for the app's life (per account: it rebuilds on sign-in / sign-out),
+  /// so Plexa's grade, draft and lines survive leaving the step and coming
+  /// back — what the web keeps in its step memo for the day.
   ProfileStepActionsProvider._({
     required ProfileStepActionsFamily super.from,
     required String super.argument,
   }) : super(
          retry: null,
          name: r'profileStepActionsProvider',
-         isAutoDispose: true,
+         isAutoDispose: false,
          dependencies: null,
          $allTransitiveDependencies: null,
        );
@@ -113,7 +123,11 @@ final class ProfileStepActionsProvider
 }
 
 String _$profileStepActionsHash() =>
-    r'379b28cee8fc3388aa217763edc438c10b95248c';
+    r'078043f062e3077f25dbde729106a030a00d5724';
+
+/// Kept for the app's life (per account: it rebuilds on sign-in / sign-out),
+/// so Plexa's grade, draft and lines survive leaving the step and coming
+/// back — what the web keeps in its step memo for the day.
 
 final class ProfileStepActionsFamily extends $Family
     with
@@ -130,8 +144,12 @@ final class ProfileStepActionsFamily extends $Family
         name: r'profileStepActionsProvider',
         dependencies: null,
         $allTransitiveDependencies: null,
-        isAutoDispose: true,
+        isAutoDispose: false,
       );
+
+  /// Kept for the app's life (per account: it rebuilds on sign-in / sign-out),
+  /// so Plexa's grade, draft and lines survive leaving the step and coming
+  /// back — what the web keeps in its step memo for the day.
 
   ProfileStepActionsProvider call(String step) =>
       ProfileStepActionsProvider._(argument: step, from: this);
@@ -139,6 +157,10 @@ final class ProfileStepActionsFamily extends $Family
   @override
   String toString() => r'profileStepActionsProvider';
 }
+
+/// Kept for the app's life (per account: it rebuilds on sign-in / sign-out),
+/// so Plexa's grade, draft and lines survive leaving the step and coming
+/// back — what the web keeps in its step memo for the day.
 
 abstract class _$ProfileStepActions extends $Notifier<ProfileStepWork> {
   late final _$args = ref.$arg as String;

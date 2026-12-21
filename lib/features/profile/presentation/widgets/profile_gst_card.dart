@@ -38,9 +38,11 @@ class _ProfileGstCardState extends ConsumerState<ProfileGstCard> {
     final BillingState? state = ref.watch(billingStateProvider).value;
     final AsyncValue<List<TaxDocument>> docs = ref.watch(taxDocumentsProvider);
     final List<TaxDocument> list = docs.value ?? const <TaxDocument>[];
-    final bool show =
-        (state != null && (state.isIndia || state.stateCode != null)) ||
-        list.isNotEmpty;
+    // The State is asked of India buyers only (or shown once one is on
+    // record); outside India the card is the invoices alone, if any.
+    final bool showState =
+        state != null && (state.isIndia || state.stateCode != null);
+    final bool show = showState || list.isNotEmpty;
     if (!show) return const SizedBox.shrink();
 
     return Padding(
@@ -58,7 +60,7 @@ class _ProfileGstCardState extends ConsumerState<ProfileGstCard> {
                 style: LandingType.display(22, em: -0.03),
               ),
             ),
-            if (state != null) ...<Widget>[
+            if (showState) ...<Widget>[
               const SizedBox(height: 14),
               const ProfileMonoLabel('Your State'),
               const SizedBox(height: 6),
@@ -222,8 +224,15 @@ class _NoneYet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AutopayStatus? autopay = ref.watch(autopayStatusProvider).value;
     final PlanFacts? facts = ref.watch(planFactsProvider).value;
+    // Promised only in the free month of a live mandate, and only once the
+    // server has said this is not a test account (unknown → no promise),
+    // as the web's GstCard decides it.
     final DateTime? firstDebit =
-        autopay?.rail == 'token' && (autopay?.inTrial ?? false)
+        facts != null &&
+            !facts.testAccount &&
+            autopay?.rail == 'token' &&
+            (autopay?.canStop ?? false) &&
+            (autopay?.inTrial ?? false)
         ? autopay?.nextChargeAt
         : null;
     final String? line = (facts?.testAccount ?? false)

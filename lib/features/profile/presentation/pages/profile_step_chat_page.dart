@@ -296,14 +296,22 @@ class _HeadlineChatState extends ConsumerState<_HeadlineChat> {
     _stage = _done && widget.origin == ProfileStepOrigin.levels
         ? _HeadlineStage.done
         : _HeadlineStage.now;
-    // The web grades once on open while the step is not done.
+    final HeadlineGrade? kept = ref
+        .read(profileStepActionsProvider('headline'))
+        .grade;
+    if (kept != null && kept.rewrites.isNotEmpty) {
+      _picked = kept.rewrites.first.text;
+    }
+    // The web grades once on open while the step is not done (once a day).
     if (!_done) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final ProfileStepWork w = ref.read(
           profileStepActionsProvider('headline'),
         );
-        if (w.grade == null && w.busy == null) _grade(null);
+        if (w.grade == null && w.busy == null && !w.autoRanToday) {
+          _grade(null, auto: true);
+        }
       });
     }
   }
@@ -316,8 +324,8 @@ class _HeadlineChatState extends ConsumerState<_HeadlineChat> {
     super.dispose();
   }
 
-  Future<void> _grade(String? pasted) async {
-    final HeadlineGrade? g = await _actions.grade(pasted);
+  Future<void> _grade(String? pasted, {bool auto = false}) async {
+    final HeadlineGrade? g = await _actions.grade(pasted, auto);
     if (!mounted || g == null) return;
     setState(() {
       _picked ??= g.rewrites.isEmpty ? null : g.rewrites.first.text;
@@ -1243,9 +1251,17 @@ class _BannerChatState extends ConsumerState<_BannerChat> {
     _stage = _done && widget.origin == ProfileStepOrigin.levels
         ? _BannerStage.done
         : _BannerStage.line;
+    // Lines Plexa already wrote today (kept while the app runs) come back.
+    final List<BannerLine> kept = ref
+        .read(profileStepActionsProvider('banner'))
+        .banner;
+    if (kept.isNotEmpty) {
+      _options.addAll(kept);
+      _picked = kept.first.text;
+    }
     if (!_done || widget.origin == ProfileStepOrigin.profile) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _options.isEmpty) _draft();
+        if (mounted && _options.isEmpty) _draft(auto: true);
       });
     }
   }
@@ -1257,8 +1273,8 @@ class _BannerChatState extends ConsumerState<_BannerChat> {
     super.dispose();
   }
 
-  Future<void> _draft() async {
-    final List<BannerLine>? lines = await _actions.draftBanner();
+  Future<void> _draft({bool auto = false}) async {
+    final List<BannerLine>? lines = await _actions.draftBanner(auto: auto);
     if (!mounted || lines == null) return;
     setState(() {
       _options
