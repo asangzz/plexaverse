@@ -84,6 +84,14 @@ String signUpPurposeLabel(ConsentPurposeOption p) {
   return p.label;
 }
 
+/// An optional row on the sign-up form, word for word (web `LoginClient.tsx`):
+/// "Optional — read my existing LinkedIn posts so drafts sound like me."
+String signUpOptionalLine(ConsentPurposeOption p) {
+  final String label = signUpPurposeLabel(p);
+  if (label.isEmpty) return 'Optional';
+  return 'Optional — ${label[0].toLowerCase()}${label.substring(1)}';
+}
+
 /// The line under the boxes, word for word (web `LoginClient.tsx`): the
 /// deletion clause is part of the DPDP notice, not decoration.
 const String kConsentSettingsLine =
@@ -255,20 +263,37 @@ class _ConsentBlockState extends State<ConsentBlock> {
             value: widget.decision.acceptedNotice,
             onChanged: _setAccepted,
           ),
+        // The sign-up form (compact) says it inline as the live web's
+        // LoginClient does: "Optional — read my existing …", at 62%. The
+        // Google step's sheet keeps the mono kicker (ConsentStepClient).
         for (final ConsentPurposeOption p in optional)
-          LandingCheckRow(
-            label: 'Optional. ${signUpPurposeLabel(p)}',
-            labelWidget: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _kicker('Optional'),
-                const SizedBox(height: 4),
-                Text(signUpPurposeLabel(p), style: _text(LandingColors.ink88)),
-              ],
+          if (widget.compact)
+            LandingCheckRow(
+              label: signUpOptionalLine(p),
+              labelWidget: Text(
+                signUpOptionalLine(p),
+                style: _text(LandingColors.ink62),
+              ),
+              value: widget.decision.consents[p.purpose] ?? false,
+              onChanged: (bool v) => _setPurpose(p.purpose, v),
+            )
+          else
+            LandingCheckRow(
+              label: 'Optional. ${signUpPurposeLabel(p)}',
+              labelWidget: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  _kicker('Optional'),
+                  const SizedBox(height: 4),
+                  Text(
+                    signUpPurposeLabel(p),
+                    style: _text(LandingColors.ink88),
+                  ),
+                ],
+              ),
+              value: widget.decision.consents[p.purpose] ?? false,
+              onChanged: (bool v) => _setPurpose(p.purpose, v),
             ),
-            value: widget.decision.consents[p.purpose] ?? false,
-            onChanged: (bool v) => _setPurpose(p.purpose, v),
-          ),
         Padding(
           padding: EdgeInsets.only(
             top: widget.compact ? 0 : 4,

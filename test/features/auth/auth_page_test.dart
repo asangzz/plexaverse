@@ -377,7 +377,16 @@ void main() {
       const String reason = 'Tick the required box to create your account.';
       expect(find.text(reason), findsOneWidget);
       // The optional boxes are drawn everywhere, never ticked.
-      expect(find.text('Optional'), findsNWidgets(2));
+      expect(
+        find.text(
+          'Optional — read my existing LinkedIn posts so drafts sound like me.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Optional — send me product updates and tips.'),
+        findsOneWidget,
+      );
 
       await _fill(tester, 'Full name', 'Riya Kapoor');
       await _fill(tester, 'Email address', 'riya@example.com');

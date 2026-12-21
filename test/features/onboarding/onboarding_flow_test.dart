@@ -406,7 +406,7 @@ void main() {
     await act(tester, () => chat().deleteAccountUnder18());
     expect(state().accountDeleted, isFalse);
     expect(state().deleteNeedsPassword, isTrue);
-    expect(state().deleteError, contains('password'));
+    expect(state().deleteError, 'Password required to confirm deletion.');
 
     await act(tester, () => chat().deleteAccountUnder18(password: 'pw'));
     expect(settings.passwords, <String>['', 'pw']);
@@ -1329,7 +1329,7 @@ class _PasswordGate extends FakeSettingsRepository {
       throw DioException(
         requestOptions: RequestOptions(path: '/user/account'),
         error: const ValidationFailure(
-          message: 'Password required.',
+          message: 'Password required to confirm deletion.',
           errorCode: 'PASSWORD_REQUIRED',
         ),
       );

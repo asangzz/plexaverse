@@ -455,11 +455,11 @@ class OnboardingChatController extends _$OnboardingChatController {
       state = state.copyWith(
         deletingAccount: false,
         deleteNeedsPassword: state.deleteNeedsPassword || wantsPassword,
-        deleteError: wantsPassword && password.isEmpty
-            ? 'Type your Plexaverse password to delete this account.'
-            : (said ??
-                  'We couldn’t delete your account. Nothing was changed. '
-                      'Try again.'),
+        // The server's own words, as the web's sheet shows them
+        // ("Password required to confirm deletion.", "Incorrect password.").
+        deleteError:
+            said ??
+            'We couldn’t delete your account. Nothing was changed. Try again.',
       );
       return false;
     }
