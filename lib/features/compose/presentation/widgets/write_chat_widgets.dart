@@ -351,25 +351,34 @@ class StructurePicker extends StatelessWidget {
             header: true,
             child: Text(
               row.role == null
-                  ? 'Other shapes'
+                  ? 'More shapes'
                   : '${row.role!.label} · ${row.role!.purpose}',
               style: LandingType.mono(12, color: LandingColors.ink62),
             ),
           ),
           const SizedBox(height: 8),
-          SizedBox(
-            height: 176,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: row.items.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (BuildContext context, int i) => SizedBox(
-                width: 236,
-                child: _StructureTile(
-                  structure: row.items[i],
-                  selected: selectedId == row.items[i].id,
-                  onTap: disabled ? null : () => onSelect(row.items[i].id),
-                ),
+          // Sized by its tallest card (a fixed height clipped long names and
+          // larger text); the row scrolls sideways, the next card peeking.
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (int i = 0; i < row.items.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: 10),
+                    SizedBox(
+                      width: 236,
+                      child: _StructureTile(
+                        structure: row.items[i],
+                        selected: selectedId == row.items[i].id,
+                        onTap: disabled
+                            ? null
+                            : () => onSelect(row.items[i].id),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
@@ -915,7 +924,7 @@ class TimingStepCard extends StatelessWidget {
       children: <Widget>[
         if (failed || options.isEmpty)
           PlexaLine(
-            'I couldn’t read the times just now. Save it as a draft and give it a time in Posts.',
+            'I couldn’t read the times just now. You can keep it as a draft and set its time in Posts.',
           )
         else
           Semantics(
@@ -994,14 +1003,33 @@ class TimingStepCard extends StatelessWidget {
               ],
             ),
           ),
+        if (!failed && options.isNotEmpty && !any) ...<Widget>[
+          const SizedBox(height: 4),
+          Text(
+            'Today’s times have passed. Keep it as a draft and give it a time in Posts.',
+            style: LandingType.body(
+              13,
+              lineHeight: 20,
+              color: LandingColors.ink55,
+            ),
+          ),
+        ],
         const SizedBox(height: 4),
         Align(
           alignment: Alignment.centerLeft,
           child: PrimaryButton(
-            label: any && chosenId != null
-                ? 'Use this time'
-                : 'Continue without a time',
-            onPressed: onContinue,
+            label: failed || options.isEmpty || !any
+                ? 'Continue'
+                : 'Use this time',
+            // As on the web: with a time still to come, one must be chosen.
+            onPressed:
+                any &&
+                    !failed &&
+                    !options.any(
+                      (TimingOption o) => o.id == chosenId && !o.past,
+                    )
+                ? null
+                : onContinue,
           ),
         ),
       ],

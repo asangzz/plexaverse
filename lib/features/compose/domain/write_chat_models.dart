@@ -126,6 +126,37 @@ enum StructureRole {
   }
 }
 
+/// What a structure is FOR in the week — the web's `structureRole`
+/// (lib/idea-pool.ts), read from the hook and the steps' kinds.
+StructureRole structureRoleOf(String hookType, List<String> kinds) {
+  bool has(String k) => kinds.contains(k);
+  switch (hookType) {
+    case 'contrarian':
+    case 'question':
+      return StructureRole.opinion;
+    case 'list':
+      return StructureRole.teach;
+    case 'moment':
+    case 'before_after':
+    case 'quote':
+      return StructureRole.story;
+    case 'confession':
+    case 'mistake':
+      if (has('steps') || has('fix')) return StructureRole.teach;
+      return has('contrast') && !has('moment')
+          ? StructureRole.opinion
+          : StructureRole.story;
+    default:
+      if (has('moment') || (has('change') && has('result'))) {
+        return StructureRole.story;
+      }
+      if ((has('contrast') || has('rule')) && !has('steps')) {
+        return StructureRole.opinion;
+      }
+      return StructureRole.teach;
+  }
+}
+
 /// A structure card as `/structures` answers it (StructureView).
 class WriteStructure {
   const WriteStructure({
@@ -142,22 +173,38 @@ class WriteStructure {
     this.own = false,
   });
 
-  factory WriteStructure.fromJson(Map<String, dynamic> j) => WriteStructure(
-    id: _str(j['id']),
-    name: _str(j['name']),
-    role: StructureRole.parse(j['role']),
-    hookLabel: _str(j['hookLabel']),
-    sequence: _str(j['sequence']),
-    steps: (j['steps'] is List ? j['steps'] as List : const <Object?>[])
-        .map((Object? s) => _str(_obj(s)['label']))
-        .where((String s) => s.isNotEmpty)
-        .toList(growable: false),
-    lengthLine: _str(j['lengthLine']),
-    sourceLine: _str(j['sourceLine']),
-    savedLine: _strOrNull(j['savedLine']),
-    badge: _str(j['badge']),
-    own: j['own'] == true,
-  );
+  /// The server's StructureView carries no role: like the web
+  /// (`readStructure` in hooks/queries/useWriteChat.ts), it is read from the
+  /// hook and the steps' kinds by [structureRoleOf].
+  factory WriteStructure.fromJson(Map<String, dynamic> j) {
+    final List<Map<String, dynamic>> raw =
+        (j['steps'] is List ? j['steps'] as List : const <Object?>[])
+            .map(_obj)
+            .where((Map<String, dynamic> s) => _str(s['label']).isNotEmpty)
+            .toList(growable: false);
+    final List<String> labels = raw
+        .map((Map<String, dynamic> s) => _str(s['label']))
+        .toList(growable: false);
+    final String sequence = _str(j['sequence']);
+    return WriteStructure(
+      id: _str(j['id']),
+      name: _str(j['name']),
+      role:
+          StructureRole.parse(j['role']) ??
+          structureRoleOf(
+            _str(j['hookType']),
+            raw.map((Map<String, dynamic> s) => _str(s['kind'])).toList(),
+          ),
+      hookLabel: _str(j['hookLabel']),
+      sequence: sequence.isNotEmpty ? sequence : labels.join(' → '),
+      steps: labels,
+      lengthLine: _str(j['lengthLine']),
+      sourceLine: _str(j['sourceLine']),
+      savedLine: _strOrNull(j['savedLine']),
+      badge: _str(j['badge']),
+      own: j['own'] == true,
+    );
+  }
 
   final String id;
   final String name;

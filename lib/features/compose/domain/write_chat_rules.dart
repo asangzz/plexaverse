@@ -200,6 +200,23 @@ String clockLabel(String hm) {
   return '$h12:${m.group(2)} $suffix';
 }
 
+/// Today's date (`YYYY-MM-DD`) in the user's preference zone, read off a
+/// time option: its `at` is the instant and its `localTime` the clock in that
+/// zone, so their difference is the zone's offset. The app carries no zone
+/// database; the web reads the zone by name (`savedLine`). Null when the
+/// option cannot be read.
+String? zoneTodayIso(TimingOption o, DateTime now) {
+  final DateTime? at = DateTime.tryParse(o.at)?.toUtc();
+  final RegExpMatch? m = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(o.localTime);
+  if (at == null || m == null) return null;
+  final int local = int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
+  int offset = local - (at.hour * 60 + at.minute);
+  if (offset > 14 * 60) offset -= 24 * 60;
+  if (offset < -12 * 60) offset += 24 * 60;
+  final DateTime t = now.toUtc().add(Duration(minutes: offset));
+  return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+}
+
 /// The option's mono kicker.
 String timingKicker(TimingOption o) {
   final String base = switch (o.id) {

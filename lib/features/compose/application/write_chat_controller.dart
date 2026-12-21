@@ -850,7 +850,10 @@ class WriteChatController extends Notifier<WriteChatState> {
       }
       if (!ref.mounted) return;
       final DateTime now = DateTime.now();
+      // Today in the user's preference zone (the timing answer's), never
+      // the phone's — as the web's savedLine reads it.
       final String todayIso =
+          (approve ? zoneTodayIso(time!, now) : null) ??
           '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
       final String line = savedLine(
         approved: approve,

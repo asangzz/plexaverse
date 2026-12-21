@@ -189,4 +189,66 @@ void main() {
     });
     expect(r.changes.single.end, 1);
   });
+
+  group('structures are filed by role (lib/idea-pool.ts structureRole)', () {
+    test('the server sends no role: it is read from hook and step kinds', () {
+      Map<String, dynamic> st(String id, String hook, List<String> kinds) =>
+          <String, dynamic>{
+            'id': id,
+            'name': id,
+            'hookType': hook,
+            'steps': <Object?>[
+              for (final String k in kinds)
+                <String, dynamic>{'kind': k, 'label': k.toUpperCase()},
+            ],
+          };
+      final WriteStructures list = WriteStructures.fromJson(<String, dynamic>{
+        'mine': <Object?>[
+          st('a', 'list', <String>['hook']),
+        ],
+        'library': <Object?>[
+          st('b', 'moment', <String>[]),
+          st('c', 'contrarian', <String>[]),
+          st('d', 'mistake', <String>['fix']),
+          st('e', 'number', <String>['contrast']),
+        ],
+      });
+      final Map<String, StructureRole?> roles = <String, StructureRole?>{
+        for (final WriteStructure s in list.all) s.id: s.role,
+      };
+      expect(roles['a'], StructureRole.teach);
+      expect(roles['b'], StructureRole.story);
+      expect(roles['c'], StructureRole.opinion);
+      expect(roles['d'], StructureRole.teach);
+      expect(roles['e'], StructureRole.opinion);
+      expect(list.all.first.sequence, 'HOOK');
+      expect(
+        structuresByRole(list.all).map((r) => r.role).toList(),
+        <StructureRole?>[
+          StructureRole.teach,
+          StructureRole.story,
+          StructureRole.opinion,
+        ],
+      );
+    });
+  });
+
+  group('today in the preference zone', () {
+    test('read off a time option, not the phone', () {
+      // 20:30 UTC on 21 Dec is 02:00 on 22 Dec in India.
+      const TimingOption o = TimingOption(
+        id: 'evening',
+        at: '2026-12-22T12:00:00.000Z',
+        localTime: '17:30',
+      );
+      expect(zoneTodayIso(o, DateTime.utc(2026, 12, 21, 20, 30)), '2026-12-22');
+      expect(zoneTodayIso(o, DateTime.utc(2026, 12, 21, 10)), '2026-12-21');
+      const TimingOption west = TimingOption(
+        id: 'evening',
+        at: '2026-12-22T01:30:00.000Z',
+        localTime: '17:30',
+      );
+      expect(zoneTodayIso(west, DateTime.utc(2026, 12, 22, 3)), '2026-12-21');
+    });
+  });
 }
