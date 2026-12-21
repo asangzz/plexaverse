@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/plan/plan_limit_sheet.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../pricing/application/pricing_controller.dart'
+    show planAllowancesProvider;
+import '../../../pricing/domain/allowance.dart';
 import '../../../posts/application/post_library_controllers.dart'
     show postDetailProvider;
 import '../../../posts/domain/library_post.dart';
@@ -21,6 +24,19 @@ import 'month_parts.dart';
 /// The month's cards (LandingPlanner; the web's `MonthCards.tsx`): one
 /// 326 × 584 panel per working day — a post, the week's newsletter, or a
 /// video day of an older week.
+
+/// "3 of 14 posts left this week" — the web's PlannerClient `allowanceLine`.
+/// Null without a live, metered post row.
+String? postAllowanceLine(AllowanceTable? table) {
+  if (table == null || !table.live) return null;
+  final Allowance? a = table.rows
+      .where((Allowance r) => r.key == 'ai_generate_post' && r.enabled)
+      .firstOrNull;
+  final int? left = a?.remaining;
+  if (a == null || left == null) return null;
+  return '${left < 0 ? 0 : left} of ${a.limit} ${a.label.toLowerCase()} '
+      '${a.period.leftSuffix}';
+}
 
 /// A card's chip: its words, its dot and the card's tone.
 class MonthChip {
@@ -202,6 +218,12 @@ class MonthPostCard extends ConsumerWidget {
         ? 'Ready · $fixes to fix'
         : monthChipLabel(state);
     final Color chipDot = fixes > 0 ? LandingColors.xp : chip.dot;
+
+    // "N of 14 posts left this week" on a card still to be written (the
+    // web's allowanceLine): only from the live table, never the fallback.
+    final String? allowanceLine = state == MonthState.planned
+        ? postAllowanceLine(ref.watch(planAllowancesProvider).value)
+        : null;
 
     final bool slay = slot?.isSlay ?? false;
     final bool askStory =
@@ -420,6 +442,14 @@ class MonthPostCard extends ConsumerWidget {
         Expanded(
           child: Align(alignment: Alignment.topCenter, child: body),
         ),
+        if (allowanceLine != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              allowanceLine,
+              style: LandingType.body(13, color: LandingColors.ink55),
+            ),
+          ),
         _PostActions(
           day: day,
           result: result,

@@ -8,7 +8,10 @@ import 'package:plexaverse/features/planner/data/planner_repositories.dart';
 import 'package:plexaverse/features/planner/domain/planner_extras.dart';
 import 'package:plexaverse/features/planner/domain/planner_repository.dart';
 import 'package:plexaverse/features/planner/domain/weekly_article.dart';
+import 'package:plexaverse/features/planner/presentation/month/month_cards.dart'
+    show postAllowanceLine;
 import 'package:plexaverse/features/planner/presentation/widgets/planner_extras_panels.dart';
+import 'package:plexaverse/features/pricing/domain/allowance.dart';
 
 /// The planner's parity hand-offs (21 Dec 2026): the first plan, Write it
 /// now, the first-comment fold, the five openings and the ChatGPT connector.
@@ -222,5 +225,22 @@ void main() {
     expect(find.textContaining('Settings → Apps & Connectors'), findsOneWidget);
     expect(find.text('Open ChatGPT'), findsOneWidget);
     expect(find.text('Disconnect'), findsNothing);
+  });
+
+  test('the allowance line reads the week, only from the live table', () {
+    const Allowance posts = Allowance(
+      key: 'ai_generate_post',
+      label: 'Posts',
+      limit: 14,
+      period: AllowancePeriod.week,
+      used: 11,
+      remaining: 3,
+    );
+    expect(
+      postAllowanceLine(const AllowanceTable(rows: [posts], live: true)),
+      '3 of 14 posts left this week',
+    );
+    expect(postAllowanceLine(AllowanceTable.fallback), isNull);
+    expect(postAllowanceLine(null), isNull);
   });
 }
