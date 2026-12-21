@@ -119,7 +119,7 @@ class _DiscoverOnboardingPanelState
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
           child: PrimaryButton(
-            label: 'Continue',
+            label: save.saving ? 'Saving…' : 'Continue',
             expand: true,
             busy: save.saving,
             onPressed: save.saving || blocked
