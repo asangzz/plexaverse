@@ -141,17 +141,40 @@ class PlannerMonthActions {
     }
   }
 
-  Future<void> backToDraft(WeekPlan plan, int slotIndex, String postId) async {
+  /// The post back to `draft` with no time, then the slot to `generated` —
+  /// the post first, because it is what the publish task reads. If the slot
+  /// write fails, the post is put back to approved at [scheduledFor] (the
+  /// slot's time), best effort, so the card and the post never disagree
+  /// about whether it goes out; the slot's error is rethrown.
+  Future<void> backToDraft(
+    WeekPlan plan,
+    int slotIndex,
+    String postId, {
+    DateTime? scheduledFor,
+  }) async {
     await _posts.update(
       postId,
       status: PostLibraryStatus.draft,
       clearSchedule: true,
     );
-    await _planner.updateSlot(
-      planId: plan.id,
-      slotIndex: slotIndex,
-      status: SlotStatus.generated,
-    );
+    try {
+      await _planner.updateSlot(
+        planId: plan.id,
+        slotIndex: slotIndex,
+        status: SlotStatus.generated,
+      );
+    } on Object {
+      try {
+        await _posts.update(
+          postId,
+          status: PostLibraryStatus.approved,
+          scheduledFor: scheduledFor,
+        );
+      } on Object {
+        // Best effort: the next read shows where the post stands.
+      }
+      rethrow;
+    }
   }
 }
 

@@ -490,7 +490,12 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     try {
       await ref
           .read(plannerMonthActionsProvider)
-          .backToDraft(plan, day.slotIndex, postId);
+          .backToDraft(
+            plan,
+            day.slotIndex,
+            postId,
+            scheduledFor: slotMoment(day.date, _preferredTime),
+          );
       message =
           'Back to draft. ${dayMonth(day.date)}’s post won’t go out until '
           'you approve it again.';
