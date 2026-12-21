@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../../core/ui/motion/app_haptics.dart';
 import '../../../contest/application/contest_controllers.dart';
 import '../../../contest/application/feed_comments_controllers.dart';
 import '../../application/discover_controllers.dart';
@@ -185,7 +186,9 @@ class _Plexa extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => _ReplyTick(child: _body());
+
+  Widget _body() => Padding(
     padding: const EdgeInsets.only(bottom: 10, right: 32),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,4 +254,26 @@ class _Line extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Plexa replied: one tick, only soon after the learner's own tap and once
+/// per run of bubbles (the web's `usePlexaReplyHaptic`).
+class _ReplyTick extends StatefulWidget {
+  const _ReplyTick({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ReplyTick> createState() => _ReplyTickState();
+}
+
+class _ReplyTickState extends State<_ReplyTick> {
+  @override
+  void initState() {
+    super.initState();
+    AppHaptics.reply();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
