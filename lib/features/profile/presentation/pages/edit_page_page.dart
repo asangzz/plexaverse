@@ -69,7 +69,12 @@ class _EditPagePageState extends ConsumerState<EditPagePage> {
 
   Timer? _debounce;
   String _settled = '';
-  bool _busy = false;
+
+  /// Saving, read off the two controllers that do the saving (build watches
+  /// both), so the flag outlives this widget and never disagrees with them.
+  bool get _busy =>
+      ref.read(publicProfileActionsProvider).saving ||
+      ref.read(profileDetailsSaveProvider).isLoading;
   ({bool ok, String text})? _result;
 
   @override
@@ -213,10 +218,7 @@ class _EditPagePageState extends ConsumerState<EditPagePage> {
     required String typed,
     required Map<String, dynamic> changes,
   }) async {
-    setState(() {
-      _busy = true;
-      _result = null;
-    });
+    setState(() => _result = null);
     if (changedHandle) {
       final bool ok = await ref
           .read(publicProfileActionsProvider.notifier)
@@ -224,7 +226,6 @@ class _EditPagePageState extends ConsumerState<EditPagePage> {
       if (!mounted) return;
       if (!ok) {
         setState(() {
-          _busy = false;
           _result = (
             ok: false,
             text:
@@ -243,7 +244,6 @@ class _EditPagePageState extends ConsumerState<EditPagePage> {
       if (!mounted) return;
       if (!ok) {
         setState(() {
-          _busy = false;
           _result = (ok: false, text: 'Nothing changed. Try once more.');
         });
         return;
@@ -252,7 +252,6 @@ class _EditPagePageState extends ConsumerState<EditPagePage> {
     // Saved: the record now holds these values, so the fields follow it.
     _touched.clear();
     setState(() {
-      _busy = false;
       _result = (
         ok: true,
         text: changedHandle
