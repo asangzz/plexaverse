@@ -23,7 +23,18 @@ import 'package:plexaverse/features/settings/presentation/widgets/billing_sectio
 /// The pricing backend for this section: the mandate's status as scripted,
 /// the stop as the server answers it, and the offer the way back reads.
 class _Billing extends FakePricingRepository {
-  _Billing({this.status = const AutopayStatus(), this.after, this.offer});
+  _Billing({
+    this.status = const AutopayStatus(),
+    this.after,
+    this.offer,
+    this.documents = const <TaxDocument>[],
+  });
+
+  /// The account's GST documents, newest first.
+  final List<TaxDocument> documents;
+
+  @override
+  Future<List<TaxDocument>> fetchTaxDocuments() async => documents;
 
   AutopayStatus status;
 
@@ -794,6 +805,50 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('after a payment, the last one paid and its invoice', (
+      WidgetTester tester,
+    ) async {
+      await pump(
+        tester,
+        active,
+        repo: _Billing(
+          status: AutopayStatus(
+            rail: 'token',
+            tokenStatus: 'confirmed',
+            canStop: true,
+            nextChargeAt: _jan16,
+            nextChargeAmountPaise: 39900,
+            monthlyPaise: 39900,
+            accessUntil: _jan16,
+          ),
+          documents: <TaxDocument>[
+            TaxDocument(
+              id: 'cn1',
+              kind: TaxDocumentKind.creditNote,
+              number: 'PXC/2627/000002',
+              issuedAt: _dec16,
+              totalPaise: 1000,
+            ),
+            TaxDocument(
+              id: 'inv1',
+              kind: TaxDocumentKind.invoice,
+              number: 'PX/2627/000009',
+              issuedAt: _dec16,
+              totalPaise: 6400,
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      final List<String> text = texts(tester);
+      expect(text, contains('Last paid · ₹64 on ${istDay(_dec16)}'));
+      expect(text, contains('GST invoice PX/2627/000009'));
+      expect(find.bySemanticsLabel('View PX/2627/000009'), findsOneWidget);
+      expect(text.any((String l) => l.contains('PXC/')), isTrue);
+      // Let the reward card's read of the switch land.
+      await tester.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('before the fix with the reward live, the debit is at most '
         'the plan', (WidgetTester tester) async {
       await pump(
@@ -902,6 +957,15 @@ void main() {
             freeDays: 0,
             copyVersion: kAutopayCheckoutCopyVersion,
           ),
+          documents: <TaxDocument>[
+            TaxDocument(
+              id: 'inv1',
+              kind: TaxDocumentKind.invoice,
+              number: 'PX/2627/000010',
+              issuedAt: start,
+              totalPaise: 39900,
+            ),
+          ],
         ),
         facts: PlanFacts(
           testAccount: false,
@@ -916,7 +980,13 @@ void main() {
       await tester.pump();
       final List<String> text = texts(tester);
       expect(text, contains('Your pass ends on ${istDay(end)}'));
-      expect(text, contains('Nothing renews by itself.'));
+      expect(
+        text,
+        contains(
+          '₹399 paid on ${istDay(start)}, including GST. Nothing renews by '
+          'itself.',
+        ),
+      );
       expect(
         find.bySemanticsLabel(RegExp(r'^30-day pass, day [56] of 30$')),
         findsOneWidget,

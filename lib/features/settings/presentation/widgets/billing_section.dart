@@ -70,10 +70,15 @@ class BillingSection extends ConsumerWidget {
     required this.preferences,
     this.showAllowances = false,
     this.anchors = const <String, GlobalKey>{},
+    this.fromNotice = false,
     super.key,
   });
 
   final UserPreferences preferences;
+
+  /// Opened from the debit's notice (`?section=debit`, the web's `#debit`):
+  /// the next debit is marked "From your notice".
+  final bool fromNotice;
 
   /// Keys on the cards a notice can open the page at — `debit`, `allowances`,
   /// `invoices`, `gst` (the web's `#debit`, `#allowances`, `#invoices`,
@@ -240,7 +245,11 @@ class BillingSection extends ConsumerWidget {
         _anchor(
           'debit',
           mandate != null && onToken
-              ? AutopayPanel(status: mandate, header: head)
+              ? AutopayPanel(
+                  status: mandate,
+                  header: head,
+                  fromNotice: fromNotice,
+                )
               : LandingPanel(
                   tone: PanelTone.night,
                   padding: const EdgeInsets.all(20),
@@ -608,10 +617,14 @@ class _AutopayPanelState extends ConsumerState<AutopayPanel> {
                   const SizedBox(height: 16),
                   NextDebitBox(status: data, fromNotice: widget.fromNotice),
                 ],
+                if (!data.inTrial) ...<Widget>[
+                  const SizedBox(height: 12),
+                  const LastPaidRow(),
+                ],
               ] else if (stopped != null) ...<Widget>[
                 Semantics(
                   liveRegion: true,
-                  label: 'Autopay is stopped. ${stoppedLine(data)}',
+                  label: 'AutoPay is stopped. ${stoppedLine(data)}',
                   child: ExcludeSemantics(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1163,7 +1176,7 @@ class _PassOrGiven extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 12),
-        Text('Nothing renews by itself.', style: body),
+        PassPaidLine(since: start, style: body),
         if (until.isAfter(passEnd)) ...<Widget>[
           const SizedBox(height: 6),
           Text('Your plan runs until ${untilDay(until)}.', style: body),

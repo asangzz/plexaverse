@@ -8,10 +8,14 @@ import '../../../contest/application/contest_controllers.dart'
     show contestConsistencyProvider;
 import '../../../contest/domain/contest_consistency.dart' show ConsistencyView;
 import '../../../pricing/application/consistency_reward_controller.dart';
+import '../../../pricing/application/pricing_controller.dart'
+    show taxDocumentsProvider;
 import '../../../pricing/domain/autopay.dart';
 import '../../../pricing/domain/consistency_reward.dart';
 import '../../../pricing/domain/plan_offer.dart';
+import '../../../pricing/domain/tax_document.dart';
 import '../../domain/plan_billing.dart';
+import 'tax_documents_list.dart' show showTaxDocumentSheet;
 
 /// Plan & billing's hero parts, drawn to the "Landing style" billing boards
 /// (LandingBilling, LandingBillingStatus, LandingBillingAutopayOff) and the
@@ -405,5 +409,115 @@ class ContinueWithAutopay extends StatelessWidget {
         Text('You choose; nothing happens unless you set it up.', style: muted),
       ],
     );
+  }
+}
+
+/// After the first debit: "Last paid · ₹64 on 9 Dec", its GST invoice and
+/// View — the web's `LastPaid`. Read from the tax documents (newest first);
+/// nothing until one is there, and nothing when they cannot be read.
+class LastPaidRow extends ConsumerWidget {
+  const LastPaidRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<TaxDocument>? docs = ref.watch(taxDocumentsProvider).value;
+    TaxDocument? last;
+    for (final TaxDocument d in docs ?? const <TaxDocument>[]) {
+      if (d.kind == TaxDocumentKind.invoice) {
+        last = d;
+        break;
+      }
+    }
+    final TaxDocument? doc = last;
+    if (doc == null) return const SizedBox.shrink();
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'Last paid · ${rupeesFromPaise(doc.totalPaise)} on '
+                '${istDay(doc.issuedAt)}',
+                style: LandingType.body(
+                  15,
+                  weight: FontWeight.w700,
+                  lineHeight: 22,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'GST invoice ${doc.number}',
+                style: LandingType.body(
+                  13,
+                  lineHeight: 21,
+                  color: LandingColors.ink62,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        LandingPressable(
+          semanticLabel: 'View ${doc.number}',
+          onTap: () => showTaxDocumentSheet(context, doc),
+          builder: (BuildContext context, bool pressed) => ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: LandingSize.hit,
+              minWidth: LandingSize.hit,
+            ),
+            child: Center(
+              widthFactor: 1,
+              child: ExcludeSemantics(
+                child: Text(
+                  'View',
+                  style:
+                      LandingType.body(
+                        15,
+                        weight: FontWeight.w600,
+                        color: pressed
+                            ? LandingColors.white
+                            : LandingColors.ink88,
+                      ).copyWith(
+                        decoration: TextDecoration.underline,
+                        decorationColor: LandingColors.ink45,
+                      ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Under a pass's bar: "₹399 paid on 25 Nov, including GST. Nothing renews by
+/// itself." — the web's `PassPaid`. The amount only from the pass's own GST
+/// invoice (issued from a day before its start on); without one, only that
+/// nothing renews.
+class PassPaidLine extends ConsumerWidget {
+  const PassPaidLine({required this.since, required this.style, super.key});
+
+  final DateTime since;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<TaxDocument>? docs = ref.watch(taxDocumentsProvider).value;
+    final DateTime from = since.subtract(const Duration(days: 1));
+    TaxDocument? doc;
+    for (final TaxDocument d in docs ?? const <TaxDocument>[]) {
+      if (d.kind == TaxDocumentKind.invoice && !d.issuedAt.isBefore(from)) {
+        doc = d;
+        break;
+      }
+    }
+    final TaxDocument? paid = doc;
+    final String lead = paid == null
+        ? ''
+        : '${rupeesFromPaise(paid.totalPaise)} paid on '
+              '${istDay(paid.issuedAt)}, including GST. ';
+    return Text('${lead}Nothing renews by itself.', style: style);
   }
 }

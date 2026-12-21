@@ -204,7 +204,6 @@ class AutopayStatus {
   /// (or on a server older than it). Shown only while `live`.
   final ConsistencyRewardStatus? consistencyReward;
 
-  /// A UPI AutoPay account: the only kind Settings → Billing speaks about.
   /// Where the free month began (additive, 2 Dec 2026) — the free-month
   /// bar's first day. Null outside a free month, or from an older server.
   final DateTime? trialStartsAt;
@@ -218,6 +217,7 @@ class AutopayStatus {
   /// 2026). Null otherwise.
   final AutopayHold? onHold;
 
+  /// A UPI AutoPay account: the only kind Settings → Billing speaks about.
   bool get isToken => rail == 'token';
 
   /// A mandate that can still debit — the plan is running on UPI AutoPay.
