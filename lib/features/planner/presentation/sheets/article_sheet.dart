@@ -14,6 +14,16 @@ import '../month/month_model.dart';
 import '../month/month_parts.dart' show MonthGlyphs;
 import 'planner_sheet_frame.dart';
 
+/// "1,240 words · Week 1 of 5": [weekPosition] is 0-based
+/// ([MonthWeek.position]), so the first week of the month reads Week 1.
+String articleWeekLine({
+  required int words,
+  required int weekPosition,
+  required int weekCount,
+}) =>
+    '${words > 0 ? '${thousands(words)} words · ' : ''}Week '
+    '${weekPosition + 1} of $weekCount';
+
 /// The week's newsletter (LandingPlannerArticle): the article is PREPARED and
 /// handed off — LinkedIn has no API for articles — so the page is the steps
 /// to put it up at a computer, a reminder, and "I published it".
@@ -36,7 +46,8 @@ class ArticleSheet extends ConsumerStatefulWidget {
   /// The newsletter's day.
   final DateTime date;
 
-  /// "Week 3 of 5": its place in the month on screen.
+  /// Its 0-based place in the month on screen ([MonthWeek.position]); the
+  /// sheet reads "Week {weekPosition + 1} of {weekCount}".
   final int weekPosition;
   final int weekCount;
 
@@ -281,9 +292,11 @@ class _ArticleSheetState extends ConsumerState<ArticleSheet> {
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
         child: ArticleSteps(
           state: state,
-          weekLine:
-              '${words > 0 ? '${thousands(words)} words · ' : ''}Week '
-              '${widget.weekPosition + 1} of ${widget.weekCount}',
+          weekLine: articleWeekLine(
+            words: words,
+            weekPosition: widget.weekPosition,
+            weekCount: widget.weekCount,
+          ),
           words: words,
           day: widget.date,
           publicProfileOn: publicProfileOn,
