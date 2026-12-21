@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/links/plexaverse.dart';
 import '../../../../core/platform/link_opening.dart';
+import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/levels_words.dart';
 import 'contest_kit.dart';
 
-/// A line that opens one of our own WEB pages — the levels' rules, or the
-/// learner's removed claims and their appeals — in the browser.
+/// A line that opens one of our own WEB pages — the levels' rules — in the
+/// browser.
 ///
 /// The link words are lavender (the levels' link colour) with the open-outside glyph; [rest] carries
 /// on the sentence in the meta tone, so the line reads exactly as the web's
@@ -122,8 +124,8 @@ class ContestRulesLine extends StatelessWidget {
 
 /// "Think we got it wrong? Appeal the decision" — under a removed claim, as
 /// the web's revoked feed-comments and screenshot levels say it. Opens the
-/// web's removed claims and appeals page: each revoke can be appealed there
-/// once, within its window, and the app has no appeal form of its own.
+/// app's own removed claims and appeals page (`/contest/appeals`): each
+/// revoke can be appealed there once, within its window.
 class ContestAppealLine extends StatelessWidget {
   const ContestAppealLine({this.before = '', super.key});
 
@@ -132,13 +134,34 @@ class ContestAppealLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final TextStyle meta = ContestType.meta.copyWith(height: 1.6);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text('${before}Think we got it wrong?', style: ContestType.meta),
-        const ContestWebLink(
+        Semantics(
+          link: true,
           label: 'Appeal the decision',
-          url: plexaverseLevelsAppealsUrl,
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => context.push(ZaveRoutes.contestAppeals),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: LandingSize.hit),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Appeal the decision',
+                  style: meta.copyWith(
+                    color: ContestColors.peri,
+                    fontWeight: FontWeight.w600,
+                    decoration: TextDecoration.underline,
+                    decorationColor: ContestColors.peri,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ],
     );

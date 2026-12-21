@@ -186,6 +186,13 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(repo.collected, 1);
+      // Until the path is read again the node still says `today`; the
+      // answer decides, so the tile is no longer a button.
+      expect(find.text(DayChestWords.collected), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('day-chest-collect')),
+        findsNothing,
+      );
     });
 
     testWidgets('collected: says so', (WidgetTester tester) async {
@@ -214,6 +221,7 @@ class _Counting extends FakeContestRepository {
     return const DayRewardResult(
       status: DayRewardStatus.collected,
       pointsApplied: 50,
+      dayKey: '2026-12-21',
     );
   }
 }

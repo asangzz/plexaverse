@@ -192,20 +192,20 @@ class _Body extends ConsumerWidget {
                       GhostButton(
                         label: 'Copy comment',
                         onPressed: () async {
-                          await Clipboard.setData(ClipboardData(text: comment));
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.maybeOf(context)
-                            ?..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                backgroundColor: LandingColors.black,
-                                behavior: SnackBarBehavior.floating,
-                                content: Text(
-                                  'Comment copied',
-                                  style: LevelType.body,
-                                ),
-                              ),
+                          // The web's copied / copy-failed lines, as a toast
+                          // (a SnackBar is announced to screen readers).
+                          String said = 'Comment copied';
+                          try {
+                            await Clipboard.setData(
+                              ClipboardData(text: comment),
                             );
+                          } on Object {
+                            said =
+                                'Could not copy. Select the comment and copy '
+                                'it yourself.';
+                          }
+                          if (!context.mounted) return;
+                          showLandingToast(context, said);
                         },
                       ),
                     if (view.openUrl case final String url)

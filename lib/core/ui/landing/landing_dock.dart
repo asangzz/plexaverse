@@ -204,7 +204,7 @@ class LandingMenuDrawer extends StatelessWidget {
   final String? dayLine;
   final VoidCallback? onProfile;
 
-  /// "How levels work · on the web", "Appeals · on the web".
+  /// "How levels work · on the web", "Appeals".
   final List<(String, VoidCallback)> footerLinks;
 
   /// The app's version, quiet, under Sign out.

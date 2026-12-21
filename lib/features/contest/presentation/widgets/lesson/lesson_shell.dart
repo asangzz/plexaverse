@@ -274,7 +274,12 @@ class LessonAnswerFoot extends StatelessWidget {
 /// The verdict, pinned to the foot: "Right" on the night card, "Not quite"
 /// on the ink one; the figure; the right option or what a first try costs;
 /// why; and Continue.
-class LessonVerdictSheet extends StatelessWidget {
+///
+/// Large text (LandingLessonLargeText; the web's `VerdictSheet`): when the
+/// card would take more than 60% of the screen it offers "Show the
+/// question", which folds it down to "Show the answer" and Continue, so the
+/// question above can be read again. The fold is this card's own UI state.
+class LessonVerdictSheet extends StatefulWidget {
   const LessonVerdictSheet({
     required this.verdict,
     required this.figure,
@@ -297,9 +302,66 @@ class LessonVerdictSheet extends StatelessWidget {
   final VoidCallback onContinue;
 
   @override
+  State<LessonVerdictSheet> createState() => _LessonVerdictSheetState();
+}
+
+class _LessonVerdictSheetState extends State<LessonVerdictSheet> {
+  final ScrollController _scroll = ScrollController();
+
+  /// The card is taller than 60% of the screen (it scrolls under its cap).
+  bool _tall = false;
+  bool _folded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _measure() {
+    if (!mounted || _folded || !_scroll.hasClients) return;
+    final bool tall = _scroll.position.maxScrollExtent > 0;
+    if (tall != _tall) setState(() => _tall = tall);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final bool right = verdict.correct;
-    final String title = right ? 'Right' : 'Not quite';
+    final bool right = widget.verdict.correct;
+    final String continueLabel = widget.last ? 'See your score' : 'Continue';
+    if (_folded) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+        child: LandingPanel(
+          tone: right ? PanelTone.night : PanelTone.ink,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: LessonQuietLink(
+                  label: 'Show the answer',
+                  size: 14,
+                  onTap: () => setState(() => _folded = false),
+                ),
+              ),
+              const SizedBox(height: 8),
+              LessonWhitePill(
+                label: continueLabel,
+                onPressed: widget.onContinue,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final double cap = MediaQuery.sizeOf(context).height * 0.6;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
@@ -310,110 +372,143 @@ class LessonVerdictSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            if (_tall) ...<Widget>[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: LessonQuietLink(
+                  label: 'Show the question',
+                  size: 14,
+                  onTap: () => setState(() => _folded = true),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             ConstrainedBox(
               constraints: BoxConstraints(maxHeight: cap),
-              child: SingleChildScrollView(
-                child: Semantics(
-                  liveRegion: true,
-                  container: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          _VerdictDisc(right: right),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                title,
-                                style: LandingType.display(
-                                  28,
-                                  em: -0.04,
-                                  height: 1.05,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (figure != null) ...<Widget>[
-                            const SizedBox(width: 12),
-                            Text(
-                              figure!,
-                              style: LandingType.body(
-                                18,
-                                weight: FontWeight.w700,
-                                color: figure == 'Not scored'
-                                    ? LandingColors.ink62
-                                    : LandingColors.xp,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      if (right)
-                        Text(
-                          '“${verdict.solution}”',
-                          style: LandingType.body(16, height: 1.55),
-                        )
-                      else ...<Widget>[
-                        Text(
-                          'Only your first try counts.',
-                          style: LandingType.body(
-                            13,
-                            height: 1.6,
-                            color: LandingColors.ink62,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Right answer: “${verdict.solution}”',
-                          style: LandingType.body(16, height: 1.5),
-                        ),
-                      ],
-                      if (verdict.explain.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 14),
-                        Text(
-                          'Why',
-                          style: LandingType.mono(
-                            13,
-                            color: LandingColors.ink62,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          verdict.explain,
-                          style: LandingType.body(
-                            15,
-                            height: 1.6,
-                            color: LandingColors.ink88,
-                          ),
-                        ),
-                      ],
-                      if (note != null) ...<Widget>[
-                        const SizedBox(height: 14),
-                        Text(
-                          note!,
-                          style: LandingType.body(
-                            13,
-                            height: 1.6,
-                            color: LandingColors.ink62,
-                          ),
-                        ),
-                      ],
-                    ],
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: (_) {
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => _measure(),
+                  );
+                  return false;
+                },
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  child: _VerdictBody(
+                    verdict: widget.verdict,
+                    figure: widget.figure,
+                    note: widget.note,
                   ),
                 ),
               ),
             ),
             const SizedBox(height: 14),
-            LessonWhitePill(
-              label: last ? 'See your score' : 'Continue',
-              onPressed: onContinue,
-            ),
+            LessonWhitePill(label: continueLabel, onPressed: widget.onContinue),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _VerdictBody extends StatelessWidget {
+  const _VerdictBody({
+    required this.verdict,
+    required this.figure,
+    required this.note,
+  });
+
+  final LessonVerdict verdict;
+  final String? figure;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool right = verdict.correct;
+    final String title = right ? 'Right' : 'Not quite';
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              _VerdictDisc(right: right),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: LandingType.display(28, em: -0.04, height: 1.05),
+                  ),
+                ),
+              ),
+              if (figure != null) ...<Widget>[
+                const SizedBox(width: 12),
+                Text(
+                  figure!,
+                  style: LandingType.body(
+                    18,
+                    weight: FontWeight.w700,
+                    color: figure == 'Not scored'
+                        ? LandingColors.ink62
+                        : LandingColors.xp,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (right)
+            Text(
+              '“${verdict.solution}”',
+              style: LandingType.body(16, height: 1.55),
+            )
+          else ...<Widget>[
+            Text(
+              'Only your first try counts.',
+              style: LandingType.body(
+                13,
+                height: 1.6,
+                color: LandingColors.ink62,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Right answer: “${verdict.solution}”',
+              style: LandingType.body(16, height: 1.5),
+            ),
+          ],
+          if (verdict.explain.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 14),
+            Text(
+              'Why',
+              style: LandingType.mono(13, color: LandingColors.ink62),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              verdict.explain,
+              style: LandingType.body(
+                15,
+                height: 1.6,
+                color: LandingColors.ink88,
+              ),
+            ),
+          ],
+          if (note != null) ...<Widget>[
+            const SizedBox(height: 14),
+            Text(
+              note!,
+              style: LandingType.body(
+                13,
+                height: 1.6,
+                color: LandingColors.ink62,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

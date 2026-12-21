@@ -19,6 +19,10 @@ abstract final class DayChestWords {
   static const String paused =
       'Your XP is paused, so today’s chest earns nothing';
   static const String opening = 'Opening…';
+
+  /// After a tap that found scoring paused.
+  static const String pausedAfterTap =
+      'Your XP is paused, so this chest earned nothing';
 }
 
 /// The kicker: "Day complete · +50 XP" (gold once collected).
@@ -69,11 +73,20 @@ class DayChestTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final DayRewardBusy busy = ref.watch(dayRewardActionsProvider);
-    final bool collected = _collected(node);
-    final bool ready = node.state == PathNodeState.today;
+    // Between the answer and the path's re-read the node still says
+    // `today`: the answer decides, so a second tap never fires.
+    final bool answered = busy.answeredFor(node.id);
+    final bool paused = answered && busy.lastStatus == DayRewardStatus.paused;
+    final bool collected = _collected(node) || (answered && !paused);
+    final bool ready =
+        node.state == PathNodeState.today && !collected && !paused;
     final String? error = ready ? busy.error : null;
     final String line = busy.busy && ready
         ? DayChestWords.opening
+        : paused
+        ? DayChestWords.pausedAfterTap
+        : collected
+        ? DayChestWords.collected
         : error ?? dayChestLine(node);
 
     final Widget tile = ChainTile(
@@ -92,7 +105,12 @@ class DayChestTile extends ConsumerWidget {
 
     if (!ready) {
       return Semantics(
-        label: dayChestSpoken(node),
+        liveRegion: answered,
+        label: paused
+            ? '${DayChestWords.title}. ${DayChestWords.pausedAfterTap}.'
+            : collected
+            ? '${dayChestKicker(node)}. ${DayChestWords.collected}.'
+            : dayChestSpoken(node),
         excludeSemantics: true,
         child: tile,
       );

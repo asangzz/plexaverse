@@ -9,7 +9,13 @@ part 'day_reward_controllers.g.dart';
 /// Collecting today's "Day complete" chest, or the refusal it met — the
 /// web's `useCollectDayReward`.
 class DayRewardBusy {
-  const DayRewardBusy({this.busy = false, this.error, this.lastPaid});
+  const DayRewardBusy({
+    this.busy = false,
+    this.error,
+    this.lastPaid,
+    this.lastStatus,
+    this.lastDayKey,
+  });
 
   final bool busy;
 
@@ -18,6 +24,21 @@ class DayRewardBusy {
 
   /// What the last collect paid, for the tile's spoken line.
   final int? lastPaid;
+
+  /// How the last collect ended, and for which contest day — so the tile is
+  /// not tappable again between the answer and the path's re-read (the
+  /// web's `DayChestItem` guard).
+  final DayRewardStatus? lastStatus;
+  final String? lastDayKey;
+
+  /// The chest of [nodeId] was already answered on this visit.
+  bool answeredFor(String nodeId) {
+    final String? day = lastDayKey;
+    return lastStatus != null &&
+        day != null &&
+        day.isNotEmpty &&
+        nodeId.startsWith(day);
+  }
 }
 
 /// `POST /contest/day-reward`: one tap collects the chest. A success re-reads
@@ -39,7 +60,11 @@ class DayRewardActions extends _$DayRewardActions {
           .collectDayReward();
       refreshContestStanding(ref.invalidate);
       if (ref.mounted) {
-        state = DayRewardBusy(lastPaid: result.pointsApplied);
+        state = DayRewardBusy(
+          lastPaid: result.pointsApplied,
+          lastStatus: result.status,
+          lastDayKey: result.dayKey,
+        );
       }
       return result;
     } on Object catch (e) {

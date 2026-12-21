@@ -186,6 +186,8 @@ class StoriesCheckin extends _$StoriesCheckin {
       ],
     );
     _ask(state.index + 1, checkinSavedLine(nowAdded, required));
+    // The web's useAddStory: the level's own count moves with each story.
+    ref.invalidate(habitLevelProvider(HabitKind.stories));
     if (nowAdded >= required && view.status != HabitStatus.done) {
       try {
         final HabitSettleResult r = await _settle(ref, HabitKind.stories);
@@ -308,6 +310,8 @@ class StealActions extends _$StealActions {
       return;
     }
     if (!ref.mounted) return;
+    // The web's useSaveStructure: the level re-reads its fact.
+    ref.invalidate(habitLevelProvider(HabitKind.steal));
     state = StealState(result: result, saved: true);
     if (!settle) return;
     try {
@@ -427,6 +431,9 @@ class NumbersImportActions extends _$NumbersImportActions {
     if (!ref.mounted) return;
     state = NumbersImportState(result: result);
     ref.invalidate(reachImportStatusProvider);
+    // The web's useReachImport: an import that matched before Saturday turns
+    // the level to "Counted — pays on Saturday", so it is read again.
+    ref.invalidate(habitLevelProvider(HabitKind.numbersImport));
     if (!settle || result.matched <= 0) return;
     try {
       final HabitSettleResult r = await _settle(ref, HabitKind.numbersImport);

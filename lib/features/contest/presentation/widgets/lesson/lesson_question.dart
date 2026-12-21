@@ -181,6 +181,8 @@ class _LessonQuestionState extends State<LessonQuestion> {
       final int? paid = answer.pointsApplied;
       final FinishOutcome? bonus = answer.bonus;
       foot = LessonVerdictSheet(
+        // Each question's card starts unfolded.
+        key: ValueKey<int>(widget.index),
         verdict: LessonVerdict(
           correct: answer.correct,
           explain: answer.explain,
