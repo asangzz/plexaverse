@@ -3,8 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/zave_routes.dart';
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/company_controllers.dart';
 import '../../domain/advocacy_post.dart';
 import '../../domain/company_repository.dart';
@@ -40,30 +39,37 @@ class CompanyAdvocacyPage extends ConsumerWidget {
 
     _announceAward(context, ref);
 
-    return ZaveScaffold(
-      largeTitle: 'Advocacy',
-      actions: <Widget>[
-        ZaveIconButton(
-          icon: const Icon(AppIcons.refresh),
-          tooltip: 'Refresh',
+    return LandingScaffold(
+      header: LandingBackHeader(
+        trailing: LandingIconButton(
+          glyph: LandingIcons.retry,
+          label: 'Refresh',
           onPressed: () => ref.invalidate(advocacyControllerProvider),
         ),
-      ],
+      ),
       body: RefreshIndicator(
-        color: ZaveColors.white,
-        backgroundColor: ZaveColors.deep,
+        color: LandingColors.white,
+        backgroundColor: LandingColors.black,
         onRefresh: () async {
           ref.invalidate(advocacyControllerProvider);
           await ref.read(advocacyControllerProvider.future);
         },
-        child: ZaveScrollView(
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
           children: <Widget>[
+            const LandingPageTitle('Advocacy'),
+            const SizedBox(height: 12),
             Text(
               "Support your company's growth. Reshare featured posts to your "
               'personal LinkedIn network to boost their organic reach.',
-              style: ZaveType.lead,
+              style: LandingType.body(
+                16,
+                height: 1.55,
+                color: LandingColors.ink62,
+              ),
             ),
-            SizedBox(height: ZaveSpace.xl),
+            const SizedBox(height: 24),
             ...feed.when(
               loading: () => <Widget>[
                 const CompanySkeletonList(count: 3, height: 280),
@@ -96,31 +102,52 @@ class CompanyAdvocacyPage extends ConsumerWidget {
 
     return <Widget>[
       if (state.error != null) ...<Widget>[
-        ZaveCard(
+        LandingPanel(
+          tone: PanelTone.glass,
+          radius: 20,
+          padding: const EdgeInsets.fromLTRB(18, 8, 8, 8),
           child: Row(
             children: <Widget>[
-              // Amber, not red: Zave has no red, and a failed reshare is
-              // "needs another go", not a destructive state.
-              const ZaveDot(ZaveColors.amber),
-              SizedBox(width: ZaveSpace.md),
-              Expanded(child: Text(state.error!, style: ZaveType.bodyMuted)),
-              SizedBox(width: ZaveSpace.md),
-              ZaveIconButton(
-                icon: const Icon(AppIcons.close),
-                tooltip: 'Dismiss',
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: LandingColors.error,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    state.error!,
+                    style: LandingType.body(
+                      14,
+                      height: 1.45,
+                      color: LandingColors.error,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              LandingIconButton(
+                glyph: LandingIcons.close,
+                label: 'Dismiss',
+                tone: LandingIconButtonTone.ghost,
                 onPressed: notifier.clearError,
               ),
             ],
           ),
         ),
-        SizedBox(height: ZaveSpace.md),
+        const SizedBox(height: 12),
       ],
       if (state.posts.isEmpty)
         const CompanyEmptyCard(
           title: 'Advocacy Queue Empty',
           body:
               'No company posts have been featured for advocacy yet. Check '
-              'back later!',
+              'back later.',
         )
       else
         ..._cards(state, notifier),
@@ -140,7 +167,7 @@ class CompanyAdvocacyPage extends ConsumerWidget {
         ),
       );
       if (i != state.posts.length - 1) {
-        cards.add(SizedBox(height: ZaveSpace.md));
+        cards.add(const SizedBox(height: 12));
       }
     }
     return cards;
@@ -150,11 +177,8 @@ class CompanyAdvocacyPage extends ConsumerWidget {
   ///
   /// It keys off [AdvocacyState.lastXpAward] only because that is the field the
   /// controller sets on every successful reshare; the number itself is ignored,
-  /// since wallet XP is retired and the server now awards nothing. The web
-  /// animates a purple gradient panel with a bouncing emoji. Zave has
-  /// neither a decorative gradient nor a bounce, so the award is announced in
-  /// the app's own snack bar — which the Zave theme already styles — and the
-  /// state is cleared so it fires once.
+  /// since wallet XP is retired and the server now awards nothing. The kit's
+  /// toast announces it, and the state is cleared so it fires once.
   void _announceAward(BuildContext context, WidgetRef ref) {
     ref.listen<AsyncValue<AdvocacyState>>(advocacyControllerProvider, (
       AsyncValue<AdvocacyState>? previous,
@@ -162,11 +186,7 @@ class CompanyAdvocacyPage extends ConsumerWidget {
     ) {
       final int? award = next.value?.lastXpAward;
       if (award == null || award == previous?.value?.lastXpAward) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Amplified — shared to your feed.')),
-        );
+      showLandingToast(context, 'Amplified — shared to your feed.');
       ref.read(advocacyControllerProvider.notifier).clearAward();
     });
   }
