@@ -5,7 +5,7 @@ import 'package:plexaverse/features/planner/application/planner_controller.dart'
 import 'package:plexaverse/features/planner/data/planner_repositories.dart';
 import 'package:plexaverse/features/planner/domain/plan_slot.dart';
 import 'package:plexaverse/features/planner/domain/planner_repository.dart';
-import 'package:plexaverse/features/planner/presentation/widgets/slot_card.dart';
+import 'package:plexaverse/features/planner/presentation/widgets/playbook_panels.dart';
 
 /// A held approve answers with the RAW stored row (no read-time
 /// reconciliation, no previews): it must never replace the planner's state.
@@ -49,25 +49,28 @@ class _Counting extends FakePlannerRepository {
 }
 
 void main() {
-  test('a held approve re-reads the week instead of showing the raw row', () async {
-    final _Holding repo = _Holding();
-    final ProviderContainer c = ProviderContainer(
-      overrides: [plannerRepositoryProvider.overrideWithValue(repo)],
-    );
-    addTearDown(c.dispose);
-    c.listen(plannerControllerProvider, (_, _) {});
-    await c.read(plannerControllerProvider.future);
-    final int before = repo.reads;
+  test(
+    'a held approve re-reads the week instead of showing the raw row',
+    () async {
+      final _Holding repo = _Holding();
+      final ProviderContainer c = ProviderContainer(
+        overrides: [plannerRepositoryProvider.overrideWithValue(repo)],
+      );
+      addTearDown(c.dispose);
+      c.listen(plannerControllerProvider, (_, _) {});
+      await c.read(plannerControllerProvider.future);
+      final int before = repo.reads;
 
-    final ApproveResult? r = await c
-        .read(plannerControllerProvider.notifier)
-        .approve(2);
-    expect(r?.held, isTrue);
-    final PlannerState after = await c.read(plannerControllerProvider.future);
-    expect(repo.reads, greaterThan(before), reason: 're-read, not replaced');
-    // Wednesday is still waiting on the user, as the reconciled read says.
-    expect(after.plan!.posts[2].status, SlotStatus.generated);
-  });
+      final ApproveResult? r = await c
+          .read(plannerControllerProvider.notifier)
+          .approve(2);
+      expect(r?.held, isTrue);
+      final PlannerState after = await c.read(plannerControllerProvider.future);
+      expect(repo.reads, greaterThan(before), reason: 're-read, not replaced');
+      // Wednesday is still waiting on the user, as the reconciled read says.
+      expect(after.plan!.posts[2].status, SlotStatus.generated);
+    },
+  );
 
   test('a normal approve re-reads too: its answer is the raw row', () async {
     final _Counting repo = _Counting();
@@ -87,7 +90,7 @@ void main() {
     expect(repo.reads, greaterThan(before));
   });
 
-  group('the news line on a day card', () {
+  group('the news line on a day\'s format block', () {
     Map<String, dynamic> news() => <String, dynamic>{
       'candidates': <Map<String, dynamic>>[
         <String, dynamic>{
@@ -104,17 +107,13 @@ void main() {
       'formatId': 'industry_take',
     };
 
-    Future<void> pump(WidgetTester tester, PlanSlot slot) =>
-        tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: SizedBox(
-                width: 340,
-                child: SlotCard(slot: slot, isToday: false),
-              ),
-            ),
-          ),
-        );
+    Future<void> pump(WidgetTester tester, PlanSlot slot) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(width: 340, child: SlotFormatBlock(slot: slot)),
+        ),
+      ),
+    );
 
     testWidgets('a written news post names its headline', (tester) async {
       await pump(
@@ -129,7 +128,10 @@ void main() {
           'news': news(),
         }),
       );
-      expect(find.textContaining('Written from: A real headline'), findsOneWidget);
+      expect(
+        find.textContaining('Written from: A real headline'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a day written in its usual format (stale pick) does not', (

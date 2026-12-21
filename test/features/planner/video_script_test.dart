@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:plexaverse/core/theme/zave/zave_colors.dart';
+import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/planner/domain/plan_slot.dart';
 import 'package:plexaverse/features/planner/domain/video_script.dart';
-import 'package:plexaverse/features/planner/presentation/widgets/slot_card.dart';
+import 'package:plexaverse/features/planner/presentation/widgets/slot_signal.dart';
 
 void main() {
   group('VideoBeat', () {
@@ -78,16 +78,16 @@ void main() {
       // nothing: the user reads the first label and acts on it.
       expect(slotSignal(video).label, 'Video');
       expect(slotSignal(article).label, 'Newsletter');
-      expect(slotSignal(video).color, ZaveColors.ink35);
+      expect(slotSignal(video).color, LandingColors.tickOff);
     });
 
-    test('is amber when it is waiting on the user', () {
+    test('is gold (xp) when it is waiting on the user', () {
       // Zave reserves amber for "waiting on YOU", and a written hand-off is
       // the only state on this screen that needs the user to go and do
       // something.
       expect(
         slotSignal(video, handoff: HandoffState.ready).color,
-        ZaveColors.amber,
+        LandingColors.xp,
       );
       expect(
         slotSignal(article, handoff: HandoffState.ready).label,
@@ -99,10 +99,10 @@ void main() {
       );
     });
 
-    test('is green once it is done', () {
+    test('is live green once it is done', () {
       expect(
         slotSignal(video, handoff: HandoffState.posted).color,
-        ZaveColors.green,
+        LandingColors.live,
       );
       expect(slotSignal(article, handoff: HandoffState.posted).label, 'Posted');
     });
@@ -132,7 +132,7 @@ void main() {
       );
       expect(
         slotSignal(post.copyWith(status: SlotStatus.generated)).label,
-        'Needs approval',
+        'Ready to approve',
       );
       // And a hand-off answer handed to a post day is simply ignored.
       expect(

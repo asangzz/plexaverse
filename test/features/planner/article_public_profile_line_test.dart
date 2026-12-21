@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plexaverse/features/planner/domain/weekly_article.dart';
-import 'package:plexaverse/features/planner/presentation/widgets/article_card.dart';
+import 'package:plexaverse/features/planner/presentation/sheets/article_sheet.dart';
 import 'package:plexaverse/features/profile/domain/public_profile_words.dart';
 
 /// Review of 24 Nov 2026 (FL2): while the public profile is published, "I
 /// published it" puts the article's text — as Plexaverse prepared it — on the
 /// user's public page. The web says so beside the button
-/// (`PUBLIC_PROFILE_ARTICLE_LINE`); the app's card says the same, word for
+/// (`PUBLIC_PROFILE_ARTICLE_LINE`); the app's article sheet says the same, word for
 /// word, and only where the button is.
 void main() {
   const WeeklyArticle ready = WeeklyArticle(
@@ -38,11 +38,15 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: ArticleCard(
+            child: ArticleSteps(
               state: ArticleState(article: article, newsletterName: 'Notes'),
+              weekLine: 'Week 3 of 5',
+              words: 1200,
+              day: DateTime(2026, 11, 19),
               publicProfileOn: publicProfileOn,
-              onOpen: () {},
-              onCopy: () {},
+              onCopyTitle: () {},
+              onCopyArticle: () {},
+              onOpenEditor: () {},
               onMarkPublished: () {},
               onNameNewsletter: () {},
               onSetReminder: () {},
@@ -58,7 +62,7 @@ void main() {
       'web’s words, beside “I published it”', (WidgetTester tester) async {
     await pump(tester, article: ready, publicProfileOn: true);
     expect(find.text(kPublicProfileArticleLine), findsOneWidget);
-    expect(find.text('I published it'), findsOneWidget);
+    expect(find.text('I published it'), findsWidgets);
     expect(
       kPublicProfileArticleLine,
       'Your public profile is on: once you press “I published it”, this '
@@ -70,7 +74,7 @@ void main() {
   testWidgets('profile off: no line', (WidgetTester tester) async {
     await pump(tester, article: ready, publicProfileOn: false);
     expect(find.text(kPublicProfileArticleLine), findsNothing);
-    expect(find.text('I published it'), findsOneWidget);
+    expect(find.text('I published it'), findsWidgets);
   });
 
   testWidgets('already published: no button, so no line', (

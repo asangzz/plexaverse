@@ -182,6 +182,12 @@ void main() {
               reason: '${page.key} threw at ${size.key}:\n$error',
             );
           }
+          // The planner reads a whole month (its weeks, then each card's
+          // post and the newsletter's body): let the last answers land.
+          if (page.key == 'Planner') {
+            await tester.pump(const Duration(seconds: 3));
+            expect(tester.takeException(), isNull);
+          }
         });
       }
     });

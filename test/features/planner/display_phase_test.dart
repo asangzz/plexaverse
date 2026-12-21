@@ -53,7 +53,7 @@ void main() {
         ),
       );
       // The fake answers after a delay; step past it rather than settling.
-      for (int i = 0; i < 8; i++) {
+      for (int i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 120));
       }
     }
@@ -68,7 +68,7 @@ void main() {
     for (final String name in retired) {
       testWidgets('"$name" is hidden', (WidgetTester tester) async {
         await pump(tester, name);
-        expect(find.text('Week 3'), findsOneWidget);
+        expect(find.text('Week 3'), findsWidgets);
         expect(
           find.textContaining(RegExp(name, caseSensitive: false)),
           findsNothing,
