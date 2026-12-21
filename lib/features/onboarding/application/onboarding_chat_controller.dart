@@ -13,6 +13,7 @@ import '../../pricing/data/pricing_repositories.dart';
 import '../../pricing/domain/pricing_repository.dart';
 import '../../settings/data/settings_repositories.dart';
 import '../../settings/domain/settings_repository.dart';
+import '../data/adult_declaration_repository.dart';
 import '../data/onboarding_repositories.dart';
 import '../domain/onboarding_repository.dart';
 import 'onboarding_chat_state.dart';
@@ -220,10 +221,71 @@ class OnboardingChatController extends _$OnboardingChatController {
       state = state.copyWith(
         answers: state.answers.copyWith(brand: BrandChoice.personal),
       );
-      await _enter(OnboardingStep.connect);
+      _afterAdult = OnboardingStep.connect;
+    } else {
+      _afterAdult = OnboardingStep.brand;
+    }
+    // "I am 18 or older", right after the hello, for an account with none on
+    // record (the web's AdultStep). A read that fails goes on: the app's
+    // sign-up is not refused without it (CLAUDE.md §3), so neither is this.
+    final int generation = _generation;
+    bool declared = true;
+    try {
+      declared = await ref.read(adultDeclarationRepositoryProvider).declared();
+    } on Object {
+      declared = true;
+    }
+    if (!_current(generation)) return;
+    await _enter(declared ? _afterAdult : OnboardingStep.adult);
+  }
+
+  /// Where the chat goes once the 18+ question is answered.
+  OnboardingStep _afterAdult = OnboardingStep.brand;
+
+  /// "I am 18 or older." ticked and Continue pressed: only the server's
+  /// answer moves on.
+  Future<void> declareAdult() async {
+    if (state.step != OnboardingStep.adult || state.adultSaving) return;
+    state = state.copyWith(adultSaving: true, adultError: null);
+    try {
+      await ref.read(adultDeclarationRepositoryProvider).declare();
+    } on Object {
+      if (_disposed) return;
+      state = state.copyWith(
+        adultSaving: false,
+        adultError: 'Could not save that. Try again.',
+      );
       return;
     }
-    await _enter(OnboardingStep.brand);
+    if (_disposed) return;
+    state = state.copyWith(adultSaving: false);
+    _echoUser('I am 18 or older.');
+    await _enter(_afterAdult);
+  }
+
+  /// "I'm under 18": setup stops (LandingOnbUnder18). Nothing is recorded.
+  Future<void> sayUnder18() async {
+    if (state.step != OnboardingStep.adult || state.under18) return;
+    _echoUser('I’m under 18');
+    state = state.copyWith(under18: true, adultError: null);
+    await _sendBotSequence(const <String>[
+      'Plexaverse is for adults.',
+      'Thanks for telling me. Plexaverse is only for people aged 18 or '
+          'older, so I can’t set you up.',
+    ]);
+  }
+
+  /// "I chose this by mistake": back to the box.
+  Future<void> under18Mistake() async {
+    if (state.step != OnboardingStep.adult || !state.under18) return;
+    _generation += 1;
+    state = state.copyWith(under18: false, isBotTyping: false);
+    await _sendBotSequence(
+      OnboardingStep.adult.botLines(
+        firstName: state.firstName ?? 'there',
+        company: state.answers.isCompany,
+      ),
+    );
   }
 
   Future<void> pickBrand(BrandChoice brand) async {

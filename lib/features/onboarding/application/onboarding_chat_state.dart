@@ -34,6 +34,16 @@ abstract class OnboardingChatState with _$OnboardingChatState {
     @Default('') String voiceDraft,
     @Default(false) bool isFinalising,
 
+    /// The 18+ step: the declaration is being saved.
+    @Default(false) bool adultSaving,
+
+    /// The 18+ step: why the last save did not go.
+    String? adultError,
+
+    /// Said "I'm under 18": setup stops and the panel offers deletion,
+    /// log-out, or "I chose this by mistake". Nothing is recorded.
+    @Default(false) bool under18,
+
     /// The finalise failed and the user is being offered a retry. The only
     /// state that changes the finish step's lane.
     /// True once a LinkedIn connect attempt has failed or been cancelled.

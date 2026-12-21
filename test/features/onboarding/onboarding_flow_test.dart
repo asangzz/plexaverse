@@ -13,6 +13,7 @@ import 'package:plexaverse/core/platform/file_picking.dart';
 import 'package:plexaverse/core/platform/image_picking.dart';
 import 'package:plexaverse/features/contest/domain/levels_words.dart';
 import 'package:plexaverse/features/onboarding/application/onboarding_chat_controller.dart';
+import 'package:plexaverse/features/onboarding/data/adult_declaration_repository.dart';
 import 'package:plexaverse/features/onboarding/data/onboarding_repositories.dart';
 import 'package:plexaverse/features/onboarding/domain/onboarding_repository.dart';
 import 'package:plexaverse/features/onboarding/presentation/widgets/plan_panel.dart';
@@ -294,6 +295,7 @@ void main() {
     PricingRepository? pricing,
     OnboardingRepository? onboarding,
     UpiAppProbe? probe,
+    AdultDeclarationRepository? adult,
   }) async {
     sheet = _Sheet();
     container = ProviderContainer(
@@ -308,6 +310,8 @@ void main() {
           pricingRepositoryProvider.overrideWithValue(pricing),
         if (onboarding != null)
           onboardingRepositoryProvider.overrideWithValue(onboarding),
+        if (adult != null)
+          adultDeclarationRepositoryProvider.overrideWithValue(adult),
       ],
     );
     addTearDown(container.dispose);
@@ -325,6 +329,42 @@ void main() {
     unawaited(step());
     await settle(tester);
   }
+
+  testWidgets('no 18+ on record: asked after the hello, and only a saved yes '
+      'moves on', (WidgetTester tester) async {
+    final FakeAdultDeclarationRepository adult = FakeAdultDeclarationRepository(
+      declared: false,
+    );
+    await open(tester, adult: adult);
+    await act(tester, () => chat().acknowledgeWelcome());
+    expect(state().step, OnboardingStep.adult);
+    expect(
+      state().messages.map((ChatMessage m) => m.text),
+      contains('Please confirm that you are.'),
+    );
+
+    // "I'm under 18": setup stops; nothing is recorded.
+    await act(tester, () => chat().sayUnder18());
+    expect(state().under18, isTrue);
+    expect(state().step, OnboardingStep.adult);
+    expect(await adult.declared(), isFalse);
+
+    // "I chose this by mistake": back to the box, then a yes.
+    await act(tester, () => chat().under18Mistake());
+    expect(state().under18, isFalse);
+    await act(tester, () => chat().declareAdult());
+    expect(await adult.declared(), isTrue);
+    expect(state().step, OnboardingStep.connect);
+  });
+
+  testWidgets('18+ already on record: straight on to LinkedIn', (
+    WidgetTester tester,
+  ) async {
+    await open(tester, adult: FakeAdultDeclarationRepository());
+    await act(tester, () => chat().acknowledgeWelcome());
+    expect(visited, isNot(contains(OnboardingStep.adult)));
+    expect(state().step, OnboardingStep.connect);
+  });
 
   testWidgets(
     'the written-sample step crosses to screenshots ("Upload screenshots instead")',

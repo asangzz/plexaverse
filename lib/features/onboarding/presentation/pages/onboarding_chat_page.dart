@@ -8,9 +8,12 @@ import '../../../auth/application/sign_out_controller.dart';
 import '../../../contest/domain/levels_words.dart';
 import '../../../settings/application/settings_controllers.dart';
 import '../../../settings/domain/settings_entities.dart';
+import '../../../settings/presentation/widgets/account_section.dart'
+    show confirmDeleteAccount;
 import '../../application/onboarding_chat_controller.dart';
 import '../../application/onboarding_controller.dart';
 import '../../domain/onboarding_repository.dart';
+import '../widgets/adult_panel.dart';
 import '../widgets/billing_state_panel.dart';
 import '../widgets/chat_lane.dart';
 import '../widgets/onboarding_chrome.dart';
@@ -345,6 +348,21 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
     if (chat.isBotTyping) return const DockHint(text: 'Plexa is typing…');
 
     return switch (chat.step) {
+      OnboardingStep.adult =>
+        chat.under18
+            ? Under18Panel(
+                onDelete: () => confirmDeleteAccount(context, ref),
+                // Nothing to keep: setup stops here, so no "are you sure".
+                onLogout: () =>
+                    ref.read(signOutControllerProvider.notifier).signOut(),
+                onMistake: () => controller.under18Mistake(),
+              )
+            : AdultPanel(
+                busy: chat.adultSaving,
+                error: chat.adultError,
+                onContinue: () => controller.declareAdult(),
+                onUnder18: () => controller.sayUnder18(),
+              ),
       OnboardingStep.billingState => BillingStatePanel(
         preset: chat.billingStatePreset,
         busy: chat.billingStateSaving,

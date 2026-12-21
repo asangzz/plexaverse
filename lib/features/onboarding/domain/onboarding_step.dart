@@ -57,6 +57,12 @@ import '../../contest/domain/levels_words.dart';
 /// web as it ships; if either flag flips, port the step then.
 enum OnboardingStep {
   welcome,
+
+  /// `adult`: "I am 18 or older" (the web's AdultStep, lib/adult.ts), right
+  /// after the hello — only for an account with none on record (a Google
+  /// sign-up, or one from before it was asked). No skip; "I'm under 18"
+  /// stops setup.
+  adult,
   brand,
 
   /// `connect-linkedin`. Required — there is no skip, on either platform: a
@@ -174,6 +180,8 @@ enum OnboardingStep {
       // Part of the plan step's turn: not a step for everyone, so it never
       // moves the bar on its own (the web's `resolvedStep`).
       OnboardingStep.billingState => OnboardingStep.plan,
+      // Not asked of everyone: it never moves the bar on its own.
+      OnboardingStep.adult => OnboardingStep.welcome,
       OnboardingStep.styleScreenshots ||
       OnboardingStep.styleWrite => OnboardingStep.styleChoice,
       OnboardingStep.companyDetails => OnboardingStep.companyDoc,
@@ -202,6 +210,10 @@ enum OnboardingStep {
     OnboardingStep.welcome => <String>[
       "Hey $firstName — I'm Plexa. A few questions, then I write and publish "
           'your LinkedIn posts. Ready?',
+    ],
+    OnboardingStep.adult => <String>[
+      'Plexaverse is only for people aged 18 or older.',
+      'Please confirm that you are.',
     ],
     OnboardingStep.brand => <String>[
       'Personal brand, or a company page you manage?',
