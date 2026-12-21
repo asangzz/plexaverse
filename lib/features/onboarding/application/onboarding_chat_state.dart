@@ -103,6 +103,12 @@ abstract class OnboardingChatState with _$OnboardingChatState {
     /// closed, or failed. The panel then names the way out, since the step
     /// has no skip and a UPI app that never opened looks exactly like this.
     @Default(false) bool planSheetUnfinished,
+
+    /// The UPI app took the registration and the bank is still confirming
+    /// it (LandingOnbPayInterrupted "Bank still confirming"). The step's job
+    /// is done — paying again would be a second payment — so the panel says
+    /// so and "Carry on with setup" moves on.
+    @Default(false) bool planConfirming,
     @Default(false) bool finaliseError,
 
     /// Why the last finish did not save — the card's first sentence.

@@ -677,6 +677,7 @@ class OnboardingChatController extends _$OnboardingChatController {
       planBusy: false,
       planError: null,
       planSheetUnfinished: false,
+      planConfirming: false,
       planAskingState: false,
       billingStateError: null,
     );
@@ -791,13 +792,10 @@ class OnboardingChatController extends _$OnboardingChatController {
           billingStateError: null,
         );
       case PlanCheckoutDismissed():
-        // Closing the sheet is a decision — no error. But on UPI AutoPay it
-        // is also what a phone whose UPI app never opened looks like, so the
-        // panel names the way out (there is no skip).
-        state = state.copyWith(
-          planBusy: false,
-          planSheetUnfinished: offer.recurring,
-        );
+        // Closing the sheet is a decision — no error. The panel says
+        // nothing was taken and, on UPI AutoPay (where it is also what a
+        // phone whose UPI app never opened looks like), names the way out.
+        state = state.copyWith(planBusy: false, planSheetUnfinished: true);
       case PlanCheckoutFailed(:final String message, :final bool offerStale):
         state = state.copyWith(
           planBusy: false,
@@ -817,9 +815,10 @@ class OnboardingChatController extends _$OnboardingChatController {
         );
         await _enter(_afterPlan);
       case PlanCheckoutPending():
-        state = state.copyWith(planBusy: false);
-        _echoDone(PlanStepOutcome.mandatePending);
-        await _enter(_afterPlan);
+        // The bank is still confirming: the panel says so, and "Carry on
+        // with setup" ([carryOnWhileConfirming]) moves on. Never a second
+        // sheet — that would be a second payment.
+        state = state.copyWith(planBusy: false, planConfirming: true);
       case PlanCheckoutAlreadyActive():
         // The server knows of a plan this screen did not (set up on the web,
         // or on another device, since the step opened). The plan is there;
@@ -828,6 +827,16 @@ class OnboardingChatController extends _$OnboardingChatController {
         _echoDone(PlanStepOutcome.already);
         await _enter(_afterPlan);
     }
+  }
+
+  /// "Carry on with setup" on the plan step's "Confirming with your bank"
+  /// card — the web's `onDone('mandate_pending')`. The webhook or the sync
+  /// task finishes the registration; the thread says it is being confirmed.
+  Future<void> carryOnWhileConfirming() async {
+    if (state.step != OnboardingStep.plan || !state.planConfirming) return;
+    state = state.copyWith(planConfirming: false);
+    _echoDone(PlanStepOutcome.mandatePending);
+    await _enter(_afterPlan);
   }
 
   void _echoDone(PlanStepOutcome outcome, {MandateKind? kind}) {

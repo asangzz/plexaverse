@@ -703,6 +703,11 @@ void main() {
       await act(tester, () => chat().startPlan());
       expect(pricing.mandatesFor, <String>['IN']);
       expect(state().planError, isNull);
+      // The card says the bank is confirming; "Carry on with setup" moves on.
+      expect(state().planConfirming, isTrue);
+      expect(state().step, OnboardingStep.plan);
+      await act(tester, () => chat().carryOnWhileConfirming());
+      expect(state().planConfirming, isFalse);
       final ChatMessage echo = state().messages.firstWhere(
         (ChatMessage m) =>
             m.role == ChatRole.user && m.text == 'Autopay requested',
@@ -720,6 +725,8 @@ void main() {
       await act(tester, () => chat().startPlan());
       expect(sheet.opened, isEmpty);
       expect(state().planError, isNull);
+      expect(state().planConfirming, isTrue);
+      await act(tester, () => chat().carryOnWhileConfirming());
       expect(
         state().messages.map((ChatMessage m) => m.text),
         contains('Autopay requested'),

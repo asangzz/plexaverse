@@ -19,7 +19,7 @@
 /// or non-live reward shows nothing about a discount.
 library;
 
-import 'autopay_copy.dart' show istDay, rupeesFromPaise;
+import 'autopay_copy.dart' show inr, istDay, rupeesFromPaise, sentencesOf;
 
 /// The consent purpose the switch records (`consistency_pricing`).
 const String kConsistencyPricingPurpose = 'consistency_pricing';
@@ -404,4 +404,52 @@ class RewardDebit {
     }
     return null;
   }
+}
+
+// ─── The plan step's ask (LandingOnbPlan) ────────────────────────────────────
+
+/// The card's heading on the plan step — the web's `PlanRewardCard`.
+const String kPlanRewardTitle = 'Pay less when you stay consistent';
+
+/// The lowest a debit can be, in rupees — the web's `MIN_CHARGE_INR`
+/// (lib/consistency-price.ts). The server's words say the same ("never
+/// below ₹1").
+const int kMinChargeRupees = 1;
+
+/// The line under the plan step's heading: the reward's bounds, with the live
+/// plan price — the web's `rewardBoundsLine`.
+String rewardBoundsLine(num planRupees) =>
+    'Your price can go as low as ₹${inr(kMinChargeRupees)}, and never above '
+    '₹${inr(planRupees)}. Based only on your own record.';
+
+/// "How the consistency reward works" — the web's `rewardRuleSections`
+/// (components/onboarding/RewardRulesScreen.tsx): the six parts of the rule
+/// under the board's headings, in the server's own words. Nothing is
+/// reworded; the headings only say which part is which.
+///
+/// The why is four sentences (what is counted, what it does, the default,
+/// how to stop) and the conditions are four lines plus the claims rule.
+/// Should either come in another shape, each is shown whole rather than cut
+/// in the wrong place.
+List<({String title, String body})> rewardRuleSections(
+  ConsistencyRewardWords words,
+  String planStepNote,
+) {
+  final List<String> why = sentencesOf(words.why);
+  final List<String> c = words.conditions;
+  if (why.length != 4 || c.length != 5) {
+    return <({String title, String body})>[
+      (title: 'What we count', body: words.why),
+      if (c.isNotEmpty) (title: 'The rules', body: c.join(' ')),
+      (title: 'You stay in control', body: planStepNote),
+    ];
+  }
+  return <({String title, String body})>[
+    (title: 'What we count', body: why[0]),
+    (title: 'Who gets it', body: '${c[0]} ${c[1]}'),
+    (title: 'How the discount works', body: '${why[1]} ${c[2]}'),
+    (title: 'Your price', body: c[3]),
+    (title: 'Fair use', body: c[4]),
+    (title: 'You stay in control', body: '${why[2]} ${why[3]} $planStepNote'),
+  ];
 }

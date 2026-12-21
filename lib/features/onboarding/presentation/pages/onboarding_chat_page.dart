@@ -394,6 +394,9 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
         busy: chat.planBusy,
         error: chat.planError,
         sheetUnfinished: chat.planSheetUnfinished,
+        confirming: chat.planConfirming,
+        onCarryOn: () => controller.carryOnWhileConfirming(),
+        company: chat.answers.isCompany,
         onStart: () => controller.startPlan(),
         onRetry: () => controller.retryPlanOffer(),
         // The State, asked in place of the button before the checkout opens

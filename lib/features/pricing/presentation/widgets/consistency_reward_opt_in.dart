@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/ui/app_icons.dart';
-import '../../../../core/ui/zave/zave_kit.dart';
+import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/consistency_reward_controller.dart';
 import '../../domain/consistency_reward.dart';
+import '../pages/reward_rules_page.dart';
 
 /// "Use my consistency to set my monthly price" on the plan step at sign-up
 /// — the web's `components/billing/ConsistencyRewardOptIn.tsx` (owner, 26 Nov
@@ -35,9 +35,18 @@ import '../../domain/consistency_reward.dart';
 /// A box drawn afresh starts without an older tap's refusal (a later visit,
 /// or the next account in the same app session).
 ///
+/// **Drawn as LandingOnbPlan draws it** (the web's `PlanRewardCard`, 30 Nov
+/// 2026): the green-glow glass card under the plan — "Pay less when you stay
+/// consistent", the bounds with the live plan price, the box, "How it works
+/// and the rules →" (the rule in full, [RewardRulesPage], in the server's
+/// own words) and the note.
+///
 /// Billing copy: no XP, level, streak, points, score, game or prize words.
 class ConsistencyRewardOptIn extends ConsumerStatefulWidget {
-  const ConsistencyRewardOptIn({super.key});
+  const ConsistencyRewardOptIn({required this.planRupees, super.key});
+
+  /// The plan's monthly price — the most the reward ever leaves to pay.
+  final num planRupees;
 
   @override
   ConsumerState<ConsistencyRewardOptIn> createState() =>
@@ -46,9 +55,6 @@ class ConsistencyRewardOptIn extends ConsumerStatefulWidget {
 
 class _ConsistencyRewardOptInState
     extends ConsumerState<ConsistencyRewardOptIn> {
-  /// The web's `#e5484d` — the plan step's one red for "this did not work".
-  static const Color _alert = Color(0xFFE5484D);
-
   /// The save as it stood when this box was drawn. Its error belongs to an
   /// older tap and is never shown here — not even for the one frame before
   /// [ConsistencyRewardSaveController.dismiss] clears it.
@@ -95,7 +101,12 @@ class _ConsistencyRewardOptInState
         child: Text(
           lost,
           key: const Key('plan-step-reward-error'),
-          style: ZaveType.caption.copyWith(color: _alert),
+          style: LandingType.body(
+            14,
+            weight: FontWeight.w600,
+            height: 1.55,
+            color: LandingColors.error,
+          ),
         ),
       );
     }
@@ -112,84 +123,185 @@ class _ConsistencyRewardOptInState
         ? words.planStepNote
         : kRewardPlanStepNote;
 
-    final TextStyle muted = ZaveType.caption.copyWith(height: 1.55);
+    final TextStyle muted = LandingType.body(
+      13,
+      lineHeight: 20,
+      color: LandingColors.ink62,
+    );
 
     void flip(bool value) => ref
         .read(consistencyRewardSaveControllerProvider.notifier)
         .set(value, surface: RewardSurface.planStep);
 
-    return Container(
-      key: const Key('plan-step-reward'),
-      width: double.infinity,
-      padding: EdgeInsets.all(ZaveSpace.lg),
-      decoration: BoxDecoration(
-        border: Border.all(color: ZaveGlass.restBorder),
-        borderRadius: ZaveRadius.cardSmBr,
+    void openRules() => Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => RewardRulesPage(words: words, planStepNote: note),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            words.headline,
-            style: ZaveType.label.copyWith(
-              color: ZaveColors.white,
-              fontWeight: FontWeight.w600,
-              height: 1.45,
+    );
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: DecoratedBox(
+        key: const Key('plan-step-reward'),
+        decoration: BoxDecoration(
+          color: LandingColors.glass,
+          borderRadius: BorderRadius.circular(LandingSize.panelRadius),
+          border: Border.all(color: LandingColors.glassLine),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(LandingSize.panelRadius),
+          child: CustomPaint(
+            painter: const _GreenGlow(),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 15, 18, 25),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      kPlanRewardTitle,
+                      style: LandingType.body(
+                        14,
+                        weight: FontWeight.w700,
+                        lineHeight: 20,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 275),
+                      child: Text(
+                        rewardBoundsLine(widget.planRupees),
+                        style: muted,
+                      ),
+                    ),
+                  ),
+                  if (!on && consent.staleConsent) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Text(kStaleConsentLine, style: muted),
+                  ],
+                  const SizedBox(height: 10),
+                  _Box(
+                    checked: on,
+                    label: words.label,
+                    hint: note,
+                    onChanged: busy ? null : flip,
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: LandingPressable(
+                      onTap: openRules,
+                      semanticLabel: 'How it works and the rules',
+                      builder: (BuildContext context, bool pressed) =>
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: LandingSize.hit,
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: 1,
+                              child: Text(
+                                'How it works and the rules\u00a0→',
+                                key: const Key('plan-step-reward-rules'),
+                                style: LandingType.body(
+                                  14,
+                                  height: 1.4,
+                                  color: pressed
+                                      ? LandingColors.white
+                                      : LandingColors.ink88,
+                                ),
+                              ),
+                            ),
+                          ),
+                    ),
+                  ),
+                  Text(
+                    note,
+                    key: const Key('plan-step-reward-note'),
+                    style: muted,
+                  ),
+                  if (error != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        error,
+                        key: const Key('plan-step-reward-error'),
+                        style: LandingType.body(
+                          14,
+                          weight: FontWeight.w600,
+                          height: 1.55,
+                          color: LandingColors.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
-          if (!on && consent.staleConsent) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
-            Text(kStaleConsentLine, style: muted),
-          ],
-          SizedBox(height: ZaveSpace.md),
-          _Box(checked: on, label: words.label, onChanged: busy ? null : flip),
-          SizedBox(height: ZaveSpace.sm),
-          Text(words.why, style: muted),
-          // The rule the yes is given to, in full, beside the box.
-          if (words.conditions.isNotEmpty) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
-            for (final String line in words.conditions)
-              Padding(
-                padding: EdgeInsets.only(bottom: ZaveSpace.xs),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    ExcludeSemantics(child: Text('•  ', style: muted)),
-                    Expanded(child: Text(line, style: muted)),
-                  ],
-                ),
-              ),
-          ],
-          SizedBox(height: ZaveSpace.sm),
-          Text(note, key: const Key('plan-step-reward-note'), style: muted),
-          if (error != null) ...<Widget>[
-            SizedBox(height: ZaveSpace.sm),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                error,
-                key: const Key('plan-step-reward-error'),
-                style: ZaveType.caption.copyWith(color: _alert),
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
 }
 
-/// The box and its label, the whole row its tap target. Zave has a switch
-/// but no checkbox, and a consent is a box that is ticked, not a setting.
+/// The board's green glow, rising from under the card's foot: a 465×150
+/// ellipse centred 44px below the bottom edge, over the glass.
+class _GreenGlow extends CustomPainter {
+  const _GreenGlow();
+
+  static const List<Color> _colors = <Color>[
+    Color(0xCC96F0C8),
+    Color(0xB336E098),
+    Color(0x8C00B86C),
+    Color(0x8006482C),
+    Color(0x0006482C),
+  ];
+  static const List<double> _stops = <double>[0, 0.22, 0.42, 0.62, 0.82];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.translate(size.width / 2, size.height + 44);
+    canvas.scale(465, 150);
+    final Rect unit = Rect.fromCircle(center: Offset.zero, radius: 1);
+    canvas.drawRect(
+      unit,
+      Paint()
+        ..shader = const RadialGradient(
+          colors: _colors,
+          stops: _stops,
+        ).createShader(unit),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_GreenGlow old) => false;
+}
+
+/// The box and its label, the whole row its tap target (44px at least): the
+/// board's 21px box, lavender when ticked. A consent is a box that is
+/// ticked, not a setting.
 class _Box extends StatelessWidget {
   const _Box({
     required this.checked,
     required this.label,
+    required this.hint,
     required this.onChanged,
   });
 
   final bool checked;
   final String label;
+
+  /// The note under the card — the box's description (aria-describedby).
+  final String hint;
 
   /// Null while a save or a re-read is in flight.
   final ValueChanged<bool>? onChanged;
@@ -203,48 +315,51 @@ class _Box extends StatelessWidget {
       checked: checked,
       enabled: change != null,
       label: label,
+      hint: hint,
       excludeSemantics: true,
       onTap: tap,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: tap,
-          borderRadius: ZaveRadius.cardSmBr,
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: ZaveSpace.xs),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: tap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: LandingSize.hit),
+          child: Opacity(
+            opacity: change == null ? 0.6 : 1,
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: 21,
+                  height: 21,
                   decoration: BoxDecoration(
-                    color: checked ? ZaveColors.white : Colors.transparent,
+                    color: checked
+                        ? LandingColors.lavender
+                        : LandingColors.white,
+                    borderRadius: BorderRadius.circular(4),
                     border: Border.all(
-                      color: checked ? ZaveColors.white : ZaveColors.ink50,
-                      width: 1.5,
+                      color: checked
+                          ? LandingColors.lavender
+                          : const Color(0xFF767676),
                     ),
-                    borderRadius: const BorderRadius.all(Radius.circular(6)),
                   ),
                   child: checked
-                      ? const Icon(
-                          AppIcons.check,
-                          size: 16,
-                          color: ZaveColors.ink,
+                      ? const Center(
+                          child: LandingIcon(
+                            LandingIcons.check,
+                            size: 15,
+                            color: LandingColors.lavenderInk,
+                          ),
                         )
                       : null,
                 ),
-                SizedBox(width: ZaveSpace.md),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Opacity(
-                    opacity: change == null ? 0.6 : 1,
-                    child: Text(
-                      label,
-                      style: ZaveType.label.copyWith(
-                        color: ZaveColors.white,
-                        height: 1.45,
-                      ),
+                  child: Text(
+                    label,
+                    style: LandingType.body(
+                      14,
+                      height: 1.45,
+                      color: LandingColors.ink88,
                     ),
                   ),
                 ),

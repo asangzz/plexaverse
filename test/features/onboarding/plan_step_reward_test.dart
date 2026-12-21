@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plexaverse/core/config/env.dart';
 import 'package:plexaverse/core/router/auth_gate.dart';
 import 'package:plexaverse/core/storage/session_store.dart';
-import 'package:plexaverse/core/ui/zave/zave_kit.dart';
+import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/auth/application/app_lock_controller.dart';
 import 'package:plexaverse/features/auth/application/auth_controller.dart';
 import 'package:plexaverse/features/auth/data/auth_repository_providers.dart';
@@ -23,6 +23,7 @@ import 'package:plexaverse/features/onboarding/presentation/widgets/plan_panel.d
 import 'package:plexaverse/features/pricing/data/pricing_repositories.dart';
 import 'package:plexaverse/features/pricing/domain/consistency_reward.dart';
 import 'package:plexaverse/features/pricing/domain/pricing_repository.dart';
+import 'package:plexaverse/features/pricing/presentation/pages/reward_rules_page.dart';
 import 'package:plexaverse/features/pricing/presentation/widgets/consistency_reward_opt_in.dart';
 
 /// The consistency reward on the plan step at sign-up (owner, 26 Nov 2026) —
@@ -35,31 +36,34 @@ const String _note =
     'Optional — setting up AutoPay does not need it. You can change it later '
     'in Settings → Billing.';
 
-Map<String, dynamic> _words({String headline = 'Consistency reward.'}) =>
-    <String, dynamic>{
-      'headline': headline,
-      'label': 'Use my consistency to set my monthly price',
-      'consentText': 'Use my consistency to set my monthly price: …',
-      'why': 'We look only at your own record.',
-      'conditions': <String>[
-        'At least 20 days of your consistency counted in the month.',
-        '3 claims found not genuine in a month cancel that month’s reward.',
-      ],
-      'appliesFromNextLine':
-          'Switching it on now applies from the debit after this one.',
-      'planStepNote': _note,
-    };
+Map<String, dynamic> _words({
+  String headline = 'Consistency reward.',
+  String why = 'We look only at your own record.',
+}) => <String, dynamic>{
+  'headline': headline,
+  'label': 'Use my consistency to set my monthly price',
+  'consentText': 'Use my consistency to set my monthly price: …',
+  'why': why,
+  'conditions': <String>[
+    'At least 20 days of your consistency counted in the month.',
+    '3 claims found not genuine in a month cancel that month’s reward.',
+  ],
+  'appliesFromNextLine':
+      'Switching it on now applies from the debit after this one.',
+  'planStepNote': _note,
+};
 
 ConsistencyRewardConsent _consent({
   bool consented = false,
   bool stale = false,
   String version = '2026-11-25',
   String headline = 'Consistency reward.',
+  String why = 'We look only at your own record.',
 }) => ConsistencyRewardConsent.fromJson(<String, dynamic>{
   'consented': consented,
   'staleConsent': stale,
   'wordsVersion': version,
-  'words': _words(headline: headline),
+  'words': _words(headline: headline, why: why),
 });
 
 /// The server's GET and PUT, as a fake.
@@ -117,7 +121,11 @@ class _Server extends FakePricingRepository {
     if (consented && moved != null) {
       wordsMovedTo = null;
       if (offlineAfterFail) unreadable = true;
-      consent = _consent(version: moved, headline: 'New words.');
+      consent = _consent(
+        version: moved,
+        headline: 'New words.',
+        why: 'New words.',
+      );
       throw const ConsistencyRewardUpdateRequired(
         'The words have changed — read them again below, then switch it on.',
       );
@@ -360,7 +368,15 @@ void main() {
       }
     }
 
-    Finder button() => find.byType(ZaveButton);
+    Finder button() => find.byType(PrimaryButton);
+
+    Future<void> openRules(WidgetTester tester) async {
+      await tester.ensureVisible(
+        find.byKey(const Key('plan-step-reward-rules')),
+      );
+      await tester.tap(find.byKey(const Key('plan-step-reward-rules')));
+      await tester.pumpAndSettle();
+    }
 
     Future<void> tapBox(WidgetTester tester) async {
       await tester.ensureVisible(find.byKey(const Key('plan-step-reward-box')));
@@ -394,17 +410,15 @@ void main() {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await pump(tester, _autopay());
       expect(find.byKey(const Key('plan-step-reward')), findsOneWidget);
-      expect(find.text('Consistency reward.'), findsOneWidget);
+      expect(find.text(kPlanRewardTitle), findsOneWidget);
+      expect(find.text(rewardBoundsLine(399)), findsOneWidget);
       expect(
         find.text('Use my consistency to set my monthly price'),
         findsOneWidget,
       );
-      expect(find.text('We look only at your own record.'), findsOneWidget);
-      expect(
-        find.text('At least 20 days of your consistency counted in the month.'),
-        findsOneWidget,
-      );
       expect(find.text(_note), findsOneWidget);
+      // The rule in full is one tap away, in the server's own words.
+      expect(find.text('We look only at your own record.'), findsNothing);
       expect(_ticked(tester), isFalse);
       expect(find.text(kStaleConsentLine), findsNothing);
 
@@ -417,6 +431,23 @@ void main() {
       );
       expect(tester.getTopLeft(button()).dy, greaterThan(box));
       semantics.dispose();
+    });
+
+    testWidgets('How it works and the rules opens the rule in the server\'s '
+        'words, and Got it comes back to the step', (
+      WidgetTester tester,
+    ) async {
+      await pump(tester, _autopay());
+      await openRules(tester);
+      expect(find.byType(RewardRulesPage), findsOneWidget);
+      expect(find.text('How the consistency reward works'), findsOneWidget);
+      expect(find.text('We look only at your own record.'), findsOneWidget);
+      expect(find.textContaining('At least 20 days'), findsOneWidget);
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RewardRulesPage), findsNothing);
+      expect(find.byKey(const Key('plan-step-reward-box')), findsOneWidget);
+      expect(starts, 0);
     });
 
     testWidgets('ticked when the server already has a yes', (
@@ -497,7 +528,7 @@ void main() {
       server.hold = Completer<void>();
       await tapBox(tester);
       expect(server.puts, hasLength(1));
-      expect(tester.widget<ZaveButton>(button()).onPressed, isNotNull);
+      expect(tester.widget<PrimaryButton>(button()).onPressed, isNotNull);
       await tester.ensureVisible(button());
       await tester.tap(button());
       await tester.pump();
@@ -523,6 +554,7 @@ void main() {
         findsOneWidget,
       );
       expect(server.reads, 2);
+      await openRules(tester);
       expect(find.text('New words.'), findsOneWidget);
     });
 
@@ -541,7 +573,7 @@ void main() {
         findsOneWidget,
       );
       expect(_ticked(tester), isFalse);
-      expect(tester.widget<ZaveButton>(button()).onPressed, isNotNull);
+      expect(tester.widget<PrimaryButton>(button()).onPressed, isNotNull);
       semantics.dispose();
     });
 
