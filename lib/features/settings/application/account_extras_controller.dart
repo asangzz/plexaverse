@@ -2,7 +2,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/platform/image_picking.dart';
 import '../data/account_extras_repository.dart';
+import '../data/settings_repositories.dart';
 import '../domain/account_extras.dart';
+import '../domain/settings_repository.dart';
 import 'settings_controllers.dart';
 
 part 'account_extras_controller.g.dart';
@@ -170,4 +172,15 @@ class AccountExtrasWrite extends _$AccountExtrasWrite {
         ref.invalidate(buyerGstinProvider);
         return const AccountWriteResult('GSTIN removed.', ok: true);
       });
+}
+
+/// The nominee on file, for the privacy screen outside India: the row stays
+/// only when one is already named. Null for none and for a failed read.
+@riverpod
+Future<Nominee?> nomineeOnFile(Ref ref) async {
+  try {
+    return await ref.watch(settingsRepositoryProvider).fetchNomination();
+  } on Object {
+    return null;
+  }
 }

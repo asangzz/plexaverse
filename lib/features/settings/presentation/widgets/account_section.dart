@@ -639,6 +639,11 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
     final AsyncValue<ConsentLedger> consents = ref.watch(
       consentControllerProvider,
     );
+    final ConsentLedger? ledger = consents.value;
+    final bool showNominee =
+        ledger == null ||
+        ledger.offersNominee ||
+        ref.watch(nomineeOnFileProvider).value != null;
     // Watched, not read: this is the export's and the erasure's in-flight
     // state, and watching it is also what holds the autoDispose controller
     // open for the length of a request this screen started.
@@ -722,15 +727,19 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
                   onPressed: busy ? null : () => exportMyData(context, ref),
                 ),
               ),
-              const SettingsDivider(),
-              SettingsActionRow(
-                title: 'Name someone to act for me',
-                action: SettingsPillButton(
-                  label: 'Name',
-                  semanticLabel: 'Name someone to act for me',
-                  onPressed: busy ? null : _nominate,
+              // Offered only in India (DPDP s14); outside it, only while
+              // one is already on file (privacyRegion, web parity).
+              if (showNominee) ...<Widget>[
+                const SettingsDivider(),
+                SettingsActionRow(
+                  title: 'Name someone to act for me',
+                  action: SettingsPillButton(
+                    label: 'Name',
+                    semanticLabel: 'Name someone to act for me',
+                    onPressed: busy ? null : _nominate,
+                  ),
                 ),
-              ),
+              ],
               const SettingsDivider(),
               SettingsActionRow(
                 title: 'Raise a concern',

@@ -252,3 +252,45 @@ abstract class _$AccountExtrasWrite extends $Notifier<Set<String>> {
     element.handleCreate(ref, build);
   }
 }
+
+/// The nominee on file, for the privacy screen outside India: the row stays
+/// only when one is already named. Null for none and for a failed read.
+
+@ProviderFor(nomineeOnFile)
+final nomineeOnFileProvider = NomineeOnFileProvider._();
+
+/// The nominee on file, for the privacy screen outside India: the row stays
+/// only when one is already named. Null for none and for a failed read.
+
+final class NomineeOnFileProvider
+    extends
+        $FunctionalProvider<AsyncValue<Nominee?>, Nominee?, FutureOr<Nominee?>>
+    with $FutureModifier<Nominee?>, $FutureProvider<Nominee?> {
+  /// The nominee on file, for the privacy screen outside India: the row stays
+  /// only when one is already named. Null for none and for a failed read.
+  NomineeOnFileProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'nomineeOnFileProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$nomineeOnFileHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<Nominee?> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Nominee?> create(Ref ref) {
+    return nomineeOnFile(ref);
+  }
+}
+
+String _$nomineeOnFileHash() => r'84c559f87f7a43b1f342b9480e3a86e28795a96c';

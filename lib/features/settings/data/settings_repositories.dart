@@ -484,6 +484,7 @@ class ApiSettingsRepository implements SettingsRepository {
       final List<dynamic> raw =
           (data['consents'] as List<dynamic>?) ?? const <dynamic>[];
       return ConsentLedger(
+        privacyRegion: data['privacyRegion'] == 'INTL' ? 'INTL' : 'IN',
         noticeVersion: (data['noticeVersion'] as String?) ?? '',
         purposes: raw
             .whereType<Map<String, dynamic>>()
