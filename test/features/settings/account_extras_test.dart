@@ -7,6 +7,7 @@ import 'package:plexaverse/core/config/env.dart';
 import 'package:plexaverse/features/settings/application/account_extras_controller.dart';
 import 'package:plexaverse/features/settings/data/account_extras_repository.dart';
 import 'package:plexaverse/features/settings/domain/account_extras.dart';
+import 'package:plexaverse/features/settings/presentation/widgets/gstin_section.dart';
 import 'package:plexaverse/features/settings/presentation/widgets/studio_token_section.dart';
 import 'package:plexaverse/features/settings/presentation/widgets/your_voice_section.dart';
 
@@ -38,8 +39,17 @@ class _Repo extends FakeAccountExtrasRepository {
   }) async {
     final AccountExtrasRefusal? r = refuseGstin;
     if (r != null) throw r;
-    return BuyerGstin(gstin: gstin, legalName: legalName, address: address);
+    return stored = BuyerGstin(
+      gstin: gstin,
+      legalName: legalName,
+      address: address,
+    );
   }
+
+  BuyerGstin? stored;
+
+  @override
+  Future<BuyerGstin?> gstin() async => stored;
 }
 
 void main() {
@@ -148,5 +158,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('3 writing samples · last taught 2 Dec'), findsOneWidget);
     expect(find.text('Teach my voice again'), findsOneWidget);
+  });
+
+  testWidgets('GSTIN: none, then added through the sheet', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides(),
+        child: const MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: GstinSection())),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('None'), findsOneWidget);
+    await tester.tap(find.text('Add GSTIN'));
+    await tester.pumpAndSettle();
+    // All three are needed (Rule 46(e)).
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text(GstinCopy.legalNameMissing), findsOneWidget);
+    final Finder fields = find.byType(EditableText);
+    await tester.enterText(fields.at(0), '27AAAPL1234C1Z5');
+    await tester.enterText(fields.at(1), 'Riya Kapoor');
+    await tester.enterText(fields.at(2), '12 Sample Road, Pune');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text(GstinCopy.saved), findsOneWidget);
+    expect(find.text('27AAAPL1234C1Z5'), findsOneWidget);
   });
 }

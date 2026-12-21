@@ -19,6 +19,7 @@ import '../widgets/allowances_card.dart';
 import '../widgets/billing_state_picker.dart';
 import '../widgets/plan_card.dart';
 import '../widgets/referral_card.dart';
+import '../../../settings/presentation/widgets/gstin_section.dart';
 
 /// **Pricing** — the board LandingPlan, as the web's `/pricing` draws it.
 ///
@@ -110,6 +111,7 @@ class PricingPage extends ConsumerWidget {
     final String? buying = ref.watch(checkoutControllerProvider);
     // The plan waiting on the buyer's GST State, if any.
     final String? askingState = ref.watch(billingStateAskProvider);
+    final BillingState? billingState = ref.watch(billingStateProvider).value;
 
     final List<PricingPlan> plans = PricingPlan.forBrand(brandType.value);
     final PlanPricing? prices = pricing.value;
@@ -238,6 +240,12 @@ class PricingPage extends ConsumerWidget {
                       ref.read(billingStateAskProvider.notifier).clear(),
                 )
               : null,
+        ),
+      // The optional buyer GSTIN beside an India payment (GstinCheckoutLine).
+      if (askingState == null)
+        GstinCheckoutLine(
+          isIndia: billingState?.isIndia ?? false,
+          stateCode: billingState?.stateCode,
         ),
     ];
 
