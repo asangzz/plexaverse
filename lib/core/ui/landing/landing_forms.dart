@@ -9,9 +9,14 @@ import 'landing_icon.dart';
 /// "Required" / "Optional" beside a label — words, never colour alone.
 enum LandingFieldTag { required, optional }
 
-/// The kit's text field (web: `TextField` / `PasswordField` / `TextArea` in
-/// components/landing/kit/form.tsx): a visible label, a 54px field with a
-/// white/40 edge on white/6, 20px corners, a hint and an error in words.
+/// The kit's text field, as the boards draw every `<input>` (LandingSignIn,
+/// LandingAuthStates, LandingSettingsProfile …; web: the boards' 52px fields,
+/// e.g. components/profile/account/edit-styles.ts): a visible label (14/20,
+/// white/62, 6px above), a 52px field — the glass line on glass, 20px
+/// corners, 18px in — an optional 18px line icon at its left (the text then
+/// starts 48px in), an optional 44px control at its right (4px in: the
+/// password eye, a clear or copy button), a hint and an error in words. A
+/// focused field's edge is white/40; an invalid one is red.
 class LandingField extends StatefulWidget {
   const LandingField({
     required this.label,
@@ -36,6 +41,9 @@ class LandingField extends StatefulWidget {
     this.autofocus = false,
     this.focusNode,
     this.textCapitalization = TextCapitalization.none,
+    this.icon,
+    this.suffix,
+    this.height = LandingSize.fieldHeight,
     super.key,
   });
 
@@ -68,6 +76,18 @@ class LandingField extends StatefulWidget {
   final FocusNode? focusNode;
   final TextCapitalization textCapitalization;
 
+  /// The board's 18px line icon inside the field's left edge (mail, lock,
+  /// person, link …). Decorative: the label names the field.
+  final LandingGlyph? icon;
+
+  /// A 44px control inside the field's right edge (ignored on a password,
+  /// which draws its own eye). Give it its own label.
+  final Widget? suffix;
+
+  /// The field's height: 52 on most boards; 48 on a compact form
+  /// (LandingSignUp). Ignored for a text area.
+  final double height;
+
   @override
   State<LandingField> createState() => _LandingFieldState();
 }
@@ -82,7 +102,22 @@ class _LandingFieldState extends State<LandingField> {
       borderRadius: BorderRadius.circular(LandingSize.fieldRadius),
       borderSide: BorderSide(color: c),
     );
-    final Color idle = hasError ? LandingColors.error : LandingColors.fieldLine;
+    final Color idle = hasError ? LandingColors.red : LandingColors.fieldEdge;
+    final bool lead = widget.icon != null;
+    final Widget? trailing = widget.obscure
+        ? LandingIconButton(
+            glyph: LandingIcons.eye,
+            tone: LandingIconButtonTone.ghost,
+            iconSize: 18,
+            label: _hidden ? 'Show password' : 'Hide password',
+            onPressed: () => setState(() => _hidden = !_hidden),
+          )
+        : widget.suffix;
+    // 16px text at 1.25 is 20px tall: centred in the field's height, less
+    // its 1px edges.
+    final double padY = widget.multiline
+        ? 16
+        : ((widget.height - 22) / 2).clamp(8, 40).toDouble();
 
     final Widget field = TextField(
       controller: widget.controller,
@@ -113,30 +148,43 @@ class _LandingFieldState extends State<LandingField> {
         counterText: '',
         constraints: widget.multiline
             ? const BoxConstraints(minHeight: 120)
-            : const BoxConstraints(minHeight: LandingSize.fieldHeight),
+            : BoxConstraints(minHeight: widget.height),
         contentPadding: EdgeInsets.fromLTRB(
-          20,
-          widget.multiline ? 16 : 17,
-          widget.obscure ? 4 : 20,
-          widget.multiline ? 16 : 17,
+          lead ? 0 : 18,
+          padY,
+          trailing != null ? 0 : 18,
+          padY,
+        ),
+        prefixIcon: lead
+            ? Padding(
+                padding: const EdgeInsets.only(left: 18, right: 12),
+                child: LandingIcon(
+                  widget.icon!,
+                  size: 18,
+                  color: LandingColors.ink62,
+                ),
+              )
+            : null,
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 48,
+          minHeight: 18,
         ),
         border: edge(idle),
         enabledBorder: edge(idle),
         focusedBorder: edge(
-          hasError ? LandingColors.error : LandingColors.fieldFocus,
+          hasError ? LandingColors.red : LandingColors.fieldEdgeFocus,
         ),
-        disabledBorder: edge(LandingColors.fieldLine.withValues(alpha: 0.2)),
-        suffixIcon: widget.obscure
+        disabledBorder: edge(LandingColors.fieldEdge),
+        suffixIcon: trailing != null
             ? Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: LandingIconButton(
-                  glyph: LandingIcons.eye,
-                  tone: LandingIconButtonTone.ghost,
-                  label: _hidden ? 'Show password' : 'Hide password',
-                  onPressed: () => setState(() => _hidden = !_hidden),
-                ),
+                padding: const EdgeInsets.only(left: 8, right: 4),
+                child: trailing,
               )
             : null,
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: 56,
+          minHeight: LandingSize.hit,
+        ),
       ),
     );
 
@@ -153,9 +201,15 @@ class _LandingFieldState extends State<LandingField> {
               if (widget.tag != null) LandingTagChip(widget.tag!),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
         ],
-        Semantics(label: widget.hideLabel ? widget.label : null, child: field),
+        Opacity(
+          opacity: widget.enabled ? 1 : 0.5,
+          child: Semantics(
+            label: widget.hideLabel ? widget.label : null,
+            child: field,
+          ),
+        ),
         if (widget.hint != null && !hasError) ...<Widget>[
           const SizedBox(height: 8),
           Text(

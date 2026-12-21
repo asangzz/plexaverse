@@ -6,8 +6,9 @@ import 'landing_icon.dart';
 import '../motion/app_haptics.dart';
 
 /// `md`: at least 44px (the default). `lg`: at least 52px — a page's main
-/// call to action.
-enum LandingButtonSize { md, lg }
+/// call to action. `xl`: at least 54px — the pinned bar's call to action on
+/// most boards (LandingSignIn "Continue", LandingAuthStates).
+enum LandingButtonSize { md, lg, xl }
 
 /// Tracks a press so a control can show its pressed fill (the web's hover).
 class LandingPressable extends StatefulWidget {
@@ -68,9 +69,12 @@ class _Spinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 16,
-    height: 16,
-    child: CircularProgressIndicator(strokeWidth: 2, color: color),
+    width: 18,
+    height: 18,
+    child: Padding(
+      padding: const EdgeInsets.all(1.5),
+      child: CircularProgressIndicator(strokeWidth: 2.2, color: color),
+    ),
   );
 }
 
@@ -102,8 +106,12 @@ class _KitButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool enabled = onPressed != null && !busy;
-    final bool lg = size == LandingButtonSize.lg;
-    final double minHeight = lg ? LandingSize.hitLarge : LandingSize.hit;
+    final bool lg = size != LandingButtonSize.md;
+    final double minHeight = switch (size) {
+      LandingButtonSize.md => LandingSize.hit,
+      LandingButtonSize.lg => LandingSize.hitLarge,
+      LandingButtonSize.xl => LandingSize.hitBar,
+    };
     final double padX = switch (look) {
       _Look.primary => lg ? 28 : 24,
       _Look.ghost => lg ? 24 : 20,
@@ -138,7 +146,7 @@ class _KitButton extends StatelessWidget {
           mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            if (busy) ...<Widget>[_Spinner(text), const SizedBox(width: 8)],
+            if (busy) ...<Widget>[_Spinner(text), const SizedBox(width: 10)],
             if (!busy && icon != null) ...<Widget>[
               LandingIcon(icon!, size: 18, color: text),
               const SizedBox(width: 8),
@@ -163,9 +171,15 @@ class _KitButton extends StatelessWidget {
             ],
           ],
         );
+        // The boards: a working button fades to 0.6 behind its spinner
+        // (LandingAuthStates "Signing in"), a disabled one to 0.5.
         return AnimatedOpacity(
           duration: const Duration(milliseconds: 150),
-          opacity: enabled || busy ? 1 : 0.5,
+          opacity: busy
+              ? 0.6
+              : enabled
+              ? 1
+              : 0.5,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             constraints: BoxConstraints(minHeight: minHeight),
@@ -460,6 +474,104 @@ class ChipToggle extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// An underlined text link in a 44px hit area — the boards' many quiet
+/// links ("Approve anyway", "Choose what we tell you", "Open my LinkedIn
+/// profile", "Read more"): Urbanist 15 / 600, white/88, the underline 4px
+/// under the text in the ghost line. Pass [trailing] for the board's small
+/// icon after the words (an external-link arrow), [color] /
+/// [underlineColor] / [size] / [weight] for the boards' variants (white 14 /
+/// 700 "Read more"; white/62 15 / 400 "Back to today").
+class LandingTextLink extends StatelessWidget {
+  const LandingTextLink({
+    required this.label,
+    required this.onPressed,
+    this.size = 15,
+    this.weight = FontWeight.w600,
+    this.color = LandingColors.ink88,
+    this.underlineColor = LandingColors.ghostLine,
+    this.underlineOffset = 4,
+    this.trailing,
+    this.padding = const EdgeInsets.symmetric(horizontal: 4),
+    this.semanticLabel,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final double size;
+  final FontWeight weight;
+  final Color color;
+  final Color underlineColor;
+
+  /// CSS `text-underline-offset`.
+  final double underlineOffset;
+  final LandingGlyph? trailing;
+  final EdgeInsetsGeometry padding;
+
+  /// The link's name when the words alone do not say where it goes ("…, opens
+  /// in your browser").
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Semantics(
+        link: true,
+        child: LandingPressable(
+          onTap: onPressed,
+          semanticLabel: semanticLabel ?? label,
+          isButton: false,
+          builder: (BuildContext context, bool pressed) {
+            final Color fg = pressed ? LandingColors.white : color;
+            return ExcludeSemantics(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: LandingSize.hit),
+                child: Padding(
+                  padding: padding,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          label,
+                          // The underline sits [underlineOffset] under the
+                          // glyphs: the text is drawn as a shadow lifted by the
+                          // offset, the real glyphs transparent above the line.
+                          style:
+                              LandingType.body(
+                                size,
+                                weight: weight,
+                                height: 1.4,
+                              ).copyWith(
+                                color: const Color(0x00000000),
+                                shadows: <Shadow>[
+                                  Shadow(
+                                    color: fg,
+                                    offset: Offset(0, -underlineOffset + 1),
+                                  ),
+                                ],
+                                decoration: TextDecoration.underline,
+                                decorationColor: underlineColor,
+                                decorationThickness: 1,
+                              ),
+                        ),
+                      ),
+                      if (trailing != null) ...<Widget>[
+                        const SizedBox(width: 6),
+                        LandingIcon(trailing!, size: 14, color: fg),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

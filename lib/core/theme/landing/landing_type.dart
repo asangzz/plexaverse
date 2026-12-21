@@ -111,7 +111,8 @@ class LandingType {
   /// A field's text.
   static TextStyle get field => body(16, height: 1.25);
 
-  /// A field's label: 14px semibold, white/62.
+  /// A field's label as the boards set it: 14px / 20px, white/62 (regular —
+  /// the boards' `<label>` sets no weight).
   static TextStyle get fieldLabel =>
-      body(14, weight: FontWeight.w600, color: LandingColors.ink62);
+      body(14, lineHeight: 20, color: LandingColors.ink62);
 }

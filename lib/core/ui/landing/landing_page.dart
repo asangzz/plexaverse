@@ -6,6 +6,7 @@ import '../../theme/landing/landing_type.dart';
 import '../tour_anchor.dart';
 import 'landing_buttons.dart';
 import 'landing_icon.dart';
+import '../motion/app_haptics.dart';
 
 /// The boards' page: true black, white text, the system's safe areas.
 ///
@@ -84,12 +85,17 @@ class LandingAppHeader extends StatelessWidget {
     required this.onBell,
     this.unread = 0,
     this.onMenu,
+    this.onHome,
     this.extras = const <Widget>[],
     super.key,
   });
 
   final VoidCallback onBell;
   final int unread;
+
+  /// The way home (the web's MobileHeader, owner 16 Dec 2026): the mark and
+  /// the word go to Levels. Null leaves them a plain heading.
+  final VoidCallback? onHome;
 
   /// Opens the menu drawer. Null hides the button.
   final VoidCallback? onMenu;
@@ -105,23 +111,49 @@ class LandingAppHeader extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Semantics(
-              header: true,
-              label: 'Plexaverse',
-              excludeSemantics: true,
-              child: Row(
-                children: <Widget>[
-                  const PlexaverseMark(),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      'Plexaverse',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: LandingType.wordmark,
-                    ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: MergeSemantics(
+                child: Semantics(
+                  header: onHome == null,
+                  link: onHome != null,
+                  child: LandingPressable(
+                    onTap: onHome == null
+                        ? null
+                        : () {
+                            AppHaptics.tap();
+                            onHome!();
+                          },
+                    isButton: false,
+                    semanticLabel: onHome == null
+                        ? 'Plexaverse'
+                        : 'Plexaverse — go to Levels',
+                    builder: (BuildContext context, bool pressed) =>
+                        ExcludeSemantics(
+                          child: SizedBox(
+                            height: LandingSize.hit,
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  const PlexaverseMark(),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      'Plexaverse',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: LandingType.wordmark,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -200,15 +232,17 @@ class LandingBackHeader extends StatelessWidget {
   }
 }
 
-/// A page title as the sub-page boards set it: Urbanist 800, -0.045em
-/// (Notifications 36px / 1.02; Settings 32px / 1.04), with an optional quiet
-/// eyebrow above it ("Settings").
+/// A page title as the sub-page boards set it: Manrope 800 (every board's
+/// `<h1>` is `pxa-font-manrope`), -0.045em (Notifications 36px / 1.02;
+/// Settings 32px / 1.04; the smaller titles -0.04em — pass [em]), with an
+/// optional quiet eyebrow above it ("Settings").
 class LandingPageTitle extends StatelessWidget {
   const LandingPageTitle(
     this.title, {
     this.eyebrow,
     this.size = 36,
     this.height = 1.02,
+    this.em = -0.045,
     super.key,
   });
 
@@ -216,6 +250,9 @@ class LandingPageTitle extends StatelessWidget {
   final String? eyebrow;
   final double size;
   final double height;
+
+  /// Letter-spacing in em: -0.045 at 30px and up, -0.04 below.
+  final double em;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -237,10 +274,10 @@ class LandingPageTitle extends StatelessWidget {
         header: true,
         child: Text(
           title,
-          style: LandingType.body(
+          style: LandingType.display(
             size,
             weight: FontWeight.w800,
-            em: -0.045,
+            em: em,
             height: height,
           ),
         ),
