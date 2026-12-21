@@ -10,6 +10,7 @@ import '../../../plexa/presentation/widgets/plexa_moment.dart';
 import '../../../plexa/presentation/widgets/quiz_plexa.dart';
 import '../../application/contest_controllers.dart';
 import '../../application/contest_home_controllers.dart';
+import '../../application/feed_comments_controllers.dart';
 import '../../domain/contest_dates.dart';
 import '../../domain/contest_repository.dart';
 import '../../domain/levels_words.dart';
@@ -18,6 +19,7 @@ import '../widgets/contest_kit.dart';
 import '../widgets/contest_skeletons.dart';
 import '../widgets/day_notices.dart';
 import '../widgets/featured/hall_of_fame.dart';
+import '../widgets/feed/feed_halves.dart';
 import '../widgets/featured/learners_of_the_week.dart';
 import '../widgets/featured/shoutout_card.dart';
 import '../widgets/levels_page_words.dart';
@@ -417,6 +419,10 @@ class _RunningState extends ConsumerState<_Running> {
     if (path.hasValue && _pathReadAt == null) _pathReadAt = DateTime.now();
 
     final TodayQuiz? quiz = ref.watch(todayQuizProvider).value;
+    // Discover's way in, above today's levels while its half has room.
+    final FeedCommentsView? feedComments = ref
+        .watch(feedCommentsProvider)
+        .value;
     final LessonProgress? lesson = lessonProgressOf(quiz);
     final ContestMoment? moment = runningMoment(entry, _openedAt);
     final AsyncValue<ConsistencyView> meterRead = ref.watch(
@@ -498,6 +504,8 @@ class _RunningState extends ConsumerState<_Running> {
             onRetry: retryPath,
           ),
         if (_view == _LevelsView.today) ...<Widget>[
+          if (discoverShortcutShows(feedComments))
+            DiscoverShortcut(view: feedComments!),
           MissedDayNotice(path: ready),
           if (bankEnded) NoLessonNotice(band: quiz?.band ?? entry.level),
         ],

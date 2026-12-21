@@ -54,6 +54,7 @@ void main() {
         OnboardingStep.styleChoice,
         OnboardingStep.styleScreenshots,
         OnboardingStep.styleWrite,
+        OnboardingStep.discover,
         OnboardingStep.finish,
         OnboardingStep.levelsIntro,
       ];

@@ -4,6 +4,8 @@ import '../access/feature_access.dart';
 import '../ui/app_icons.dart';
 import '../ui/landing/landing_dock.dart' show DockSection;
 import '../ui/landing/landing_icon.dart';
+import '../../features/discover/presentation/widgets/discover_parts.dart'
+    show kDiscoverGlyph;
 import 'zave_routes.dart';
 
 /// One navigable destination, mirroring a `NavItem` in the web sidebar.
@@ -149,6 +151,15 @@ const List<ZaveDestination> zaveDestinations = <ZaveDestination>[
     group: 'Management',
   ),
   ZaveDestination(
+    // Members' posts with a comment drafted (owner, 14–15 Dec 2026). In the
+    // phone Menu only — never the dock — as on the web (`menuOnly`).
+    label: 'Discover',
+    route: ZaveRoutes.discover,
+    icon: AppIcons.userGroup,
+    visibility: NavVisibility.both,
+    group: 'Management',
+  ),
+  ZaveDestination(
     label: 'Posts',
     route: ZaveRoutes.posts,
     icon: AppIcons.article,
@@ -225,6 +236,7 @@ String dockRouteOf(DockSection section, BrandType? brandType) =>
 /// The phone menu's line under each item (the web's `MENU_DETAILS`,
 /// components/automate/Sidebar.tsx); an admin tool reads "Admin tools".
 const Map<String, String> menuDetails = <String, String>{
+  ZaveRoutes.discover: 'Members’ posts — comment, follow, grow',
   ZaveRoutes.posts: 'Every post, from draft to published',
   ZaveRoutes.companyAnalytics: 'How your company page is doing',
   ZaveRoutes.companyAutoComment: 'Comments on your company’s posts',
@@ -235,6 +247,7 @@ const Map<String, String> menuDetails = <String, String>{
 
 /// The menu's tile for each route (the web menu's icons).
 const Map<String, LandingGlyph> menuGlyphs = <String, LandingGlyph>{
+  ZaveRoutes.discover: kDiscoverGlyph,
   ZaveRoutes.posts: LandingIcons.grid,
   ZaveRoutes.companyAnalytics: LandingIcons.analytics,
   ZaveRoutes.companyAutoComment: LandingIcons.inbox,
@@ -252,6 +265,7 @@ const Map<String, LandingGlyph> menuGlyphs = <String, LandingGlyph>{
 /// The web menu's order: Posts, the company pages, Persona, Calendar,
 /// Settings; the admin tools after them.
 const List<String> _menuOrder = <String>[
+  ZaveRoutes.discover,
   ZaveRoutes.posts,
   ZaveRoutes.companyAnalytics,
   ZaveRoutes.companyAutoComment,

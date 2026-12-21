@@ -65,6 +65,9 @@ import '../../features/studio/presentation/pages/studio_page.dart';
 import '../../features/studio/presentation/pages/template_creator_page.dart';
 import '../../features/studio/presentation/pages/title_creator_page.dart';
 import '../../features/topics/presentation/pages/topics_page.dart';
+import '../../features/discover/presentation/pages/discover_member_page.dart';
+import '../../features/discover/presentation/pages/discover_page.dart';
+import '../../features/discover/presentation/pages/discover_settings_page.dart';
 import '../../features/preferences/application/preferences_controller.dart';
 
 part 'app_router.g.dart';
@@ -343,6 +346,28 @@ GoRouter appRouter(Ref ref) {
         const PlexaJourneyPage(exitToDashboard: true),
       ),
       _fullScreen(ZaveRoutes.accounts, const AccountsPage()),
+      // Discover (owner, 14–15 Dec 2026) — the web's own paths, so a
+      // notification's /discover/* link opens here.
+      _fullScreen(ZaveRoutes.discover, const DiscoverPage()),
+      _fullScreen(
+        ZaveRoutes.discoverPeople,
+        const DiscoverPage(initialTab: DiscoverTab.people),
+      ),
+      _fullScreen(
+        ZaveRoutes.discoverActivity,
+        const DiscoverPage(initialTab: DiscoverTab.activity),
+      ),
+      _fullScreen(ZaveRoutes.discoverSettings, const DiscoverSettingsPage()),
+      GoRoute(
+        path: ZaveRoutes.discoverMember,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CupertinoPage<void>(
+          key: state.pageKey,
+          child: DiscoverMemberScreen(
+            memberKey: state.pathParameters['key'] ?? '',
+          ),
+        ),
+      ),
 
       // ── Reached from the roadmap's step rows, not from the nav ──────────
       // /comments carries query params: the golden-hour deep link passes the

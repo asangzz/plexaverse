@@ -152,7 +152,20 @@ NoticeTarget resolveNotificationLink(String? link) {
     );
   }
 
-  if (segments.first == 'discover') return NoticeOnWeb('$_site$path');
+  // Discover has its screens in the app (owner, 14–15 Dec 2026): the feed,
+  // People, Activity, Settings and one member. Anything else under it opens
+  // the feed rather than "Page not found".
+  if (segments.first == 'discover') {
+    if (segments.length == 3 && segments[1] == 'member') {
+      return NoticeInApp(ZaveRoutes.discoverMemberOf(segments[2]));
+    }
+    return NoticeInApp(switch (segments.length == 2 ? segments[1] : '') {
+      'people' => ZaveRoutes.discoverPeople,
+      'activity' => ZaveRoutes.discoverActivity,
+      'settings' => ZaveRoutes.discoverSettings,
+      _ => ZaveRoutes.discover,
+    });
+  }
 
   final String? renamed = _renamed[path];
   if (renamed != null) return NoticeInApp(inApp(renamed));

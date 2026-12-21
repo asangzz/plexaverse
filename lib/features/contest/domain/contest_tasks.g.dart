@@ -157,6 +157,9 @@ _FeedCommentsView _$FeedCommentsViewFromJson(Map<String, dynamic> json) =>
       pointsApplied: (json['pointsApplied'] as num?)?.toInt(),
       revokeReason: json['revokeReason'] as String?,
       pointsDeducted: (json['pointsDeducted'] as num?)?.toInt(),
+      halves: json['halves'] == null
+          ? null
+          : FeedCommentsHalves.fromJson(json['halves'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$FeedCommentsViewToJson(_FeedCommentsView instance) =>
@@ -172,6 +175,7 @@ Map<String, dynamic> _$FeedCommentsViewToJson(_FeedCommentsView instance) =>
       'pointsApplied': instance.pointsApplied,
       'revokeReason': instance.revokeReason,
       'pointsDeducted': instance.pointsDeducted,
+      'halves': instance.halves?.toJson(),
     };
 
 const _$FeedCommentsStatusEnumMap = {
@@ -186,6 +190,36 @@ const _$FeedCommentsReasonEnumMap = {
   FeedCommentsReason.notJoined: 'not_joined',
   FeedCommentsReason.notToday: 'not_today',
 };
+
+_FeedCommentsHalf _$FeedCommentsHalfFromJson(Map<String, dynamic> json) =>
+    _FeedCommentsHalf(
+      sent: (json['sent'] as num?)?.toInt() ?? 0,
+      cap: (json['cap'] as num?)?.toInt() ?? 0,
+      open: (json['open'] as num?)?.toInt() ?? 0,
+    );
+
+Map<String, dynamic> _$FeedCommentsHalfToJson(_FeedCommentsHalf instance) =>
+    <String, dynamic>{
+      'sent': instance.sent,
+      'cap': instance.cap,
+      'open': instance.open,
+    };
+
+_FeedCommentsHalves _$FeedCommentsHalvesFromJson(Map<String, dynamic> json) =>
+    _FeedCommentsHalves(
+      discover: json['discover'] == null
+          ? const FeedCommentsHalf()
+          : FeedCommentsHalf.fromJson(json['discover'] as Map<String, dynamic>),
+      own: json['own'] == null
+          ? const FeedCommentsHalf()
+          : FeedCommentsHalf.fromJson(json['own'] as Map<String, dynamic>),
+    );
+
+Map<String, dynamic> _$FeedCommentsHalvesToJson(_FeedCommentsHalves instance) =>
+    <String, dynamic>{
+      'discover': instance.discover.toJson(),
+      'own': instance.own.toJson(),
+    };
 
 _FeedCommentSubmitResult _$FeedCommentSubmitResultFromJson(
   Map<String, dynamic> json,

@@ -1,5 +1,12 @@
 import '../../contest/domain/levels_words.dart';
 
+/// The Discover step's question and its detail line — the web's
+/// `DISCOVER_STEP_QUESTION` / `DISCOVER_STEP_DETAIL`, word for word.
+const String kDiscoverStepQuestion = 'Want other members to see your posts?';
+const String kDiscoverStepDetail =
+    'Every day 5 of your 10 comments come from Discover. Members who show up '
+    'there get those comments too.';
+
 /// The onboarding script — the steps, their lanes, and every line Plexa says.
 ///
 /// A port of `components/onboarding/OnboardingChat.tsx`, step for step. The
@@ -9,7 +16,7 @@ import '../../contest/domain/levels_words.dart';
 /// ## The two paths
 ///
 /// ```
-/// personal: welcome → (brand) → connect → (state) → plan → cvUpload ─┬──────────────→ styleChoice ┬→ styleScreenshots ┬→ finish → levelsIntro
+/// personal: welcome → (brand) → connect → (state) → plan → cvUpload ─┬──────────────→ styleChoice ┬→ styleScreenshots ┬→ discover → finish → levelsIntro
 ///                                                                      └→ currentRole ─┘            └→ styleWrite ───────┘
 ///                                                                         (CV skipped)
 ///
@@ -108,6 +115,13 @@ enum OnboardingStep {
   /// The written sample. No skip — it is the last place the voice can be
   /// captured.
   styleWrite,
+
+  /// Personal only: Discover's optional "Show me in Discover" box (the web's
+  /// `DiscoverStep`, owner 15 Dec 2026), after the voice, before the save.
+  /// Un-ticked; Continue goes on either way. A company page publishes as the
+  /// organisation, which Discover never shows, so a company brand never
+  /// sees it.
+  discover,
   finish,
 
   /// `levels-intro`: after the save, before Level 1 — how levels, XP and the
@@ -175,7 +189,8 @@ enum OnboardingStep {
       // moves the bar on its own (the web's `resolvedStep`).
       OnboardingStep.billingState => OnboardingStep.plan,
       OnboardingStep.styleScreenshots ||
-      OnboardingStep.styleWrite => OnboardingStep.styleChoice,
+      OnboardingStep.styleWrite ||
+      OnboardingStep.discover => OnboardingStep.styleChoice,
       OnboardingStep.companyDetails => OnboardingStep.companyDoc,
       OnboardingStep.currentRole => OnboardingStep.cvUpload,
       _ => this,
@@ -246,6 +261,10 @@ enum OnboardingStep {
     ],
     OnboardingStep.styleWrite => <String>[
       "I do need this one — it's what makes every post sound like you.",
+    ],
+    OnboardingStep.discover => const <String>[
+      kDiscoverStepQuestion,
+      kDiscoverStepDetail,
     ],
     OnboardingStep.finish => <String>[
       "That's everything, $firstName. Building your roadmap now…",

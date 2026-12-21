@@ -1218,7 +1218,10 @@ mixin _$FeedCommentsView {
 /// beside links that were paid as one.
  List<int>? get linkPoints;/// What the day has paid so far.
  int? get pointsApplied; String? get revokeReason;/// The whole deduction a revoke wrote, as a positive number.
- int? get pointsDeducted;
+ int? get pointsDeducted;/// A ten-comment day's two halves (owner, 15 Dec 2026): five from
+/// Discover, the rest the learner's own links. Absent on a five-comment
+/// day, and from a server that predates it.
+ FeedCommentsHalves? get halves;
 /// Create a copy of FeedCommentsView
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1231,16 +1234,16 @@ $FeedCommentsViewCopyWith<FeedCommentsView> get copyWith => _$FeedCommentsViewCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedCommentsView&&(identical(other.status, status) || other.status == status)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.perDay, perDay) || other.perDay == perDay)&&(identical(other.points, points) || other.points == points)&&const DeepCollectionEquality().equals(other.shares, shares)&&(identical(other.penalty, penalty) || other.penalty == penalty)&&const DeepCollectionEquality().equals(other.links, links)&&const DeepCollectionEquality().equals(other.linkPoints, linkPoints)&&(identical(other.pointsApplied, pointsApplied) || other.pointsApplied == pointsApplied)&&(identical(other.revokeReason, revokeReason) || other.revokeReason == revokeReason)&&(identical(other.pointsDeducted, pointsDeducted) || other.pointsDeducted == pointsDeducted));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedCommentsView&&(identical(other.status, status) || other.status == status)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.perDay, perDay) || other.perDay == perDay)&&(identical(other.points, points) || other.points == points)&&const DeepCollectionEquality().equals(other.shares, shares)&&(identical(other.penalty, penalty) || other.penalty == penalty)&&const DeepCollectionEquality().equals(other.links, links)&&const DeepCollectionEquality().equals(other.linkPoints, linkPoints)&&(identical(other.pointsApplied, pointsApplied) || other.pointsApplied == pointsApplied)&&(identical(other.revokeReason, revokeReason) || other.revokeReason == revokeReason)&&(identical(other.pointsDeducted, pointsDeducted) || other.pointsDeducted == pointsDeducted)&&(identical(other.halves, halves) || other.halves == halves));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,status,reason,perDay,points,const DeepCollectionEquality().hash(shares),penalty,const DeepCollectionEquality().hash(links),const DeepCollectionEquality().hash(linkPoints),pointsApplied,revokeReason,pointsDeducted);
+int get hashCode => Object.hash(runtimeType,status,reason,perDay,points,const DeepCollectionEquality().hash(shares),penalty,const DeepCollectionEquality().hash(links),const DeepCollectionEquality().hash(linkPoints),pointsApplied,revokeReason,pointsDeducted,halves);
 
 @override
 String toString() {
-  return 'FeedCommentsView(status: $status, reason: $reason, perDay: $perDay, points: $points, shares: $shares, penalty: $penalty, links: $links, linkPoints: $linkPoints, pointsApplied: $pointsApplied, revokeReason: $revokeReason, pointsDeducted: $pointsDeducted)';
+  return 'FeedCommentsView(status: $status, reason: $reason, perDay: $perDay, points: $points, shares: $shares, penalty: $penalty, links: $links, linkPoints: $linkPoints, pointsApplied: $pointsApplied, revokeReason: $revokeReason, pointsDeducted: $pointsDeducted, halves: $halves)';
 }
 
 
@@ -1251,11 +1254,11 @@ abstract mixin class $FeedCommentsViewCopyWith<$Res>  {
   factory $FeedCommentsViewCopyWith(FeedCommentsView value, $Res Function(FeedCommentsView) _then) = _$FeedCommentsViewCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable) FeedCommentsStatus status,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) FeedCommentsReason? reason, int perDay, int points, List<int> shares, int penalty, List<String> links, List<int>? linkPoints, int? pointsApplied, String? revokeReason, int? pointsDeducted
+@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable) FeedCommentsStatus status,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) FeedCommentsReason? reason, int perDay, int points, List<int> shares, int penalty, List<String> links, List<int>? linkPoints, int? pointsApplied, String? revokeReason, int? pointsDeducted, FeedCommentsHalves? halves
 });
 
 
-
+$FeedCommentsHalvesCopyWith<$Res>? get halves;
 
 }
 /// @nodoc
@@ -1268,7 +1271,7 @@ class _$FeedCommentsViewCopyWithImpl<$Res>
 
 /// Create a copy of FeedCommentsView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? reason = freezed,Object? perDay = null,Object? points = null,Object? shares = null,Object? penalty = null,Object? links = null,Object? linkPoints = freezed,Object? pointsApplied = freezed,Object? revokeReason = freezed,Object? pointsDeducted = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? reason = freezed,Object? perDay = null,Object? points = null,Object? shares = null,Object? penalty = null,Object? links = null,Object? linkPoints = freezed,Object? pointsApplied = freezed,Object? revokeReason = freezed,Object? pointsDeducted = freezed,Object? halves = freezed,}) {
   return _then(_self.copyWith(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as FeedCommentsStatus,reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
@@ -1281,10 +1284,23 @@ as List<String>,linkPoints: freezed == linkPoints ? _self.linkPoints : linkPoint
 as List<int>?,pointsApplied: freezed == pointsApplied ? _self.pointsApplied : pointsApplied // ignore: cast_nullable_to_non_nullable
 as int?,revokeReason: freezed == revokeReason ? _self.revokeReason : revokeReason // ignore: cast_nullable_to_non_nullable
 as String?,pointsDeducted: freezed == pointsDeducted ? _self.pointsDeducted : pointsDeducted // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,halves: freezed == halves ? _self.halves : halves // ignore: cast_nullable_to_non_nullable
+as FeedCommentsHalves?,
   ));
 }
+/// Create a copy of FeedCommentsView
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$FeedCommentsHalvesCopyWith<$Res>? get halves {
+    if (_self.halves == null) {
+    return null;
+  }
 
+  return $FeedCommentsHalvesCopyWith<$Res>(_self.halves!, (value) {
+    return _then(_self.copyWith(halves: value));
+  });
+}
 }
 
 
@@ -1366,10 +1382,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable)  FeedCommentsStatus status, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  FeedCommentsReason? reason,  int perDay,  int points,  List<int> shares,  int penalty,  List<String> links,  List<int>? linkPoints,  int? pointsApplied,  String? revokeReason,  int? pointsDeducted)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable)  FeedCommentsStatus status, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  FeedCommentsReason? reason,  int perDay,  int points,  List<int> shares,  int penalty,  List<String> links,  List<int>? linkPoints,  int? pointsApplied,  String? revokeReason,  int? pointsDeducted,  FeedCommentsHalves? halves)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _FeedCommentsView() when $default != null:
-return $default(_that.status,_that.reason,_that.perDay,_that.points,_that.shares,_that.penalty,_that.links,_that.linkPoints,_that.pointsApplied,_that.revokeReason,_that.pointsDeducted);case _:
+return $default(_that.status,_that.reason,_that.perDay,_that.points,_that.shares,_that.penalty,_that.links,_that.linkPoints,_that.pointsApplied,_that.revokeReason,_that.pointsDeducted,_that.halves);case _:
   return orElse();
 
 }
@@ -1387,10 +1403,10 @@ return $default(_that.status,_that.reason,_that.perDay,_that.points,_that.shares
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable)  FeedCommentsStatus status, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  FeedCommentsReason? reason,  int perDay,  int points,  List<int> shares,  int penalty,  List<String> links,  List<int>? linkPoints,  int? pointsApplied,  String? revokeReason,  int? pointsDeducted)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable)  FeedCommentsStatus status, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  FeedCommentsReason? reason,  int perDay,  int points,  List<int> shares,  int penalty,  List<String> links,  List<int>? linkPoints,  int? pointsApplied,  String? revokeReason,  int? pointsDeducted,  FeedCommentsHalves? halves)  $default,) {final _that = this;
 switch (_that) {
 case _FeedCommentsView():
-return $default(_that.status,_that.reason,_that.perDay,_that.points,_that.shares,_that.penalty,_that.links,_that.linkPoints,_that.pointsApplied,_that.revokeReason,_that.pointsDeducted);case _:
+return $default(_that.status,_that.reason,_that.perDay,_that.points,_that.shares,_that.penalty,_that.links,_that.linkPoints,_that.pointsApplied,_that.revokeReason,_that.pointsDeducted,_that.halves);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1407,10 +1423,10 @@ return $default(_that.status,_that.reason,_that.perDay,_that.points,_that.shares
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable)  FeedCommentsStatus status, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  FeedCommentsReason? reason,  int perDay,  int points,  List<int> shares,  int penalty,  List<String> links,  List<int>? linkPoints,  int? pointsApplied,  String? revokeReason,  int? pointsDeducted)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable)  FeedCommentsStatus status, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  FeedCommentsReason? reason,  int perDay,  int points,  List<int> shares,  int penalty,  List<String> links,  List<int>? linkPoints,  int? pointsApplied,  String? revokeReason,  int? pointsDeducted,  FeedCommentsHalves? halves)?  $default,) {final _that = this;
 switch (_that) {
 case _FeedCommentsView() when $default != null:
-return $default(_that.status,_that.reason,_that.perDay,_that.points,_that.shares,_that.penalty,_that.links,_that.linkPoints,_that.pointsApplied,_that.revokeReason,_that.pointsDeducted);case _:
+return $default(_that.status,_that.reason,_that.perDay,_that.points,_that.shares,_that.penalty,_that.links,_that.linkPoints,_that.pointsApplied,_that.revokeReason,_that.pointsDeducted,_that.halves);case _:
   return null;
 
 }
@@ -1422,7 +1438,7 @@ return $default(_that.status,_that.reason,_that.perDay,_that.points,_that.shares
 @JsonSerializable()
 
 class _FeedCommentsView extends FeedCommentsView {
-  const _FeedCommentsView({@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable) this.status = FeedCommentsStatus.unavailable, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.reason, this.perDay = 5, this.points = 0, final  List<int> shares = const <int>[], this.penalty = 0, final  List<String> links = const <String>[], final  List<int>? linkPoints, this.pointsApplied, this.revokeReason, this.pointsDeducted}): _shares = shares,_links = links,_linkPoints = linkPoints,super._();
+  const _FeedCommentsView({@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable) this.status = FeedCommentsStatus.unavailable, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.reason, this.perDay = 5, this.points = 0, final  List<int> shares = const <int>[], this.penalty = 0, final  List<String> links = const <String>[], final  List<int>? linkPoints, this.pointsApplied, this.revokeReason, this.pointsDeducted, this.halves}): _shares = shares,_links = links,_linkPoints = linkPoints,super._();
   factory _FeedCommentsView.fromJson(Map<String, dynamic> json) => _$FeedCommentsViewFromJson(json);
 
 @override@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable) final  FeedCommentsStatus status;
@@ -1472,6 +1488,10 @@ class _FeedCommentsView extends FeedCommentsView {
 @override final  String? revokeReason;
 /// The whole deduction a revoke wrote, as a positive number.
 @override final  int? pointsDeducted;
+/// A ten-comment day's two halves (owner, 15 Dec 2026): five from
+/// Discover, the rest the learner's own links. Absent on a five-comment
+/// day, and from a server that predates it.
+@override final  FeedCommentsHalves? halves;
 
 /// Create a copy of FeedCommentsView
 /// with the given fields replaced by the non-null parameter values.
@@ -1486,16 +1506,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FeedCommentsView&&(identical(other.status, status) || other.status == status)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.perDay, perDay) || other.perDay == perDay)&&(identical(other.points, points) || other.points == points)&&const DeepCollectionEquality().equals(other._shares, _shares)&&(identical(other.penalty, penalty) || other.penalty == penalty)&&const DeepCollectionEquality().equals(other._links, _links)&&const DeepCollectionEquality().equals(other._linkPoints, _linkPoints)&&(identical(other.pointsApplied, pointsApplied) || other.pointsApplied == pointsApplied)&&(identical(other.revokeReason, revokeReason) || other.revokeReason == revokeReason)&&(identical(other.pointsDeducted, pointsDeducted) || other.pointsDeducted == pointsDeducted));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FeedCommentsView&&(identical(other.status, status) || other.status == status)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.perDay, perDay) || other.perDay == perDay)&&(identical(other.points, points) || other.points == points)&&const DeepCollectionEquality().equals(other._shares, _shares)&&(identical(other.penalty, penalty) || other.penalty == penalty)&&const DeepCollectionEquality().equals(other._links, _links)&&const DeepCollectionEquality().equals(other._linkPoints, _linkPoints)&&(identical(other.pointsApplied, pointsApplied) || other.pointsApplied == pointsApplied)&&(identical(other.revokeReason, revokeReason) || other.revokeReason == revokeReason)&&(identical(other.pointsDeducted, pointsDeducted) || other.pointsDeducted == pointsDeducted)&&(identical(other.halves, halves) || other.halves == halves));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,status,reason,perDay,points,const DeepCollectionEquality().hash(_shares),penalty,const DeepCollectionEquality().hash(_links),const DeepCollectionEquality().hash(_linkPoints),pointsApplied,revokeReason,pointsDeducted);
+int get hashCode => Object.hash(runtimeType,status,reason,perDay,points,const DeepCollectionEquality().hash(_shares),penalty,const DeepCollectionEquality().hash(_links),const DeepCollectionEquality().hash(_linkPoints),pointsApplied,revokeReason,pointsDeducted,halves);
 
 @override
 String toString() {
-  return 'FeedCommentsView(status: $status, reason: $reason, perDay: $perDay, points: $points, shares: $shares, penalty: $penalty, links: $links, linkPoints: $linkPoints, pointsApplied: $pointsApplied, revokeReason: $revokeReason, pointsDeducted: $pointsDeducted)';
+  return 'FeedCommentsView(status: $status, reason: $reason, perDay: $perDay, points: $points, shares: $shares, penalty: $penalty, links: $links, linkPoints: $linkPoints, pointsApplied: $pointsApplied, revokeReason: $revokeReason, pointsDeducted: $pointsDeducted, halves: $halves)';
 }
 
 
@@ -1506,11 +1526,11 @@ abstract mixin class _$FeedCommentsViewCopyWith<$Res> implements $FeedCommentsVi
   factory _$FeedCommentsViewCopyWith(_FeedCommentsView value, $Res Function(_FeedCommentsView) _then) = __$FeedCommentsViewCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable) FeedCommentsStatus status,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) FeedCommentsReason? reason, int perDay, int points, List<int> shares, int penalty, List<String> links, List<int>? linkPoints, int? pointsApplied, String? revokeReason, int? pointsDeducted
+@JsonKey(unknownEnumValue: FeedCommentsStatus.unavailable) FeedCommentsStatus status,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) FeedCommentsReason? reason, int perDay, int points, List<int> shares, int penalty, List<String> links, List<int>? linkPoints, int? pointsApplied, String? revokeReason, int? pointsDeducted, FeedCommentsHalves? halves
 });
 
 
-
+@override $FeedCommentsHalvesCopyWith<$Res>? get halves;
 
 }
 /// @nodoc
@@ -1523,7 +1543,7 @@ class __$FeedCommentsViewCopyWithImpl<$Res>
 
 /// Create a copy of FeedCommentsView
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? reason = freezed,Object? perDay = null,Object? points = null,Object? shares = null,Object? penalty = null,Object? links = null,Object? linkPoints = freezed,Object? pointsApplied = freezed,Object? revokeReason = freezed,Object? pointsDeducted = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? reason = freezed,Object? perDay = null,Object? points = null,Object? shares = null,Object? penalty = null,Object? links = null,Object? linkPoints = freezed,Object? pointsApplied = freezed,Object? revokeReason = freezed,Object? pointsDeducted = freezed,Object? halves = freezed,}) {
   return _then(_FeedCommentsView(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as FeedCommentsStatus,reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
@@ -1536,11 +1556,597 @@ as List<String>,linkPoints: freezed == linkPoints ? _self._linkPoints : linkPoin
 as List<int>?,pointsApplied: freezed == pointsApplied ? _self.pointsApplied : pointsApplied // ignore: cast_nullable_to_non_nullable
 as int?,revokeReason: freezed == revokeReason ? _self.revokeReason : revokeReason // ignore: cast_nullable_to_non_nullable
 as String?,pointsDeducted: freezed == pointsDeducted ? _self.pointsDeducted : pointsDeducted // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,halves: freezed == halves ? _self.halves : halves // ignore: cast_nullable_to_non_nullable
+as FeedCommentsHalves?,
+  ));
+}
+
+/// Create a copy of FeedCommentsView
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$FeedCommentsHalvesCopyWith<$Res>? get halves {
+    if (_self.halves == null) {
+    return null;
+  }
+
+  return $FeedCommentsHalvesCopyWith<$Res>(_self.halves!, (value) {
+    return _then(_self.copyWith(halves: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$FeedCommentsHalf {
+
+ int get sent; int get cap;/// Discover's half only: members' posts left to comment on today.
+ int get open;
+/// Create a copy of FeedCommentsHalf
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FeedCommentsHalfCopyWith<FeedCommentsHalf> get copyWith => _$FeedCommentsHalfCopyWithImpl<FeedCommentsHalf>(this as FeedCommentsHalf, _$identity);
+
+  /// Serializes this FeedCommentsHalf to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedCommentsHalf&&(identical(other.sent, sent) || other.sent == sent)&&(identical(other.cap, cap) || other.cap == cap)&&(identical(other.open, open) || other.open == open));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,sent,cap,open);
+
+@override
+String toString() {
+  return 'FeedCommentsHalf(sent: $sent, cap: $cap, open: $open)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FeedCommentsHalfCopyWith<$Res>  {
+  factory $FeedCommentsHalfCopyWith(FeedCommentsHalf value, $Res Function(FeedCommentsHalf) _then) = _$FeedCommentsHalfCopyWithImpl;
+@useResult
+$Res call({
+ int sent, int cap, int open
+});
+
+
+
+
+}
+/// @nodoc
+class _$FeedCommentsHalfCopyWithImpl<$Res>
+    implements $FeedCommentsHalfCopyWith<$Res> {
+  _$FeedCommentsHalfCopyWithImpl(this._self, this._then);
+
+  final FeedCommentsHalf _self;
+  final $Res Function(FeedCommentsHalf) _then;
+
+/// Create a copy of FeedCommentsHalf
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? sent = null,Object? cap = null,Object? open = null,}) {
+  return _then(_self.copyWith(
+sent: null == sent ? _self.sent : sent // ignore: cast_nullable_to_non_nullable
+as int,cap: null == cap ? _self.cap : cap // ignore: cast_nullable_to_non_nullable
+as int,open: null == open ? _self.open : open // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [FeedCommentsHalf].
+extension FeedCommentsHalfPatterns on FeedCommentsHalf {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _FeedCommentsHalf value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _FeedCommentsHalf() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _FeedCommentsHalf value)  $default,){
+final _that = this;
+switch (_that) {
+case _FeedCommentsHalf():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _FeedCommentsHalf value)?  $default,){
+final _that = this;
+switch (_that) {
+case _FeedCommentsHalf() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int sent,  int cap,  int open)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _FeedCommentsHalf() when $default != null:
+return $default(_that.sent,_that.cap,_that.open);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int sent,  int cap,  int open)  $default,) {final _that = this;
+switch (_that) {
+case _FeedCommentsHalf():
+return $default(_that.sent,_that.cap,_that.open);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int sent,  int cap,  int open)?  $default,) {final _that = this;
+switch (_that) {
+case _FeedCommentsHalf() when $default != null:
+return $default(_that.sent,_that.cap,_that.open);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _FeedCommentsHalf implements FeedCommentsHalf {
+  const _FeedCommentsHalf({this.sent = 0, this.cap = 0, this.open = 0});
+  factory _FeedCommentsHalf.fromJson(Map<String, dynamic> json) => _$FeedCommentsHalfFromJson(json);
+
+@override@JsonKey() final  int sent;
+@override@JsonKey() final  int cap;
+/// Discover's half only: members' posts left to comment on today.
+@override@JsonKey() final  int open;
+
+/// Create a copy of FeedCommentsHalf
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$FeedCommentsHalfCopyWith<_FeedCommentsHalf> get copyWith => __$FeedCommentsHalfCopyWithImpl<_FeedCommentsHalf>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FeedCommentsHalfToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FeedCommentsHalf&&(identical(other.sent, sent) || other.sent == sent)&&(identical(other.cap, cap) || other.cap == cap)&&(identical(other.open, open) || other.open == open));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,sent,cap,open);
+
+@override
+String toString() {
+  return 'FeedCommentsHalf(sent: $sent, cap: $cap, open: $open)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$FeedCommentsHalfCopyWith<$Res> implements $FeedCommentsHalfCopyWith<$Res> {
+  factory _$FeedCommentsHalfCopyWith(_FeedCommentsHalf value, $Res Function(_FeedCommentsHalf) _then) = __$FeedCommentsHalfCopyWithImpl;
+@override @useResult
+$Res call({
+ int sent, int cap, int open
+});
+
+
+
+
+}
+/// @nodoc
+class __$FeedCommentsHalfCopyWithImpl<$Res>
+    implements _$FeedCommentsHalfCopyWith<$Res> {
+  __$FeedCommentsHalfCopyWithImpl(this._self, this._then);
+
+  final _FeedCommentsHalf _self;
+  final $Res Function(_FeedCommentsHalf) _then;
+
+/// Create a copy of FeedCommentsHalf
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? sent = null,Object? cap = null,Object? open = null,}) {
+  return _then(_FeedCommentsHalf(
+sent: null == sent ? _self.sent : sent // ignore: cast_nullable_to_non_nullable
+as int,cap: null == cap ? _self.cap : cap // ignore: cast_nullable_to_non_nullable
+as int,open: null == open ? _self.open : open // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
 
+}
+
+
+/// @nodoc
+mixin _$FeedCommentsHalves {
+
+ FeedCommentsHalf get discover; FeedCommentsHalf get own;
+/// Create a copy of FeedCommentsHalves
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FeedCommentsHalvesCopyWith<FeedCommentsHalves> get copyWith => _$FeedCommentsHalvesCopyWithImpl<FeedCommentsHalves>(this as FeedCommentsHalves, _$identity);
+
+  /// Serializes this FeedCommentsHalves to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedCommentsHalves&&(identical(other.discover, discover) || other.discover == discover)&&(identical(other.own, own) || other.own == own));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,discover,own);
+
+@override
+String toString() {
+  return 'FeedCommentsHalves(discover: $discover, own: $own)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FeedCommentsHalvesCopyWith<$Res>  {
+  factory $FeedCommentsHalvesCopyWith(FeedCommentsHalves value, $Res Function(FeedCommentsHalves) _then) = _$FeedCommentsHalvesCopyWithImpl;
+@useResult
+$Res call({
+ FeedCommentsHalf discover, FeedCommentsHalf own
+});
+
+
+$FeedCommentsHalfCopyWith<$Res> get discover;$FeedCommentsHalfCopyWith<$Res> get own;
+
+}
+/// @nodoc
+class _$FeedCommentsHalvesCopyWithImpl<$Res>
+    implements $FeedCommentsHalvesCopyWith<$Res> {
+  _$FeedCommentsHalvesCopyWithImpl(this._self, this._then);
+
+  final FeedCommentsHalves _self;
+  final $Res Function(FeedCommentsHalves) _then;
+
+/// Create a copy of FeedCommentsHalves
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? discover = null,Object? own = null,}) {
+  return _then(_self.copyWith(
+discover: null == discover ? _self.discover : discover // ignore: cast_nullable_to_non_nullable
+as FeedCommentsHalf,own: null == own ? _self.own : own // ignore: cast_nullable_to_non_nullable
+as FeedCommentsHalf,
+  ));
+}
+/// Create a copy of FeedCommentsHalves
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$FeedCommentsHalfCopyWith<$Res> get discover {
+  
+  return $FeedCommentsHalfCopyWith<$Res>(_self.discover, (value) {
+    return _then(_self.copyWith(discover: value));
+  });
+}/// Create a copy of FeedCommentsHalves
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$FeedCommentsHalfCopyWith<$Res> get own {
+  
+  return $FeedCommentsHalfCopyWith<$Res>(_self.own, (value) {
+    return _then(_self.copyWith(own: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [FeedCommentsHalves].
+extension FeedCommentsHalvesPatterns on FeedCommentsHalves {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _FeedCommentsHalves value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _FeedCommentsHalves() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _FeedCommentsHalves value)  $default,){
+final _that = this;
+switch (_that) {
+case _FeedCommentsHalves():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _FeedCommentsHalves value)?  $default,){
+final _that = this;
+switch (_that) {
+case _FeedCommentsHalves() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( FeedCommentsHalf discover,  FeedCommentsHalf own)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _FeedCommentsHalves() when $default != null:
+return $default(_that.discover,_that.own);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( FeedCommentsHalf discover,  FeedCommentsHalf own)  $default,) {final _that = this;
+switch (_that) {
+case _FeedCommentsHalves():
+return $default(_that.discover,_that.own);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( FeedCommentsHalf discover,  FeedCommentsHalf own)?  $default,) {final _that = this;
+switch (_that) {
+case _FeedCommentsHalves() when $default != null:
+return $default(_that.discover,_that.own);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _FeedCommentsHalves extends FeedCommentsHalves {
+  const _FeedCommentsHalves({this.discover = const FeedCommentsHalf(), this.own = const FeedCommentsHalf()}): super._();
+  factory _FeedCommentsHalves.fromJson(Map<String, dynamic> json) => _$FeedCommentsHalvesFromJson(json);
+
+@override@JsonKey() final  FeedCommentsHalf discover;
+@override@JsonKey() final  FeedCommentsHalf own;
+
+/// Create a copy of FeedCommentsHalves
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$FeedCommentsHalvesCopyWith<_FeedCommentsHalves> get copyWith => __$FeedCommentsHalvesCopyWithImpl<_FeedCommentsHalves>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FeedCommentsHalvesToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FeedCommentsHalves&&(identical(other.discover, discover) || other.discover == discover)&&(identical(other.own, own) || other.own == own));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,discover,own);
+
+@override
+String toString() {
+  return 'FeedCommentsHalves(discover: $discover, own: $own)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$FeedCommentsHalvesCopyWith<$Res> implements $FeedCommentsHalvesCopyWith<$Res> {
+  factory _$FeedCommentsHalvesCopyWith(_FeedCommentsHalves value, $Res Function(_FeedCommentsHalves) _then) = __$FeedCommentsHalvesCopyWithImpl;
+@override @useResult
+$Res call({
+ FeedCommentsHalf discover, FeedCommentsHalf own
+});
+
+
+@override $FeedCommentsHalfCopyWith<$Res> get discover;@override $FeedCommentsHalfCopyWith<$Res> get own;
+
+}
+/// @nodoc
+class __$FeedCommentsHalvesCopyWithImpl<$Res>
+    implements _$FeedCommentsHalvesCopyWith<$Res> {
+  __$FeedCommentsHalvesCopyWithImpl(this._self, this._then);
+
+  final _FeedCommentsHalves _self;
+  final $Res Function(_FeedCommentsHalves) _then;
+
+/// Create a copy of FeedCommentsHalves
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? discover = null,Object? own = null,}) {
+  return _then(_FeedCommentsHalves(
+discover: null == discover ? _self.discover : discover // ignore: cast_nullable_to_non_nullable
+as FeedCommentsHalf,own: null == own ? _self.own : own // ignore: cast_nullable_to_non_nullable
+as FeedCommentsHalf,
+  ));
+}
+
+/// Create a copy of FeedCommentsHalves
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$FeedCommentsHalfCopyWith<$Res> get discover {
+  
+  return $FeedCommentsHalfCopyWith<$Res>(_self.discover, (value) {
+    return _then(_self.copyWith(discover: value));
+  });
+}/// Create a copy of FeedCommentsHalves
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$FeedCommentsHalfCopyWith<$Res> get own {
+  
+  return $FeedCommentsHalfCopyWith<$Res>(_self.own, (value) {
+    return _then(_self.copyWith(own: value));
+  });
+}
 }
 
 

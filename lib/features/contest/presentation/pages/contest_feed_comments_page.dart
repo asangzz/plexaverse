@@ -3,11 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
+import '../../../discover/application/discover_controllers.dart';
+import '../../../discover/application/discover_setup_controller.dart';
+import '../../../discover/presentation/widgets/discover_setup_chat.dart';
 import '../../../plexa/presentation/widgets/quiz_plexa.dart';
 import '../../application/contest_controllers.dart';
 import '../../application/feed_comments_controllers.dart';
 import '../../domain/contest_repository.dart';
 import '../widgets/feed/feed_comment_form.dart';
+import '../widgets/feed/feed_halves.dart';
 import '../widgets/feed/feed_panels.dart';
 import '../widgets/feed/feed_words.dart';
 import '../widgets/level_sheet/level_sheet.dart';
@@ -68,6 +72,22 @@ class ContestFeedCommentsPage extends ConsumerWidget {
     final String? locked = lock.locked;
     final bool open = now.status == FeedCommentsStatus.open && locked == null;
 
+    // A ten-comment day: five from Discover, the rest the learner's own
+    // (owner, 15 Dec 2026). The setup chat comes first, once per device a
+    // day, while Discover has room and the learner is not shown there.
+    final FeedCommentsHalves? halves = view.halves;
+    final bool ownFull =
+        halves != null &&
+        halves.own.cap > 0 &&
+        now.links.length - halves.discover.sent >= halves.own.cap;
+    final bool setupDue =
+        open &&
+        halves != null &&
+        halves.discoverOpen &&
+        !(ref.watch(discoverSetupAnsweredProvider).value ?? true) &&
+        (ref.watch(discoverMembershipControllerProvider).value?.member ==
+            false);
+
     final Widget body = switch (view.status) {
       FeedCommentsStatus.unavailable => Text(
         feedUnavailableLine(view.reason),
@@ -81,6 +101,8 @@ class ContestFeedCommentsPage extends ConsumerWidget {
       ),
       FeedCommentsStatus.revoked => FeedCommentsRevoked(view: view),
       _ when locked != null => LevelLocked(detail: locked),
+      _ when setupDue => const DiscoverSetupChat(),
+      _ when ownFull => FeedOwnHalfFull(cap: halves.own.cap),
       _ => FeedCommentForm(
         view: view,
         sent: now.links,
@@ -92,16 +114,24 @@ class ContestFeedCommentsPage extends ConsumerWidget {
       children: <Widget>[
         const LevelBack(),
         LevelHeader(
-          kicker: kFeedEyebrow,
-          title: 'Post 5 valuable comments',
+          kicker: halves != null ? 'Every day · 5 + 5' : kFeedEyebrow,
+          title: 'Post ${view.perDay} valuable comments',
           points: view.status == FeedCommentsStatus.revoked ? 0 : view.points,
-          lead:
-              'Open your LinkedIn feed and leave ${view.perDay} comments that add something to the posts there. Paste the link to each one here as you go, one at a time.',
+          lead: halves != null
+              ? 'Five on members’ posts from Discover, where Plexa drafts each one, and five of your own anywhere on LinkedIn.'
+              : 'Open your LinkedIn feed and leave ${view.perDay} comments that add something to the posts there. Paste the link to each one here as you go, one at a time.',
           beside: open
               ? const QuizPlexa(take: 'feed-comments', mood: QuizMood.inspect)
               : null,
         ),
-        if (open)
+        if (halves != null &&
+            !setupDue &&
+            view.status != FeedCommentsStatus.revoked &&
+            view.status != FeedCommentsStatus.unavailable)
+          FeedHalvesCard(halves: halves, pointsApplied: now.pointsApplied),
+        if (open && !setupDue && halves != null)
+          FeedDiscoverCard(halves: halves),
+        if (open && !setupDue && !ownFull)
           Align(
             alignment: Alignment.centerLeft,
             child: GhostButton(
@@ -111,6 +141,7 @@ class ContestFeedCommentsPage extends ConsumerWidget {
             ),
           ),
         body,
+        if (open && halves == null) const FeedDiscoverBox(),
         if (open) const ContestSkipLevel(kind: PathNodeKind.feedComments),
         // The form first, so the field is in reach; the why and the bar
         // for "valuable" follow it.

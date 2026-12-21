@@ -82,6 +82,17 @@ class _FeedCommentFormState extends ConsumerState<FeedCommentForm> {
     final FeedCommentsView view = widget.view;
     final int perDay = view.perDay;
     final int k = widget.sent.length + 1;
+    // On a ten-comment day this form is the own half: count only the pasted
+    // links (the web's Form).
+    final FeedCommentsHalves? halves = view.halves;
+    final int ownSent = halves != null
+        ? widget.sent.length - halves.discover.sent
+        : widget.sent.length;
+    final int ownCap = halves != null ? halves.own.cap : perDay;
+    final int ownK = ownSent + 1;
+    final String fieldLabel = halves != null
+        ? 'Your comment $ownK of $ownCap'
+        : 'Comment $k of $perDay';
     final FeedCommentLinkProblem? problem = _touched
         ? checkFeedCommentLink(_link.text, widget.sent)
         : null;
@@ -105,9 +116,19 @@ class _FeedCommentFormState extends ConsumerState<FeedCommentForm> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Your $perDay comments, one at a time',
+              halves != null
+                  ? 'Your own · $ownSent of $ownCap'
+                  : 'Your $perDay comments, one at a time',
               style: LevelType.cardTitle,
             ),
+            if (halves != null) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(
+                'Leave a comment that adds something anywhere on LinkedIn, '
+                'then paste the link to it here.',
+                style: LandingType.body(15, height: 1.5),
+              ),
+            ],
             const SizedBox(height: 4),
             Text(kFeedHowLine, style: LevelType.meta),
             if (shares.isNotEmpty) ...<Widget>[
@@ -121,7 +142,7 @@ class _FeedCommentFormState extends ConsumerState<FeedCommentForm> {
                 child: Text(
                   'Comment ${last.n} sent'
                   '${last.pointsApplied > 0 ? ' · +${formatCount(last.pointsApplied)} XP' : ''}'
-                  '. Now comment $k.',
+                  '.${ownK <= ownCap ? ' Now comment ${halves != null ? ownK : k}.' : ''}',
                   style: LandingType.body(
                     14,
                     weight: FontWeight.w600,
@@ -131,10 +152,10 @@ class _FeedCommentFormState extends ConsumerState<FeedCommentForm> {
               ),
             ],
             const SizedBox(height: 20),
-            Text('Comment $k of $perDay', style: strong),
+            Text(fieldLabel, style: strong),
             const SizedBox(height: 6),
             LevelLinkField(
-              label: 'Comment $k of $perDay',
+              label: fieldLabel,
               controller: _link,
               focusNode: _focus,
               error: error,
@@ -151,7 +172,7 @@ class _FeedCommentFormState extends ConsumerState<FeedCommentForm> {
             FeedWarning(penalty: view.penalty),
             const SizedBox(height: 20),
             PrimaryButton(
-              label: 'Send comment $k',
+              label: 'Send comment ${halves != null ? ownK : k}',
               busy: send.busy,
               onPressed: _send,
             ),

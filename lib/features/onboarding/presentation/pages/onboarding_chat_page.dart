@@ -19,6 +19,7 @@ import '../widgets/onboarding_progress.dart';
 import '../widgets/plan_panel.dart';
 import '../widgets/reply_lane.dart';
 import '../widgets/role_picker.dart';
+import '../../../discover/presentation/widgets/discover_onboarding_panel.dart';
 import '../widgets/step_panels.dart';
 import '../widgets/tone_panel.dart';
 import '../widgets/upload_panels.dart';
@@ -424,6 +425,9 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
         value: chat.voiceDraft,
         onChanged: controller.setVoiceDraft,
         onSubmit: (String text) => controller.submitVoiceSample(text),
+      ),
+      OnboardingStep.discover => DiscoverOnboardingPanel(
+        onDone: (bool shown) => controller.discoverDone(shown: shown),
       ),
       _ => const SizedBox.shrink(),
     };
