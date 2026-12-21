@@ -970,6 +970,14 @@ class OnboardingChatController extends _$OnboardingChatController {
     await _enter(OnboardingStep.styleWrite);
   }
 
+  /// The write-your-own step's quiet "Upload screenshots instead": the web's
+  /// `handleChooseScreenshots` — the same echo, then the screenshot step.
+  Future<void> switchToScreenshots() async {
+    if (state.step != OnboardingStep.styleWrite) return;
+    _echoUser('Upload screenshots instead');
+    await _enter(OnboardingStep.styleScreenshots);
+  }
+
   /// Screenshots are optional — a written sample is not. Skipping them falls
   /// through to the written sample, never past it: learning a voice from
   /// someone's LinkedIn history needs a scope the product does not hold.

@@ -326,6 +326,29 @@ void main() {
     await settle(tester);
   }
 
+  testWidgets(
+    'the written-sample step crosses to screenshots ("Upload screenshots instead")',
+    (WidgetTester tester) async {
+      await open(tester);
+      await act(tester, () => chat().acknowledgeWelcome());
+      await act(tester, () => chat().connectLinkedin());
+      await act(tester, () => chat().saveBillingState('27'));
+      await act(tester, () => chat().startPlan());
+      await act(tester, () => chat().skipCv());
+      await act(tester, () => chat().pickRole('Software Engineer'));
+      await act(tester, () => chat().chooseWrite());
+      await act(tester, () => chat().switchToScreenshots());
+
+      expect(visited.sublist(visited.length - 2), <OnboardingStep>[
+        OnboardingStep.styleWrite,
+        OnboardingStep.styleScreenshots,
+      ]);
+      // Only from the written step: a second tap does nothing.
+      await act(tester, () => chat().switchToScreenshots());
+      expect(state().step, OnboardingStep.styleScreenshots);
+    },
+  );
+
   testWidgets('personal, CV skipped: role, then a written sample', (
     WidgetTester tester,
   ) async {

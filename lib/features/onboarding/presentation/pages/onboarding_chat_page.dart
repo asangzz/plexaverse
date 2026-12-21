@@ -424,6 +424,7 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
         value: chat.voiceDraft,
         onChanged: controller.setVoiceDraft,
         onSubmit: (String text) => controller.submitVoiceSample(text),
+        onUseScreenshot: () => controller.switchToScreenshots(),
       ),
       _ => const SizedBox.shrink(),
     };
