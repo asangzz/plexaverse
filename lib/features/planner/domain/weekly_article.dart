@@ -88,6 +88,10 @@ abstract class WeeklyArticle with _$WeeklyArticle {
 
   bool get isPublished => publishedAt != null;
 
+  /// "Not this week": the user said it did not go out. Not counted as
+  /// published, and still markable as published for the rest of the week.
+  bool get isSkipped => !isPublished && status == 'skipped';
+
   /// A reminder is set and still ahead of us.
   ///
   /// A time in the past is not a reminder — the task has already fired, or the

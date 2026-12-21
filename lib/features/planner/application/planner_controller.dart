@@ -1199,6 +1199,53 @@ class ArticleController extends _$ArticleController {
         );
     ref.invalidateSelf();
   }
+
+  /// Saves the user's own edits to the article ("Read and edit").
+  ///
+  /// Returns an error sentence — the server's own on a refusal — or null on
+  /// success. The body is re-read by whoever shows it (the caller invalidates
+  /// the body read); this re-reads the summary for the new title.
+  Future<String?> saveEdits({String? title, String? body}) async {
+    final ArticleState? current = state.value;
+    if (current?.article == null) return 'There is no article to save.';
+    try {
+      await ref
+          .read(plannerRepositoryProvider)
+          .editArticle(
+            weekNumber: current!.weekNumber,
+            season: current.season,
+            title: title,
+            body: body,
+          );
+      ref.invalidateSelf();
+      return null;
+    } on ArticleEditRefused catch (e) {
+      return e.message;
+    } on Failure catch (f) {
+      return f.message;
+    } on Object {
+      return 'Those changes did not save. Try again.';
+    }
+  }
+
+  /// "Not this week". Returns an error sentence, or null on success.
+  Future<String?> skipThisWeek() async {
+    final ArticleState? current = state.value;
+    if (current?.article == null) return 'There is no article this week.';
+    try {
+      await ref
+          .read(plannerRepositoryProvider)
+          .skipArticle(weekNumber: current!.weekNumber, season: current.season);
+      ref.invalidateSelf();
+      return null;
+    } on ArticleEditRefused catch (e) {
+      return e.message;
+    } on Failure catch (f) {
+      return f.message;
+    } on Object {
+      return 'That did not save. Try again.';
+    }
+  }
 }
 
 /// Whether the week's news search is switched on, and whether the system

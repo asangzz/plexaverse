@@ -1228,6 +1228,8 @@ class _MonthNewsletterCardState extends ConsumerState<MonthNewsletterCard> {
         : posted
         ? 'You published it'
               '${publishedAt == null ? '' : ' on ${dayMonth(publishedAt)}'}.'
+        : article?.isSkipped ?? false
+        ? 'Not this week. Not counted as published.'
         : dayPassed && hasArticle
         ? 'Not marked as published yet.'
         : 'You post it on ${dayMonth(day.date)}.';
@@ -1487,7 +1489,8 @@ class _MonthNewsletterCardState extends ConsumerState<MonthNewsletterCard> {
             children: <Widget>[
               Flexible(
                 child: InkPill(
-                  label: 'Read it',
+                  // Editable until it is published (a published one is frozen).
+                  label: posted || !hasArticle ? 'Read it' : 'Read and edit',
                   glyph: MonthGlyphs.book,
                   onPressed: hasArticle ? widget.onRead : null,
                 ),
