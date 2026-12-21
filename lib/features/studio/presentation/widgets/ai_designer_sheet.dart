@@ -6,6 +6,7 @@ import '../../application/studio_editor_controller.dart';
 import '../../application/studio_editor_state.dart';
 import '../../domain/ai_designer.dart';
 import '../../domain/studio_design.dart';
+import 'css_value.dart';
 import 'design_canvas.dart';
 import 'studio_shared.dart';
 
@@ -22,10 +23,8 @@ import 'studio_shared.dart';
 /// whatever the user had just typed into their text layers. The web has the
 /// same Apply button for the same reason.
 ///
-/// The web also accepts reference-image attachments (it downscales them to
-/// 1024px and sends them as data URLs). That needs a photo picker the app does
-/// not ship; the sheet says so rather than showing a paperclip that opens
-/// nothing.
+/// Reference images go with a turn as the web's do: up to four, from the
+/// photo library, sent as data URLs on the user's message.
 class AiDesignerSheet extends ConsumerStatefulWidget {
   const AiDesignerSheet({required this.designId, super.key});
 
@@ -58,6 +57,9 @@ class _AiDesignerSheetState extends ConsumerState<AiDesignerSheet> {
       aiDesignerProvider(widget.designId),
     );
     final bool busy = turns.any((AiDesignerTurn t) => t.pending);
+    final List<String> attachments = ref.watch(
+      aiDesignerAttachmentsProvider(widget.designId),
+    );
 
     return StudioSheet(
       padBottomInset: true,
@@ -109,11 +111,28 @@ class _AiDesignerSheetState extends ConsumerState<AiDesignerSheet> {
           ],
 
         const SizedBox(height: 20),
+        if (attachments.isNotEmpty) ...<Widget>[
+          _AttachmentTray(
+            images: attachments,
+            onRemove: busy
+                ? null
+                : (int i) => ref
+                      .read(
+                        aiDesignerAttachmentsProvider(widget.designId).notifier,
+                      )
+                      .remove(i),
+          ),
+          const SizedBox(height: 12),
+        ],
         LandingField(
           label: 'Your prompt',
           hideLabel: true,
           controller: _input,
-          placeholder: busy ? 'Designing…' : 'Describe the poster…',
+          placeholder: busy
+              ? 'Designing…'
+              : attachments.isNotEmpty
+              ? 'What should I do with this reference?'
+              : 'Describe the poster or add a reference image…',
           enabled: !busy,
           multiline: true,
           minLines: 2,
@@ -126,14 +145,19 @@ class _AiDesignerSheetState extends ConsumerState<AiDesignerSheet> {
           busy: busy,
           onPressed: busy ? null : _send,
         ),
-
-        const SizedBox(height: 20),
-        const StudioUnavailable(
-          title: 'Attaching a reference image',
-          reason:
-              'The web lets you drop a screenshot for the model to copy. '
-              'The mobile designer endpoint takes a prompt only, so there is '
-              'nowhere to send one yet.',
+        const SizedBox(height: 10),
+        GhostButton(
+          label: 'Attach a reference image',
+          expand: true,
+          icon: LandingIcons.image,
+          onPressed:
+              busy || attachments.length >= AiDesignerAttachments.maxAttachments
+              ? null
+              : () => ref
+                    .read(
+                      aiDesignerAttachmentsProvider(widget.designId).notifier,
+                    )
+                    .pick(),
         ),
       ],
     );
@@ -141,7 +165,13 @@ class _AiDesignerSheetState extends ConsumerState<AiDesignerSheet> {
 
   void _send() {
     final String prompt = _input.text.trim();
-    if (prompt.isEmpty) return;
+    final AiDesignerAttachments tray = ref.read(
+      aiDesignerAttachmentsProvider(widget.designId).notifier,
+    );
+    if (prompt.isEmpty &&
+        ref.read(aiDesignerAttachmentsProvider(widget.designId)).isEmpty) {
+      return;
+    }
 
     final StudioEditorState? editor = ref
         .read(studioEditorProvider(widget.designId))
@@ -156,6 +186,7 @@ class _AiDesignerSheetState extends ConsumerState<AiDesignerSheet> {
           // Sending the current design is what makes "make it more minimal"
           // mean anything — without it every turn starts from nothing.
           currentDesign: editor?.data,
+          images: tray.take(),
         );
   }
 }
@@ -186,14 +217,31 @@ class _TurnBubble extends ConsumerWidget {
               tone: PanelTone.lavender,
               radius: 20,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Text(
-                turn.content,
-                style: LandingType.body(
-                  15,
-                  weight: FontWeight.w600,
-                  height: 1.45,
-                  color: LandingColors.lavenderInk,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  if (turn.images.isNotEmpty) ...<Widget>[
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.end,
+                      children: <Widget>[
+                        for (final String src in turn.images)
+                          _Thumb(src: src, size: 72),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Text(
+                    turn.content,
+                    style: LandingType.body(
+                      15,
+                      weight: FontWeight.w600,
+                      height: 1.45,
+                      color: LandingColors.lavenderInk,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -259,6 +307,67 @@ class _TurnBubble extends ConsumerWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// The images waiting to go with the next turn, each with a remove control.
+class _AttachmentTray extends StatelessWidget {
+  const _AttachmentTray({required this.images, required this.onRemove});
+
+  final List<String> images;
+  final void Function(int index)? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: <Widget>[
+        for (int i = 0; i < images.length; i++)
+          Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Semantics(
+                image: true,
+                label: 'Reference image ${i + 1}',
+                child: _Thumb(src: images[i], size: 64),
+              ),
+              Positioned(
+                top: -10,
+                right: -10,
+                child: LandingIconButton(
+                  glyph: LandingIcons.close,
+                  label: 'Remove reference image ${i + 1}',
+                  tone: LandingIconButtonTone.ghost,
+                  onPressed: onRemove == null ? null : () => onRemove!(i),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _Thumb extends StatelessWidget {
+  const _Thumb({required this.src, required this.size});
+
+  final String src;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final ImageProvider<Object>? image = studioImageProvider(src);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: image == null
+            ? const ColoredBox(color: LandingColors.glass)
+            : Image(image: image, fit: BoxFit.cover),
       ),
     );
   }

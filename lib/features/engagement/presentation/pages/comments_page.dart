@@ -45,9 +45,8 @@ import '../widgets/top_voices_section.dart';
 /// (`core/platform/link_opening.dart`), and the search URLs are built in
 /// `core/links/linkedin.dart`.
 ///
-/// The web also offers a regenerate. The mobile route never forwards the
-/// `force` flag that would ask for one, so the control renders disabled with
-/// the reason attached — see [NewSetUnavailable].
+/// The web's regenerate ("New set") is here too, behind the same confirm —
+/// see [NewSetButton].
 class CommentsPage extends ConsumerWidget {
   const CommentsPage({this.goldenHour = false, this.topic, super.key});
 
@@ -239,7 +238,13 @@ class CommentsPage extends ConsumerWidget {
         ],
 
         const SizedBox(height: 16),
-        const NewSetUnavailable(),
+        NewSetButton(
+          confirmTitle:
+              'Generate a different set of $networkCommentBatchSize comments? '
+              'It counts against today’s limit. Your current set will be '
+              'replaced.',
+          onConfirmed: controller.newSet,
+        ),
         const SizedBox(height: 24),
 
         if (batch.isEmpty)

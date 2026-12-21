@@ -138,7 +138,7 @@ class EngagementBlocked extends StatelessWidget {
   }
 }
 
-/// "Today's set — come back any time, it's free until tomorrow."
+/// "Today’s set — come back any time, reopening it does not use your limit."
 ///
 /// The web's cached-batch notice, and worth keeping: the screen auto-generates
 /// on open, so a user who does not know about the daily cache reasonably
@@ -148,47 +148,43 @@ class CachedBatchNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-    "Today's set — come back any time, it stays until tomorrow.",
+    'Today’s set — come back any time, reopening it does not use your limit.',
     style: LandingType.body(13, color: LandingColors.ink55),
   );
 }
 
-/// The "new set" control, disabled, with the reason said out loud.
-///
-/// The web offers a regenerate ("↺ New set") behind a confirm. The
-/// mobile route at `app/api/mobile/v1/ai/{comments,connections}/route.ts` never
-/// forwards a `force` flag to the service, so the request would be accepted,
-/// ignored, and answered with today's cached batch. A button that spends
-/// nothing and changes nothing is worse than no button, and a silently
-/// swallowed no-op is the exact failure mode this codebase's API layer was
-/// rebuilt to stop — so the control renders, disabled, saying why.
-class NewSetUnavailable extends StatelessWidget {
-  const NewSetUnavailable({super.key});
+/// The web's "New set": the only thing on these screens that counts against
+/// today's limit, so it says so and asks first. [confirmTitle] is the web's
+/// confirm, word for word.
+class NewSetButton extends StatelessWidget {
+  const NewSetButton({
+    required this.confirmTitle,
+    required this.onConfirmed,
+    super.key,
+  });
+
+  final String confirmTitle;
+  final Future<String?> Function() onConfirmed;
 
   @override
   Widget build(BuildContext context) {
-    return LandingPanel(
-      tone: PanelTone.glass,
-      radius: 20,
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            'New set',
-            style: LandingType.body(
-              15,
-              weight: FontWeight.w600,
-              color: LandingColors.ink45,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Asking for a different set is not available on mobile yet. '
-            "Today's set is here whenever you come back.",
-            style: LandingType.body(13, color: LandingColors.ink55),
-          ),
-        ],
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: QuietButton(
+        label: 'New set',
+        icon: LandingIcons.retry,
+        onPressed: () async {
+          final bool ok = await showLandingConfirm(
+            context,
+            title: confirmTitle,
+            confirmLabel: 'New set',
+          );
+          if (!ok) return;
+          final String? failure = await onConfirmed();
+          if (failure != null && context.mounted) {
+            showLandingToast(context, failure);
+          }
+        },
       ),
     );
   }

@@ -53,6 +53,10 @@ abstract class AiDesignerTurn with _$AiDesignerTurn {
     required AiDesignerRole role,
     @Default('') String content,
 
+    /// Reference images the user attached to this turn, as `data:` URIs —
+    /// the web's `images` on a user message (up to four).
+    @Default(<String>[]) List<String> images,
+
     /// The design this assistant turn produced, if any.
     StudioDesignData? design,
     @Default(false) bool pending,

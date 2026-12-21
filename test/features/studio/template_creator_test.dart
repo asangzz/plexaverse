@@ -49,8 +49,10 @@ class _Picker implements ImagePickingService {
   );
 
   @override
-  Future<List<PickedImage>> pickMany({required int limit}) async =>
-      const <PickedImage>[];
+  Future<List<PickedImage>> pickMany({
+    required int limit,
+    double? maxEdge,
+  }) async => const <PickedImage>[];
 }
 
 Future<void> _tap(WidgetTester tester, String text) async {

@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/plan/plan_refusal.dart';
+import '../../../core/platform/image_picking.dart';
 import '../data/studio_repositories.dart';
 import '../domain/ai_designer.dart';
 import '../domain/studio_design.dart';
@@ -77,6 +78,31 @@ class StudioEditor extends _$StudioEditor {
     }
     swapImage(elementId, trimmed);
     return true;
+  }
+
+  /// Points an image layer at a photo from this phone. Returns true when one
+  /// was applied.
+  ///
+  /// The web's Studio reads the chosen file as a data URL and puts it on the
+  /// layer as it is (`readAsDataURL`); this does the same, so a design saved
+  /// here and opened on the web draws the same picture. A dismissed picker is
+  /// a decision, not a failure, and says nothing.
+  Future<bool> swapImageFromPhone(String elementId) async {
+    if (state.value == null) return false;
+    final ImagePickResult picked = await ref
+        .read(imagePickingProvider)
+        .pick(ImageSourceKind.gallery);
+    if (!ref.mounted) return false;
+    switch (picked) {
+      case PickedImage(:final String dataUri):
+        swapImage(elementId, dataUri);
+        return true;
+      case ImagePickCancelled():
+        return false;
+      case ImagePickFailure(:final String? message):
+        _setSwapError(message ?? 'Could not open your photos.');
+        return false;
+    }
   }
 
   /// Generates a replacement image for [elementId] and applies it. Returns
@@ -252,9 +278,12 @@ class AiDesigner extends _$AiDesigner {
     String prompt, {
     required StudioCanvas canvas,
     StudioDesignData? currentDesign,
+    List<String> images = const <String>[],
   }) async {
-    final String trimmed = prompt.trim();
-    if (trimmed.isEmpty || isBusy) return;
+    final String typed = prompt.trim();
+    if ((typed.isEmpty && images.isEmpty) || isBusy) return;
+    // The web's words for a turn that is only a reference image.
+    final String trimmed = typed.isEmpty ? '(see attached reference)' : typed;
 
     final String stamp = DateTime.now().microsecondsSinceEpoch.toString();
     final List<AiDesignerTurn> history = <AiDesignerTurn>[
@@ -263,6 +292,7 @@ class AiDesigner extends _$AiDesigner {
         id: 'u-$stamp',
         role: AiDesignerRole.user,
         content: trimmed,
+        images: images,
       ),
     ];
     state = <AiDesignerTurn>[
@@ -307,4 +337,51 @@ class AiDesigner extends _$AiDesigner {
   }
 
   void clear() => state = const <AiDesignerTurn>[];
+}
+
+/// The reference images waiting to go with the next AI Designer turn — the
+/// web panel's `attachments` (at most [maxAttachments]).
+///
+/// Keyed by design id, like the conversation. Picking is async, so it lives
+/// here rather than on the sheet.
+@riverpod
+class AiDesignerAttachments extends _$AiDesignerAttachments {
+  /// The web's soft cap.
+  static const int maxAttachments = 4;
+
+  /// The web compresses each reference to 1024px before sending it; every
+  /// turn resends the whole conversation, images included, so a larger edge
+  /// grows the request fast.
+  static const double maxEdge = 1024;
+
+  @override
+  List<String> build(String designId) => const <String>[];
+
+  bool get isFull => state.length >= maxAttachments;
+
+  /// Opens the photo library for as many images as there is room for. A
+  /// dismissed or failed picker adds nothing.
+  Future<void> pick() async {
+    if (isFull) return;
+    final List<PickedImage> picked = await ref
+        .read(imagePickingProvider)
+        .pickMany(limit: maxAttachments - state.length, maxEdge: maxEdge);
+    if (!ref.mounted || picked.isEmpty) return;
+    state = <String>[
+      ...state,
+      ...picked.map((PickedImage p) => p.dataUri),
+    ].take(maxAttachments).toList(growable: false);
+  }
+
+  void remove(int index) {
+    if (index < 0 || index >= state.length) return;
+    state = <String>[...state]..removeAt(index);
+  }
+
+  /// Hands the attachments to a send and empties the tray.
+  List<String> take() {
+    final List<String> images = state;
+    state = const <String>[];
+    return images;
+  }
 }

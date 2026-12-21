@@ -134,6 +134,7 @@ class ApiStudioRepository implements StudioRepository {
               (AiDesignerTurn t) => <String, dynamic>{
                 'role': t.role.wire,
                 'content': t.content,
+                if (t.images.isNotEmpty) 'images': t.images,
               },
             )
             .toList(growable: false),

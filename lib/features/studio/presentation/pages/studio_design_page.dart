@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/security/clipboard_policy.dart';
+import '../../../../core/ui/tour_anchor.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/studio_editor_controller.dart';
 import '../../application/studio_export_controller.dart';
@@ -72,10 +73,13 @@ class _StudioDesignPageState extends ConsumerState<StudioDesignPage> {
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  LandingIconButton(
-                    glyph: LandingIcons.sparkle,
-                    label: 'AI Designer',
-                    onPressed: _openDesigner,
+                  TourAnchor(
+                    id: 'studio-ai',
+                    child: LandingIconButton(
+                      glyph: LandingIcons.sparkle,
+                      label: 'AI Designer',
+                      onPressed: _openDesigner,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   LandingIconButton(
@@ -130,9 +134,12 @@ class _StudioDesignPageState extends ConsumerState<StudioDesignPage> {
     return _scroll(<Widget>[
       LandingPageTitle(editor.design.name, size: 30, height: 1.08),
       const SizedBox(height: 18),
-      RepaintBoundary(
-        key: _canvasKey,
-        child: DesignCanvas(data: data, highlightId: _highlightId),
+      TourAnchor(
+        id: 'studio-canvas',
+        child: RepaintBoundary(
+          key: _canvasKey,
+          child: DesignCanvas(data: data, highlightId: _highlightId),
+        ),
       ),
       const SizedBox(height: 16),
       _SaveBar(editor: editor, designId: widget.designId),
@@ -269,11 +276,9 @@ class _StudioDesignPageState extends ConsumerState<StudioDesignPage> {
 
   /// Swapping an image.
   ///
-  /// Two routes in, and the reason there are two: the app ships no photo
-  /// picker, so "choose from my phone" is not available. A URL always works,
-  /// and `POST /ai/image` generates a replacement inline as a data URI — which
-  /// on a phone is the better default anyway, because the user has a prompt in
-  /// their head and not a file path.
+  /// Three routes in: `POST /ai/image` generates a replacement inline as a
+  /// data URI, a photo from this phone goes on as a data URI (the web reads
+  /// an uploaded file the same way), and a pasted https URL always works.
   Future<void> _openImageSheet(StudioElement element) async {
     await StudioSheet.show<void>(
       context,
@@ -484,7 +489,7 @@ class _ImageLayerCard extends StatelessWidget {
   );
 }
 
-/// The swap sheet: a URL, or a generated image.
+/// The swap sheet: a generated image, a photo from this phone, or a URL.
 class _ImageSwapSheet extends ConsumerStatefulWidget {
   const _ImageSwapSheet({required this.designId, required this.element});
 
@@ -578,6 +583,14 @@ class _ImageSwapSheetState extends ConsumerState<_ImageSwapSheet> {
           onPressed: generating ? null : _generate,
         ),
 
+        const SizedBox(height: 10),
+        GhostButton(
+          label: 'Choose from my photos',
+          expand: true,
+          icon: LandingIcons.image,
+          onPressed: generating ? null : _fromPhone,
+        ),
+
         const SizedBox(height: 28),
         LandingField(
           label: 'Or paste an image URL',
@@ -597,18 +610,6 @@ class _ImageSwapSheetState extends ConsumerState<_ImageSwapSheet> {
             child: Text(error, style: studioErrorStyle),
           ),
         ],
-
-        const SizedBox(height: 20),
-        const StudioUnavailable(
-          title: 'Choosing a photo from this phone',
-          reason:
-              'Not wired here yet. Describing the image, or pasting a URL, '
-              'both work today.',
-          detail:
-              'Both halves exist — the picker Compose and Headshots use, and '
-              'POST /upload/image, which accepts base64. Nothing joins them '
-              'to this sheet.',
-        ),
       ],
     );
   }
@@ -618,6 +619,14 @@ class _ImageSwapSheetState extends ConsumerState<_ImageSwapSheet> {
         .read(studioEditorProvider(widget.designId).notifier)
         .swapImageFromUrl(widget.element.id, _url.text);
     if (swapped) Navigator.of(context).pop();
+  }
+
+  Future<void> _fromPhone() async {
+    final bool swapped = await ref
+        .read(studioEditorProvider(widget.designId).notifier)
+        .swapImageFromPhone(widget.element.id);
+    if (!swapped || !mounted) return;
+    Navigator.of(context).pop();
   }
 
   /// Fires the generation and closes on success.

@@ -108,10 +108,26 @@ class CommentsController extends _$CommentsController {
     // Both at once. The session is a small read and the batch is the slow one,
     // so waiting for them in sequence would put the ledger's latency in front
     // of the content for no reason.
-    final (CommentBatch batch, PlexaSession session) = await (
-      repo.generateComments(topic: topic),
-      repo.fetchDaySession(),
-    ).wait;
+    return _load(repo, force: false);
+  }
+
+  Future<CommentBatch> _load(
+    EngagementRepository repo, {
+    required bool force,
+  }) async {
+    // Both at once — but not through `.wait`, which wraps a refusal in a
+    // ParallelWaitError and loses the EngagementFailure the page branches on
+    // (no plan, a used limit, an incomplete profile all read as
+    // "unavailable"). The day row is read leniently.
+    final Future<PlexaSession> sessionRead = repo.fetchDaySession().then(
+      (PlexaSession s) => s,
+      onError: (Object _) => const PlexaSession(),
+    );
+    final CommentBatch batch = await repo.generateComments(
+      topic: topic,
+      force: force,
+    );
+    final PlexaSession session = await sessionRead;
 
     return batch.copyWith(
       comments: <CommentDraft>[
@@ -123,6 +139,27 @@ class CommentsController extends _$CommentsController {
           ),
       ],
     );
+  }
+
+  /// The web's "New set": a different batch, which counts against today's
+  /// limit. The screen shows its loading state while it runs, as the web's
+  /// does; a refused or failed ask puts the current set back. Returns the
+  /// sentence to show when it did not come back, or null.
+  Future<String?> newSet() async {
+    final CommentBatch? previous = state.value;
+    if (previous == null || state.isLoading) return null;
+    state = const AsyncLoading<CommentBatch>();
+    try {
+      final CommentBatch next = await _load(
+        ref.read(engagementRepositoryProvider),
+        force: true,
+      );
+      if (ref.mounted) state = AsyncData<CommentBatch>(next);
+      return null;
+    } on Object catch (e) {
+      if (ref.mounted) state = AsyncData<CommentBatch>(previous);
+      return newSetFailureMessage(e);
+    }
   }
 
   /// The user copied this comment, so it counts as deployed.
@@ -235,10 +272,20 @@ class ConnectionsController extends _$ConnectionsController {
   Future<ConnectionBatch> build() async {
     final EngagementRepository repo = ref.watch(engagementRepositoryProvider);
 
-    final (ConnectionBatch batch, PlexaSession session) = await (
-      repo.findConnections(),
-      repo.fetchDaySession(),
-    ).wait;
+    return _load(repo, force: false);
+  }
+
+  Future<ConnectionBatch> _load(
+    EngagementRepository repo, {
+    required bool force,
+  }) async {
+    // Not through `.wait` — see [CommentsController._load].
+    final Future<PlexaSession> sessionRead = repo.fetchDaySession().then(
+      (PlexaSession s) => s,
+      onError: (Object _) => const PlexaSession(),
+    );
+    final ConnectionBatch batch = await repo.findConnections(force: force);
+    final PlexaSession session = await sessionRead;
 
     final List<String> done = session.doneIn(PlexaLane.connections);
     return batch.copyWith(
@@ -249,6 +296,24 @@ class ConnectionsController extends _$ConnectionsController {
           ),
       ],
     );
+  }
+
+  /// The web's "New set" — see [CommentsController.newSet].
+  Future<String?> newSet() async {
+    final ConnectionBatch? previous = state.value;
+    if (previous == null || state.isLoading) return null;
+    state = const AsyncLoading<ConnectionBatch>();
+    try {
+      final ConnectionBatch next = await _load(
+        ref.read(engagementRepositoryProvider),
+        force: true,
+      );
+      if (ref.mounted) state = AsyncData<ConnectionBatch>(next);
+      return null;
+    } on Object catch (e) {
+      if (ref.mounted) state = AsyncData<ConnectionBatch>(previous);
+      return newSetFailureMessage(e);
+    }
   }
 
   /// The user copied this note, so the request counts as sent.
@@ -336,4 +401,16 @@ class StepCompletion extends _$StepCompletion {
       return false;
     }
   }
+}
+
+/// What a refused or failed "New set" says. A plan refusal says why and, for
+/// a limit, when it is back; anything else asks for another try.
+String newSetFailureMessage(Object error) {
+  if (error is EngagementFailure && error.refusal != null) {
+    return error.refusal!.displayMessage();
+  }
+  if (error is EngagementFailure && error.message != null) {
+    return error.message!;
+  }
+  return 'That did not come back. Try again.';
 }
