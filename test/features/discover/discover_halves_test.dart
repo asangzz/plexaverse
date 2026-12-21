@@ -6,6 +6,8 @@ import 'package:plexaverse/features/contest/presentation/widgets/feed/feed_halve
 import 'package:plexaverse/features/discover/data/discover_repositories.dart';
 import 'package:plexaverse/features/discover/application/discover_setup_controller.dart';
 import 'package:plexaverse/features/discover/presentation/widgets/discover_onboarding_panel.dart';
+import 'package:plexaverse/features/discover/presentation/widgets/discover_parts.dart';
+import 'package:plexaverse/features/discover/domain/discover.dart';
 import 'package:plexaverse/features/discover/presentation/widgets/discover_setup_chat.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,6 +22,42 @@ FeedCommentsView _view(
 });
 
 void main() {
+  group('the feed’s Today strip (the web’s TodayCard)', () {
+    Future<void> pump(WidgetTester tester, DiscoverToday t) =>
+        tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: DiscoverTodayStrip(today: t)),
+          ),
+        );
+
+    testWidgets('a day without the level shows why, and no count', (
+      WidgetTester tester,
+    ) async {
+      await pump(tester, const DiscoverToday(perComment: 10));
+      expect(
+        find.textContaining('Comments count toward your levels'),
+        findsOneWidget,
+      );
+      expect(find.text('0 of 5'), findsNothing);
+    });
+
+    testWidgets('Discover’s half in: the own comments are on the level', (
+      WidgetTester tester,
+    ) async {
+      await pump(
+        tester,
+        const DiscoverToday(
+          levelOpen: true,
+          perDay: 10,
+          perComment: 10,
+          discoverHalf: (sent: 5, cap: 5),
+        ),
+      );
+      expect(find.text('5 of 5'), findsOneWidget);
+      expect(find.textContaining('All 5 from Discover are in'), findsOneWidget);
+    });
+  });
+
   group('a ten-comment day’s halves', () {
     test('parse, and a five-comment day has none', () {
       final FeedCommentsView v = _view(<String, dynamic>{

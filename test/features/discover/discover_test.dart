@@ -258,7 +258,7 @@ void main() {
     await _tap(tester, find.bySemanticsLabel('More for Sample’s post').first);
     await _tap(tester, find.text('Report this post'));
     await _tap(tester, find.text('Spam or selling'));
-    await _tap(tester, find.text('Report'));
+    await _tap(tester, find.text('Send report'));
     expect(repo.writes, contains('report:p1:spam'));
     expect(find.text('Sample Anil'), findsNothing);
   });

@@ -38,9 +38,19 @@ class DiscoverMemberScreen extends ConsumerWidget {
         error: (Object e, _) => Padding(
           padding: const EdgeInsets.all(20),
           child: e is DiscoverNotFound
-              ? Text(
-                  'This member is not in Discover any more.',
-                  style: LandingType.bodyText,
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'This member is not in Discover any more.',
+                      style: LandingType.bodyText,
+                    ),
+                    const SizedBox(height: 8),
+                    QuietButton(
+                      label: 'Back to the feed',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  ],
                 )
               : DiscoverLoadFailed(
                   onRetry: () =>
@@ -147,7 +157,15 @@ class _Body extends ConsumerWidget {
                 ? 'Show me this member again'
                 : 'Don’t show me this member',
             busy: busy,
-            onPressed: busy ? null : () => act.hide(p.key, hide: !page.hidden),
+            onPressed: busy
+                ? null
+                : () async {
+                    final bool hide = !page.hidden;
+                    final NavigatorState nav = Navigator.of(context);
+                    final bool ok = await act.hide(p.key, hide: hide);
+                    // Hidden: back to the feed, as the web does.
+                    if (ok && hide && nav.mounted) nav.maybePop();
+                  },
           ),
         ),
         if (pending.error != null)

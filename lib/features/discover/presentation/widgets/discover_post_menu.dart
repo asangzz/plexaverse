@@ -36,22 +36,20 @@ class _DiscoverPostMenuState extends ConsumerState<DiscoverPostMenu> {
     final String? reason = _reason;
     if (reason == null) return;
     final NavigatorState nav = Navigator.of(context);
-    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
-      context,
-    );
+    final BuildContext root = nav.context;
     final bool ok = await ref
         .read(discoverSocialActionsProvider.notifier)
         .report(widget.post, reason);
     if (!mounted || !ok) return;
     nav.pop();
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text(
-          'You won’t see ${widget.post.author.firstName} in Discover any '
-          'more. An admin reads every report.',
-        ),
-      ),
-    );
+    if (root.mounted) {
+      showLandingToast(
+        root,
+        'Thanks — we will look. You won’t see '
+        '${widget.post.author.firstName} in Discover any more. An admin '
+        'reads every report.',
+      );
+    }
   }
 
   @override
@@ -95,7 +93,7 @@ class _DiscoverPostMenuState extends ConsumerState<DiscoverPostMenu> {
       description: 'Why? Reporting also hides $first for you.',
       footer: <Widget>[
         PrimaryButton(
-          label: 'Report',
+          label: 'Send report',
           busy: busy,
           onPressed: _reason == null || busy ? null : _report,
         ),

@@ -238,6 +238,41 @@ class FeedDiscoverCard extends StatelessWidget {
   }
 }
 
+/// Discover's way in on a five-comment day (the web's DiscoverBox): a
+/// comment posted from there and marked "I've posted it" lands here as one
+/// of today's, with no link to paste.
+class FeedDiscoverBox extends StatelessWidget {
+  const FeedDiscoverBox({super.key});
+
+  @override
+  Widget build(BuildContext context) => LandingPanel(
+    tone: PanelTone.glass,
+    radius: 24,
+    padding: const EdgeInsets.all(18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Semantics(
+          header: true,
+          child: Text('Or comment from Discover', style: LandingType.h3),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Posts by Plexaverse members who post regularly, with a comment '
+          'drafted for you. Post it on LinkedIn, tap “I’ve posted it”, and it '
+          'counts here — no link to paste. One per member a day.',
+          style: LandingType.bodyText,
+        ),
+        const SizedBox(height: 12),
+        GhostButton(
+          label: 'Open Discover',
+          onPressed: () => context.push(ZaveRoutes.discover),
+        ),
+      ],
+    ),
+  );
+}
+
 /// The learner's own half is in; the rest come from Discover.
 class FeedOwnHalfFull extends StatelessWidget {
   const FeedOwnHalfFull({required this.cap, super.key});

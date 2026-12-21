@@ -141,6 +141,7 @@ class ContestFeedCommentsPage extends ConsumerWidget {
             ),
           ),
         body,
+        if (open && halves == null) const FeedDiscoverBox(),
         if (open) const ContestSkipLevel(kind: PathNodeKind.feedComments),
         // The form first, so the field is in reach; the why and the bar
         // for "valuable" follow it.

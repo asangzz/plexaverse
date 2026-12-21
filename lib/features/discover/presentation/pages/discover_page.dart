@@ -185,8 +185,16 @@ class _FeedBody extends ConsumerWidget {
                     'No member posts this week yet',
                     style: LandingType.body(16, weight: FontWeight.w700),
                   ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'As members publish to LinkedIn through Plexaverse, their '
+                    'posts show up here. Follow people in your field so '
+                    'theirs come first.',
+                    textAlign: TextAlign.center,
+                    style: LandingType.small,
+                  ),
                   const SizedBox(height: 12),
-                  GhostButton(label: 'Find people', onPressed: onFindPeople),
+                  PrimaryButton(label: 'Find people', onPressed: onFindPeople),
                 ],
               ),
             ),
@@ -248,9 +256,24 @@ class _PeopleBody extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
           if (list.isEmpty)
-            Text(
-              'You’re following everyone active right now',
-              style: LandingType.bodyText,
+            LandingPanel(
+              tone: PanelTone.glass,
+              radius: 26,
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'You’re following everyone active right now',
+                    style: LandingType.body(16, weight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'New members who post will show up here.',
+                    style: LandingType.small,
+                  ),
+                ],
+              ),
             )
           else
             for (final DiscoverPerson p in list) ...<Widget>[

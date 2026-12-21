@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../../core/ui/zave/zave_image.dart';
 import '../../../../core/ui/widgets/open_link.dart';
 import '../../application/discover_controllers.dart';
 import 'discover_comment_sheet.dart';
@@ -120,24 +121,46 @@ class _DiscoverPostCardState extends ConsumerState<DiscoverPostCard> {
                 color: LandingColors.ink88,
               ),
             ),
-            if (!_expanded && post.text.length > 220)
+            if (post.text.length > 220)
               Semantics(
                 button: true,
-                label: 'Read all of $first’s post',
+                label: _expanded
+                    ? 'Show less of $first’s post'
+                    : 'Read all of $first’s post',
+                excludeSemantics: true,
                 child: GestureDetector(
-                  onTap: () => setState(() => _expanded = true),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Text(
-                      'Read more',
-                      style: LandingType.body(
-                        14,
-                        weight: FontWeight.w600,
-                      ).copyWith(decoration: TextDecoration.underline),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _expanded = !_expanded),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 1,
+                      child: Text(
+                        _expanded ? 'See less' : 'Read more',
+                        style: LandingType.body(
+                          14,
+                          weight: FontWeight.w600,
+                        ).copyWith(decoration: TextDecoration.underline),
+                      ),
                     ),
                   ),
                 ),
               ),
+            // Our own Storage image only (the server sends no other host).
+            if (post.imageUrl != null) ...<Widget>[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: AspectRatio(
+                  aspectRatio: 4 / 5,
+                  child: ZaveImage(
+                    source: post.imageUrl,
+                    tone: ZaveImageTone.quiet,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             if (mine != null)
               _Commented(mine: mine, url: post.linkedinUrl)

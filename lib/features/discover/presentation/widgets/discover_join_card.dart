@@ -140,6 +140,8 @@ class _DiscoverJoinCardState extends ConsumerState<DiscoverJoinCard> {
                 ],
               ),
             ),
+          Text(kDiscoverCountsLine, style: LandingType.small),
+          const SizedBox(height: 10),
           if (!m.hasLinkedin) ...<Widget>[
             Text(
               'Your posts appear here once you publish through a connected '

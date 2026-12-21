@@ -456,7 +456,10 @@ class DiscoverCommentController extends _$DiscoverCommentController {
         result: r,
       );
       ref.read(discoverFeedControllerProvider.notifier).applyClaim(postId, r);
-      ref.invalidate(discoverActivityProvider);
+      ref
+        ..invalidate(discoverActivityProvider)
+        // A member page open behind the sheet shows the claim too.
+        ..invalidate(discoverMemberProvider);
       // A counted comment moves the comments level and the levels' standing.
       if (r.counted) {
         ref.invalidate(feedCommentsProvider);

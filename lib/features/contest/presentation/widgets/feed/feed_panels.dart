@@ -81,7 +81,9 @@ class FeedCommentsDone extends StatelessWidget {
             Text(feedWarningLine(view.penalty), style: LevelType.meta),
             const SizedBox(height: 6),
             Text(
-              'Five new comments count on each day of the levels.',
+              view.perDay == 5
+                  ? 'Five new comments count on each day of the levels.'
+                  : '${view.perDay} new comments count on each day of the levels.',
               style: LevelType.meta,
             ),
             const SizedBox(height: 20),

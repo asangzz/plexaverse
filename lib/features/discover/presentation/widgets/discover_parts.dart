@@ -23,9 +23,37 @@ class DiscoverTodayStrip extends StatelessWidget {
     final int of = today.of;
     final int sent = today.sent.clamp(0, of);
     final int left = (of - sent).clamp(0, of);
-    final String label = today.discoverHalf != null
+    final bool half = today.discoverHalf != null;
+    final String label = half
         ? 'Today’s comments from Discover'
         : 'Today’s valuable comments';
+    // Not a day the comments level is on offer (or not in a round): no
+    // count, only why (the web's TodayCard).
+    if (!today.levelOpen) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: LandingColors.glass,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: LandingColors.glassLine),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              label,
+              style: LandingType.mono(12, color: LandingColors.ink62),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Comments count toward your levels on days they offer “Post 10 '
+              'valuable comments”. They still help your network today.',
+              style: LandingType.small,
+            ),
+          ],
+        ),
+      );
+    }
     return Semantics(
       container: true,
       label: '$sent of $of comments counted today',
@@ -88,10 +116,14 @@ class DiscoverTodayStrip extends StatelessWidget {
               left > 0
                   ? '$left more today, ${today.perComment} XP each. One per '
                         'member a day.'
-                  : 'Comment as much as you like. Only $of a day earn XP.',
+                  : half
+                  ? 'All $of from Discover are in for today. Your own '
+                        'comments are on the comments level.'
+                  : 'All $of are in for today. You can still comment — it '
+                        'helps your network — it just won’t count.',
               style: LandingType.small,
             ),
-            if (today.levelOpen && onOpenLevel != null) ...<Widget>[
+            if (onOpenLevel != null) ...<Widget>[
               const SizedBox(height: 6),
               QuietButton(
                 label: 'Open today’s comments level',
@@ -133,6 +165,8 @@ class DiscoverHowItWorks extends StatelessWidget {
             padding: const EdgeInsets.only(top: 4),
             child: Text('${i + 1}. ${_steps[i]}', style: LandingType.small),
           ),
+        const SizedBox(height: 10),
+        Text(kDiscoverCountsLine, style: LandingType.small),
       ],
     ),
   );
