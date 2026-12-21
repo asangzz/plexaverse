@@ -542,14 +542,16 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     );
     final DateTime? at = choice?.when;
     if (at == null) return;
-    try {
-      await ref.read(postLibraryProvider.notifier).approveAt(post.id, at);
-      ref.invalidate(postDetailProvider(widget.postId));
-      ref.invalidate(postTabCountProvider);
-      _toast('Approved. It goes out at the time you picked.');
-    } on Object {
-      _toast('Could not approve that post.');
-    }
+    // The post's own controller: it sends the write whether or not the
+    // library list behind this page was ever loaded.
+    final Object? problem = await _actions.approveAt(at);
+    if (!mounted) return;
+    ref.invalidate(postTabCountProvider);
+    _toast(
+      problem == null
+          ? 'Approved. It goes out at the time you picked.'
+          : 'Could not approve that post.',
+    );
   }
 
   // ── Edit ────────────────────────────────────────────────────────────────

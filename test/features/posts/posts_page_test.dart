@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plexaverse/core/config/env.dart';
 import 'package:plexaverse/core/ui/landing/landing_kit.dart';
+import 'package:plexaverse/features/posts/application/post_library_controllers.dart';
 import 'package:plexaverse/features/posts/data/post_library_repositories.dart';
 import 'package:plexaverse/features/posts/domain/post_library_repository.dart';
 import 'package:plexaverse/features/posts/presentation/pages/post_detail_page.dart';
@@ -208,6 +209,75 @@ void main() {
     );
   });
 
+  testWidgets('one failed post: Try again reaches the server with no list '
+      'loaded', (WidgetTester tester) async {
+    final _Repo repo = await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          'f1',
+          PostLibraryStatus.failed,
+          title: 'Stuck',
+          failure: PostFailure(kind: 'refused', at: now),
+        ),
+      ]),
+      home: const PostDetailPage(postId: 'f1'),
+    );
+    await tester.ensureVisible(find.text('Try again'));
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(repo.published, <String>['f1']);
+    expect(find.text('Published to LinkedIn.'), findsOneWidget);
+  });
+
+  group('writes are sent even when the library list is not loaded', () {
+    ProviderContainer container(_Repo repo) {
+      final ProviderContainer c = ProviderContainer(
+        overrides: [postLibraryRepositoryProvider.overrideWithValue(repo)],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('the library: approveAt and publish', () async {
+      final _Repo repo = _Repo(<LibraryPost>[
+        post('a1', PostLibraryStatus.pendingApproval),
+      ]);
+      final ProviderContainer c = container(repo);
+      final DateTime at = now.add(const Duration(days: 2));
+      final PostLibrary library = c.read(postLibraryProvider.notifier);
+      expect(c.read(postLibraryProvider).value, isNull);
+
+      await library.approveAt('a1', at);
+      await library.publish('a1');
+
+      expect(repo.updated, <String>['a1']);
+      expect(repo.times, <DateTime?>[at]);
+      expect(repo.published, <String>['a1']);
+    });
+
+    test('one post: approveAt goes through its own controller', () async {
+      final _Repo repo = _Repo(<LibraryPost>[
+        post('a1', PostLibraryStatus.failed),
+      ]);
+      final ProviderContainer c = container(repo);
+      final DateTime at = now.add(const Duration(days: 2));
+
+      final Object? problem = await c
+          .read(postDetailActionProvider('a1').notifier)
+          .approveAt(at);
+
+      expect(problem, isNull);
+      expect(repo.updated, <String>['a1']);
+      expect(repo.times, <DateTime?>[at]);
+      expect(
+        c.read(postDetailProvider('a1')).value?.status,
+        PostLibraryStatus.approved,
+      );
+      expect(c.read(postDetailActionProvider('a1')), isNull);
+    });
+  });
+
   test('tile words follow the web', () {
     final LibraryPost tagged = post(
       'x',
@@ -231,6 +301,8 @@ class _Repo implements PostLibraryRepository {
   final List<LibraryPost> posts;
   final List<String> updated = <String>[];
   final List<String> deleted = <String>[];
+  final List<String> published = <String>[];
+  final List<DateTime?> times = <DateTime?>[];
 
   @override
   Future<PostPage> fetchPage({
@@ -265,12 +337,16 @@ class _Repo implements PostLibraryRepository {
     bool clearSchedule = false,
   }) async {
     updated.add(id);
+    times.add(scheduledFor);
     final LibraryPost p = posts.firstWhere((LibraryPost p) => p.id == id);
     return p.copyWith(status: status ?? p.status);
   }
 
   @override
-  Future<String?> publish(String id) async => null;
+  Future<String?> publish(String id) async {
+    published.add(id);
+    return null;
+  }
 
   @override
   Future<void> delete(String id) async => deleted.add(id);

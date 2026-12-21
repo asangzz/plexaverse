@@ -96,32 +96,29 @@ class FailedCard extends ConsumerStatefulWidget {
 }
 
 class _FailedCardState extends ConsumerState<FailedCard> {
-  bool _publishing = false;
-  bool _picking = false;
   ({bool ok, String text})? _message;
 
   LibraryPost get post => widget.post;
 
+  // Both actions run on the post's own controller (PostDetail, by its server
+  // id), which calls the server whether or not the library list is loaded and
+  // then folds the result into the list. Through the library's controller a
+  // post's own page opened with no list loaded sent nothing and said it had.
+  PostDetailAction get _actions =>
+      ref.read(postDetailActionProvider(post.id).notifier);
+
   Future<void> _publish() async {
-    setState(() {
-      _publishing = true;
-      _message = null;
-    });
-    try {
-      await ref.read(postLibraryProvider.notifier).publish(post.id);
-      ref.invalidate(postDetailProvider(post.id));
-      if (mounted) {
-        setState(() => _message = (ok: true, text: 'Published to LinkedIn.'));
-      }
-    } on Object {
-      if (mounted) {
-        setState(
-          () => _message = (ok: false, text: 'Could not publish that post.'),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _publishing = false);
-    }
+    setState(() => _message = null);
+    final ({String? url, Object? error}) outcome = await _actions.publish();
+    // The card leaves the tree once the post is no longer failed, so the
+    // ref may already be gone.
+    if (!mounted) return;
+    ref.invalidate(postTabCountProvider);
+    setState(
+      () => _message = outcome.error == null
+          ? (ok: true, text: 'Published to LinkedIn.')
+          : (ok: false, text: 'Could not publish that post.'),
+    );
   }
 
   Future<void> _pick() async {
@@ -135,29 +132,17 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     );
     final DateTime? at = choice?.when;
     if (at == null || !mounted) return;
-    setState(() {
-      _picking = true;
-      _message = null;
-    });
-    try {
-      await ref.read(postLibraryProvider.notifier).approveAt(post.id, at);
-      if (mounted) {
-        setState(
-          () => _message = (
-            ok: true,
-            text: 'Approved. It goes out at the time you picked.',
-          ),
-        );
-      }
-    } on Object {
-      if (mounted) {
-        setState(
-          () => _message = (ok: false, text: 'Could not change the schedule.'),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _picking = false);
-    }
+    setState(() => _message = null);
+    final Object? problem = await _actions.approveAt(at);
+    // The card leaves the tree once the post is no longer failed, so the
+    // ref may already be gone.
+    if (!mounted) return;
+    ref.invalidate(postTabCountProvider);
+    setState(
+      () => _message = problem == null
+          ? (ok: true, text: 'Approved. It goes out at the time you picked.')
+          : (ok: false, text: 'Could not change the schedule.'),
+    );
   }
 
   @override
@@ -178,7 +163,10 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     final bool noAccountNow = accountsKnown && accounts.requireValue.isEmpty;
     final bool connectedNow = accountsKnown && !noAccountNow;
     final bool needsReconnect = reconnectKind && !connectedNow;
-    final bool busy = _publishing || _picking;
+    final PostDetailOp? running = ref.watch(postDetailActionProvider(post.id));
+    final bool busy = running != null;
+    final bool publishing = running == PostDetailOp.publish;
+    final bool picking = running == PostDetailOp.schedule;
 
     final List<Widget> body = <Widget>[];
     if (detail.hasError && !detail.hasValue) {
@@ -310,10 +298,10 @@ class _FailedCardState extends ConsumerState<FailedCard> {
             children: <Widget>[
               Expanded(
                 child: PrimaryButton(
-                  label: _publishing
+                  label: publishing
                       ? 'Publishing…'
                       : (reconnectKind ? 'Publish now' : 'Try again'),
-                  busy: _publishing,
+                  busy: publishing,
                   size: LandingButtonSize.lg,
                   expand: true,
                   onPressed: busy ? null : _publish,
@@ -323,7 +311,7 @@ class _FailedCardState extends ConsumerState<FailedCard> {
               Expanded(
                 child: GhostButton(
                   label: 'Pick a time',
-                  busy: _picking,
+                  busy: picking,
                   size: LandingButtonSize.lg,
                   expand: true,
                   onPressed: busy ? null : _pick,
