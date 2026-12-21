@@ -134,6 +134,19 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
           onPressed: s.resending ? null : _controller.resend,
         ),
       ),
+      if (s.resent && r == null)
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            'Sent again.',
+            textAlign: TextAlign.center,
+            style: LandingType.body(
+              13,
+              height: 1.5,
+              color: LandingColors.ink62,
+            ),
+          ),
+        ),
     ];
   }
 }

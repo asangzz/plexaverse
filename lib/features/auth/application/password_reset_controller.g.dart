@@ -48,7 +48,7 @@ final class PasswordResetControllerProvider
 }
 
 String _$passwordResetControllerHash() =>
-    r'556277f37bfec5ee44cc12de19f8aa784dfa79a1';
+    r'f9437d5d1f2cb2a2895a32a7411b94fe1c94ff58';
 
 /// The reset-request flow: one send at a time, and a resend from "Check
 /// your email" that stays on it.

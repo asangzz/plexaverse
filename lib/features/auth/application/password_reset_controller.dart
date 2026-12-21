@@ -20,10 +20,18 @@ final class PasswordResetAsking extends PasswordResetState {
 
 /// "Check your email" for [email].
 final class PasswordResetSent extends PasswordResetState {
-  const PasswordResetSent(this.email, {this.resending = false, this.refusal});
+  const PasswordResetSent(
+    this.email, {
+    this.resending = false,
+    this.resent = false,
+    this.refusal,
+  });
 
   final String email;
   final bool resending;
+
+  /// A resend went: "Sent again." under the link, as the web says it.
+  final bool resent;
   final PasswordResetRefusal? refusal;
 }
 
@@ -64,7 +72,7 @@ class PasswordResetController extends _$PasswordResetController {
     state = PasswordResetSent(now.email, resending: true);
     try {
       await ref.read(passwordResetRepositoryProvider).requestLink(now.email);
-      if (ref.mounted) state = PasswordResetSent(now.email);
+      if (ref.mounted) state = PasswordResetSent(now.email, resent: true);
     } on PasswordResetRefusal catch (r) {
       if (ref.mounted) state = PasswordResetSent(now.email, refusal: r);
     }
