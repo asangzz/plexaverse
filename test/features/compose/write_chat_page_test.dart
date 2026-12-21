@@ -86,6 +86,8 @@ void main() {
       // Folded behind "Steal one", as on the web.
       expect(find.text('Read its structure'), findsNothing);
       await tester.ensureVisible(find.text('Steal one'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Steal one'));
       await tester.tap(find.text('Steal one'));
       await tester.pump();
       expect(find.text('Read its structure'), findsOneWidget);

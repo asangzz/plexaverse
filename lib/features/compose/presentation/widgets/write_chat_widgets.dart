@@ -502,6 +502,7 @@ class StructureWriteBar extends StatelessWidget {
         children: <Widget>[
           PrimaryButton(
             label: 'Write my post',
+            size: LandingButtonSize.lg,
             expand: true,
             onPressed: disabled ? null : onWrite,
           ),
@@ -549,6 +550,20 @@ class _StructureTile extends StatelessWidget {
               .map((String s) => s.trim())
               .where((String s) => s.isNotEmpty)
               .toList();
+    // The board's card (LandingChatWriteShape): the top pick 18×20 / 24,
+    // a row card 16 / 22; chosen, a 2px white edge on white 8%.
+    final bool top = onTap == null;
+    final List<String> kicker = <String>[
+      if (structure.own)
+        'Yours'
+      else if (structure.badge.isNotEmpty)
+        structure.badge,
+      if (structure.hookLabel.isNotEmpty) structure.hookLabel,
+    ];
+    final String meta = <String>[
+      structure.savedLine ?? structure.sourceLine,
+      structure.lengthLine,
+    ].where((String s) => s.isNotEmpty).join(' \u00b7 ');
     return LandingPressable(
       enabled: onTap != null,
       selected: selected,
@@ -556,10 +571,14 @@ class _StructureTile extends StatelessWidget {
           '${structure.name}${structure.own ? ', yours' : ''}. ${structure.sequence}${recommended || tag != null ? '. Recommended' : ''}',
       onTap: onTap ?? () {},
       builder: (BuildContext context, bool pressed) => Container(
-        padding: const EdgeInsets.all(14),
+        padding: top
+            ? const EdgeInsets.symmetric(horizontal: 20, vertical: 18)
+            : const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: pressed ? LandingColors.ghostHover : LandingColors.glass,
-          borderRadius: BorderRadius.circular(20),
+          color: selected
+              ? const Color(0x14FFFFFF)
+              : (pressed ? LandingColors.ghostHover : LandingColors.glass),
+          borderRadius: BorderRadius.circular(top ? 24 : 22),
           border: Border.all(
             color: selected ? LandingColors.white : LandingColors.glassLine,
             width: selected ? 2 : 1,
@@ -587,56 +606,81 @@ class _StructureTile extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
             ],
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    structure.own
-                        ? 'Yours'
-                        : (structure.hookLabel.isNotEmpty
-                              ? structure.hookLabel
-                              : structure.badge),
-                    style: LandingType.mono(11, color: LandingColors.ink50),
-                  ),
+            if (kicker.isNotEmpty) ...<Widget>[
+              Text(
+                kicker.join(' \u00b7 '),
+                style: LandingType.mono(
+                  12,
+                  lineHeight: 18,
+                  color: LandingColors.ink50,
                 ),
-                if (selected) const LandingIcon(LandingIcons.check, size: 16),
-              ],
-            ),
-            const SizedBox(height: 6),
+              ),
+              const SizedBox(height: 10),
+            ],
             Text(
               structure.name,
-              maxLines: 2,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: LandingType.body(
-                15,
-                weight: FontWeight.w700,
-                lineHeight: 21,
+              style: LandingType.display(
+                top ? 19 : 18,
+                em: -0.03,
+                height: top ? 1.15 : 1.2,
               ),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 4,
-              runSpacing: 4,
-              children: <Widget>[
-                for (int i = 0; i < steps.length && i < 6; i++)
-                  Text(
-                    i < steps.length - 1 && i < 5 ? '${steps[i]} →' : steps[i],
-                    style: LandingType.body(12, color: LandingColors.ink62),
-                  ),
-              ],
-            ),
+            if (steps.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 5,
+                runSpacing: 5,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  for (int i = 0; i < steps.length && i < 6; i++) ...<Widget>[
+                    if (i > 0)
+                      ExcludeSemantics(
+                        child: Text(
+                          '\u2192',
+                          style: LandingType.body(
+                            12,
+                            color: LandingColors.ink50,
+                          ),
+                        ),
+                      ),
+                    _StepPill(steps[i]),
+                  ],
+                ],
+              ),
+            ],
+            if (meta.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 10),
+              Text(
+                meta,
+                style: LandingType.body(
+                  13,
+                  height: 1.5,
+                  color: LandingColors.ink55,
+                ),
+              ),
+            ],
             if (recommended &&
                 reason != null &&
                 reason!.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 8),
-              Text(
-                'Why: $reason',
+              const SizedBox(height: 10),
+              Text.rich(
+                TextSpan(
+                  children: <InlineSpan>[
+                    const TextSpan(
+                      text: 'Why: ',
+                      style: TextStyle(color: LandingColors.ink55),
+                    ),
+                    TextSpan(text: reason),
+                  ],
+                ),
                 style: LandingType.body(
-                  13,
-                  lineHeight: 19,
-                  color: LandingColors.ink62,
+                  14,
+                  height: 1.55,
+                  color: LandingColors.ink88,
                 ),
               ),
             ],
@@ -645,6 +689,34 @@ class _StructureTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One step of a shape: the board's glass pill (26 high, 12px, 600).
+class _StepPill extends StatelessWidget {
+  const _StepPill(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 26),
+    padding: const EdgeInsets.symmetric(horizontal: 9),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: LandingColors.glass,
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: LandingColors.glassLine),
+    ),
+    child: Text(
+      label,
+      maxLines: 1,
+      style: LandingType.body(
+        12,
+        weight: FontWeight.w600,
+        color: LandingColors.ink88,
+      ),
+    ),
+  );
 }
 
 class _StealPanel extends StatefulWidget {
