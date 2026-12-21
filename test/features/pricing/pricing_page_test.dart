@@ -212,10 +212,10 @@ void main() {
     expect(says(tester, 'Then ₹399 a month from '), isTrue);
     expect(says(tester, 'Stop autopay any time.'), isTrue);
     expect(says(tester, 'India · GST included'), isTrue);
-    // No consistency reward on an offer this app cannot read one from: one
-    // price, no ladder.
-    expect(text, contains('One plan pays for the AI features.'));
-    expect(text, isNot(contains('The same plan at every price.')));
+    // The mock offer carries the consistency reward: the ladder is drawn
+    // beside it, as on the web.
+    expect(text, contains('The same plan at every price.'));
+    expect(text, contains('Every day, 100%'));
     // The old Subscriptions copy is gone.
     expect(text, isNot(contains('Monthly plan')));
     expect(text, isNot(contains('Renews every month')));
@@ -450,6 +450,66 @@ void main() {
     // Nothing to buy: the mandate is running.
     expect(text, contains('UPI AutoPay is on'));
     expect(text, isNot(contains('Start for ₹1')));
+  });
+
+  testWidgets('beside an autopay offer that carries the reward, the ladder '
+      'is priced from the offer, and says to set up UPI AutoPay first', (
+    WidgetTester tester,
+  ) async {
+    final _Pricing pricing = await declared(
+      _Pricing(
+        config: PaymentConfig(
+          indiaTokenAutopay: true,
+          tokenOffer: TokenOffer(
+            kind: MandateKind.trial,
+            registrationPaise: 100,
+            registrationRefunded: true,
+            monthlyPaise: 39900,
+            maxAmountPaise: 39900,
+            freeDays: 30,
+            copyVersion: kAutopayCheckoutCopyVersion,
+            firstChargeAt: DateTime.now().add(const Duration(days: 30)),
+            consistencyReward: const TokenOfferReward(
+              consented: false,
+              minDays: 20,
+              thresholdPct: 75,
+            ),
+          ),
+        ),
+      ),
+    );
+    await pump(
+      tester,
+      pricing: pricing,
+      meter: const ConsistencyView(
+        state: ConsistencyState.measuring,
+        percent: 82,
+      ),
+    );
+
+    final List<String> text = allText(tester);
+    expect(text, contains('The same plan at every price.'));
+    expect(text, contains('Under 75%'));
+    expect(text, contains('At 75%'));
+    expect(text, contains('₹100'));
+    expect(text, contains('At 90%'));
+    expect(text, contains('₹40'));
+    expect(text, contains('Every day, 100%'));
+    expect(text, contains('₹1'));
+    expect(text.any((String l) => l.contains('you are here')), isFalse);
+    expect(
+      text,
+      contains(
+        '“Use my consistency to set my monthly price” is off, so a month is '
+        'the plan price. Set up UPI AutoPay, then switch it on in Settings → '
+        'Billing.',
+      ),
+    );
+    // The offer is still the button.
+    expect(text, contains('Start my free month'));
+    for (final String line in text) {
+      expect(RegExp(r'\bXP\b').hasMatch(line), isFalse, reason: line);
+    }
   });
 
   testWidgets('with the reward switched off, nobody is told a price they '

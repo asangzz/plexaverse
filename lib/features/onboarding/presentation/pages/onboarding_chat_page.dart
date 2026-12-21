@@ -6,8 +6,11 @@ import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
 import '../../../auth/application/sign_out_controller.dart';
 import '../../../contest/domain/levels_words.dart';
+import '../../../pricing/application/billing_state_controller.dart';
+import '../../../pricing/domain/billing_state.dart';
 import '../../../settings/application/settings_controllers.dart';
 import '../../../settings/domain/settings_entities.dart';
+import '../../../settings/presentation/widgets/gstin_section.dart';
 import '../../../settings/presentation/widgets/account_section.dart'
     show confirmDeleteAccount;
 import '../../application/onboarding_chat_controller.dart';
@@ -394,6 +397,23 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
         busy: chat.planBusy,
         error: chat.planError,
         sheetUnfinished: chat.planSheetUnfinished,
+        confirming: chat.planConfirming,
+        onCarryOn: () => controller.carryOnWhileConfirming(),
+        company: chat.answers.isCompany,
+        // The optional buyer GSTIN, beside an India payment.
+        gstinLine: chat.planOffer?.isIndia ?? false
+            ? Consumer(
+                builder: (BuildContext context, WidgetRef ref, Widget? _) {
+                  final BillingState? state = ref
+                      .watch(billingStateProvider)
+                      .value;
+                  return GstinCheckoutLine(
+                    isIndia: state?.isIndia ?? false,
+                    stateCode: state?.stateCode,
+                  );
+                },
+              )
+            : null,
         onStart: () => controller.startPlan(),
         onRetry: () => controller.retryPlanOffer(),
         // The State, asked in place of the button before the checkout opens

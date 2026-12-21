@@ -341,3 +341,89 @@ abstract final class AutopayCheckoutCopy {
       'Autopay requested. We are confirming it with your bank — there is no '
       'need to pay again.';
 }
+
+/// A paragraph cut at its sentences, every character kept (joined by one
+/// space it is the paragraph) — the web's `sentencesOf`
+/// (components/onboarding/RewardRulesScreen.tsx): a sentence ends at `.`,
+/// `!` or `?` followed by space and a capital.
+List<String> sentencesOf(String text) {
+  final List<String> out = <String>[];
+  final RegExp end = RegExp(r'[.!?]\s+(?=[A-Z])');
+  int from = 0;
+  for (final RegExpMatch m in end.allMatches(text)) {
+    out.add(text.substring(from, m.start + 1));
+    from = m.end;
+  }
+  out.add(text.substring(from));
+  return out;
+}
+
+/// One row of the plan step's "Your payments" timeline.
+typedef PaymentRow = ({String when, String what});
+
+/// The plan step's "Your payments" timeline — the web's `paymentTimeline`
+/// (components/onboarding/PlanStep.tsx, LandingOnbPlan): TODAY, TILL the day
+/// before the first payment, and the first payment's day, each row one of
+/// the plan's own sentences ([registrationLine], [autopayTerms]) word for
+/// word and in order. [after] is what is left of the terms — how to stop
+/// autopay and what a stop in the free month does — shown under the list.
+///
+/// Only for a free month whose ₹1 comes back and whose first payment has a
+/// date; null for every other registration (they keep the paragraphs).
+({List<PaymentRow> rows, String after})? paymentTimeline(
+  PlanOffer o, {
+  DateTime? now,
+}) {
+  final DateTime? first = o.firstChargeAt;
+  if (!o.recurring ||
+      o.kind != MandateKind.trial ||
+      !o.registrationRefunded ||
+      first == null ||
+      o.keptTrialEndsAt != null) {
+    return null;
+  }
+  final String? registration = registrationLine(o);
+  if (registration == null) return null;
+  final List<String> reg = sentencesOf(registration);
+  final List<String> terms = sentencesOf(autopayTerms(o, now: now));
+  if (reg.length != 2 || terms.length < 2) return null;
+  return (
+    rows: <PaymentRow>[
+      (when: 'TODAY', what: reg[0]),
+      (
+        when: 'TILL ${istDay(first.subtract(const Duration(days: 1)))}'
+            .toUpperCase(),
+        what: reg[1],
+      ),
+      (when: istDay(first).toUpperCase(), what: terms[0]),
+    ],
+    after: terms.sublist(1).join(' '),
+  );
+}
+
+/// The phone boards' one-line plan summary over a state card
+/// (LandingOnbPayInterrupted): "Free for 30 days, then ₹399 a month
+/// including GST" — the web's `planSummaryLine`.
+String planSummaryLine(PlanOffer o) {
+  if (o.kind == MandateKind.trial && o.registrationRefunded) {
+    return 'Free for ${o.freeDays} days, then ₹${inr(o.price)} a month '
+        'including GST';
+  }
+  final ({String figure, String caption}) h = autopayHeadline(o);
+  return '${h.figure} ${h.caption}';
+}
+
+/// What the plan step says when its checkout sheet closed before it was
+/// approved (LandingOnbPayInterrupted) — the web's words.
+({String title, String body}) sheetClosedCopy({required bool autopay}) =>
+    autopay
+    ? (
+        title: 'Your UPI app closed before you approved.',
+        body:
+            'Open it again, or finish on a computer: open plexaverse.com '
+            'there and scan its QR code with your phone’s UPI app.',
+      )
+    : (
+        title: 'The payment window closed before you paid.',
+        body: 'Open it again when you are ready.',
+      );

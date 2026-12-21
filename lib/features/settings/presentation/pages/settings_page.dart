@@ -727,6 +727,7 @@ class _SettingsBillingPageState extends ConsumerState<SettingsBillingPage> {
             preferences: prefs,
             showAllowances: true,
             anchors: _anchors,
+            fromNotice: widget.section == 'debit',
           ),
         ),
       ],

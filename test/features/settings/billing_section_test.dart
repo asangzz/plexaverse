@@ -6,8 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plexaverse/core/network/failure.dart';
 import 'package:plexaverse/core/platform/checkout.dart';
 import 'package:plexaverse/features/pricing/data/pricing_repositories.dart';
+import 'package:plexaverse/features/pricing/domain/consistency_reward.dart';
 import 'package:plexaverse/features/pricing/domain/pricing_repository.dart';
+import 'package:plexaverse/features/settings/application/account_extras_controller.dart';
 import 'package:plexaverse/features/settings/application/settings_controllers.dart';
+import 'package:plexaverse/features/settings/domain/account_extras.dart';
 import 'package:plexaverse/features/settings/domain/settings_repository.dart';
 import 'package:plexaverse/features/settings/presentation/widgets/billing_section.dart';
 
@@ -20,7 +23,18 @@ import 'package:plexaverse/features/settings/presentation/widgets/billing_sectio
 /// The pricing backend for this section: the mandate's status as scripted,
 /// the stop as the server answers it, and the offer the way back reads.
 class _Billing extends FakePricingRepository {
-  _Billing({this.status = const AutopayStatus(), this.after, this.offer});
+  _Billing({
+    this.status = const AutopayStatus(),
+    this.after,
+    this.offer,
+    this.documents = const <TaxDocument>[],
+  });
+
+  /// The account's GST documents, newest first.
+  final List<TaxDocument> documents;
+
+  @override
+  Future<List<TaxDocument>> fetchTaxDocuments() async => documents;
 
   AutopayStatus status;
 
@@ -111,6 +125,7 @@ void main() {
     WidgetTester tester,
     SubscriptionState subscription, {
     _Billing? repo,
+    PlanFacts? facts,
   }) async {
     billing = repo ?? _Billing();
     await tester.pumpWidget(
@@ -122,6 +137,8 @@ void main() {
           // the sheet is the mock flavour's.
           upiAppProbeProvider.overrideWithValue(const AssumeUpiApp()),
           checkoutProvider.overrideWithValue(const MockCheckout()),
+          if (facts != null)
+            planFactsProvider.overrideWith((Ref ref) async => facts),
           accountSnapshotProvider.overrideWith(
             (Ref ref) async => AccountSnapshot(
               user: const AccountIdentity(id: 'u1', name: 'A', email: 'a@b.c'),
@@ -315,9 +332,21 @@ void main() {
         repo: _Billing(status: liveTrial()),
       );
       expect(text, contains('Free month'));
+      // The board's hero: the headline, the first debit's box and what
+      // stopping keeps.
+      expect(text, contains('Free until 16 Dec'));
+      expect(text, contains('16 Dec · first debit'));
+      expect(text, contains('₹399'));
       expect(
         text,
-        contains('Free month until 16 Dec. First payment of ₹399 on 16 Dec.'),
+        contains('Including GST. We send you a notice before it is taken.'),
+      );
+      expect(
+        text,
+        contains(
+          'If you stop, you keep the free month to 16 Dec and no debit is '
+          'taken.',
+        ),
       );
       expect(text, contains('Stop autopay'));
       // The 17 Nov sentence is false under the owner rule of 21 Nov 2026.
@@ -393,12 +422,12 @@ void main() {
       await tester.pump();
       expect(repo.stops, 1);
       text = texts(tester);
+      expect(text, contains('AutoPay is stopped'));
       expect(
         text,
-        contains(
-          'Autopay is stopped. Your UPI app may take a few minutes to show it.',
-        ),
+        contains('You keep the free month to 16 Dec. No debit is taken.'),
       );
+      expect(text, contains('Your UPI app may take a few minutes to show it.'));
       // Not offered the way back in the same breath as the stop.
       expect(text, isNot(contains('Set up AutoPay with ₹399')));
       expect(text, isNot(contains('Stop autopay')));
@@ -425,7 +454,9 @@ void main() {
           ),
         ),
       );
-      expect(texts(tester), contains('Next payment of ₹399 on 16 Jan.'));
+      expect(texts(tester), contains('Paid until 16 Jan'));
+      expect(texts(tester), contains('16 Jan · next debit'));
+      expect(texts(tester), contains('₹399'));
       // A token row says nothing generic about renewing: the panel does.
       expect(texts(tester).any((String l) => l.startsWith('Renews on')), false);
 
@@ -542,10 +573,8 @@ void main() {
           ),
         ),
       );
-      expect(
-        texts(tester),
-        contains('Free month until 16 Dec. First payment of ₹1 on 16 Dec.'),
-      );
+      expect(texts(tester), contains('16 Dec · first debit'));
+      expect(texts(tester), contains('₹1'));
       await tester.tap(find.text('Stop autopay'));
       await tester.pump();
       final List<String> text = texts(tester);
@@ -673,6 +702,329 @@ void main() {
         ),
       );
       expect(text, contains('Try again'));
+    });
+  });
+
+  group('Plan & billing states', () {
+    const SubscriptionState trial = SubscriptionState(
+      status: 'active',
+      paymentMode: 'subscription',
+      entitled: true,
+      entitlementReason: 'subscription_trial',
+    );
+    const SubscriptionState active = SubscriptionState(
+      status: 'active',
+      entitled: true,
+      entitlementReason: 'subscription_active',
+    );
+
+    testWidgets('the free month draws its bar from the first day to the last', (
+      WidgetTester tester,
+    ) async {
+      final DateTime now = DateTime.now();
+      final DateTime start = now.subtract(const Duration(days: 10));
+      final DateTime end = start.add(const Duration(days: 30));
+      await pump(
+        tester,
+        trial,
+        repo: _Billing(
+          status: AutopayStatus(
+            rail: 'token',
+            tokenStatus: 'confirmed',
+            canStop: true,
+            nextChargeAt: end,
+            nextChargeAmountPaise: 39900,
+            monthlyPaise: 39900,
+            accessUntil: end,
+            inTrial: true,
+            trialStartsAt: start,
+            trialEndsAt: end,
+            mandateSetUpAt: start,
+            mandateMaxPaise: 39900,
+          ),
+        ),
+      );
+      final List<String> text = texts(tester);
+      expect(text, contains('Free month'));
+      expect(text.any((String l) => l.startsWith('Free until ')), isTrue);
+      expect(text, contains('Today, ${istDay(now)}'));
+      expect(
+        find.bySemanticsLabel(RegExp(r'^Free month, day 1[01] of 30$')),
+        findsOneWidget,
+      );
+      expect(
+        text,
+        contains(
+          'Set up in your UPI app on ${istDay(start)}, for up to ₹399 a '
+          'month.',
+        ),
+      );
+      expectNoXp(text);
+      expectNoCancelPromise(text);
+    });
+
+    testWidgets('a fixed price is exactly what is taken, with its breakdown', (
+      WidgetTester tester,
+    ) async {
+      await pump(
+        tester,
+        active,
+        repo: _Billing(
+          status: AutopayStatus(
+            rail: 'token',
+            tokenStatus: 'confirmed',
+            canStop: true,
+            nextChargeAt: _jan16,
+            nextChargeAmountPaise: 6000,
+            nextChargeBasePaise: 39900,
+            nextChargePriceFixed: true,
+            monthlyPaise: 39900,
+            accessUntil: _jan16,
+            consistencyReward: const ConsistencyRewardStatus(
+              live: true,
+              consented: true,
+              pricing: 'consistency',
+              breakdown: 'Plan ₹399 − consistency reward 85% = ₹60',
+            ),
+          ),
+        ),
+      );
+      final List<String> text = texts(tester);
+      expect(text, contains('UPI AutoPay on'));
+      expect(text, contains('₹60'));
+      expect(
+        text,
+        contains(
+          'Including GST. Exactly this amount is taken, the same as in our '
+          'notice.',
+        ),
+      );
+      expect(text, contains('Plan ₹399 − consistency reward 85% = ₹60'));
+      expect(text.any((String l) => l.startsWith('at most')), isFalse);
+      // Let the reward card's read of the switch land.
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('after a payment, the last one paid and its invoice', (
+      WidgetTester tester,
+    ) async {
+      await pump(
+        tester,
+        active,
+        repo: _Billing(
+          status: AutopayStatus(
+            rail: 'token',
+            tokenStatus: 'confirmed',
+            canStop: true,
+            nextChargeAt: _jan16,
+            nextChargeAmountPaise: 39900,
+            monthlyPaise: 39900,
+            accessUntil: _jan16,
+          ),
+          documents: <TaxDocument>[
+            TaxDocument(
+              id: 'cn1',
+              kind: TaxDocumentKind.creditNote,
+              number: 'PXC/2627/000002',
+              issuedAt: _dec16,
+              totalPaise: 1000,
+            ),
+            TaxDocument(
+              id: 'inv1',
+              kind: TaxDocumentKind.invoice,
+              number: 'PX/2627/000009',
+              issuedAt: _dec16,
+              totalPaise: 6400,
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      final List<String> text = texts(tester);
+      expect(text, contains('Last paid · ₹64 on ${istDay(_dec16)}'));
+      expect(text, contains('GST invoice PX/2627/000009'));
+      expect(find.bySemanticsLabel('View PX/2627/000009'), findsOneWidget);
+      expect(text.any((String l) => l.contains('PXC/')), isTrue);
+      // Let the reward card's read of the switch land.
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('before the fix with the reward live, the debit is at most '
+        'the plan', (WidgetTester tester) async {
+      await pump(
+        tester,
+        active,
+        repo: _Billing(
+          status: AutopayStatus(
+            rail: 'token',
+            tokenStatus: 'confirmed',
+            canStop: true,
+            nextChargeAt: _jan16,
+            nextChargeAmountPaise: 39900,
+            monthlyPaise: 39900,
+            accessUntil: _jan16,
+            consistencyReward: const ConsistencyRewardStatus(live: true),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      final List<String> text = texts(tester);
+      expect(text, contains('at most ₹399'));
+      expect(
+        text,
+        contains(
+          'Including GST. We fix the amount 3 days before and send you a '
+          'notice that day.',
+        ),
+      );
+      expectNoXp(text);
+    });
+
+    testWidgets('a debit not taken puts the plan on hold, with the bank\'s '
+        'reason and the way back', (WidgetTester tester) async {
+      await pump(
+        tester,
+        const SubscriptionState(status: 'halted', entitled: false),
+        repo: _Billing(
+          status: AutopayStatus(
+            rail: 'token',
+            tokenStatus: 'confirmed',
+            monthlyPaise: 39900,
+            onHold: AutopayHold(
+              since: _jan16,
+              debitAt: _jan16,
+              amountPaise: 6000,
+              reason: AutopayHoldReason.insufficientFunds,
+            ),
+          ),
+          offer: TokenOffer(
+            kind: MandateKind.paid,
+            registrationPaise: 39900,
+            registrationRefunded: false,
+            monthlyPaise: 39900,
+            maxAmountPaise: 39900,
+            freeDays: 0,
+            copyVersion: kAutopayCheckoutCopyVersion,
+          ),
+        ),
+      );
+      await tester.pump();
+      final List<String> text = texts(tester);
+      expect(text, contains('On hold'));
+      expect(text, contains('Your plan is on hold'));
+      expect(
+        text,
+        contains(
+          "The 16 Jan debit of ₹60 was not taken. Your bank's reason: not "
+          'enough money in the account. Nothing was taken, so there is '
+          'nothing to refund.',
+        ),
+      );
+      expect(text, contains('Still open'));
+      expect(text, contains('Stopped until you restart'));
+      expect(text, contains('Set up AutoPay with ₹399'));
+      expect(
+        text,
+        contains(
+          '₹399 including GST, taken now by your UPI app. Your plan restarts '
+          'once it goes through.',
+        ),
+      );
+      expect(text, isNot(contains('Stop autopay')));
+      expectNoXp(text);
+      expectNoCancelPromise(text);
+    });
+
+    testWidgets('a 30-day pass says when it ends, that nothing renews, and how '
+        'to continue with UPI AutoPay', (WidgetTester tester) async {
+      final DateTime start = DateTime.now().subtract(const Duration(days: 5));
+      final DateTime end = start.add(const Duration(days: 30));
+      await pump(
+        tester,
+        const SubscriptionState(
+          status: 'active',
+          paymentMode: 'one_time',
+          entitled: true,
+          entitlementReason: 'recent_purchase',
+        ),
+        repo: _Billing(
+          offer: TokenOffer(
+            kind: MandateKind.paid,
+            registrationPaise: 39900,
+            registrationRefunded: false,
+            monthlyPaise: 39900,
+            maxAmountPaise: 39900,
+            freeDays: 0,
+            copyVersion: kAutopayCheckoutCopyVersion,
+          ),
+          documents: <TaxDocument>[
+            TaxDocument(
+              id: 'inv1',
+              kind: TaxDocumentKind.invoice,
+              number: 'PX/2627/000010',
+              issuedAt: start,
+              totalPaise: 39900,
+            ),
+          ],
+        ),
+        facts: PlanFacts(
+          testAccount: false,
+          entitled: true,
+          reason: 'recent_purchase',
+          accessEndsAt: end,
+          passStartsAt: start,
+          passEndsAt: end,
+          passCurrency: 'INR',
+        ),
+      );
+      await tester.pump();
+      final List<String> text = texts(tester);
+      expect(text, contains('Your pass ends on ${istDay(end)}'));
+      expect(
+        text,
+        contains(
+          '₹399 paid on ${istDay(start)}, including GST. Nothing renews by '
+          'itself.',
+        ),
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(r'^30-day pass, day [56] of 30$')),
+        findsOneWidget,
+      );
+      expect(text, contains('Continue after ${istDay(end)} with UPI AutoPay'));
+      expect(
+        text,
+        contains('You choose; nothing happens unless you set it up.'),
+      );
+      expectNoXp(text);
+    });
+
+    testWidgets('given plan time says nothing is taken for it', (
+      WidgetTester tester,
+    ) async {
+      final DateTime end = DateTime.now().add(const Duration(days: 20));
+      await pump(
+        tester,
+        const SubscriptionState(
+          status: 'active',
+          entitled: true,
+          entitlementReason: 'granted',
+        ),
+        facts: PlanFacts(
+          testAccount: false,
+          entitled: true,
+          reason: 'granted',
+          accessEndsAt: end,
+        ),
+      );
+      await tester.pump();
+      final List<String> text = texts(tester);
+      expect(text, contains('Plan time given'));
+      expect(text, contains('Your plan runs until ${istDay(end)}'));
+      expect(
+        text,
+        contains('Plan time given to you. Nothing is taken for it.'),
+      );
     });
   });
 

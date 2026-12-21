@@ -131,6 +131,10 @@ class AutopayStatus {
     this.nextChargePriceFixed = false,
     this.nextChargeBasePaise,
     this.consistencyReward,
+    this.trialStartsAt,
+    this.mandateSetUpAt,
+    this.mandateMaxPaise,
+    this.onHold,
   });
 
   factory AutopayStatus.fromJson(Map<String, dynamic> json) => AutopayStatus(
@@ -150,6 +154,10 @@ class AutopayStatus {
     consistencyReward: ConsistencyRewardStatus.tryParse(
       json['consistencyReward'],
     ),
+    trialStartsAt: _instant(json['trialStartsAt']),
+    mandateSetUpAt: _instant(json['mandateSetUpAt']),
+    mandateMaxPaise: _paise(json['mandateMaxPaise']),
+    onHold: AutopayHold.tryParse(json['onHold']),
   );
 
   /// `'token'` (UPI AutoPay), `'subscription'` (legacy), or null (no row).
@@ -196,6 +204,19 @@ class AutopayStatus {
   /// (or on a server older than it). Shown only while `live`.
   final ConsistencyRewardStatus? consistencyReward;
 
+  /// Where the free month began (additive, 2 Dec 2026) — the free-month
+  /// bar's first day. Null outside a free month, or from an older server.
+  final DateTime? trialStartsAt;
+
+  /// When the mandate was set up in the UPI app, and the most any one debit
+  /// may take (additive).
+  final DateTime? mandateSetUpAt;
+  final int? mandateMaxPaise;
+
+  /// The plan is on hold: a UPI AutoPay debit was not taken (additive, 2 Dec
+  /// 2026). Null otherwise.
+  final AutopayHold? onHold;
+
   /// A UPI AutoPay account: the only kind Settings → Billing speaks about.
   bool get isToken => rail == 'token';
 
@@ -235,4 +256,48 @@ class StopAutopayResult {
   final bool alreadyStopped;
   final bool inTrial;
   final DateTime? accessUntil;
+}
+
+/// Why a debit was not taken, as far as the bank tells — the server's
+/// `AutopayHoldReason`.
+enum AutopayHoldReason {
+  insufficientFunds,
+  mandateEnded,
+  declined;
+
+  static AutopayHoldReason? parse(Object? wire) => switch (wire) {
+    'insufficient_funds' => AutopayHoldReason.insufficientFunds,
+    'mandate_ended' => AutopayHoldReason.mandateEnded,
+    'declined' => AutopayHoldReason.declined,
+    _ => null,
+  };
+}
+
+/// `onHold` on `GET /autopay/status`: a UPI AutoPay debit was not taken and
+/// the plan stopped (the halted row).
+class AutopayHold {
+  const AutopayHold({
+    required this.since,
+    this.debitAt,
+    this.amountPaise,
+    this.reason,
+  });
+
+  /// Null for anything that is not a hold object with a `since`.
+  static AutopayHold? tryParse(Object? wire) {
+    if (wire is! Map) return null;
+    final DateTime? since = _instant(wire['since']);
+    if (since == null) return null;
+    return AutopayHold(
+      since: since,
+      debitAt: _instant(wire['debitAt']),
+      amountPaise: _paise(wire['amountPaise']),
+      reason: AutopayHoldReason.parse(wire['reason']),
+    );
+  }
+
+  final DateTime since;
+  final DateTime? debitAt;
+  final int? amountPaise;
+  final AutopayHoldReason? reason;
 }

@@ -655,6 +655,10 @@ class FakePricingRepository implements PricingRepository {
         accessUntil: _trialEndsAt,
         inTrial: true,
         trialEndsAt: _trialEndsAt,
+        // The free month's bar and the mandate's set-up line.
+        trialStartsAt: _trialEndsAt?.subtract(const Duration(days: 30)),
+        mandateSetUpAt: _trialEndsAt?.subtract(const Duration(days: 30)),
+        mandateMaxPaise: 39900,
         // The reward as the server shows it for a test account in `shadow`:
         // live, the coming debit not priced yet (the plan price is the most
         // it can be).

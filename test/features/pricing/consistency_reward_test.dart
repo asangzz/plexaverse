@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plexaverse/core/network/dio_client.dart';
 import 'package:plexaverse/core/network/interceptors/error_interceptor.dart';
 import 'package:plexaverse/core/platform/checkout.dart';
-import 'package:plexaverse/core/ui/zave/zave_kit.dart' show ZaveSwitch;
+import 'package:plexaverse/core/ui/landing/landing_kit.dart' show LandingSwitch;
 import 'package:plexaverse/features/contest/application/contest_controllers.dart';
 import 'package:plexaverse/features/contest/domain/contest_consistency.dart';
 import 'package:plexaverse/features/pricing/application/consistency_reward_controller.dart';
@@ -666,7 +666,9 @@ void main() {
         contains('At least 20 days of your consistency counted in the month.'),
       );
       // Never pre-ticked.
-      final ZaveSwitch sw = tester.widget<ZaveSwitch>(find.byType(ZaveSwitch));
+      final LandingSwitch sw = tester.widget<LandingSwitch>(
+        find.byType(LandingSwitch),
+      );
       expect(sw.value, isFalse);
       // Before the fix with the switch off: no figure, but when to switch on.
       expect(text.where((String t) => t.startsWith('Next debit')), isEmpty);
@@ -680,11 +682,9 @@ void main() {
       WidgetTester tester,
     ) async {
       await pump(tester, _Reward(status: _live()));
-      expect(
-        find.text('Next payment on 25 Dec, at most ₹399.'),
-        findsOneWidget,
-      );
-      expect(find.text('Next payment of ₹399 on 25 Dec.'), findsNothing);
+      // The next debit's box: the plan price is the most it can be.
+      expect(find.text('25 Dec · next debit'), findsOneWidget);
+      expect(find.text('at most ₹399'), findsOneWidget);
     });
 
     testWidgets('a failed re-read of the words hides the section', (
@@ -770,7 +770,10 @@ void main() {
       );
       final List<String> text = _texts(tester);
       expect(text, contains('Next debit: about ₹80 on 25 Dec (estimate)'));
-      expect(tester.widget<ZaveSwitch>(find.byType(ZaveSwitch)).value, isTrue);
+      expect(
+        tester.widget<LandingSwitch>(find.byType(LandingSwitch)).value,
+        isTrue,
+      );
       // On: the why and the conditions give way to the switch itself.
       expect(text, isNot(contains('We look only at your own record.')));
     });
@@ -815,7 +818,10 @@ void main() {
         _consentBody(stale: true),
       );
       await pump(tester, server);
-      expect(tester.widget<ZaveSwitch>(find.byType(ZaveSwitch)).value, isFalse);
+      expect(
+        tester.widget<LandingSwitch>(find.byType(LandingSwitch)).value,
+        isFalse,
+      );
       expect(find.text(kStaleConsentLine), findsOneWidget);
     });
 
@@ -823,8 +829,8 @@ void main() {
       WidgetTester tester,
     ) async {
       final _Reward server = await pump(tester, _Reward(status: _live()));
-      await tester.ensureVisible(find.byType(ZaveSwitch));
-      await tester.tap(find.byType(ZaveSwitch));
+      await tester.ensureVisible(find.byType(LandingSwitch));
+      await tester.tap(find.byType(LandingSwitch));
       for (int i = 0; i < 12; i++) {
         await tester.pump();
       }
@@ -832,12 +838,15 @@ void main() {
         'consented': true,
         'wordsVersion': '2026-11-25',
       });
-      expect(tester.widget<ZaveSwitch>(find.byType(ZaveSwitch)).value, isTrue);
+      expect(
+        tester.widget<LandingSwitch>(find.byType(LandingSwitch)).value,
+        isTrue,
+      );
     });
 
     Future<void> flip(WidgetTester tester) async {
-      await tester.ensureVisible(find.byType(ZaveSwitch));
-      await tester.tap(find.byType(ZaveSwitch));
+      await tester.ensureVisible(find.byType(LandingSwitch));
+      await tester.tap(find.byType(LandingSwitch));
       for (int i = 0; i < 12; i++) {
         await tester.pump();
       }
@@ -849,7 +858,10 @@ void main() {
     ) async {
       await pump(tester, _Refusing(status: _live()));
       await flip(tester);
-      expect(tester.widget<ZaveSwitch>(find.byType(ZaveSwitch)).value, isFalse);
+      expect(
+        tester.widget<LandingSwitch>(find.byType(LandingSwitch)).value,
+        isFalse,
+      );
       expect(find.text(kRewardSaveFailed), findsOneWidget);
     });
 
@@ -862,7 +874,7 @@ void main() {
         ..unreadableAfter409 = true;
       await pump(tester, server);
       await flip(tester);
-      expect(find.byType(ZaveSwitch), findsNothing);
+      expect(find.byType(LandingSwitch), findsNothing);
       expect(
         find.text(
           'The words have changed — read them again below, then switch it on.',
@@ -889,7 +901,7 @@ void main() {
       for (int i = 0; i < 12; i++) {
         await tester.pump();
       }
-      expect(find.byType(ZaveSwitch), findsOneWidget);
+      expect(find.byType(LandingSwitch), findsOneWidget);
       expect(find.text(kRewardSaveFailed), findsNothing);
     });
 
@@ -912,7 +924,7 @@ void main() {
         await tester.pump();
         expect(find.text(kRewardSaveFailed), findsNothing);
       }
-      expect(find.byType(ZaveSwitch), findsOneWidget);
+      expect(find.byType(LandingSwitch), findsOneWidget);
     });
 
     testWidgets('a reply lost after the write landed: the switch shows the '
@@ -921,7 +933,10 @@ void main() {
     ) async {
       await pump(tester, _Failing(status: _live()));
       await flip(tester);
-      expect(tester.widget<ZaveSwitch>(find.byType(ZaveSwitch)).value, isTrue);
+      expect(
+        tester.widget<LandingSwitch>(find.byType(LandingSwitch)).value,
+        isTrue,
+      );
       expect(find.text(kRewardSaveFailed), findsNothing);
     });
   });
