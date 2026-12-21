@@ -84,7 +84,9 @@ class InAppNotificationOverlay extends ConsumerStatefulWidget {
   final Widget? child;
 
   /// Invoked with the tapped notification's route (if any).
-  final void Function(String route)? onOpen;
+  /// Gets the banner's title too: a money notice's title is what says it is
+  /// about billing.
+  final void Function(String route, String title)? onOpen;
 
   @override
   ConsumerState<InAppNotificationOverlay> createState() =>
@@ -124,7 +126,7 @@ class _InAppNotificationOverlayState
   void _open(InAppNotification notification) {
     final route = notification.route;
     if (route != null && route.isNotEmpty) {
-      widget.onOpen?.call(route);
+      widget.onOpen?.call(route, notification.title);
     }
     _dismiss();
   }

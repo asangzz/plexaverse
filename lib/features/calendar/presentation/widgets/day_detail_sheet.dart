@@ -6,6 +6,7 @@ import '../../domain/calendar_month.dart';
 import '../../domain/calendar_post.dart';
 import '../calendar_status_ui.dart';
 import 'calendar_kit.dart';
+import '../../../../core/time/account_clock.dart';
 
 /// What the day sheet asks the page to do once it has closed.
 enum DaySheetIntent {
@@ -172,7 +173,7 @@ class _ScheduledRow extends StatelessWidget {
               const SizedBox(width: 12),
               if (at != null)
                 Text(
-                  DateFormat.jm().format(at),
+                  DateFormat.jm().format(AccountClock.wall(at)),
                   style: LandingType.mono(13, color: LandingColors.ink62),
                 ),
             ],

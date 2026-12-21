@@ -4,6 +4,8 @@
 /// Pure: no Flutter, no providers, so each rule is pinned by a plain test.
 library;
 
+import '../../../core/time/account_clock.dart';
+
 const List<String> _weekdaysShort = <String>[
   'Mon',
   'Tue',
@@ -71,7 +73,7 @@ String fullPostTime(DateTime d) =>
 
 /// "Wed 9:00" within the week ahead, else "Wed 9 Dec, 9:00".
 String shortPostTime(DateTime d, {DateTime? now}) {
-  if (_isThisWeek(d, now ?? DateTime.now())) {
+  if (_isThisWeek(d, now ?? AccountClock.nowWall())) {
     return '${_weekdayShort(d)} ${clockTime(d)}';
   }
   return fullPostTime(d);
@@ -80,7 +82,7 @@ String shortPostTime(DateTime d, {DateTime? now}) {
 /// The header's mono line: "Wednesday’s post · 9:00" within the week ahead,
 /// else "Your post · Wed 9 Dec, 9:00".
 String postSlotLabel(DateTime d, {DateTime? now}) {
-  final DateTime at = now ?? DateTime.now();
+  final DateTime at = now ?? AccountClock.nowWall();
   if (_isThisWeek(d, at)) {
     return '${_weekdaysLong[d.weekday - 1]}’s post · ${clockTime(d)}';
   }
@@ -97,7 +99,7 @@ List<({DateTime at, String label})> goesOutOptions(
   String preferredTime, {
   DateTime? now,
 }) {
-  final DateTime n = now ?? DateTime.now();
+  final DateTime n = now ?? AccountClock.nowWall();
   final List<String> parts = preferredTime.split(':');
   final int hour = int.tryParse(parts.first) ?? 9;
   final int minute = parts.length < 2 ? 0 : (int.tryParse(parts[1]) ?? 0);

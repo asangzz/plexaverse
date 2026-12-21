@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/time/account_clock.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 
 /// What the schedule sheet returned: a time, or "remove the schedule".
@@ -19,6 +20,9 @@ class ScheduleChoice {
 /// the web offers six fixed times; "Remove schedule" stays for a post that
 /// has one. [heading] and [description] let a caller say why it asks
 /// ("Pick a time" for a post that didn't go out).
+///
+/// Days and hours are the account's clock ([AccountClock]); the returned
+/// instant is that wall time in the account's zone.
 Future<ScheduleChoice?> pickSchedule(
   BuildContext context, {
   DateTime? initial,
@@ -80,8 +84,10 @@ class _ScheduleSheetState extends State<_ScheduleSheet> {
   @override
   void initState() {
     super.initState();
-    final DateTime now = DateTime.now();
-    final DateTime? initial = widget.initial?.toLocal();
+    final DateTime now = AccountClock.nowWall();
+    final DateTime? initial = widget.initial == null
+        ? null
+        : AccountClock.wall(widget.initial!);
     _day = initial == null
         ? DateTime(now.year, now.month, now.day)
         : DateTime(initial.year, initial.month, initial.day);
@@ -89,7 +95,7 @@ class _ScheduleSheetState extends State<_ScheduleSheet> {
   }
 
   List<DateTime> get _days {
-    final DateTime now = DateTime.now();
+    final DateTime now = AccountClock.nowWall();
     final DateTime today = DateTime(now.year, now.month, now.day);
     return <DateTime>[
       for (int i = 0; i < 7; i++)
@@ -109,7 +115,8 @@ class _ScheduleSheetState extends State<_ScheduleSheet> {
   bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  DateTime get _chosen => DateTime(_day.year, _day.month, _day.day, _hour);
+  DateTime get _chosen =>
+      AccountClock.at(_day.year, _day.month, _day.day, _hour);
 
   @override
   Widget build(BuildContext context) {
@@ -175,6 +182,10 @@ class _ScheduleSheetState extends State<_ScheduleSheet> {
                 ),
             ],
           ),
+          if (AccountClock.note() case final String note) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(note, style: LandingType.small),
+          ],
           if (past) ...<Widget>[
             const SizedBox(height: 12),
             Semantics(

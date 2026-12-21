@@ -9,7 +9,7 @@ import 'compose_bits.dart';
 import 'compose_image_view.dart';
 
 /// What "Use this image" does.
-enum ImagePick { newPoster, photo, camera, none }
+enum ImagePick { newPoster, photo, camera, template, none }
 
 /// The post's image (LandingWriteImage): a dashed "No image yet" row, or the
 /// image with "Change image" — both open the "Add an image" sheet.
@@ -82,9 +82,7 @@ class ImageChoice extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          current.aiGenerated
-                              ? 'Poster made from the post'
-                              : 'My own photo',
+                          imageLine(current),
                           style: LandingType.body(
                             15,
                             weight: FontWeight.w700,
@@ -238,8 +236,7 @@ class _AddImageSheetState extends State<_AddImageSheet> {
   ImagePick? _picked;
 
   List<_Option> get _options {
-    final bool hasPhoto =
-        widget.image != null && !(widget.image?.aiGenerated ?? true);
+    final bool hasPhoto = widget.image?.kind == ComposeImageKind.photo;
     return <_Option>[
       if (widget.canMakePoster)
         const _Option(ImagePick.newPoster, 'Make a new poster', 'Uses 1 image'),
@@ -249,6 +246,8 @@ class _AddImageSheetState extends State<_AddImageSheet> {
         'From your photos',
       ),
       const _Option(ImagePick.camera, 'Take a photo', 'With the camera'),
+      // The web's "A template": a Studio template filled with the post.
+      const _Option(ImagePick.template, 'A template', 'Not counted'),
       if (widget.image != null)
         const _Option(ImagePick.none, 'No image', 'Text only'),
     ];
@@ -354,6 +353,16 @@ class _OptionTile extends StatelessWidget {
     );
   }
 }
+
+/// The line beside the image — the web's ImageChoice: which kind of image
+/// it is, never claiming a poster or a photo for one opened from Posts.
+String imageLine(ComposeImage image) => switch (image.kind) {
+  ComposeImageKind.template => 'A template',
+  ComposeImageKind.existing => 'The image saved with the post',
+  ComposeImageKind.photo => 'My own photo',
+  ComposeImageKind.poster =>
+    image.aiGenerated ? 'Poster made from the post' : 'My own photo',
+};
 
 /// Where a picked photo comes from.
 ImageSourceKind? sourceFor(ImagePick pick) => switch (pick) {

@@ -815,7 +815,8 @@ class _Composer extends StatelessWidget {
 }
 
 /// `/create`: the chat for a personal account; the composer for a company
-/// page (the web's `usesWriteChat` — a company page writes in its own editor).
+/// page, a post opened from Posts (`?postId=`) and the festive hand-off
+/// (`?source=festive`) — the web's `usesWriteChat`.
 class CreatePostEntry extends ConsumerWidget {
   const CreatePostEntry({
     required this.query,
@@ -830,6 +831,12 @@ class CreatePostEntry extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A post opened from Posts and the festive hand-off are the composer's,
+    // for everyone (the web's `usesWriteChat`).
+    if ((query['postId']?.isNotEmpty ?? false) ||
+        query['source'] == 'festive') {
+      return composer;
+    }
     final AsyncValue<ComposeContextState> brand = ref.watch(
       composeContextControllerProvider,
     );

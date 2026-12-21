@@ -143,6 +143,189 @@ final class PosterTagOptionsProvider
 
 String _$posterTagOptionsHash() => r'54c25a7fa6154112b962f4da85914e460f8f4501';
 
+/// A post opened in the composer from Posts (`/create?postId=`).
+
+@ProviderFor(composeExistingPost)
+final composeExistingPostProvider = ComposeExistingPostFamily._();
+
+/// A post opened in the composer from Posts (`/create?postId=`).
+
+final class ComposeExistingPostProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<ExistingPost>,
+          ExistingPost,
+          FutureOr<ExistingPost>
+        >
+    with $FutureModifier<ExistingPost>, $FutureProvider<ExistingPost> {
+  /// A post opened in the composer from Posts (`/create?postId=`).
+  ComposeExistingPostProvider._({
+    required ComposeExistingPostFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'composeExistingPostProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$composeExistingPostHash();
+
+  @override
+  String toString() {
+    return r'composeExistingPostProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<ExistingPost> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<ExistingPost> create(Ref ref) {
+    final argument = this.argument as String;
+    return composeExistingPost(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ComposeExistingPostProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$composeExistingPostHash() =>
+    r'2c11fe787f9b1eb602793bff929070b4ac78b6cf';
+
+/// A post opened in the composer from Posts (`/create?postId=`).
+
+final class ComposeExistingPostFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<ExistingPost>, String> {
+  ComposeExistingPostFamily._()
+    : super(
+        retry: null,
+        name: r'composeExistingPostProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// A post opened in the composer from Posts (`/create?postId=`).
+
+  ComposeExistingPostProvider call(String postId) =>
+      ComposeExistingPostProvider._(argument: postId, from: this);
+
+  @override
+  String toString() => r'composeExistingPostProvider';
+}
+
+/// The Studio templates a post's image can be made from ("A template").
+
+@ProviderFor(composeTemplates)
+final composeTemplatesProvider = ComposeTemplatesProvider._();
+
+/// The Studio templates a post's image can be made from ("A template").
+
+final class ComposeTemplatesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<StudioTemplateOption>>,
+          List<StudioTemplateOption>,
+          FutureOr<List<StudioTemplateOption>>
+        >
+    with
+        $FutureModifier<List<StudioTemplateOption>>,
+        $FutureProvider<List<StudioTemplateOption>> {
+  /// The Studio templates a post's image can be made from ("A template").
+  ComposeTemplatesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'composeTemplatesProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$composeTemplatesHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<StudioTemplateOption>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<StudioTemplateOption>> create(Ref ref) {
+    return composeTemplates(ref);
+  }
+}
+
+String _$composeTemplatesHash() => r'5024d0e2f662bbc249d5439381516d2255dcc5c4';
+
+@ProviderFor(ComposeHandoff)
+final composeHandoffProvider = ComposeHandoffProvider._();
+
+final class ComposeHandoffProvider
+    extends $NotifierProvider<ComposeHandoff, ComposeHandoffImage?> {
+  ComposeHandoffProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'composeHandoffProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$composeHandoffHash();
+
+  @$internal
+  @override
+  ComposeHandoff create() => ComposeHandoff();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ComposeHandoffImage? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ComposeHandoffImage?>(value),
+    );
+  }
+}
+
+String _$composeHandoffHash() => r'859ae336223738620f9f7b31ea097d115d8b6af0';
+
+abstract class _$ComposeHandoff extends $Notifier<ComposeHandoffImage?> {
+  ComposeHandoffImage? build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<ComposeHandoffImage?, ComposeHandoffImage?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<ComposeHandoffImage?, ComposeHandoffImage?>,
+              ComposeHandoffImage?,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
 /// The post being written.
 ///
 /// A plain synchronous notifier — nothing here touches the network. Keeping it
@@ -192,7 +375,7 @@ final class ComposeDraftControllerProvider
 }
 
 String _$composeDraftControllerHash() =>
-    r'80e256f2778e6bf109610e4e4af53eadabb30c4e';
+    r'844e1cd077ffd0130d3f34cddfa0454ba4b35983';
 
 /// The post being written.
 ///
@@ -272,7 +455,7 @@ final class ComposeActionsProvider
   }
 }
 
-String _$composeActionsHash() => r'555d48479f70cb479cf91270ca7955a1000ef4f2';
+String _$composeActionsHash() => r'9269bffc1178f1f6c17c2eb7bd26e3fc9dbbb41b';
 
 /// Everything the composer does that can fail or take time.
 ///

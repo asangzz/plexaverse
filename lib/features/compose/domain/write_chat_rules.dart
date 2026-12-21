@@ -339,17 +339,28 @@ bool keepsAiText(String content, String aiText) {
   return false;
 }
 
-/// What a save sends as `aiWritten` / `aiEdited`.
+/// What a save sends as `aiWritten` / `aiEdited` (the web's
+/// `aiWrittenMarker`, components/create/ai-written.ts).
+///
+/// [openedAiText] is a post opened from Posts that Plexa wrote and the
+/// person had already edited: the AI's own text is not kept, so the text as
+/// opened stands in for it.
 ({bool aiWritten, bool aiEdited}) aiWrittenMarker(
   String content,
-  String? aiBaseline,
-) {
-  if (content.trim().isEmpty || aiBaseline == null) {
-    return (aiWritten: false, aiEdited: false);
+  String? aiBaseline, {
+  String? openedAiText,
+}) {
+  if (content.trim().isEmpty) return (aiWritten: false, aiEdited: false);
+  if (aiBaseline != null) {
+    if (content == aiBaseline) return (aiWritten: true, aiEdited: false);
+    final bool kept = keepsAiText(content, aiBaseline);
+    return (aiWritten: kept, aiEdited: kept);
   }
-  if (content == aiBaseline) return (aiWritten: true, aiEdited: false);
-  final bool kept = keepsAiText(content, aiBaseline);
-  return (aiWritten: kept, aiEdited: kept);
+  if (openedAiText != null) {
+    final bool kept = keepsAiText(content, openedAiText);
+    return (aiWritten: kept, aiEdited: kept);
+  }
+  return (aiWritten: false, aiEdited: false);
 }
 
 /// Structures by category, in the week's order; those with none last.

@@ -90,7 +90,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   /// not know only marks the notice read (never "Page not found").
   void _open(NotificationsTableData n) {
     _markRead(n);
-    switch (resolveNotificationLink(n.payload)) {
+    switch (resolveNotificationLink(n.payload, title: n.title)) {
       case NoticeInApp(:final String route):
         context.push(route);
       case NoticeOnWeb(:final String url):

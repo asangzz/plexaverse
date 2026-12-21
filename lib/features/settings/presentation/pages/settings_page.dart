@@ -13,6 +13,7 @@ import '../../application/settings_controllers.dart';
 import '../../domain/settings_repository.dart';
 import '../widgets/account_section.dart';
 import '../widgets/approval_channel_section.dart';
+import '../widgets/billing_focus.dart';
 import '../widgets/billing_section.dart';
 import '../widgets/cadence_section.dart';
 import '../widgets/company_brand_section.dart';
@@ -649,8 +650,13 @@ class SettingsAccountPage extends ConsumerWidget {
 }
 
 /// LandingBilling — "Plan & billing".
+///
+/// Its own route too (`/settings/billing?focus=`), which a money notice
+/// opens: [focus] marks the card the notice was about.
 class SettingsBillingPage extends ConsumerWidget {
-  const SettingsBillingPage({super.key});
+  const SettingsBillingPage({this.focus, super.key});
+
+  final BillingFocus? focus;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -664,8 +670,11 @@ class SettingsBillingPage extends ConsumerWidget {
       },
       children: <Widget>[
         _WithPreferences(
-          builder: (UserPreferences prefs) =>
-              BillingSection(preferences: prefs, showAllowances: true),
+          builder: (UserPreferences prefs) => BillingSection(
+            preferences: prefs,
+            showAllowances: true,
+            focus: focus,
+          ),
         ),
       ],
     );

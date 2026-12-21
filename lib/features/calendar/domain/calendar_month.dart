@@ -8,6 +8,7 @@
 library;
 
 import 'calendar_post.dart';
+import '../../../core/time/account_clock.dart';
 
 /// The weekday header. **The week starts on MONDAY**, as it does on the web —
 /// not on Sunday, which is what `DateTime.weekday`'s numbering and most
@@ -73,7 +74,10 @@ Map<String, List<CalendarPost>> groupByDay(List<CalendarPost> posts) {
   for (final CalendarPost post in posts) {
     final DateTime? at = post.calendarDate;
     if (at == null) continue;
-    byDay.putIfAbsent(dayKey(at), () => <CalendarPost>[]).add(post);
+    // The account's day (AccountClock), as the web groups on the account's zone.
+    byDay
+        .putIfAbsent(dayKey(AccountClock.wall(at)), () => <CalendarPost>[])
+        .add(post);
   }
   for (final List<CalendarPost> day in byDay.values) {
     day.sort((CalendarPost a, CalendarPost b) {

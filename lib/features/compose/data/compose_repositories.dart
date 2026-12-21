@@ -195,6 +195,8 @@ class ApiComposeRepository implements ComposeRepository {
     String? imageThumbUrl,
     String? accountId,
     DateTime? scheduledFor,
+    bool? aiWritten,
+    bool aiEdited = false,
   }) => _guard(() async {
     final Map<String, dynamic> body = <String, dynamic>{
       'content': content,
@@ -204,6 +206,9 @@ class ApiComposeRepository implements ComposeRepository {
     if (imageUrl != null) body['imageUrl'] = imageUrl;
     if (imageThumbUrl != null) body['imageThumbUrl'] = imageThumbUrl;
     if (accountId != null) body['accountId'] = accountId;
+    // "Written by Plexa" (the web's aiWrittenMarker); absent leaves it.
+    if (aiWritten != null) body['aiWritten'] = aiWritten;
+    if (aiEdited) body['aiEdited'] = true;
     if (scheduledFor != null) {
       // Local wall-clock → UTC ISO at the boundary. The user picked their own
       // 9am; the server stores an instant.
@@ -217,6 +222,88 @@ class ApiComposeRepository implements ComposeRepository {
       throw StateError('posts POST returned no body');
     }
     return CreatedPost.fromJson(data);
+  });
+
+  @override
+  Future<ExistingPost> fetchPost(String id) => _guard(() async {
+    final Response<Map<String, dynamic>> response = await _client
+        .get<Map<String, dynamic>>(ApiPaths.post(id));
+    final Map<String, dynamic>? data = response.data;
+    if (data == null) throw StateError('posts/{id} GET returned no body');
+    return ExistingPost.fromJson(data);
+  });
+
+  @override
+  Future<CreatedPost> updatePost(
+    String id, {
+    required String content,
+    required String status,
+    String? title,
+    bool imageChanged = false,
+    String? imageUrl,
+    String? imageThumbUrl,
+    String? accountId,
+    DateTime? scheduledFor,
+    bool? aiWritten,
+  }) => _guard(() async {
+    final Map<String, dynamic> body = <String, dynamic>{
+      'content': content,
+      'status': status,
+      'aiWritten': ?aiWritten,
+      'title': title == null || title.isEmpty ? null : title,
+      'scheduledFor': scheduledFor?.toUtc().toIso8601String(),
+      if (imageChanged) 'imageUrl': imageUrl,
+      if (imageChanged) 'imageThumbUrl': imageThumbUrl,
+      'accountId': ?accountId,
+    };
+    final Response<Map<String, dynamic>> response = await _client
+        .patch<Map<String, dynamic>>(ApiPaths.post(id), data: body);
+    final Map<String, dynamic>? data = response.data;
+    if (data == null) throw StateError('posts/{id} PATCH returned no body');
+    return CreatedPost.fromJson(data);
+  });
+
+  @override
+  Future<List<StudioTemplateOption>> fetchTemplates() => _guard(() async {
+    final Response<Map<String, dynamic>> response = await _client
+        .get<Map<String, dynamic>>(ApiPaths.studioTemplates);
+    final List<dynamic> rows =
+        (response.data?['templates'] as List<dynamic>?) ?? const <dynamic>[];
+    return rows
+        .whereType<Map<String, dynamic>>()
+        .map(StudioTemplateOption.fromJson)
+        .where((StudioTemplateOption t) => t.id.isNotEmpty)
+        .toList(growable: false);
+  });
+
+  @override
+  Future<String> applyTemplate({
+    required String templateId,
+    required String title,
+    required String body,
+    required String name,
+    required String headline,
+    String? logoData,
+  }) => _guard(() async {
+    final Response<Map<String, dynamic>> response = await _client
+        .post<Map<String, dynamic>>(
+          ApiPaths.studioCustomize,
+          data: <String, dynamic>{
+            'templateId': templateId,
+            'customizations': <String, dynamic>{
+              'title': title,
+              'body': body,
+              'name': name,
+              'headline': headline,
+              'logoData': ?logoData,
+            },
+          },
+        );
+    final String? url = response.data?['imageUrl'] as String?;
+    if (url == null || url.isEmpty) {
+      throw StateError('studio/customize returned no image');
+    }
+    return url;
   });
 
   @override
@@ -345,6 +432,8 @@ class FakeComposeRepository implements ComposeRepository {
     String? imageThumbUrl,
     String? accountId,
     DateTime? scheduledFor,
+    bool? aiWritten,
+    bool aiEdited = false,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     // A fresh id per draft. This used to be the constant 'mock-post-1', which
@@ -358,6 +447,67 @@ class FakeComposeRepository implements ComposeRepository {
       scheduledFor: scheduledFor?.toUtc().toIso8601String(),
       imageUrl: imageUrl,
     );
+  }
+
+  /// Sample posts opened from Posts in the mock flavor — the library's
+  /// fixture ids open with plausible, plainly sample text.
+  @override
+  Future<ExistingPost> fetchPost(String id) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    return ExistingPost(
+      id: id,
+      title: 'Sample post',
+      content:
+          'Sample post opened from Posts.\n\n'
+          'Edit the words, change the image and save it again.',
+      imageUrl: 'https://picsum.photos/seed/plexa-sample/1080/1350',
+      status: 'draft',
+      aiWritten: true,
+    );
+  }
+
+  @override
+  Future<CreatedPost> updatePost(
+    String id, {
+    required String content,
+    required String status,
+    String? title,
+    bool imageChanged = false,
+    String? imageUrl,
+    String? imageThumbUrl,
+    String? accountId,
+    DateTime? scheduledFor,
+    bool? aiWritten,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    return CreatedPost(
+      id: id,
+      status: status,
+      scheduledFor: scheduledFor?.toUtc().toIso8601String(),
+      imageUrl: imageUrl,
+    );
+  }
+
+  @override
+  Future<List<StudioTemplateOption>> fetchTemplates() async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    return const <StudioTemplateOption>[
+      StudioTemplateOption(id: 'mock-template-1', name: 'Sample template'),
+      StudioTemplateOption(id: 'mock-template-2', name: 'Sample quote'),
+    ];
+  }
+
+  @override
+  Future<String> applyTemplate({
+    required String templateId,
+    required String title,
+    required String body,
+    required String name,
+    required String headline,
+    String? logoData,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    return _pixel;
   }
 
   @override

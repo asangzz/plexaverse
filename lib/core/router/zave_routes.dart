@@ -138,6 +138,18 @@ class ZaveRoutes {
 
   static const String settings = '/settings';
 
+  /// Plan & billing on its own (the web's `/settings/billing`). Reads
+  /// `focus` (`debit` | `invoices` | `gst` | `allowances`) from the query:
+  /// the card a money notice was about.
+  static const String settingsBilling = '/settings/billing';
+
+  static String settingsBillingAt(String? focus) => focus == null
+      ? settingsBilling
+      : Uri(
+          path: settingsBilling,
+          queryParameters: <String, String>{'focus': focus},
+        ).toString();
+
   /// The signed-in Profile page — the dock's fifth section (the web's
   /// `/profile`, the LandingProfile board). Not the public page, which is
   /// `www.plexaverse.com/<handle>` on the web.

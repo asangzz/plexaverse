@@ -138,7 +138,10 @@ void main() {
           w is TextField &&
           w.decoration?.hintText == 'What would you like to share on LinkedIn?',
     );
-    await tester.enterText(body, 'My own words now.');
+    // An edit that keeps Plexa's words is "Edited by you" (the web's
+    // draftOriginOf); a full replacement is the person's own and has no chip.
+    final String drafted = tester.widget<TextField>(body).controller!.text;
+    await tester.enterText(body, '$drafted And one line of mine.');
     await tester.pump();
     expect(find.text('Edited by you'), findsOneWidget);
     // While the post is being edited, the foot is "Done editing".

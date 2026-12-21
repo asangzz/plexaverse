@@ -2,8 +2,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../compose/application/compose_controller.dart';
 import '../../application/template_customizer_controller.dart';
 import '../../domain/studio_template.dart';
 import '../../domain/template_layers.dart';
@@ -12,7 +15,8 @@ import 'ai_tool_image.dart';
 /// The web's `TemplateCustomizer` as a sheet: the template's named layers
 /// (title, subtitle, image) filled in here, rendered to a PNG on the server
 /// (`POST /studio/customize`) and handed to the share sheet, where it is
-/// saved to Photos or sent — the phone's Download.
+/// saved to Photos or sent — the phone's Download — or, as the web's "Use as
+/// Post", handed to Write as a new post's image (`/create?source=festive`).
 class TemplateCustomizerSheet extends ConsumerStatefulWidget {
   const TemplateCustomizerSheet({required this.template, super.key});
 
@@ -40,6 +44,17 @@ class _TemplateCustomizerSheetState
       'custom-poster-'
       '${widget.template.name.toLowerCase().replaceAll(RegExp(r'\s+'), '-')}'
       '.png';
+
+  /// "Use as post": the PNG becomes the image of a new post in Write.
+  void _useAsPost(String? poster) {
+    if (poster == null) return;
+    ref
+        .read(composeHandoffProvider.notifier)
+        .hand(poster, title: 'Happy ${widget.template.name}');
+    final GoRouter router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    router.push('${ZaveRoutes.create}?source=festive');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -111,6 +126,7 @@ class _TemplateCustomizerSheetState
                   subtitle: l.hasSubtitle ? _subtitle.text : null,
                 ),
                 onShare: () => controller.share(fileName: _fileName),
+                onUseAsPost: () => _useAsPost(state.poster),
               ),
       ),
     );
@@ -119,6 +135,7 @@ class _TemplateCustomizerSheetState
 
 class _Form extends StatelessWidget {
   const _Form({
+    required this.onUseAsPost,
     required this.layers,
     required this.state,
     required this.title,
@@ -139,6 +156,7 @@ class _Form extends StatelessWidget {
   final VoidCallback onClearImage;
   final VoidCallback onRender;
   final VoidCallback onShare;
+  final VoidCallback onUseAsPost;
 
   @override
   Widget build(BuildContext context) {
@@ -235,6 +253,12 @@ class _Form extends StatelessWidget {
             expand: true,
             busy: state.sharing,
             onPressed: state.busy ? null : onShare,
+          ),
+          const SizedBox(height: 12),
+          GhostButton(
+            label: 'Use as post',
+            expand: true,
+            onPressed: state.busy ? null : onUseAsPost,
           ),
         ] else
           PrimaryButton(

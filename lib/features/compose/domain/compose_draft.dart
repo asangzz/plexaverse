@@ -32,6 +32,10 @@ enum ComposeLength {
   String get label => '${name[0].toUpperCase()}${name.substring(1)}';
 }
 
+/// Where the post's image came from — the line beside it ("Poster made from
+/// the post", "My own photo", "A template", "The image saved with the post").
+enum ComposeImageKind { poster, photo, template, existing }
+
 /// The image attached to the post.
 ///
 /// Exactly one of [dataUri] and [url] is meaningful at a time, and which one it
@@ -53,6 +57,9 @@ abstract class ComposeImage with _$ComposeImage {
 
     /// Drives the "AI generated" badge and whether Regenerate is offered.
     @Default(true) bool aiGenerated,
+
+    /// Where it came from. A photo is also marked by [aiGenerated] false.
+    @Default(ComposeImageKind.poster) ComposeImageKind kind,
   }) = _ComposeImage;
 
   bool get hasPreview => dataUri != null || url != null;
@@ -126,7 +133,19 @@ abstract class ComposeDraft with _$ComposeDraft {
 
     /// Reused verbatim by Regenerate — see [PosterPrompt].
     PosterPrompt? lastPosterPrompt,
+
+    /// The post being edited (`/create?postId=`): saving PATCHes it instead
+    /// of creating a new one. Null for a new post.
+    String? postId,
+
+    /// The stored image URL the edited post was opened with. While the
+    /// draft's image is still this one, a save leaves the image alone.
+    String? savedImageUrl,
   }) = _ComposeDraft;
+
+  /// The image differs from the one the edited post was saved with.
+  bool get imageChanged =>
+      image?.url != savedImageUrl || image?.dataUri != null;
 
   /// LinkedIn's own limit, and the same number the web uses everywhere.
   static const int charLimit = 3000;
@@ -151,10 +170,10 @@ abstract class ComposeDraft with _$ComposeDraft {
   /// The local wall-clock instant this post should go out at, or null when the
   /// user has not asked for one.
   ///
-  /// Built in LOCAL time and converted at the network boundary. The user picks
-  /// "Tuesday 9:00 AM" meaning their own 9am; constructing this in UTC would
-  /// publish it at the wrong hour for everyone outside UTC, which is every
-  /// user this product has.
+  /// The ACCOUNT's wall clock (UserPreferences.timezone, as the web's
+  /// `atUserDateTime`): the user picks "Tuesday 9:00 AM" meaning 9am on the
+  /// account's clock. It is turned into the real instant at the network
+  /// boundary (`AccountClock.fromWall`, in the compose controller).
   DateTime? get scheduledFor {
     if (!scheduled || date == null) return null;
     final List<String> parts = time.split(':');

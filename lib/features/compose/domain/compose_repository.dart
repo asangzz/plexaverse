@@ -42,10 +42,9 @@ class ComposeFailure implements Exception {
 ///
 /// Every method maps to exactly one route in
 /// `lib/core/network/api_paths.dart`. There are no invented paths here: where
-/// the web composer calls something mobile does not expose
-/// (`/api/studio/templates`, `/api/studio/customize`, a voice-sample count),
-/// there is deliberately no method and the UI says so out loud instead of
-/// silently rendering a dead control.
+/// the web composer calls something mobile does not expose (a voice-sample
+/// count), there is deliberately no method and the UI says so out loud
+/// instead of silently rendering a dead control.
 abstract class ComposeRepository {
   /// `GET /linkedin/accounts`.
   ///
@@ -107,6 +106,44 @@ abstract class ComposeRepository {
     String? imageThumbUrl,
     String? accountId,
     DateTime? scheduledFor,
+    bool? aiWritten,
+    bool aiEdited = false,
+  });
+
+  /// `GET /posts/{id}` — a post opened in the composer from Posts.
+  Future<ExistingPost> fetchPost(String id);
+
+  /// `PATCH /posts/{id}` — saves a post opened from Posts.
+  ///
+  /// The image is sent only when it changed ([imageChanged]): a null
+  /// [imageUrl] then removes it. An unchanged image is left out of the body,
+  /// so the stored one (and its thumbnail) is kept as it is. [scheduledFor]
+  /// is always sent — null clears the time, as the web's PUT does.
+  Future<CreatedPost> updatePost(
+    String id, {
+    required String content,
+    required String status,
+    String? title,
+    bool imageChanged = false,
+    String? imageUrl,
+    String? imageThumbUrl,
+    String? accountId,
+    DateTime? scheduledFor,
+    bool? aiWritten,
+  });
+
+  /// `GET /studio/templates` — the templates a post's image can be made from.
+  Future<List<StudioTemplateOption>> fetchTemplates();
+
+  /// `POST /studio/customize` — the template filled with the post, as a
+  /// `data:` URI (nothing is stored until the post is saved). Not counted.
+  Future<String> applyTemplate({
+    required String templateId,
+    required String title,
+    required String body,
+    required String name,
+    required String headline,
+    String? logoData,
   });
 
   /// `POST /linkedin/company-post` — push a post to the company page now.

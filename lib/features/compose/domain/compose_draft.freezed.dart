@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 mixin _$ComposeImage {
 
  String? get dataUri; String? get url;/// Drives the "AI generated" badge and whether Regenerate is offered.
- bool get aiGenerated;
+ bool get aiGenerated;/// Where it came from. A photo is also marked by [aiGenerated] false.
+ ComposeImageKind get kind;
 /// Create a copy of ComposeImage
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -26,16 +27,16 @@ $ComposeImageCopyWith<ComposeImage> get copyWith => _$ComposeImageCopyWithImpl<C
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ComposeImage&&(identical(other.dataUri, dataUri) || other.dataUri == dataUri)&&(identical(other.url, url) || other.url == url)&&(identical(other.aiGenerated, aiGenerated) || other.aiGenerated == aiGenerated));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ComposeImage&&(identical(other.dataUri, dataUri) || other.dataUri == dataUri)&&(identical(other.url, url) || other.url == url)&&(identical(other.aiGenerated, aiGenerated) || other.aiGenerated == aiGenerated)&&(identical(other.kind, kind) || other.kind == kind));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,dataUri,url,aiGenerated);
+int get hashCode => Object.hash(runtimeType,dataUri,url,aiGenerated,kind);
 
 @override
 String toString() {
-  return 'ComposeImage(dataUri: $dataUri, url: $url, aiGenerated: $aiGenerated)';
+  return 'ComposeImage(dataUri: $dataUri, url: $url, aiGenerated: $aiGenerated, kind: $kind)';
 }
 
 
@@ -46,7 +47,7 @@ abstract mixin class $ComposeImageCopyWith<$Res>  {
   factory $ComposeImageCopyWith(ComposeImage value, $Res Function(ComposeImage) _then) = _$ComposeImageCopyWithImpl;
 @useResult
 $Res call({
- String? dataUri, String? url, bool aiGenerated
+ String? dataUri, String? url, bool aiGenerated, ComposeImageKind kind
 });
 
 
@@ -63,12 +64,13 @@ class _$ComposeImageCopyWithImpl<$Res>
 
 /// Create a copy of ComposeImage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? dataUri = freezed,Object? url = freezed,Object? aiGenerated = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? dataUri = freezed,Object? url = freezed,Object? aiGenerated = null,Object? kind = null,}) {
   return _then(_self.copyWith(
 dataUri: freezed == dataUri ? _self.dataUri : dataUri // ignore: cast_nullable_to_non_nullable
 as String?,url: freezed == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String?,aiGenerated: null == aiGenerated ? _self.aiGenerated : aiGenerated // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as ComposeImageKind,
   ));
 }
 
@@ -153,10 +155,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? dataUri,  String? url,  bool aiGenerated)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? dataUri,  String? url,  bool aiGenerated,  ComposeImageKind kind)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ComposeImage() when $default != null:
-return $default(_that.dataUri,_that.url,_that.aiGenerated);case _:
+return $default(_that.dataUri,_that.url,_that.aiGenerated,_that.kind);case _:
   return orElse();
 
 }
@@ -174,10 +176,10 @@ return $default(_that.dataUri,_that.url,_that.aiGenerated);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? dataUri,  String? url,  bool aiGenerated)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? dataUri,  String? url,  bool aiGenerated,  ComposeImageKind kind)  $default,) {final _that = this;
 switch (_that) {
 case _ComposeImage():
-return $default(_that.dataUri,_that.url,_that.aiGenerated);case _:
+return $default(_that.dataUri,_that.url,_that.aiGenerated,_that.kind);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -194,10 +196,10 @@ return $default(_that.dataUri,_that.url,_that.aiGenerated);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? dataUri,  String? url,  bool aiGenerated)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? dataUri,  String? url,  bool aiGenerated,  ComposeImageKind kind)?  $default,) {final _that = this;
 switch (_that) {
 case _ComposeImage() when $default != null:
-return $default(_that.dataUri,_that.url,_that.aiGenerated);case _:
+return $default(_that.dataUri,_that.url,_that.aiGenerated,_that.kind);case _:
   return null;
 
 }
@@ -209,13 +211,15 @@ return $default(_that.dataUri,_that.url,_that.aiGenerated);case _:
 
 
 class _ComposeImage extends ComposeImage {
-  const _ComposeImage({this.dataUri, this.url, this.aiGenerated = true}): super._();
+  const _ComposeImage({this.dataUri, this.url, this.aiGenerated = true, this.kind = ComposeImageKind.poster}): super._();
   
 
 @override final  String? dataUri;
 @override final  String? url;
 /// Drives the "AI generated" badge and whether Regenerate is offered.
 @override@JsonKey() final  bool aiGenerated;
+/// Where it came from. A photo is also marked by [aiGenerated] false.
+@override@JsonKey() final  ComposeImageKind kind;
 
 /// Create a copy of ComposeImage
 /// with the given fields replaced by the non-null parameter values.
@@ -227,16 +231,16 @@ _$ComposeImageCopyWith<_ComposeImage> get copyWith => __$ComposeImageCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ComposeImage&&(identical(other.dataUri, dataUri) || other.dataUri == dataUri)&&(identical(other.url, url) || other.url == url)&&(identical(other.aiGenerated, aiGenerated) || other.aiGenerated == aiGenerated));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ComposeImage&&(identical(other.dataUri, dataUri) || other.dataUri == dataUri)&&(identical(other.url, url) || other.url == url)&&(identical(other.aiGenerated, aiGenerated) || other.aiGenerated == aiGenerated)&&(identical(other.kind, kind) || other.kind == kind));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,dataUri,url,aiGenerated);
+int get hashCode => Object.hash(runtimeType,dataUri,url,aiGenerated,kind);
 
 @override
 String toString() {
-  return 'ComposeImage(dataUri: $dataUri, url: $url, aiGenerated: $aiGenerated)';
+  return 'ComposeImage(dataUri: $dataUri, url: $url, aiGenerated: $aiGenerated, kind: $kind)';
 }
 
 
@@ -247,7 +251,7 @@ abstract mixin class _$ComposeImageCopyWith<$Res> implements $ComposeImageCopyWi
   factory _$ComposeImageCopyWith(_ComposeImage value, $Res Function(_ComposeImage) _then) = __$ComposeImageCopyWithImpl;
 @override @useResult
 $Res call({
- String? dataUri, String? url, bool aiGenerated
+ String? dataUri, String? url, bool aiGenerated, ComposeImageKind kind
 });
 
 
@@ -264,12 +268,13 @@ class __$ComposeImageCopyWithImpl<$Res>
 
 /// Create a copy of ComposeImage
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? dataUri = freezed,Object? url = freezed,Object? aiGenerated = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? dataUri = freezed,Object? url = freezed,Object? aiGenerated = null,Object? kind = null,}) {
   return _then(_ComposeImage(
 dataUri: freezed == dataUri ? _self.dataUri : dataUri // ignore: cast_nullable_to_non_nullable
 as String?,url: freezed == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String?,aiGenerated: null == aiGenerated ? _self.aiGenerated : aiGenerated // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as ComposeImageKind,
   ));
 }
 
@@ -586,7 +591,11 @@ mixin _$ComposeDraft {
  String get time;/// Which LinkedIn connection publishes this. Null falls back to the
 /// context's active account at save time.
  String? get accountId;/// Reused verbatim by Regenerate — see [PosterPrompt].
- PosterPrompt? get lastPosterPrompt;
+ PosterPrompt? get lastPosterPrompt;/// The post being edited (`/create?postId=`): saving PATCHes it instead
+/// of creating a new one. Null for a new post.
+ String? get postId;/// The stored image URL the edited post was opened with. While the
+/// draft's image is still this one, a save leaves the image alone.
+ String? get savedImageUrl;
 /// Create a copy of ComposeDraft
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -597,16 +606,16 @@ $ComposeDraftCopyWith<ComposeDraft> get copyWith => _$ComposeDraftCopyWithImpl<C
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ComposeDraft&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.image, image) || other.image == image)&&(identical(other.scheduled, scheduled) || other.scheduled == scheduled)&&(identical(other.date, date) || other.date == date)&&(identical(other.time, time) || other.time == time)&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.lastPosterPrompt, lastPosterPrompt) || other.lastPosterPrompt == lastPosterPrompt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ComposeDraft&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.image, image) || other.image == image)&&(identical(other.scheduled, scheduled) || other.scheduled == scheduled)&&(identical(other.date, date) || other.date == date)&&(identical(other.time, time) || other.time == time)&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.lastPosterPrompt, lastPosterPrompt) || other.lastPosterPrompt == lastPosterPrompt)&&(identical(other.postId, postId) || other.postId == postId)&&(identical(other.savedImageUrl, savedImageUrl) || other.savedImageUrl == savedImageUrl));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,title,content,image,scheduled,date,time,accountId,lastPosterPrompt);
+int get hashCode => Object.hash(runtimeType,title,content,image,scheduled,date,time,accountId,lastPosterPrompt,postId,savedImageUrl);
 
 @override
 String toString() {
-  return 'ComposeDraft(title: $title, content: $content, image: $image, scheduled: $scheduled, date: $date, time: $time, accountId: $accountId, lastPosterPrompt: $lastPosterPrompt)';
+  return 'ComposeDraft(title: $title, content: $content, image: $image, scheduled: $scheduled, date: $date, time: $time, accountId: $accountId, lastPosterPrompt: $lastPosterPrompt, postId: $postId, savedImageUrl: $savedImageUrl)';
 }
 
 
@@ -617,7 +626,7 @@ abstract mixin class $ComposeDraftCopyWith<$Res>  {
   factory $ComposeDraftCopyWith(ComposeDraft value, $Res Function(ComposeDraft) _then) = _$ComposeDraftCopyWithImpl;
 @useResult
 $Res call({
- String title, String content, ComposeImage? image, bool scheduled, DateTime? date, String time, String? accountId, PosterPrompt? lastPosterPrompt
+ String title, String content, ComposeImage? image, bool scheduled, DateTime? date, String time, String? accountId, PosterPrompt? lastPosterPrompt, String? postId, String? savedImageUrl
 });
 
 
@@ -634,7 +643,7 @@ class _$ComposeDraftCopyWithImpl<$Res>
 
 /// Create a copy of ComposeDraft
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? content = null,Object? image = freezed,Object? scheduled = null,Object? date = freezed,Object? time = null,Object? accountId = freezed,Object? lastPosterPrompt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? content = null,Object? image = freezed,Object? scheduled = null,Object? date = freezed,Object? time = null,Object? accountId = freezed,Object? lastPosterPrompt = freezed,Object? postId = freezed,Object? savedImageUrl = freezed,}) {
   return _then(_self.copyWith(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
@@ -644,7 +653,9 @@ as bool,date: freezed == date ? _self.date : date // ignore: cast_nullable_to_no
 as DateTime?,time: null == time ? _self.time : time // ignore: cast_nullable_to_non_nullable
 as String,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
 as String?,lastPosterPrompt: freezed == lastPosterPrompt ? _self.lastPosterPrompt : lastPosterPrompt // ignore: cast_nullable_to_non_nullable
-as PosterPrompt?,
+as PosterPrompt?,postId: freezed == postId ? _self.postId : postId // ignore: cast_nullable_to_non_nullable
+as String?,savedImageUrl: freezed == savedImageUrl ? _self.savedImageUrl : savedImageUrl // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 /// Create a copy of ComposeDraft
@@ -753,10 +764,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String title,  String content,  ComposeImage? image,  bool scheduled,  DateTime? date,  String time,  String? accountId,  PosterPrompt? lastPosterPrompt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String title,  String content,  ComposeImage? image,  bool scheduled,  DateTime? date,  String time,  String? accountId,  PosterPrompt? lastPosterPrompt,  String? postId,  String? savedImageUrl)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ComposeDraft() when $default != null:
-return $default(_that.title,_that.content,_that.image,_that.scheduled,_that.date,_that.time,_that.accountId,_that.lastPosterPrompt);case _:
+return $default(_that.title,_that.content,_that.image,_that.scheduled,_that.date,_that.time,_that.accountId,_that.lastPosterPrompt,_that.postId,_that.savedImageUrl);case _:
   return orElse();
 
 }
@@ -774,10 +785,10 @@ return $default(_that.title,_that.content,_that.image,_that.scheduled,_that.date
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String title,  String content,  ComposeImage? image,  bool scheduled,  DateTime? date,  String time,  String? accountId,  PosterPrompt? lastPosterPrompt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String title,  String content,  ComposeImage? image,  bool scheduled,  DateTime? date,  String time,  String? accountId,  PosterPrompt? lastPosterPrompt,  String? postId,  String? savedImageUrl)  $default,) {final _that = this;
 switch (_that) {
 case _ComposeDraft():
-return $default(_that.title,_that.content,_that.image,_that.scheduled,_that.date,_that.time,_that.accountId,_that.lastPosterPrompt);case _:
+return $default(_that.title,_that.content,_that.image,_that.scheduled,_that.date,_that.time,_that.accountId,_that.lastPosterPrompt,_that.postId,_that.savedImageUrl);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -794,10 +805,10 @@ return $default(_that.title,_that.content,_that.image,_that.scheduled,_that.date
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String title,  String content,  ComposeImage? image,  bool scheduled,  DateTime? date,  String time,  String? accountId,  PosterPrompt? lastPosterPrompt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String title,  String content,  ComposeImage? image,  bool scheduled,  DateTime? date,  String time,  String? accountId,  PosterPrompt? lastPosterPrompt,  String? postId,  String? savedImageUrl)?  $default,) {final _that = this;
 switch (_that) {
 case _ComposeDraft() when $default != null:
-return $default(_that.title,_that.content,_that.image,_that.scheduled,_that.date,_that.time,_that.accountId,_that.lastPosterPrompt);case _:
+return $default(_that.title,_that.content,_that.image,_that.scheduled,_that.date,_that.time,_that.accountId,_that.lastPosterPrompt,_that.postId,_that.savedImageUrl);case _:
   return null;
 
 }
@@ -809,7 +820,7 @@ return $default(_that.title,_that.content,_that.image,_that.scheduled,_that.date
 
 
 class _ComposeDraft extends ComposeDraft {
-  const _ComposeDraft({this.title = '', this.content = '', this.image, this.scheduled = false, this.date, this.time = '09:00', this.accountId, this.lastPosterPrompt}): super._();
+  const _ComposeDraft({this.title = '', this.content = '', this.image, this.scheduled = false, this.date, this.time = '09:00', this.accountId, this.lastPosterPrompt, this.postId, this.savedImageUrl}): super._();
   
 
 @override@JsonKey() final  String title;
@@ -829,6 +840,12 @@ class _ComposeDraft extends ComposeDraft {
 @override final  String? accountId;
 /// Reused verbatim by Regenerate — see [PosterPrompt].
 @override final  PosterPrompt? lastPosterPrompt;
+/// The post being edited (`/create?postId=`): saving PATCHes it instead
+/// of creating a new one. Null for a new post.
+@override final  String? postId;
+/// The stored image URL the edited post was opened with. While the
+/// draft's image is still this one, a save leaves the image alone.
+@override final  String? savedImageUrl;
 
 /// Create a copy of ComposeDraft
 /// with the given fields replaced by the non-null parameter values.
@@ -840,16 +857,16 @@ _$ComposeDraftCopyWith<_ComposeDraft> get copyWith => __$ComposeDraftCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ComposeDraft&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.image, image) || other.image == image)&&(identical(other.scheduled, scheduled) || other.scheduled == scheduled)&&(identical(other.date, date) || other.date == date)&&(identical(other.time, time) || other.time == time)&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.lastPosterPrompt, lastPosterPrompt) || other.lastPosterPrompt == lastPosterPrompt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ComposeDraft&&(identical(other.title, title) || other.title == title)&&(identical(other.content, content) || other.content == content)&&(identical(other.image, image) || other.image == image)&&(identical(other.scheduled, scheduled) || other.scheduled == scheduled)&&(identical(other.date, date) || other.date == date)&&(identical(other.time, time) || other.time == time)&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.lastPosterPrompt, lastPosterPrompt) || other.lastPosterPrompt == lastPosterPrompt)&&(identical(other.postId, postId) || other.postId == postId)&&(identical(other.savedImageUrl, savedImageUrl) || other.savedImageUrl == savedImageUrl));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,title,content,image,scheduled,date,time,accountId,lastPosterPrompt);
+int get hashCode => Object.hash(runtimeType,title,content,image,scheduled,date,time,accountId,lastPosterPrompt,postId,savedImageUrl);
 
 @override
 String toString() {
-  return 'ComposeDraft(title: $title, content: $content, image: $image, scheduled: $scheduled, date: $date, time: $time, accountId: $accountId, lastPosterPrompt: $lastPosterPrompt)';
+  return 'ComposeDraft(title: $title, content: $content, image: $image, scheduled: $scheduled, date: $date, time: $time, accountId: $accountId, lastPosterPrompt: $lastPosterPrompt, postId: $postId, savedImageUrl: $savedImageUrl)';
 }
 
 
@@ -860,7 +877,7 @@ abstract mixin class _$ComposeDraftCopyWith<$Res> implements $ComposeDraftCopyWi
   factory _$ComposeDraftCopyWith(_ComposeDraft value, $Res Function(_ComposeDraft) _then) = __$ComposeDraftCopyWithImpl;
 @override @useResult
 $Res call({
- String title, String content, ComposeImage? image, bool scheduled, DateTime? date, String time, String? accountId, PosterPrompt? lastPosterPrompt
+ String title, String content, ComposeImage? image, bool scheduled, DateTime? date, String time, String? accountId, PosterPrompt? lastPosterPrompt, String? postId, String? savedImageUrl
 });
 
 
@@ -877,7 +894,7 @@ class __$ComposeDraftCopyWithImpl<$Res>
 
 /// Create a copy of ComposeDraft
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? content = null,Object? image = freezed,Object? scheduled = null,Object? date = freezed,Object? time = null,Object? accountId = freezed,Object? lastPosterPrompt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? content = null,Object? image = freezed,Object? scheduled = null,Object? date = freezed,Object? time = null,Object? accountId = freezed,Object? lastPosterPrompt = freezed,Object? postId = freezed,Object? savedImageUrl = freezed,}) {
   return _then(_ComposeDraft(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
@@ -887,7 +904,9 @@ as bool,date: freezed == date ? _self.date : date // ignore: cast_nullable_to_no
 as DateTime?,time: null == time ? _self.time : time // ignore: cast_nullable_to_non_nullable
 as String,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
 as String?,lastPosterPrompt: freezed == lastPosterPrompt ? _self.lastPosterPrompt : lastPosterPrompt // ignore: cast_nullable_to_non_nullable
-as PosterPrompt?,
+as PosterPrompt?,postId: freezed == postId ? _self.postId : postId // ignore: cast_nullable_to_non_nullable
+as String?,savedImageUrl: freezed == savedImageUrl ? _self.savedImageUrl : savedImageUrl // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

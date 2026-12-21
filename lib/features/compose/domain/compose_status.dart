@@ -19,6 +19,9 @@ enum ComposeBusy {
   /// (see [ComposeStatus.error] and the poster note in the controller).
   designing,
 
+  /// `POST /studio/customize` — a Studio template filled with the post.
+  applyingTemplate,
+
   /// `POST /upload/image` — moving an inline poster into storage.
   uploading,
 
