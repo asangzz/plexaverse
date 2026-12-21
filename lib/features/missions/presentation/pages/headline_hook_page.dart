@@ -8,6 +8,8 @@ import '../../application/missions_controllers.dart';
 import '../../domain/missions_repository.dart';
 import '../widgets/linkedin_handoff_card.dart';
 import '../widgets/mission_chrome.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
 
 /// **The Headline Hook** — the web's `/roadmap/headline-hook`.
 ///
@@ -270,6 +272,14 @@ class _HeadlineHookPageState extends ConsumerState<HeadlineHookPage> {
 
         // Listening rather than reading once: the copy button must carry what
         // is in the field NOW, not what was there when the card was built.
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: WatchHow(
+            guide: GuideId.headline,
+            variant: WatchHowVariant.pill,
+          ),
+        ),
+        SizedBox(height: ZaveSpace.md),
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: _headline,
           builder: (BuildContext context, TextEditingValue value, Widget? _) =>

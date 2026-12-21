@@ -262,6 +262,9 @@ void main() {
       );
       expect(find.text('Tapped'), findsOneWidget);
 
+      // The "Watch how" card sits above the cards: scroll step 2 in.
+      await tester.ensureVisible(find.text(kFollowOnPlexaverse).first);
+      await tester.pump();
       await tester.tap(find.text(kFollowOnPlexaverse).first);
       for (int i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -287,6 +290,9 @@ void main() {
       expect(pill(otherLinkedIn).onPressed, isNotNull);
 
       // Step 2 on the first card: the follow is held in flight.
+      // The "Watch how" card sits above the cards: scroll step 2 in.
+      await tester.ensureVisible(find.text(kFollowOnPlexaverse).first);
+      await tester.pump();
       await tester.tap(find.text(kFollowOnPlexaverse).first);
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.text('Following…'), findsOneWidget);

@@ -30,6 +30,8 @@ import '../../domain/engagement_repository.dart';
 import '../widgets/connection_card.dart';
 import '../widgets/engagement_states.dart';
 import '../widgets/mission_header.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
 
 /// **Send connection requests** — the web's `/connections`, the second daily
 /// habit the Season 1 roadmap links to.
@@ -185,6 +187,8 @@ class ConnectionsPage extends ConsumerWidget {
     return ZaveScrollView(
       children: <Widget>[
         _header(mission),
+        SizedBox(height: ZaveSpace.lg),
+        const WatchHow(guide: GuideId.connectNote),
         SizedBox(height: ZaveSpace.xl),
 
         if (batch.profession.isNotEmpty) ...<Widget>[

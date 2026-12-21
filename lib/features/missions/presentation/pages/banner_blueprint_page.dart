@@ -10,6 +10,8 @@ import '../../application/missions_controllers.dart';
 import '../../domain/missions_repository.dart';
 import '../widgets/banner_preview.dart';
 import '../widgets/mission_chrome.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
 
 /// **Banner Blueprint** — the web's `/roadmap/banner-blueprint`.
 ///
@@ -209,6 +211,11 @@ class _BannerBlueprintPageState extends ConsumerState<BannerBlueprintPage> {
                       ),
                     ),
                   ],
+                ),
+                SizedBox(height: ZaveSpace.md),
+                const WatchHow(
+                  guide: GuideId.banner,
+                  variant: WatchHowVariant.pill,
                 ),
                 SizedBox(height: ZaveSpace.md),
                 // "…from the LinkedIn app or the web" used to end that

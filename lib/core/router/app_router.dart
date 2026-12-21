@@ -21,6 +21,7 @@ import '../../features/aitools/presentation/pages/festive_page.dart';
 import '../../features/aitools/presentation/pages/headshots_page.dart';
 import '../../features/aitools/presentation/pages/reimagine_page.dart';
 import '../../features/calendar/presentation/pages/calendar_page.dart';
+import '../../features/guides/presentation/pages/guide_library_page.dart';
 import '../../features/notifications/presentation/pages/notifications_page.dart';
 import '../../features/calendar/presentation/pages/schedules_page.dart';
 import '../../features/company/presentation/pages/company_advocacy_page.dart';
@@ -395,6 +396,7 @@ GoRouter appRouter(Ref ref) {
       _fullScreen(ZaveRoutes.contestInvites, const ContestInvitesPage()),
       _fullScreen(ZaveRoutes.contestPlan, const ContestPlanPage()),
       _fullScreen(ZaveRoutes.contestFollow, const ContestFollowPage()),
+      _fullScreen(ZaveRoutes.contestGuides, const GuideLibraryPage()),
       // Which piece is claimed is the query, as the path's node built it. The
       // occurrence is opaque and goes back to the server as it came.
       GoRoute(

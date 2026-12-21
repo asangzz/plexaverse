@@ -8,6 +8,8 @@ import '../../application/missions_controllers.dart';
 import '../../domain/missions_repository.dart';
 import '../widgets/linkedin_handoff_card.dart';
 import '../widgets/mission_chrome.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
 
 /// **The About Odyssey** — the web's `/roadmap/about-odyssey`.
 ///
@@ -229,6 +231,11 @@ class _AboutOdysseyPageState extends ConsumerState<AboutOdysseyPage> {
 
         SizedBox(height: ZaveSpace.lg),
 
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: WatchHow(guide: GuideId.about, variant: WatchHowVariant.pill),
+        ),
+        SizedBox(height: ZaveSpace.md),
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: _summary,
           builder: (BuildContext context, TextEditingValue value, Widget? _) =>

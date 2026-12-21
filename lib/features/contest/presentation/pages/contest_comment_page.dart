@@ -14,6 +14,8 @@ import '../widgets/comment/comment_words.dart';
 import '../widgets/comment/word_bank.dart';
 import '../widgets/level_sheet/level_sheet.dart';
 import '../widgets/skip_level.dart';
+import '../../../guides/domain/linkedin_guides.dart';
+import '../../../guides/presentation/widgets/watch_how.dart';
 
 /// **The daily comment level** — the web's `/contest/comment`.
 ///
@@ -380,6 +382,7 @@ class _Done extends ConsumerWidget {
             ),
           ),
         ),
+        const WatchHow(guide: GuideId.comment),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
