@@ -419,7 +419,6 @@ class _ChatTab extends ConsumerStatefulWidget {
 
 class _ChatTabState extends ConsumerState<_ChatTab> {
   final TextEditingController _input = TextEditingController();
-  bool _sending = false;
 
   @override
   void dispose() {
@@ -429,19 +428,24 @@ class _ChatTabState extends ConsumerState<_ChatTab> {
 
   Future<void> _send() async {
     final String text = _input.text;
-    if (text.trim().isEmpty || _sending) return;
-    _input.clear();
-    setState(() => _sending = true);
-    try {
-      await ref.read(personaChatProvider.notifier).send(text);
-    } finally {
-      if (mounted) setState(() => _sending = false);
+    if (text.trim().isEmpty || _awaitingReply(ref.read(personaChatProvider))) {
+      return;
     }
+    _input.clear();
+    await ref.read(personaChatProvider.notifier).send(text);
   }
+
+  /// Plexa owes a reply while the last turn is the user's: [PersonaChat.send]
+  /// appends the user's turn first and always follows it with Plexa's (or the
+  /// "couldn't reply" line), so this is the in-flight flag, read off the
+  /// controller's own state rather than kept on the widget.
+  static bool _awaitingReply(List<PersonaTurn> turns) =>
+      turns.isNotEmpty && turns.last.fromUser;
 
   @override
   Widget build(BuildContext context) {
     final List<PersonaTurn> turns = ref.watch(personaChatProvider);
+    final bool sending = _awaitingReply(turns);
 
     return PersonaSection(
       title: 'Talk to Plexa',
@@ -490,10 +494,10 @@ class _ChatTabState extends ConsumerState<_ChatTab> {
           // The one white button on this tab.
           PrimaryButton(
             label: 'Send',
-            busy: _sending,
+            busy: sending,
             expand: true,
             size: LandingButtonSize.lg,
-            onPressed: _sending ? null : _send,
+            onPressed: sending ? null : _send,
           ),
         ],
       ),

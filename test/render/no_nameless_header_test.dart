@@ -89,9 +89,10 @@ void main() {
   }
 
   Iterable<(String, int, Set<String>)> scaffolds() sync* {
-    for (final FileSystemEntity f in Directory('lib')
-        .listSync(recursive: true)
-        .where((FileSystemEntity e) => e.path.endsWith('_page.dart'))) {
+    for (final FileSystemEntity f
+        in Directory('lib')
+            .listSync(recursive: true)
+            .where((FileSystemEntity e) => e.path.endsWith('_page.dart'))) {
       final String src = File(f.path).readAsStringSync();
       for (final Match m in RegExp(r'ZaveScaffold\(').allMatches(src)) {
         yield (
@@ -108,7 +109,9 @@ void main() {
     // lost `largeTitle` to a comma inside a comment (which it did once), would
     // make them pass vacuously.
     final List<(String, int, Set<String>)> all = scaffolds().toList();
-    expect(all.length, greaterThan(25));
+    // The Landing port moved many pages onto LandingScaffold / LandingBackHeader,
+    // so fewer ZaveScaffolds remain; the guard only needs "the scan found many".
+    expect(all.length, greaterThan(15));
 
     final Set<String> named = <String>{
       for (final (_, _, Set<String> a) in all)
@@ -125,8 +128,7 @@ void main() {
     final List<String> nameless = <String>[];
 
     for (final (String path, int line, Set<String> args) in scaffolds()) {
-      final bool named =
-          args.contains('title') || args.contains('largeTitle');
+      final bool named = args.contains('title') || args.contains('largeTitle');
       // `leading` or `actions` is what FORCES a header into existence. A page
       // with neither draws no header at all, which is a legitimate choice.
       final bool drawsHeader =

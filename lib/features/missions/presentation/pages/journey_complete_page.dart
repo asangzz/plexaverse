@@ -480,9 +480,6 @@ class _StartSection extends ConsumerStatefulWidget {
 class _StartSectionState extends ConsumerState<_StartSection> {
   final TextEditingController _targetRole = TextEditingController();
 
-  /// Why the last start did not go through, said under the field.
-  String? _error;
-
   /// The server's own cap (`TARGET_ROLE_MAX_LENGTH`); longer is refused.
   static const int _maxRoleLength = 120;
 
@@ -503,23 +500,22 @@ class _StartSectionState extends ConsumerState<_StartSection> {
     // Read before the call: the start refetches preferences, and the number
     // has to be the one this screen was finishing.
     final int? before = widget.journeyNumber;
-    setState(() => _error = null);
+    final JourneyStartError error = ref.read(journeyStartErrorProvider.notifier)
+      ..set(null);
     final JourneyStartResult result;
     try {
       result = await ref
           .read(journeyStartControllerProvider.notifier)
           .start(targetRole: role.isEmpty ? null : role);
     } on Object {
-      if (mounted) {
-        setState(() => _error = 'Something went wrong. Please try again.');
-      }
+      error.set('Something went wrong. Please try again.');
       return;
     }
     if (!result.startedAfter(before)) {
       // The server refused because this journey is not finished — the app's
       // day-1000 fallback reads the device clock, which can run ahead of the
       // server's. Nothing changed, so say that and stay put.
-      if (mounted) setState(() => _error = 'Your journey is not finished yet.');
+      error.set('Your journey is not finished yet.');
       return;
     }
     // Started, or already started by an earlier tap or another device —
@@ -536,7 +532,7 @@ class _StartSectionState extends ConsumerState<_StartSection> {
   Widget build(BuildContext context) {
     final bool starting = ref.watch(journeyStartControllerProvider);
     final String? current = widget.currentTargetRole?.trim();
-    final String? error = _error;
+    final String? error = ref.watch(journeyStartErrorProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

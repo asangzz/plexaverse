@@ -69,6 +69,24 @@ class JourneyStartController extends Notifier<bool> {
 }
 
 /// What `POST /season/advance` answered.
+/// Why the last journey start did not go through, said under the field on the
+/// journey-complete screen — null when there is nothing to say.
+///
+/// Held here, not on the screen, for the reason [JourneyStartController] holds
+/// its flag: no async outcome is kept on a widget.
+class JourneyStartError extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? message) => state = message;
+}
+
+/// autoDispose: a message from an earlier visit is not news on the next one.
+final journeyStartErrorProvider =
+    NotifierProvider.autoDispose<JourneyStartError, String?>(
+      JourneyStartError.new,
+    );
+
 class JourneyStartResult {
   const JourneyStartResult({
     required this.alreadyAdvanced,
