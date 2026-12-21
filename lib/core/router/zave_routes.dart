@@ -143,6 +143,13 @@ class ZaveRoutes {
   /// `www.plexaverse.com/<handle>` on the web.
   static const String profile = '/profile';
 
+  /// The LinkedIn profile steps' Plexa chats, opened from the Profile page
+  /// (the web's `/profile/linkedin?step=`). Reads `step` from the query.
+  static const String profileLinkedIn = '/profile/linkedin';
+
+  /// The free guide builder (the web's `/profile/guide`).
+  static const String profileGuide = '/profile/guide';
+
   /// Someone's public page in the app — the web's `www.plexaverse.com/<handle>`
   /// (`/u/<handle>`; the web's root segment is not free in the app's router).
   static String publicProfile(String handle) => '/u/$handle';

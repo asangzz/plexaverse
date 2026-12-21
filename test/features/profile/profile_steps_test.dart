@@ -9,10 +9,13 @@ import 'package:plexaverse/core/network/dio_client.dart';
 import 'package:plexaverse/core/network/interceptors/error_interceptor.dart';
 import 'package:plexaverse/features/profile/data/profile_steps_repository.dart';
 import 'package:plexaverse/features/profile/domain/profile_steps.dart';
-import 'package:plexaverse/features/profile/presentation/pages/profile_steps_page.dart';
+import 'package:plexaverse/core/plan/plan_limit_sheet.dart';
+import 'package:plexaverse/core/plan/plan_refusal.dart';
+import 'package:plexaverse/features/profile/data/free_guide_repository.dart';
+import 'package:plexaverse/features/profile/presentation/pages/profile_step_chat_page.dart';
 
-/// "Your LinkedIn profile": the headline, About and banner, written with
-/// Plexa (`/profile-steps/**`) and finished when saved here.
+/// The LinkedIn profile steps: Plexa's helpers (`/profile-steps/**`), the
+/// level's save (`/contest/tasks/profile`) and each step's chat.
 void main() {
   group('the wire', () {
     test('a grade reads the checks in order and the rewrites', () async {
@@ -49,7 +52,7 @@ void main() {
       );
     });
 
-    test('a plan refusal reads as a limit, in the server\'s words', () async {
+    test('a plan refusal is thrown as the PlanRefusal itself', () async {
       await expectLater(
         ApiProfileStepsRepository(
           _client(
@@ -63,85 +66,259 @@ void main() {
           ),
         ).draftAbout(),
         throwsA(
-          isA<ProfileStepFailure>()
-              .having((ProfileStepFailure f) => f.limit, 'limit', isTrue)
+          isA<PlanRefusal>()
+              .having((PlanRefusal f) => f.isLimit, 'isLimit', isTrue)
               .having(
-                (ProfileStepFailure f) => f.message,
+                (PlanRefusal f) => f.message,
                 'message',
                 'You have used this week’s drafts.',
               ),
         ),
       );
     });
+
+    test('a refusal keeps its code (NO_MATERIAL)', () async {
+      await expectLater(
+        ApiProfileStepsRepository(
+          _client(
+            _Canned(422, <String, dynamic>{
+              'data': null,
+              'error': <String, dynamic>{
+                'code': 'NO_MATERIAL',
+                'message': 'Tell me one story first.',
+              },
+            }),
+          ),
+        ).draftBannerLines(),
+        throwsA(
+          isA<ProfileStepFailure>().having(
+            (ProfileStepFailure f) => f.code,
+            'code',
+            'NO_MATERIAL',
+          ),
+        ),
+      );
+    });
+
+    test(
+      'a save goes to the level, with the text, and reads the view back',
+      () async {
+        final _Canned c = _Canned(200, <String, dynamic>{
+          'data': <String, dynamic>{
+            'result': <String, dynamic>{
+              'alreadyDone': false,
+              'view': <String, dynamic>{
+                'anchorDayKey': '2026-12-20',
+                'steps': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'step': 'headline',
+                    'title': 'Write your headline',
+                    'dayKey': '2026-12-20',
+                    'day': 1,
+                    'done': true,
+                    'when': 'today',
+                  },
+                  <String, dynamic>{
+                    'step': 'about',
+                    'title': 'Rewrite your About',
+                    'dayKey': '2026-12-21',
+                    'day': 2,
+                    'done': false,
+                    'when': 'ahead',
+                  },
+                ],
+                'headline': 'Analyst | 5 years',
+                'about': null,
+                'hasGuide': false,
+                'guideTitle': null,
+              },
+            },
+          },
+          'error': null,
+        });
+        final ProfileLevelsView v = await ApiProfileStepsRepository(
+          _client(c),
+        ).saveLevel('headline', 'Analyst | 5 years');
+        expect(c.seen.single.path, '/contest/tasks/profile');
+        expect(c.seen.single.data, <String, dynamic>{
+          'step': 'headline',
+          'value': 'Analyst | 5 years',
+        });
+        expect(v.isDone('headline'), isTrue);
+        expect(v.isOpen('about'), isFalse);
+        // From the levels the next step waits for its day; from the profile
+        // every step is open.
+        expect(v.nextAfter('headline'), isNull);
+        expect(v.nextAfter('headline', anyDay: true), 'about');
+      },
+    );
   });
 
-  group('the page', () {
+  group('the rules', () {
+    test('with no round, done is what is saved; the guide only once made', () {
+      const ProfileLevelsView v = ProfileLevelsView(headline: 'Analyst');
+      expect(v.isDone('headline'), isTrue);
+      expect(v.isDone('about'), isFalse);
+      expect(v.isDone('banner'), isFalse);
+      expect(v.firstStep(), 'about');
+      expect(const ProfileLevelsView(hasGuide: true).isDone('guide'), isTrue);
+    });
+
+    test('banner and rewrite meta lines', () {
+      expect(bannerMeta('proof', 1), 'Proof · 1 character');
+      expect(countOf(594, aboutMax), '594 of 2,600');
+      expect(
+        rewritesLine(2),
+        'Two rewrites, built only from what you told me. I never add a '
+        'credential or a figure you did not give me.',
+      );
+    });
+  });
+
+  group('the chat', () {
+    const ProfileLevelsView open = ProfileLevelsView(
+      steps: <ProfileLevelStep>[
+        ProfileLevelStep(step: 'headline', done: false),
+        ProfileLevelStep(step: 'about', done: false),
+        ProfileLevelStep(step: 'banner', done: false),
+        ProfileLevelStep(step: 'guide', done: false),
+      ],
+      headline: 'Sample: data analyst',
+    );
+
     Future<FakeProfileStepsRepository> pump(
       WidgetTester tester, {
-      ProfileStepFailure? refuse,
+      required String step,
+      ProfileStepOrigin origin = ProfileStepOrigin.profile,
+      ProfileLevelsView levels = open,
+      Object? refuse,
     }) async {
       final FakeProfileStepsRepository repo = FakeProfileStepsRepository(
         latency: Duration.zero,
+        levels: levels,
         refuse: refuse,
       );
-      await tester.binding.setSurfaceSize(const Size(390, 4000));
+      await tester.binding.setSurfaceSize(const Size(390, 5000));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [profileStepsRepositoryProvider.overrideWithValue(repo)],
-          child: const MaterialApp(home: ProfileStepsPage()),
+          overrides: [
+            profileStepsRepositoryProvider.overrideWithValue(repo),
+            freeGuideRepositoryProvider.overrideWithValue(
+              FakeFreeGuideRepository(latency: Duration.zero),
+            ),
+          ],
+          child: MaterialApp(
+            home: ProfileStepChatPage(step: step, origin: origin),
+          ),
         ),
       );
       await tester.pumpAndSettle();
       return repo;
     }
 
-    testWidgets('a rewrite picked and pasted is saved', (
+    testWidgets('the headline: graded on open, picked, pasted, saved', (
       WidgetTester tester,
     ) async {
-      final FakeProfileStepsRepository repo = await pump(tester);
-      expect(find.text('Your LinkedIn profile'), findsOneWidget);
+      final FakeProfileStepsRepository repo = await pump(
+        tester,
+        step: 'headline',
+      );
+      expect(find.text('Write your headline'), findsOneWidget);
+      expect(find.textContaining('No proof yet.'), findsOneWidget);
       await tester.tap(find.text('Write me better ones'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Proof: not yet.'), findsOneWidget);
+      expect(find.text('Pick the one that sounds like you.'), findsOneWidget);
       const String pick =
-          'Data analyst for retail teams | Reports a manager acts on';
+          'Sample: I turn sales data into one-page decisions | 5 years in retail';
       await tester.tap(find.text(pick));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('I’ve pasted it').first);
+      await tester.tap(find.text('Use this one'));
       await tester.pumpAndSettle();
-      expect(repo.writes, <String>['grade', 'headline:$pick']);
-      expect(find.text('Saved. This one’s done.'), findsOneWidget);
+      expect(find.text('Paste it on LinkedIn, then tell me.'), findsOneWidget);
+      await tester.tap(find.text('I’ve pasted it'));
+      await tester.pumpAndSettle();
+      expect(repo.writes, <String>['grade', 'save:headline:$pick']);
+      expect(find.text('Done. Today’s level is finished.'), findsOneWidget);
+      expect(find.text('Back to profile'), findsWidgets);
+      expect(find.text('Next: Rewrite your About'), findsOneWidget);
     });
 
-    testWidgets('the About is drafted, then the banner marked updated', (
+    testWidgets('the About: drafted, checked, changed, pasted', (
       WidgetTester tester,
     ) async {
-      final FakeProfileStepsRepository repo = await pump(tester);
-      await tester.tap(find.text('Draft my About'));
+      final FakeProfileStepsRepository repo = await pump(tester, step: 'about');
+      await tester.tap(find.text('Draft it'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Most sales reports'), findsOneWidget);
-      await tester.tap(find.text('Write lines for me'));
+      expect(
+        find.text('Here’s your About. Does it sound like you?'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('No result with a number'), findsOneWidget);
+      await tester.tap(find.text('Shorter'));
       await tester.pumpAndSettle();
-      expect(find.text('Reports a manager acts on'), findsOneWidget);
-      await tester.tap(find.text('I’ve updated my banner'));
+      expect(find.textContaining('Your About is updated.'), findsOneWidget);
+      await tester.tap(find.text('Looks right'));
       await tester.pumpAndSettle();
-      expect(repo.writes, <String>['draft:about', 'draft:banner', 'banner']);
+      await tester.tap(find.text('I’ve pasted it'));
+      await tester.pumpAndSettle();
+      expect(repo.writes.first, 'draft:about');
+      expect(repo.writes[1], 'refine:about');
+      expect(repo.writes.last, startsWith('save:about:Sample: most sales'));
     });
 
-    testWidgets('a refusal is said beside its step', (
+    testWidgets('the banner: lines on open, one picked, marked up', (
+      WidgetTester tester,
+    ) async {
+      final FakeProfileStepsRepository repo = await pump(
+        tester,
+        step: 'banner',
+      );
+      expect(
+        find.text('Two lines, each from your own headline. Pick one.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Use this line'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('My banner is up'));
+      await tester.pumpAndSettle();
+      expect(repo.writes, <String>['draft:banner', 'save:banner']);
+    });
+
+    testWidgets('from the levels a done step opens on its done screen', (
       WidgetTester tester,
     ) async {
       await pump(
         tester,
-        refuse: const ProfileStepFailure(
-          'You have used this week’s drafts.',
-          limit: true,
+        step: 'headline',
+        origin: ProfileStepOrigin.levels,
+        levels: const ProfileLevelsView(
+          steps: <ProfileLevelStep>[
+            ProfileLevelStep(step: 'headline', done: true),
+          ],
+          headline: 'Sample: analyst',
         ),
       );
-      await tester.tap(find.text('Write me better ones'));
+      expect(find.text('This one’s done.'), findsOneWidget);
+      expect(find.text('Levels · update your profile'), findsOneWidget);
+      expect(find.text('Back to levels'), findsWidgets);
+    });
+
+    testWidgets('a plan refusal opens the plan sheet', (
+      WidgetTester tester,
+    ) async {
+      await pump(
+        tester,
+        step: 'about',
+        refuse: const PlanRefusal(
+          kind: PlanRefusalKind.limitReached,
+          message: 'You have used this week’s drafts.',
+        ),
+      );
+      await tester.tap(find.text('Draft it'));
       await tester.pumpAndSettle();
       expect(find.text('You have used this week’s drafts.'), findsOneWidget);
+      expect(find.byType(PlanLimitSheet), findsOneWidget);
     });
   });
 }

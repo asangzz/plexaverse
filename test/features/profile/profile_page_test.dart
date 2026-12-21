@@ -64,7 +64,11 @@ void main() {
       // overview has used one of three).
       expect(find.text('Business English practice'), findsOneWidget);
       expect(find.text('2 calls left today'), findsOneWidget);
-      await tapText(tester, 'GST details');
+      // The GST card: the State, the invoices (none yet), Change State.
+      expect(find.text('GST invoices'), findsOneWidget);
+      expect(find.text('None yet.'), findsOneWidget);
+      expect(find.text('Change State'), findsOneWidget);
+      await tapText(tester, 'Settings');
       expect(find.text('Settings page'), findsOneWidget);
     });
 
@@ -366,6 +370,7 @@ void main() {
 
       await tapText(tester, 'Type my role');
       expect(find.text('Your background'), findsOneWidget);
+      // ignore: avoid_print
       await tester.enterText(
         find.widgetWithText(TextField, 'Data analyst'),
         'Senior data analyst',
@@ -381,6 +386,13 @@ void main() {
         find.text('Saved. Your posts and your page use it from now on.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('?edit=pdf opens the LinkedIn PDF sheet once', (
+      WidgetTester tester,
+    ) async {
+      await pumpProfile(tester, ProfileWorld(), editPdf: true);
+      expect(find.text('Choose the PDF'), findsOneWidget);
     });
   });
 }
