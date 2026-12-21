@@ -91,15 +91,40 @@ class _ScheduleTimeSheetState extends State<ScheduleTimeSheet> {
             tone: PanelTone.glass,
             radius: 20,
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            child: Text(
-              truncate(widget.post.displayText, 200),
-              style: LandingType.body(
-                15,
-                height: 1.6,
-                color: LandingColors.ink62,
-              ),
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  truncate(widget.post.displayText, 200),
+                  style: LandingType.body(
+                    15,
+                    height: 1.6,
+                    color: LandingColors.ink62,
+                  ),
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                // The web's "Publishing as <name>" under the post.
+                if (widget.post.accountName case final String name)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text.rich(
+                      TextSpan(
+                        text: 'Publishing as ',
+                        style: LandingType.body(13, color: LandingColors.ink55),
+                        children: <InlineSpan>[
+                          TextSpan(
+                            text: name,
+                            style: LandingType.body(
+                              13,
+                              color: LandingColors.ink88,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 24),

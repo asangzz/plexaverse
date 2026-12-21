@@ -133,6 +133,11 @@ abstract class CalendarPost with _$CalendarPost {
     DateTime? failedAt,
 
     DateTime? createdAt,
+
+    /// The LinkedIn account it goes out on — `account.profileName` on the
+    /// wire (`getCalendarBuckets`), the web's "Publishing as". Null when the
+    /// post has no account or an older server sent none.
+    @JsonKey(readValue: _accountName) String? accountName,
   }) = _CalendarPost;
 
   factory CalendarPost.fromJson(Map<String, dynamic> json) =>
@@ -151,4 +156,12 @@ abstract class CalendarPost with _$CalendarPost {
     if (t != null && t.isNotEmpty) return t;
     return content.trim();
   }
+}
+
+/// `account.profileName`, read off the nested account object.
+Object? _accountName(Map<dynamic, dynamic> json, String _) {
+  final Object? account = json['account'];
+  if (account is! Map) return null;
+  final Object? name = account['profileName'];
+  return name is String && name.trim().isNotEmpty ? name.trim() : null;
 }

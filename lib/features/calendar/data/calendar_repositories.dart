@@ -193,6 +193,7 @@ class FakeCalendarRepository implements CalendarRepository {
     _posts = <CalendarPost>[
       CalendarPost(
         id: 'mock-post-1',
+        accountName: 'Sample account',
         title: 'The first week decides the year',
         content:
             'Most teams treat onboarding as a documentation exercise. Write '
@@ -204,6 +205,7 @@ class FakeCalendarRepository implements CalendarRepository {
       ),
       CalendarPost(
         id: 'mock-post-2',
+        accountName: 'Sample account',
         title: 'Three onboarding metrics nobody tracks',
         content:
             'Time-to-first-commit is the one everybody quotes. Here are the '
@@ -214,6 +216,7 @@ class FakeCalendarRepository implements CalendarRepository {
       ),
       CalendarPost(
         id: 'mock-post-3',
+        accountName: 'Sample account',
         title: 'What a good day one actually looks like',
         content:
             'Hour by hour, the day-one plan we run, and the two things we '
@@ -224,6 +227,7 @@ class FakeCalendarRepository implements CalendarRepository {
       ),
       CalendarPost(
         id: 'mock-post-4',
+        accountName: 'Sample account',
         title: 'The handover problem',
         content:
             'Every onboarding failure I have looked at closely turned out to '
@@ -234,6 +238,7 @@ class FakeCalendarRepository implements CalendarRepository {
       ),
       CalendarPost(
         id: 'mock-post-5',
+        accountName: 'Sample account',
         title: 'Which of these breaks your onboarding?',
         content: 'A poll. Pick the one that hurts most.',
         status: CalendarPostStatus.pendingApproval,
@@ -242,6 +247,7 @@ class FakeCalendarRepository implements CalendarRepository {
       ),
       CalendarPost(
         id: 'mock-post-6',
+        accountName: 'Sample account',
         content:
             'A checklist you can steal. Twelve lines, no tooling required, '
             'and it works on week one of any team.',
@@ -251,6 +257,7 @@ class FakeCalendarRepository implements CalendarRepository {
       ),
       CalendarPost(
         id: 'mock-post-7',
+        accountName: 'Sample account',
         content:
             'The thing nobody says about mentorship pairing: the mentor needs '
             'onboarding too.',
@@ -260,6 +267,7 @@ class FakeCalendarRepository implements CalendarRepository {
       ),
       CalendarPost(
         id: 'mock-post-8',
+        accountName: 'Sample account',
         content:
             'Draft — why we stopped writing onboarding docs and started '
             'recording onboarding sessions instead.',
@@ -267,6 +275,7 @@ class FakeCalendarRepository implements CalendarRepository {
       ),
       CalendarPost(
         id: 'mock-post-9',
+        accountName: 'Sample account',
         content: 'Draft — the 30/60/90 template, rewritten for small teams.',
         createdAt: at(0, 8, 0),
       ),
