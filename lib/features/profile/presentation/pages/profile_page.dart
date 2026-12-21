@@ -8,6 +8,7 @@ import '../../../../core/router/zave_routes.dart';
 import '../../../../core/security/clipboard_policy.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../home/application/connections_controller.dart';
+import '../../../home/presentation/widgets/connection_checkpoint.dart';
 import '../../../persona/application/persona_controller.dart';
 import '../../../pricing/application/billing_state_controller.dart';
 import '../../../pricing/application/pricing_controller.dart';
@@ -72,6 +73,10 @@ class ProfilePage extends ConsumerWidget {
             SizedBox(height: 12),
             _Rows(),
             _Actions(),
+            // The web profile's Growth card: the roadmap's weekly
+            // connections check-in, its count and graph.
+            SizedBox(height: 24),
+            ConnectionCheckpoint(),
             SizedBox(height: 24),
             _DataPrivacy(),
           ],

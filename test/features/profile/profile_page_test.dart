@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plexaverse/features/home/presentation/widgets/connection_checkpoint.dart';
 import 'package:plexaverse/core/platform/file_picking.dart';
 import 'package:plexaverse/core/ui/landing/landing_kit.dart';
 import 'package:plexaverse/features/contest/domain/contest_consistency.dart';
@@ -74,6 +75,7 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      expect(find.byType(ConnectionCheckpoint), findsOneWidget);
       expect(find.text('Your data & privacy'), findsOneWidget);
       expect(find.text('Your data & consent'), findsOneWidget);
       expect(find.text('Download your data'), findsOneWidget);
