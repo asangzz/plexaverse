@@ -31,15 +31,16 @@ void main() {
     );
   });
 
-  test('Discover and a public page open on the web', () {
-    expect(
-      r('/discover'),
-      const NoticeOnWeb('https://www.plexaverse.com/discover'),
-    );
-    expect(
-      r('/discover/activity'),
-      const NoticeOnWeb('https://www.plexaverse.com/discover/activity'),
-    );
+  test('Discover opens in the app', () {
+    expect(r('/discover'), const NoticeInApp('/discover'));
+    expect(r('/discover/activity'), const NoticeInApp('/discover/activity'));
+    expect(r('/discover/people'), const NoticeInApp('/discover/people'));
+    expect(r('/discover/settings'), const NoticeInApp('/discover/settings'));
+    expect(r('/discover/member/k1'), const NoticeInApp('/discover/member/k1'));
+    expect(r('/discover/somewhere/else'), const NoticeInApp('/discover'));
+  });
+
+  test('a public page opens on the web', () {
     expect(
       r('/asha-rao'),
       const NoticeOnWeb('https://www.plexaverse.com/asha-rao'),

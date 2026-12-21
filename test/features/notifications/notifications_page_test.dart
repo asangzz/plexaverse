@@ -85,6 +85,7 @@ void main() {
           '/planner',
           '/contest',
           '/contest/lesson',
+          '/discover/activity',
         ])
           GoRoute(
             path: path,
@@ -177,7 +178,7 @@ void main() {
       expect(opened.urls, isEmpty);
     });
 
-    testWidgets('Discover opens on the web and the page stays', (
+    testWidgets('Discover opens the app’s Activity', (
       WidgetTester tester,
     ) async {
       await pumpPage(
@@ -189,10 +190,8 @@ void main() {
 
       await tester.tap(find.text('A learner commented'));
       await tester.pumpAndSettle();
-      expect(opened.urls, <String>[
-        'https://www.plexaverse.com/discover/activity',
-      ]);
-      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.text('page /discover/activity'), findsOneWidget);
+      expect(opened.urls, isEmpty);
       expect(reads.markedRead, <int>[8]);
     });
 

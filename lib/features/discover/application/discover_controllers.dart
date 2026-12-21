@@ -7,6 +7,7 @@ import '../data/discover_repositories.dart';
 import '../domain/discover.dart';
 
 export '../domain/discover.dart';
+export '../domain/discover_words.dart';
 
 part 'discover_controllers.g.dart';
 

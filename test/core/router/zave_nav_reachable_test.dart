@@ -68,6 +68,7 @@ void main() {
       brandType: BrandType.personal,
     ).map((ZaveDestination d) => d.route).toList();
     expect(routes, <String>[
+      ZaveRoutes.discover,
       ZaveRoutes.posts,
       ZaveRoutes.persona,
       ZaveRoutes.calendar,

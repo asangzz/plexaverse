@@ -163,6 +163,18 @@ class ZaveRoutes {
   /// emails and notifications still name it.
   static const String contestQuiz = '/contest/quiz';
 
+  /// Discover (owner, 14–15 Dec 2026): members' posts with a comment
+  /// drafted. The web's own paths, so a notification link opens in the app.
+  static const String discover = '/discover';
+  static const String discoverPeople = '/discover/people';
+  static const String discoverActivity = '/discover/activity';
+  static const String discoverSettings = '/discover/settings';
+
+  /// `/discover/member/<key>` — one member, by their opaque key.
+  static const String discoverMember = '/discover/member/:key';
+  static String discoverMemberOf(String key) =>
+      '/discover/member/${Uri.encodeComponent(key)}';
+
   /// Today's comment level — a comment completed from a word bank.
   static const String contestComment = '/contest/comment';
 
