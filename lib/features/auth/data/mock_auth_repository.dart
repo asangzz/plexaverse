@@ -208,7 +208,7 @@ class MockAuthRepository implements AuthRepository {
     required String signupTicket,
     required String noticeVersion,
     required bool acceptedNotice,
-    Map<String, bool> consents = const <String, bool>{},
+    Map<String, bool>? consents = const <String, bool>{},
     String? referralCode,
   }) async {
     if (_isOffline?.call() ?? false) return const GoogleFailure();

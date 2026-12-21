@@ -289,7 +289,7 @@ class ApiAuthRepository implements AuthRepository {
     required String signupTicket,
     required String noticeVersion,
     required bool acceptedNotice,
-    Map<String, bool> consents = const <String, bool>{},
+    Map<String, bool>? consents = const <String, bool>{},
     String? referralCode,
   }) async {
     try {
@@ -299,7 +299,7 @@ class ApiAuthRepository implements AuthRepository {
           'signupTicket': signupTicket,
           'acceptedNotice': acceptedNotice,
           'noticeVersion': noticeVersion,
-          'consents': consents,
+          'consents': ?consents,
           'referralCode': ?referralCode,
         },
         options: AuthInterceptor.skipAuth(),

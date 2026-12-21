@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plexaverse/core/network/internet_monitor.dart';
 import 'package:plexaverse/features/auth/data/auth_repository_providers.dart';
+import 'package:plexaverse/features/auth/data/signup_notice_repository.dart';
 import 'package:plexaverse/features/auth/domain/auth_repository.dart';
+import 'package:plexaverse/features/auth/domain/signup_notice.dart';
 import 'package:plexaverse/features/auth/presentation/pages/auth_page.dart';
 import 'package:plexaverse/features/auth/presentation/widgets/auth_parts.dart';
 import 'package:plexaverse/features/auth/presentation/widgets/consent_block.dart';
@@ -19,6 +21,11 @@ class _Repo implements AuthRepository {
   GoogleResult googleResult = const GoogleCancelled();
   int registerCalls = 0;
   bool? lastIsAdult;
+  bool? lastAccepted;
+  Map<String, bool>? lastConsents;
+  int completeCalls = 0;
+  bool? lastCompleteAccepted;
+  Map<String, bool>? lastCompleteConsents;
 
   @override
   Future<SignInResult> signIn({
@@ -39,6 +46,8 @@ class _Repo implements AuthRepository {
   }) async {
     registerCalls++;
     lastIsAdult = isAdult;
+    lastAccepted = acceptedNotice;
+    lastConsents = consents;
     return registerResult;
   }
 
@@ -50,9 +59,14 @@ class _Repo implements AuthRepository {
     required String signupTicket,
     required String noticeVersion,
     required bool acceptedNotice,
-    Map<String, bool> consents = const <String, bool>{},
+    Map<String, bool>? consents = const <String, bool>{},
     String? referralCode,
-  }) async => const GoogleFailure();
+  }) async {
+    completeCalls++;
+    lastCompleteAccepted = acceptedNotice;
+    lastCompleteConsents = consents;
+    return const GoogleFailure();
+  }
 
   @override
   Future<GoogleLinkStatus?> googleLinkStatus() async => null;
@@ -79,6 +93,7 @@ Future<_Repo> _pump(
   WidgetTester tester, {
   InternetStatus internet = InternetStatus.online,
   _Repo? repo,
+  SignupNotice notice = SignupNotice.india,
 }) async {
   tester.view.physicalSize = const Size(390, 900) * 3;
   tester.view.devicePixelRatio = 3;
@@ -88,6 +103,9 @@ Future<_Repo> _pump(
     ProviderScope(
       overrides: <Override>[
         authRepositoryProvider.overrideWithValue(r),
+        signupNoticeRepositoryProvider.overrideWithValue(
+          FakeSignupNoticeRepository(notice),
+        ),
         internetMonitorProvider.overrideWith(() => _Monitor(internet)),
       ],
       child: const MaterialApp(home: AuthPage()),
@@ -331,4 +349,96 @@ void main() {
       expect(decision?.consents['marketing'] ?? false, isFalse);
     },
   );
+
+  group('outside India (signup-notice: noticeRequired false)', () {
+    const SignupNotice intl = SignupNotice(
+      privacyRegion: 'INTL',
+      noticeRequired: false,
+      aiProvidersLine: kAiProvidersLineIntl,
+    );
+
+    testWidgets('no notice box; the terms line is the notice', (
+      WidgetTester tester,
+    ) async {
+      final _Repo repo = await _pump(tester, notice: intl);
+      await _openForm(tester);
+      await tester.tap(find.text('Create account'));
+      await tester.pump();
+
+      expect(find.text(kNoticeLabel, findRichText: true), findsNothing);
+      expect(
+        find.text(
+          'By creating an account, you agree to our Terms of Service and '
+          'Privacy Policy. $kAiProvidersLineIntl',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      const String reason = 'Tick the required box to create your account.';
+      expect(find.text(reason), findsOneWidget);
+      // The optional boxes are drawn everywhere, never ticked.
+      expect(find.text('Optional'), findsNWidgets(2));
+
+      await _fill(tester, 'Full name', 'Riya Kapoor');
+      await _fill(tester, 'Email address', 'riya@example.com');
+      await _fill(tester, 'Password', 'password123');
+      final Finder adult = find.text(
+        '$kAdultLabel $kAdultReason',
+        findRichText: true,
+      );
+      await tester.ensureVisible(adult);
+      await tester.tap(adult);
+      await tester.pump();
+      expect(find.text(reason), findsNothing);
+
+      await tester.ensureVisible(find.text('Create account').last);
+      await tester.tap(find.text('Create account').last);
+      await tester.pump();
+      expect(repo.registerCalls, 1);
+      expect(repo.lastAccepted, isFalse);
+      expect(repo.lastIsAdult, isTrue);
+      expect(repo.lastConsents, <String, bool>{
+        'style_learning': false,
+        'marketing': false,
+      });
+    });
+
+    testWidgets('Google sign-up skips "One last thing" and sends no consents', (
+      WidgetTester tester,
+    ) async {
+      final _Repo repo = _Repo()
+        ..googleResult = const GoogleConsentRequired(
+          signupTicket: 't',
+          noticeVersion: 'v',
+          profile: GoogleProfile(email: 'riya@example.com'),
+          purposes: <ConsentPurposeOption>[],
+        );
+      await _pump(tester, notice: intl, repo: repo);
+      await tester.tap(find.text('Sign in with Google'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('One last thing'), findsNothing);
+      expect(repo.completeCalls, 1);
+      expect(repo.lastCompleteAccepted, isFalse);
+      expect(repo.lastCompleteConsents, isNull);
+    });
+  });
+
+  testWidgets('in India the Google sign-up still asks "One last thing"', (
+    WidgetTester tester,
+  ) async {
+    final _Repo repo = _Repo()
+      ..googleResult = const GoogleConsentRequired(
+        signupTicket: 't',
+        noticeVersion: 'v',
+        profile: GoogleProfile(email: 'riya@example.com'),
+        purposes: <ConsentPurposeOption>[],
+      );
+    await _pump(tester, repo: repo);
+    await tester.tap(find.text('Sign in with Google'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('One last thing'), findsOneWidget);
+    expect(repo.completeCalls, 0);
+  });
 }

@@ -56,6 +56,22 @@ const String kNoticeAiProviders =
 const String kNoticeLabel =
     '$kNoticeLead$kNoticeLink$kNoticeTail$kNoticeAiProviders';
 
+/// The email sign-up's optional boxes — the purposes the mobile register
+/// records (style learning, marketing), worded as the web's sign-up words
+/// them (LoginClient / the consent step). Shown everywhere, never ticked.
+const List<ConsentPurposeOption> kSignUpPurposes = <ConsentPurposeOption>[
+  ConsentPurposeOption(
+    purpose: 'style_learning',
+    label: 'Read my existing LinkedIn posts so drafts sound like me.',
+    required_: false,
+  ),
+  ConsentPurposeOption(
+    purpose: 'marketing',
+    label: 'Send me product updates and tips.',
+    required_: false,
+  ),
+];
+
 /// The line under the boxes, word for word (web `LoginClient.tsx`): the
 /// deletion clause is part of the DPDP notice, not decoration.
 const String kConsentSettingsLine =
@@ -76,9 +92,10 @@ const String kConsentSettingsLine =
 ///      the SERVER, so the app cannot record an answer to a question the
 ///      server never asked.
 ///
-/// The app draws the notice box everywhere — it has no per-country sign-up
-/// read (the web's `privacy-region.ts`), and a box shown outside India is
-/// still accepted by the server (CLAUDE.md §12a).
+/// The notice box is India's ([noticeRequired], from the server's
+/// signup-notice read — the web's `privacy-region.ts`, CLAUDE.md §12a).
+/// Outside India it is left out: the terms line beside the button is the
+/// notice there.
 ///
 /// Each row is the kit's [LandingCheckRow]: a mono "Required" / "Optional"
 /// kicker over the words, "Privacy Notice" a white underlined link to the
@@ -92,6 +109,7 @@ class ConsentBlock extends StatefulWidget {
     this.onOpenPrivacy,
     this.compact = false,
     this.askAdult = false,
+    this.noticeRequired = true,
     super.key,
   });
 
@@ -109,6 +127,9 @@ class ConsentBlock extends StatefulWidget {
 
   /// Draw the "I am 18 or older" box first, as the web's sign-up does.
   final bool askAdult;
+
+  /// Draw the required "I have read the Privacy Notice …" box (India).
+  final bool noticeRequired;
 
   @override
   State<ConsentBlock> createState() => _ConsentBlockState();
@@ -215,12 +236,13 @@ class _ConsentBlockState extends State<ConsentBlock> {
             value: widget.decision.isAdult,
             onChanged: _setAdult,
           ),
-        LandingCheckRow(
-          label: 'Required. $kNoticeLabel',
-          labelWidget: notice,
-          value: widget.decision.acceptedNotice,
-          onChanged: _setAccepted,
-        ),
+        if (widget.noticeRequired)
+          LandingCheckRow(
+            label: 'Required. $kNoticeLabel',
+            labelWidget: notice,
+            value: widget.decision.acceptedNotice,
+            onChanged: _setAccepted,
+          ),
         for (final ConsentPurposeOption p in optional)
           LandingCheckRow(
             label: 'Optional. ${p.label}',
