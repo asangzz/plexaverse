@@ -91,8 +91,8 @@ class AuthController extends _$AuthController {
 
   /// Creates an account and signs straight in.
   ///
-  /// [acceptedNotice] and [consents] are the user's own decisions, passed
-  /// through untouched. [kNoticeVersion] is supplied here rather than by the
+  /// [acceptedNotice], [consents] and [isAdult] (the 18+ box) are the
+  /// user's own decisions, passed through untouched. [kNoticeVersion] is supplied here rather than by the
   /// caller because it is a wire detail, not a choice: the server refuses a
   /// sign-up taken under a superseded notice, and which notice this binary
   /// shows is not something a form should be able to get wrong.
@@ -102,6 +102,7 @@ class AuthController extends _$AuthController {
     required String password,
     required bool acceptedNotice,
     required Map<String, bool> consents,
+    required bool isAdult,
     String? referralCode,
   }) {
     return _run(AuthBusy.credentials, () async {
@@ -114,6 +115,7 @@ class AuthController extends _$AuthController {
             acceptedNotice: acceptedNotice,
             noticeVersion: kNoticeVersion,
             consents: consents,
+            isAdult: isAdult,
             referralCode: referralCode,
           );
       switch (result) {
@@ -157,10 +159,13 @@ class AuthController extends _$AuthController {
   /// `ConsentDecision`: that type lives in `presentation/`, and an
   /// application-layer controller importing a widget file would reverse the
   /// very dependency this controller exists to straighten out.
+  ///
+  /// [consents] null: no optional box was shown (outside India, where the
+  /// sheet is skipped) — the server then records ESSENTIAL alone.
   Future<GoogleResult> completeGoogleSignUp({
     required GoogleConsentRequired step,
     required bool acceptedNotice,
-    required Map<String, bool> consents,
+    required Map<String, bool>? consents,
   }) {
     return _run(AuthBusy.google, () async {
       final GoogleResult result = await ref

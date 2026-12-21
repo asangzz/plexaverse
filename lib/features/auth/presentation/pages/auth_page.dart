@@ -8,7 +8,9 @@ import '../../../../core/links/plexaverse.dart';
 import '../../../../core/network/internet_monitor.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/auth_controller.dart';
+import '../../application/signup_notice_controller.dart';
 import '../../domain/auth_repository.dart';
+import '../../domain/signup_notice.dart';
 import '../widgets/auth_divider.dart';
 import '../widgets/auth_links.dart';
 import '../widgets/auth_parts.dart';
@@ -281,8 +283,16 @@ class _AuthPageState extends ConsumerState<AuthPage>
       name: _nameCtrl.text.trim(),
       email: _emailCtrl.text.trim(),
       password: _passwordCtrl.text,
-      acceptedNotice: _consent.acceptedNotice,
-      consents: _consent.consents,
+      // Outside India no box is drawn, so nothing was accepted by a tick:
+      // the terms line is the notice there.
+      acceptedNotice: _region.noticeRequired && _consent.acceptedNotice,
+      // The optional boxes are drawn everywhere, so their answers are sent
+      // (an unticked box is a refusal).
+      consents: <String, bool>{
+        for (final ConsentPurposeOption p in kSignUpPurposes)
+          p.purpose: _consent.consents[p.purpose] ?? false,
+      },
+      isAdult: _consent.isAdult,
       referralCode: referral.isEmpty ? null : referral,
     );
     if (!mounted) return;
@@ -353,20 +363,41 @@ class _AuthPageState extends ConsumerState<AuthPage>
   }
 
   /// Shows the notice, then creates the account.
+  ///
+  /// Outside India there is no "One last thing" (the web's Google sign-up
+  /// skips it): the account is created straight away and the server records
+  /// ESSENTIAL alone — no optional box was shown, so none is sent.
   Future<void> _completeGoogleSignUp(GoogleConsentRequired step) async {
-    final ConsentDecision? decision = await ConsentSheet.show(
-      context,
-      profile: step.profile,
-      purposes: step.purposes,
-      onOpenPrivacy: _openPrivacy,
-    );
-    if (!mounted || decision == null) return; // dismissed — nothing written
+    SignupNotice region;
+    try {
+      region = await ref.read(signupNoticeProvider.future);
+    } on Object {
+      region = SignupNotice.india;
+    }
+    if (!mounted) return;
 
-    final GoogleResult result = await _auth.completeGoogleSignUp(
-      step: step,
-      acceptedNotice: decision.acceptedNotice,
-      consents: decision.consents,
-    );
+    final GoogleResult result;
+    if (!region.noticeRequired) {
+      result = await _auth.completeGoogleSignUp(
+        step: step,
+        acceptedNotice: false,
+        consents: null,
+      );
+    } else {
+      final ConsentDecision? decision = await ConsentSheet.show(
+        context,
+        profile: step.profile,
+        purposes: step.purposes,
+        onOpenPrivacy: _openPrivacy,
+      );
+      if (!mounted || decision == null) return; // dismissed — nothing written
+
+      result = await _auth.completeGoogleSignUp(
+        step: step,
+        acceptedNotice: decision.acceptedNotice,
+        consents: decision.consents,
+      );
+    }
     if (!mounted) return;
 
     switch (result) {
@@ -380,6 +411,17 @@ class _AuthPageState extends ConsumerState<AuthPage>
         break;
     }
   }
+
+  /// The sign-up's required boxes — the 18+ declaration and the notice —
+  /// both ticked: the web's submit gate, and the server's.
+  bool get _boxesTicked =>
+      _consent.isAdult && (!_region.noticeRequired || _consent.isComplete);
+
+  /// Where the caller is, for the notice box (CLAUDE.md §12a). India's box
+  /// until the read lands, and on a failed read — the server accepts it
+  /// everywhere.
+  SignupNotice get _region =>
+      ref.read(signupNoticeProvider).value ?? SignupNotice.india;
 
   /// Still `setState`: the mode swaps the whole form — title, fields, the
   /// consent boxes, the bar — so the rebuild IS the screen.
@@ -402,6 +444,9 @@ class _AuthPageState extends ConsumerState<AuthPage>
     // controller value, so the welcome and the form always agree about what
     // is in flight.
     final AuthBusy busy = ref.watch(authControllerProvider);
+    // Read before the first tap, and rebuilt when it lands: the notice box
+    // and the terms line follow where the caller is.
+    ref.watch(signupNoticeProvider);
     final bool googleLoading = busy == AuthBusy.google;
     final bool submitting = busy == AuthBusy.credentials;
     final bool anyBusy = busy != AuthBusy.idle;
@@ -424,7 +469,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
       );
     }
 
-    final bool canSubmit = !anyBusy && (isSignIn || _consent.isComplete);
+    final bool canSubmit = !anyBusy && (isSignIn || _boxesTicked);
     final double gap = isSignIn ? 12 : 10;
 
     return LandingScaffold(
@@ -543,6 +588,9 @@ class _AuthPageState extends ConsumerState<AuthPage>
                   // print. DPDP s5 wants it before collection.
                   ConsentBlock(
                     compact: true,
+                    askAdult: true,
+                    noticeRequired: _region.noticeRequired,
+                    purposes: kSignUpPurposes,
                     decision: _consent,
                     onOpenPrivacy: _openPrivacy,
                     onChanged: (ConsentDecision d) =>
@@ -562,8 +610,12 @@ class _AuthPageState extends ConsumerState<AuthPage>
               : notice?.kind == AuthNoticeKind.offline
               ? 'Try again'
               : (isSignIn ? 'Continue' : 'Create account');
-          final bool needsBox = !isSignIn && !_consent.isComplete;
-          const String reason = 'Tick the required box to create your account.';
+          final bool needsBox = !isSignIn && !_boxesTicked;
+          // The web's words (LoginClient): two required boxes in India, one
+          // (18+) elsewhere.
+          final String reason = _region.noticeRequired
+              ? 'Tick the two required boxes to create your account.'
+              : 'Tick the required box to create your account.';
           return AuthBar(
             padding: isSignIn
                 ? const EdgeInsets.fromLTRB(16, 12, 16, 14)
@@ -580,7 +632,15 @@ class _AuthPageState extends ConsumerState<AuthPage>
                     : null,
               ),
               if (!isSignIn)
-                _TermsLine(termsTap: _termsTap, privacyTap: _privacyTap),
+                _TermsLine(
+                  termsTap: _termsTap,
+                  privacyTap: _privacyTap,
+                  // Outside India this line IS the notice, and names where
+                  // content goes (the web's `. ${AI_PROVIDERS_LINE.INTL}`).
+                  aiProvidersLine: _region.noticeRequired
+                      ? null
+                      : _region.aiProvidersLine,
+                ),
               if (needsBox)
                 ExcludeSemantics(
                   child: Text(
@@ -974,10 +1034,17 @@ class _Shake extends StatelessWidget {
 /// web draws it on phones — 12px / 1.6, white/55, its links white/55 and
 /// underlined). It records nothing: the boxes above are the consent.
 class _TermsLine extends StatelessWidget {
-  const _TermsLine({required this.termsTap, required this.privacyTap});
+  const _TermsLine({
+    required this.termsTap,
+    required this.privacyTap,
+    this.aiProvidersLine,
+  });
 
   final TapGestureRecognizer termsTap;
   final TapGestureRecognizer privacyTap;
+
+  /// Outside India: appended after the links, as the web does.
+  final String? aiProvidersLine;
 
   @override
   Widget build(BuildContext context) {
@@ -999,7 +1066,7 @@ class _TermsLine extends StatelessWidget {
           TextSpan(text: 'Terms of Service', style: link, recognizer: termsTap),
           const TextSpan(text: ' and '),
           TextSpan(text: 'Privacy Policy', style: link, recognizer: privacyTap),
-          const TextSpan(text: '.'),
+          TextSpan(text: aiProvidersLine == null ? '.' : '. $aiProvidersLine'),
         ],
       ),
       textAlign: TextAlign.center,

@@ -221,6 +221,10 @@ abstract class AuthRepository {
   /// consent under DPDP s6 cannot be inferred from silence. [consents] carries
   /// the optional purposes, keyed by the server's purpose strings; an absent
   /// key is a refusal.
+  ///
+  /// [isAdult] is the "I am 18 or older" box (the web's register, lib/adult.ts
+  /// on the server). Sent only when ticked; the server records it with the
+  /// account, so onboarding does not ask again.
   Future<RegisterResult> register({
     required String name,
     required String email,
@@ -228,6 +232,7 @@ abstract class AuthRepository {
     required bool acceptedNotice,
     required String noticeVersion,
     Map<String, bool> consents = const <String, bool>{},
+    bool isAdult = false,
     String? referralCode,
   });
 
@@ -242,11 +247,15 @@ abstract class AuthRepository {
   ///
   /// Only valid against a [GoogleConsentRequired.signupTicket], and only once:
   /// the server route only ever creates, so a replay is refused.
+  ///
+  /// [consents] null means no optional box was SHOWN (outside India the
+  /// sign-up skips "One last thing"): the key is left out, and the server
+  /// records ESSENTIAL alone rather than a refusal of a question never asked.
   Future<GoogleResult> completeGoogleSignUp({
     required String signupTicket,
     required String noticeVersion,
     required bool acceptedNotice,
-    Map<String, bool> consents = const <String, bool>{},
+    Map<String, bool>? consents = const <String, bool>{},
     String? referralCode,
   });
 

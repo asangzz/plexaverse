@@ -70,6 +70,7 @@ class MockAuthRepository implements AuthRepository {
     required bool acceptedNotice,
     required String noticeVersion,
     Map<String, bool> consents = const <String, bool>{},
+    bool isAdult = false,
     String? referralCode,
   }) async {
     // Mirrors the server: without an affirmative acceptance there is no
@@ -77,6 +78,13 @@ class MockAuthRepository implements AuthRepository {
     if (!acceptedNotice) {
       return const RegisterInvalid(
         message: 'You must accept the privacy notice to create an account.',
+      );
+    }
+    // The form never sends without the 18+ box; the mock refuses as the web
+    // does, so the gate is exercised here too.
+    if (!isAdult) {
+      return const RegisterInvalid(
+        message: 'Confirm that you are 18 or older to create an account.',
       );
     }
     if (_isOffline?.call() ?? false) return const RegisterNetworkFailure();
@@ -200,7 +208,7 @@ class MockAuthRepository implements AuthRepository {
     required String signupTicket,
     required String noticeVersion,
     required bool acceptedNotice,
-    Map<String, bool> consents = const <String, bool>{},
+    Map<String, bool>? consents = const <String, bool>{},
     String? referralCode,
   }) async {
     if (_isOffline?.call() ?? false) return const GoogleFailure();

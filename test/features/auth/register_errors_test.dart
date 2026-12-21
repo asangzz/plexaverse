@@ -26,18 +26,24 @@ class _Canned implements HttpClientAdapter {
   final int status;
   final Object body;
 
+  /// What the last request sent.
+  Object? sent;
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) async => ResponseBody.fromString(
-    jsonEncode(body),
-    status,
-    headers: <String, List<String>>{
-      Headers.contentTypeHeader: <String>[Headers.jsonContentType],
-    },
-  );
+  ) async {
+    sent = options.data;
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: <String, List<String>>{
+        Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+      },
+    );
+  }
 
   @override
   void close({bool force = false}) {}
@@ -59,7 +65,47 @@ Future<RegisterResult> _register(int status, String code, String message) {
   );
 }
 
+/// Registers against a canned 201 and returns the body the app sent.
+Future<Map<String, dynamic>> _sentBody({required bool isAdult}) async {
+  final _Canned adapter = _Canned(201, <String, dynamic>{
+    'data': null,
+    'error': null,
+  });
+  final Dio dio = Dio(BaseOptions(baseUrl: 'https://example.test'))
+    ..httpClientAdapter = adapter
+    ..interceptors.add(ErrorInterceptor());
+  await ApiAuthRepository(DioClient(dio), const WebAuthService()).register(
+    name: 'Asha',
+    email: 'asha@example.com',
+    password: 'correct-horse',
+    acceptedNotice: true,
+    noticeVersion: kNoticeVersion,
+    isAdult: isAdult,
+  );
+  return adapter.sent! as Map<String, dynamic>;
+}
+
 void main() {
+  test('the ticked 18+ box is sent as the literal true', () async {
+    expect((await _sentBody(isAdult: true))['isAdult'], isTrue);
+  });
+
+  test('an unticked 18+ box sends no isAdult at all', () async {
+    expect((await _sentBody(isAdult: false)).containsKey('isAdult'), isFalse);
+  });
+
+  test('ADULT_REQUIRED keeps the server\'s words', () async {
+    final RegisterResult r = await _register(
+      400,
+      'ADULT_REQUIRED',
+      'Confirm that you are 18 or older to create an account.',
+    );
+    expect(
+      (r as RegisterInvalid).message,
+      'Confirm that you are 18 or older to create an account.',
+    );
+  });
+
   test('a stale privacy notice says to update the app', () async {
     final RegisterResult r = await _register(
       400,

@@ -6,7 +6,11 @@ import '../../domain/auth_repository.dart';
 
 /// What the user decided on the notice.
 class ConsentDecision {
-  const ConsentDecision({required this.acceptedNotice, required this.consents});
+  const ConsentDecision({
+    required this.acceptedNotice,
+    required this.consents,
+    this.isAdult = false,
+  });
 
   /// The required, unticked-by-default acceptance. Without it there is no
   /// account — the server refuses, and so does the mock.
@@ -16,8 +20,27 @@ class ConsentDecision {
   /// false entry is a refusal, and is recorded as one.
   final Map<String, bool> consents;
 
+  /// "I am 18 or older" — asked on the email sign-up only (the web's
+  /// register refuses without it). The Google sign-up asks it in onboarding.
+  final bool isAdult;
+
   bool get isComplete => acceptedNotice;
+
+  ConsentDecision copyWith({
+    bool? acceptedNotice,
+    Map<String, bool>? consents,
+    bool? isAdult,
+  }) => ConsentDecision(
+    acceptedNotice: acceptedNotice ?? this.acceptedNotice,
+    consents: consents ?? this.consents,
+    isAdult: isAdult ?? this.isAdult,
+  );
 }
+
+/// The 18+ box, word for word (web `lib/adult.ts`
+/// ADULT_DECLARATION_LABEL / ADULT_DECLARATION_REASON).
+const String kAdultLabel = 'I am 18 or older.';
+const String kAdultReason = 'Plexaverse is only for people aged 18 or older.';
 
 /// The required notice line, word for word — legal copy, kept aligned with
 /// the web's `app/login/LoginClient.tsx` so one notice version means one set
@@ -32,6 +55,34 @@ const String kNoticeAiProviders =
     'This includes sending your content to AI providers outside India.';
 const String kNoticeLabel =
     '$kNoticeLead$kNoticeLink$kNoticeTail$kNoticeAiProviders';
+
+/// The email sign-up's optional boxes — the purposes the mobile register
+/// records (style learning, marketing), worded as the web's sign-up words
+/// them (LoginClient / the consent step). Shown everywhere, never ticked.
+const List<ConsentPurposeOption> kSignUpPurposes = <ConsentPurposeOption>[
+  ConsentPurposeOption(
+    purpose: 'style_learning',
+    label: 'Read my existing LinkedIn posts so drafts sound like me.',
+    required_: false,
+  ),
+  ConsentPurposeOption(
+    purpose: 'marketing',
+    label: 'Send me product updates and tips.',
+    required_: false,
+  ),
+];
+
+/// An optional row's words: the web's sign-up words for a purpose it shows
+/// there (LoginClient and the Google "One last thing" step,
+/// ConsentStepClient), else the server's label. The server's
+/// PURPOSE_LABELS are the Settings words ("Read your existing LinkedIn posts
+/// to learn your writing voice"); the sign-up says it in the first person.
+String signUpPurposeLabel(ConsentPurposeOption p) {
+  for (final ConsentPurposeOption known in kSignUpPurposes) {
+    if (known.purpose == p.purpose) return known.label;
+  }
+  return p.label;
+}
 
 /// The line under the boxes, word for word (web `LoginClient.tsx`): the
 /// deletion clause is part of the DPDP notice, not decoration.
@@ -53,9 +104,10 @@ const String kConsentSettingsLine =
 ///      the SERVER, so the app cannot record an answer to a question the
 ///      server never asked.
 ///
-/// The app draws the notice box everywhere — it has no per-country sign-up
-/// read (the web's `privacy-region.ts`), and a box shown outside India is
-/// still accepted by the server (CLAUDE.md §12a).
+/// The notice box is India's ([noticeRequired], from the server's
+/// signup-notice read — the web's `privacy-region.ts`, CLAUDE.md §12a).
+/// Outside India it is left out: the terms line beside the button is the
+/// notice there.
 ///
 /// Each row is the kit's [LandingCheckRow]: a mono "Required" / "Optional"
 /// kicker over the words, "Privacy Notice" a white underlined link to the
@@ -68,6 +120,8 @@ class ConsentBlock extends StatefulWidget {
     this.purposes = const <ConsentPurposeOption>[],
     this.onOpenPrivacy,
     this.compact = false,
+    this.askAdult = false,
+    this.noticeRequired = true,
     super.key,
   });
 
@@ -82,6 +136,12 @@ class ConsentBlock extends StatefulWidget {
   final VoidCallback? onOpenPrivacy;
 
   final bool compact;
+
+  /// Draw the "I am 18 or older" box first, as the web's sign-up does.
+  final bool askAdult;
+
+  /// Draw the required "I have read the Privacy Notice …" box (India).
+  final bool noticeRequired;
 
   @override
   State<ConsentBlock> createState() => _ConsentBlockState();
@@ -98,21 +158,18 @@ class _ConsentBlockState extends State<ConsentBlock> {
     super.dispose();
   }
 
-  void _setAccepted(bool value) => widget.onChanged(
-    ConsentDecision(acceptedNotice: value, consents: widget.decision.consents),
-  );
+  void _setAccepted(bool value) =>
+      widget.onChanged(widget.decision.copyWith(acceptedNotice: value));
+
+  void _setAdult(bool value) =>
+      widget.onChanged(widget.decision.copyWith(isAdult: value));
 
   void _setPurpose(String purpose, bool value) {
     final Map<String, bool> next = Map<String, bool>.of(
       widget.decision.consents,
     );
     next[purpose] = value;
-    widget.onChanged(
-      ConsentDecision(
-        acceptedNotice: widget.decision.acceptedNotice,
-        consents: next,
-      ),
-    );
+    widget.onChanged(widget.decision.copyWith(consents: next));
   }
 
   TextStyle _text(Color color) => LandingType.body(
@@ -166,21 +223,47 @@ class _ConsentBlockState extends State<ConsentBlock> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        LandingCheckRow(
-          label: 'Required. $kNoticeLabel',
-          labelWidget: notice,
-          value: widget.decision.acceptedNotice,
-          onChanged: _setAccepted,
-        ),
+        if (widget.askAdult)
+          LandingCheckRow(
+            label: 'Required. $kAdultLabel $kAdultReason',
+            labelWidget: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _kicker('Required'),
+                const SizedBox(height: 4),
+                Text.rich(
+                  TextSpan(
+                    style: _text(LandingColors.ink88),
+                    children: const <InlineSpan>[
+                      TextSpan(text: '$kAdultLabel '),
+                      TextSpan(
+                        text: kAdultReason,
+                        style: TextStyle(color: LandingColors.ink62),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            value: widget.decision.isAdult,
+            onChanged: _setAdult,
+          ),
+        if (widget.noticeRequired)
+          LandingCheckRow(
+            label: 'Required. $kNoticeLabel',
+            labelWidget: notice,
+            value: widget.decision.acceptedNotice,
+            onChanged: _setAccepted,
+          ),
         for (final ConsentPurposeOption p in optional)
           LandingCheckRow(
-            label: 'Optional. ${p.label}',
+            label: 'Optional. ${signUpPurposeLabel(p)}',
             labelWidget: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 _kicker('Optional'),
                 const SizedBox(height: 4),
-                Text(p.label, style: _text(LandingColors.ink88)),
+                Text(signUpPurposeLabel(p), style: _text(LandingColors.ink88)),
               ],
             ),
             value: widget.decision.consents[p.purpose] ?? false,
