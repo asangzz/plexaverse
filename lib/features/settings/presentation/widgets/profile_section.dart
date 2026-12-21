@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../preferences/domain/user_preferences.dart';
 import '../../application/settings_write_controller.dart';
@@ -92,6 +94,13 @@ class _ProfileSectionState extends ConsumerState<ProfileSection> {
             label: 'LinkedIn headline',
             placeholder: 'e.g. Building next-gen apps',
             textInputAction: TextInputAction.done,
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: QuietButton(
+              label: 'Write a better one with Plexa',
+              onPressed: () => context.push(ZaveRoutes.roadmapHeadlineHook),
+            ),
           ),
           const SizedBox(height: 14),
           Row(

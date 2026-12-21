@@ -12,6 +12,7 @@ import '../../domain/auth_repository.dart';
 import '../widgets/auth_divider.dart';
 import '../widgets/auth_links.dart';
 import '../widgets/auth_parts.dart';
+import 'reset_password_page.dart';
 import '../widgets/auth_welcome.dart';
 import '../widgets/consent_block.dart';
 import '../widgets/consent_sheet.dart';
@@ -489,11 +490,14 @@ class _AuthPageState extends ConsumerState<AuthPage>
                           notice: _notice,
                           onEmailChanged: (_) => _emailError.value = null,
                           onPasswordChanged: (_) => _passwordError.value = null,
-                          onForgotPassword: () => openAuthLink(
-                            context,
-                            ref,
-                            plexaverseResetPasswordUrl,
-                            'reset password page',
+                          // The request is in the app; the link it sends
+                          // opens the web's set-new-password page.
+                          onForgotPassword: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (BuildContext _) => ResetPasswordPage(
+                                initialEmail: _emailCtrl.text,
+                              ),
+                            ),
                           ),
                         )
                       : _RegisterFields(

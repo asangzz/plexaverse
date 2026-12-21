@@ -508,17 +508,17 @@ void main() {
   });
 
   group('Settings → Billing', () {
-    testWidgets('no documents: the list is not there at all', (
+    testWidgets('no documents: "No invoices yet" and when they come', (
       WidgetTester tester,
     ) async {
       final _Invoices repo = _Invoices();
       await _pumpSection(tester, repo);
       final List<String> text = texts(tester);
       expect(repo.listReads, 1);
-      expect(text, isNot(contains('Invoices')));
+      expect(text, contains('Invoices'));
+      expect(text, contains('No invoices yet'));
       expect(text, isNot(contains('Tax invoice')));
       expect(text, isNot(contains('We could not load your invoices.')));
-      // The section itself is unchanged.
       expect(find.byType(BillingSection), findsOneWidget);
     });
 

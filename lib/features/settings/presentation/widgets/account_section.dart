@@ -17,6 +17,8 @@ import '../../../pricing/domain/consistency_reward.dart'
         kRewardGrantInContextLine,
         kRewardNotOfferedLine;
 import '../../../profile/domain/public_profile_words.dart';
+import '../../application/account_extras_controller.dart';
+import '../../domain/account_extras.dart' show PastConcern;
 import '../../application/privacy_controller.dart';
 import '../../application/settings_controllers.dart';
 import '../../application/settings_write_controller.dart';
@@ -32,10 +34,8 @@ const Color _deleteInk = Color(0xFFFF8B8F);
 /// **Account** — the Account board (LandingSettingsAccount): who you are
 /// signed in as, your Google sign-in, and the way out.
 ///
-/// The web additionally edits the display name inline and uploads an avatar
-/// (`PATCH /api/user/profile`, `POST /api/user/avatar`). Neither route exists
-/// on the mobile API, so both are read-only here and the page says so rather
-/// than offering a field or a "Change photo" that cannot write.
+/// The display name and the photo are edited here as on the web, through
+/// `PATCH /mobile/v1/user/profile` and `POST /mobile/v1/user/avatar`.
 class AccountSection extends ConsumerWidget {
   const AccountSection({super.key});
 
@@ -58,34 +58,113 @@ class AccountSection extends ConsumerWidget {
   }
 }
 
-class _AccountBody extends ConsumerWidget {
+class _AccountBody extends ConsumerStatefulWidget {
   const _AccountBody({required this.identity});
 
   final AccountIdentity identity;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final String name = identity.name.isEmpty ? 'Your account' : identity.name;
+  ConsumerState<_AccountBody> createState() => _AccountBodyState();
+}
+
+/// LandingSettingsAccount: the face with "Change photo", the name field with
+/// Save, the email read-only — the web's `PATCH /api/user/profile` and
+/// `POST /api/user/avatar`, through their mobile twins.
+class _AccountBodyState extends ConsumerState<_AccountBody> {
+  late final TextEditingController _name = TextEditingController(
+    text: widget.identity.name,
+  );
+  String? _nameProblem;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveName() async {
+    final String typed = _name.text.trim();
+    if (typed.isEmpty) {
+      setState(() => _nameProblem = 'Name cannot be empty');
+      return;
+    }
+    setState(() => _nameProblem = null);
+    final AccountWriteResult r = await ref
+        .read(accountExtrasWriteProvider.notifier)
+        .saveName(typed);
+    if (!mounted) return;
+    setState(() => _nameProblem = r.ok ? null : r.fields['name']);
+    if (r.message != null && (r.ok || r.fields['name'] == null)) {
+      showLandingToast(context, r.message!);
+    }
+  }
+
+  Future<void> _changePhoto() async {
+    final AccountWriteResult r = await ref
+        .read(accountExtrasWriteProvider.notifier)
+        .pickAndSavePhoto();
+    if (!mounted || r.message == null) return;
+    showLandingToast(context, r.message!);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AccountIdentity identity = widget.identity;
+    final bool savingName = ref.watch(
+      accountExtrasWriteProvider.select(
+        (Set<String> open) => open.contains(AccountExtrasKey.name),
+      ),
+    );
+    final bool savingPhoto = ref.watch(
+      accountExtrasWriteProvider.select(
+        (Set<String> open) => open.contains(AccountExtrasKey.photo),
+      ),
+    );
+    final GoogleLinkStatus? google = ref
+        .watch(googleLinkControllerProvider)
+        .value;
+    final bool googleOnly =
+        google != null && google.linked && !google.hasPassword;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Row(
           children: <Widget>[
             AccountAvatar(identity: identity, size: 96),
+            const SizedBox(width: 16),
+            GhostButton(
+              label: 'Change photo',
+              busy: savingPhoto,
+              onPressed: savingPhoto ? null : _changePhoto,
+            ),
             const Spacer(),
             if (identity.isAdmin) const LandingChip(label: 'Admin'),
           ],
         ),
         const SizedBox(height: 18),
-        _ReadOnly(label: 'Your name', value: name),
+        LandingField(
+          label: 'Your name',
+          controller: _name,
+          error: _nameProblem,
+          maxLength: 100,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.done,
+          autofillHints: const <String>[AutofillHints.name],
+          onSubmitted: (_) => _saveName(),
+        ),
         const SizedBox(height: 14),
         _ReadOnly(label: 'Email', value: identity.email),
+        if (googleOnly) ...<Widget>[
+          const SizedBox(height: 8),
+          const SettingsNote('You sign in with Google.'),
+        ],
         const SizedBox(height: 14),
-        const UnavailableNote(
-          message:
-              'Your name and photo are read-only in the app — there is no '
-              'mobile route to change them yet. Edit them in the web app and '
-              'they update here.',
+        PrimaryButton(
+          label: 'Save',
+          size: LandingButtonSize.lg,
+          expand: true,
+          busy: savingName,
+          onPressed: savingName ? null : _saveName,
         ),
         const SizedBox(height: 22),
         const SettingsSection(
@@ -555,6 +634,7 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
     final int? days = await ref
         .read(privacyControllerProvider.notifier)
         .raiseGrievance(category: entry.category, message: entry.message);
+    if (days != null) ref.invalidate(pastConcernsProvider);
     // The deadline comes from the server — it is stamped on the row, and
     // quoting a constant here could promise a date the record disagrees with.
     _say(
@@ -569,6 +649,11 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
     final AsyncValue<ConsentLedger> consents = ref.watch(
       consentControllerProvider,
     );
+    final ConsentLedger? ledger = consents.value;
+    final bool showNominee =
+        ledger == null ||
+        ledger.offersNominee ||
+        ref.watch(nomineeOnFileProvider).value != null;
     // Watched, not read: this is the export's and the erasure's in-flight
     // state, and watching it is also what holds the autoDispose controller
     // open for the length of a request this screen started.
@@ -652,15 +737,19 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
                   onPressed: busy ? null : () => exportMyData(context, ref),
                 ),
               ),
-              const SettingsDivider(),
-              SettingsActionRow(
-                title: 'Name someone to act for me',
-                action: SettingsPillButton(
-                  label: 'Name',
-                  semanticLabel: 'Name someone to act for me',
-                  onPressed: busy ? null : _nominate,
+              // Offered only in India (DPDP s14); outside it, only while
+              // one is already on file (privacyRegion, web parity).
+              if (showNominee) ...<Widget>[
+                const SettingsDivider(),
+                SettingsActionRow(
+                  title: 'Name someone to act for me',
+                  action: SettingsPillButton(
+                    label: 'Name',
+                    semanticLabel: 'Name someone to act for me',
+                    onPressed: busy ? null : _nominate,
+                  ),
                 ),
-              ),
+              ],
               const SettingsDivider(),
               SettingsActionRow(
                 title: 'Raise a concern',
@@ -673,11 +762,105 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
             ],
           ),
         ),
+        const _PastConcerns(),
         SizedBox(height: SettingsSection.gap),
         DeleteAccountButton(
           onPressed: () => confirmDeleteAccount(context, ref),
         ),
       ],
+    );
+  }
+}
+
+/// The web's "Your concerns": each concern raised, its kind, whether it is
+/// open, and our reply once there is one. Nothing while none, loading, or
+/// unreadable — the Raise row above still works.
+class _PastConcerns extends ConsumerWidget {
+  const _PastConcerns();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<PastConcern> list =
+        ref.watch(pastConcernsProvider).value ?? const <PastConcern>[];
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(top: SettingsSection.gap),
+      child: SettingsSection(
+        title: 'Your concerns',
+        boxed: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (final PastConcern c in list)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _ConcernCard(concern: c),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConcernCard extends StatelessWidget {
+  const _ConcernCard({required this.concern});
+
+  final PastConcern concern;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: LandingColors.glass,
+        border: Border.all(color: LandingColors.glassLine),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                concern.categoryLabel,
+                style: LandingType.body(13, color: LandingColors.ink62),
+              ),
+              LandingChip(
+                label: concern.statusLabel,
+                dot: concern.isOpen ? LandingColors.xp : LandingColors.live,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            concern.message,
+            style: LandingType.body(
+              15,
+              height: 1.55,
+              color: LandingColors.ink88,
+            ),
+          ),
+          if (concern.response != null) ...<Widget>[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.only(left: 12),
+              decoration: const BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: LandingColors.ghostLine, width: 2),
+                ),
+              ),
+              child: Text(
+                concern.response!,
+                style: LandingType.body(15, height: 1.55),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

@@ -29,6 +29,7 @@ OnboardingProgressPart onboardingProgress(
   OnboardingStep step,
 ) => switch (step) {
   OnboardingStep.welcome => const OnboardingProgressPart(1, 'Welcome'),
+  OnboardingStep.adult => const OnboardingProgressPart(1, 'Your age'),
   OnboardingStep.brand => const OnboardingProgressPart(1, 'Brand type'),
   OnboardingStep.connect => const OnboardingProgressPart(2, 'LinkedIn'),
   OnboardingStep.billingState => const OnboardingProgressPart(3, 'Your State'),

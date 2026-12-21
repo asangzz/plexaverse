@@ -287,10 +287,22 @@ class ConsentPurposeState {
 }
 
 class ConsentLedger {
-  const ConsentLedger({required this.noticeVersion, required this.purposes});
+  const ConsentLedger({
+    required this.noticeVersion,
+    required this.purposes,
+    this.privacyRegion = 'IN',
+  });
 
   final String noticeVersion;
   final List<ConsentPurposeState> purposes;
+
+  /// `IN` | `INTL` — the server's reading of the edge's country
+  /// (lib/privacy-region.ts). A server that predates it sends none: India.
+  final String privacyRegion;
+
+  /// The DPDP s14 nominee is offered only in India (one on file is still
+  /// shown everywhere).
+  bool get offersNominee => privacyRegion != 'INTL';
 }
 
 /// The person who may act for the user if they cannot act for themselves.

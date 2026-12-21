@@ -13,7 +13,9 @@ import '../../pricing/data/pricing_repositories.dart';
 import '../../pricing/domain/pricing_repository.dart';
 import '../../settings/data/settings_repositories.dart';
 import '../../settings/domain/settings_repository.dart';
+import '../data/adult_declaration_repository.dart';
 import '../data/onboarding_repositories.dart';
+import '../domain/cv_read_failure.dart';
 import '../domain/onboarding_repository.dart';
 import 'onboarding_chat_state.dart';
 import '../../../core/platform/file_picking.dart';
@@ -220,10 +222,72 @@ class OnboardingChatController extends _$OnboardingChatController {
       state = state.copyWith(
         answers: state.answers.copyWith(brand: BrandChoice.personal),
       );
-      await _enter(OnboardingStep.connect);
+      _afterAdult = OnboardingStep.connect;
+    } else {
+      _afterAdult = OnboardingStep.brand;
+    }
+    // "I am 18 or older", right after the hello, for an account with none on
+    // record (the web's AdultStep). A read that fails goes on: the app's
+    // sign-up is not refused without it (CLAUDE.md §3), so neither is this.
+    final int generation = _generation;
+    bool declared = true;
+    try {
+      declared = await ref.read(adultDeclarationRepositoryProvider).declared();
+    } on Object {
+      declared = true;
+    }
+    if (!_current(generation)) return;
+    await _enter(declared ? _afterAdult : OnboardingStep.adult);
+  }
+
+  /// Where the chat goes once the 18+ question is answered.
+  OnboardingStep _afterAdult = OnboardingStep.brand;
+
+  /// "I am 18 or older." ticked and Continue pressed: only the server's
+  /// answer moves on.
+  Future<void> declareAdult() async {
+    if (state.step != OnboardingStep.adult || state.adultSaving) return;
+    state = state.copyWith(adultSaving: true, adultError: null);
+    try {
+      await ref.read(adultDeclarationRepositoryProvider).declare();
+    } on Object {
+      if (_disposed) return;
+      state = state.copyWith(
+        adultSaving: false,
+        adultError: 'Could not save that. Try again.',
+      );
       return;
     }
-    await _enter(OnboardingStep.brand);
+    if (_disposed) return;
+    state = state.copyWith(adultSaving: false);
+    _echoUser('I am 18 or older', badge: 'Confirmed');
+    await _enter(_afterAdult);
+  }
+
+  /// "I'm under 18": setup stops (LandingOnbUnder18). Nothing is recorded.
+  Future<void> sayUnder18() async {
+    if (state.step != OnboardingStep.adult || state.under18) return;
+    _echoUser('I’m under 18');
+    state = state.copyWith(under18: true, adultError: null);
+    await _sendBotSequence(const <String>[
+      'Plexaverse is for adults.',
+      'Thanks for telling me. Plexaverse is only for people aged 18 or '
+          'older, so I can’t set you up.',
+    ]);
+  }
+
+  /// "I chose this by mistake": back to the box.
+  Future<void> under18Mistake() async {
+    if (state.step != OnboardingStep.adult || !state.under18) return;
+    _generation += 1;
+    _echoUser('I chose this by mistake');
+    state = state.copyWith(under18: false, isBotTyping: false);
+    await _sendBotSequence(
+      OnboardingStep.adult.botLines(
+        firstName: state.firstName ?? 'there',
+        company: state.answers.isCompany,
+      ),
+    );
   }
 
   Future<void> pickBrand(BrandChoice brand) async {
@@ -798,17 +862,24 @@ class OnboardingChatController extends _$OnboardingChatController {
     if (state.step != OnboardingStep.cvUpload) return;
     final PickedFile? file = await _pick(const <String>['pdf']);
     if (file == null || _disposed) return;
-    if (!_isPdf(file)) {
-      await _sendBot(
-        "That doesn't look like a PDF — try saving your LinkedIn profile to "
-        'PDF first.',
+    // A file that cannot be used is said in its own card (the web's
+    // CvFailureCard): its name, its size, why, and the two ways on.
+    final CvReadProblem? refused = !_isPdf(file)
+        ? CvReadProblem.notPdf
+        : file.bytes.length > kCvMaxBytes
+        ? CvReadProblem.tooLarge
+        : null;
+    if (refused != null) {
+      state = state.copyWith(
+        cvFailure: CvReadFailure(
+          name: file.name,
+          size: file.bytes.length,
+          problem: refused,
+        ),
       );
       return;
     }
-    if (file.bytes.length > 5 * 1024 * 1024) {
-      await _sendBot('That file is over 5MB — could you try a smaller export?');
-      return;
-    }
+    state = state.copyWith(cvFailure: null);
     _echoUser(file.name, badge: 'Uploaded');
     state = state.copyWith(isBotTyping: true);
     try {
@@ -826,20 +897,32 @@ class OnboardingChatController extends _$OnboardingChatController {
             : "All read — I've absorbed your background and experience.",
       );
       await _enter(OnboardingStep.styleChoice);
-    } on OnboardingUnavailable catch (e) {
+    } on OnboardingUnavailable {
       if (_disposed) return;
-      state = state.copyWith(isBotTyping: false);
-      await _sendBot(
-        "I couldn't read that one — ${e.reason ?? 'Upload failed'}. Try "
-        'another PDF, or skip below to keep moving.',
+      state = state.copyWith(
+        isBotTyping: false,
+        cvFailure: CvReadFailure(
+          name: file.name,
+          size: file.bytes.length,
+          problem: CvReadProblem.unreadable,
+        ),
       );
     }
+  }
+
+  /// From the unreadable-PDF card: the role, typed instead.
+  Future<void> typeRoleInstead() async {
+    if (state.step != OnboardingStep.cvUpload) return;
+    state = state.copyWith(cvFailure: null);
+    _echoUser('Type my role instead', badge: 'Skipped');
+    await _enter(OnboardingStep.currentRole);
   }
 
   /// No CV means no profession, so the current role is asked for instead of
   /// silently defaulting to "Professional".
   Future<void> skipCv() async {
     if (state.step != OnboardingStep.cvUpload) return;
+    state = state.copyWith(cvFailure: null);
     _echoUser('Skip for now', badge: 'Skipped');
     await _enter(OnboardingStep.currentRole);
   }
@@ -968,6 +1051,14 @@ class OnboardingChatController extends _$OnboardingChatController {
     if (state.step != OnboardingStep.styleChoice) return;
     _echoUser('Write a sample');
     await _enter(OnboardingStep.styleWrite);
+  }
+
+  /// The write-your-own step's quiet "Upload screenshots instead": the web's
+  /// `handleChooseScreenshots` — the same echo, then the screenshot step.
+  Future<void> switchToScreenshots() async {
+    if (state.step != OnboardingStep.styleWrite) return;
+    _echoUser('Upload screenshots instead');
+    await _enter(OnboardingStep.styleScreenshots);
   }
 
   /// Screenshots are optional — a written sample is not. Skipping them falls

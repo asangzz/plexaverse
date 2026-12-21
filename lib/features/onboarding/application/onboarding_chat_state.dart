@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../pricing/domain/plan_offer.dart';
+import '../domain/cv_read_failure.dart';
 import '../domain/onboarding_repository.dart';
 
 part 'onboarding_chat_state.freezed.dart';
@@ -33,6 +34,20 @@ abstract class OnboardingChatState with _$OnboardingChatState {
     /// asking them to retry into an emptied box.
     @Default('') String voiceDraft,
     @Default(false) bool isFinalising,
+
+    /// The 18+ step: the declaration is being saved.
+    @Default(false) bool adultSaving,
+
+    /// The 18+ step: why the last save did not go.
+    String? adultError,
+
+    /// Said "I'm under 18": setup stops and the panel offers deletion,
+    /// log-out, or "I chose this by mistake". Nothing is recorded.
+    @Default(false) bool under18,
+
+    /// The LinkedIn PDF that could not be used, shown as its own card with
+    /// "Choose another file" and "Type my role instead".
+    CvReadFailure? cvFailure,
 
     /// The finalise failed and the user is being offered a retry. The only
     /// state that changes the finish step's lane.

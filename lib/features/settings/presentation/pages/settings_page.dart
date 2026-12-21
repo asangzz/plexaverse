@@ -5,8 +5,10 @@ import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../preferences/application/preferences_controller.dart';
 import '../../../pricing/application/billing_state_controller.dart';
 import '../../../pricing/domain/billing_state.dart';
+import '../../../profile/application/profile_controllers.dart';
 import '../../../profile/presentation/widgets/public_profile_section.dart';
 import '../../application/privacy_controller.dart';
+import '../../application/account_extras_controller.dart';
 import '../../application/settings_controllers.dart';
 import '../../domain/settings_repository.dart';
 import '../widgets/account_section.dart';
@@ -19,8 +21,10 @@ import '../widgets/plexa_section.dart';
 import '../widgets/profile_section.dart';
 import '../widgets/settings_page_kit.dart';
 import '../widgets/settings_section.dart';
+import '../widgets/studio_token_section.dart';
 import '../widgets/subjects_section.dart';
 import '../../../guides/presentation/widgets/app_settings_rows.dart';
+import '../widgets/your_voice_section.dart';
 
 /// **Settings** — the boards' LandingSettingsHome: the account card, a search
 /// field, then the settings as groups of rows, each opening its own screen
@@ -70,6 +74,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
     final UserPreferences? prefs = preferences.value;
     final BillingState? billingState = ref.watch(billingStateProvider).value;
+    final bool? published = ref
+        .watch(publicProfileSettingsControllerProvider)
+        .value
+        ?.published;
+    final AccountSnapshot? account = ref.watch(accountSnapshotProvider).value;
+    final String? planValue = account == null
+        ? null
+        : accountPlanLabel(
+            account.subscription,
+            isCompany: prefs?.isCompany ?? false,
+          );
     final String query = _search.text.trim().toLowerCase();
 
     String? approvalName(String channel) => switch (channel) {
@@ -89,9 +104,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           'profession headline brand company',
         ),
         _HomeRow(
+          SettingsGlyphs.voice,
+          'Your voice',
+          null,
+          () => _open(const SettingsProfilePage()),
+          'writing samples style teach voice',
+        ),
+        _HomeRow(
           SettingsGlyphs.globe,
           'Public profile',
-          null,
+          published == null ? null : (published ? 'On' : 'Off'),
           () => _open(const SettingsPublicProfilePage()),
           'handle page follow cv',
         ),
@@ -146,7 +168,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         _HomeRow(
           SettingsGlyphs.card,
           'Plan & billing',
-          null,
+          planValue,
           () => _open(const SettingsBillingPage()),
           'autopay subscription invoices pass allowances',
         ),
@@ -172,6 +194,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           null,
           () => exportMyData(context, ref),
           'export',
+        ),
+      ]),
+      _HomeGroup('More', <_HomeRow>[
+        _HomeRow(
+          SettingsGlyphs.key,
+          'Studio API token',
+          null,
+          () => _open(const SettingsStudioTokenPage()),
+          'figma plugin token api',
         ),
       ]),
     ];
@@ -510,7 +541,9 @@ class SettingsProfilePage extends ConsumerWidget {
     return SettingsSubPage(
       title: 'Profile & voice',
       onRefresh: () async {
-        ref.invalidate(preferencesControllerProvider);
+        ref
+          ..invalidate(preferencesControllerProvider)
+          ..invalidate(voiceSummaryProvider);
         await ref.read(preferencesControllerProvider.future);
       },
       children: <Widget>[
@@ -519,6 +552,7 @@ class SettingsProfilePage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: _spaced(<Widget>[
               ProfileSection(preferences: prefs),
+              const YourVoiceSection(),
               BrandTypeSection(preferences: prefs),
               // Company-brand identity renders only for a company brand,
               // exactly as the web gates it on `brandType === 'company'`.
@@ -634,6 +668,19 @@ class SettingsBillingPage extends ConsumerWidget {
               BillingSection(preferences: prefs, showAllowances: true),
         ),
       ],
+    );
+  }
+}
+
+/// Settings → More → Studio API token (the web's /settings/studio-token).
+class SettingsStudioTokenPage extends StatelessWidget {
+  const SettingsStudioTokenPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const SettingsSubPage(
+      title: 'Studio API token',
+      children: <Widget>[StudioTokenSection()],
     );
   }
 }

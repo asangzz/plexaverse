@@ -710,6 +710,8 @@ void main() {
         ),
       );
 
+      // The invoices' empty state and the GSTIN card sit below it now.
+      await tester.ensureVisible(find.text('Add your State'));
       await tester.tap(find.text('Add your State'));
       await step(tester);
       // Pre-selected from the region; nothing saved yet.
