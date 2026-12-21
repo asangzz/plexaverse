@@ -2,9 +2,11 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/plan/plan_limit_sheet.dart';
 import '../../../../core/plan/plan_refusal.dart';
+import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/zave/zave_image_sheet.dart' show showPosterSheet;
 import '../../../posts/application/post_library_controllers.dart'
@@ -654,7 +656,26 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               ),
             if (_canGenerate(slot) || _canRegenerate(slot)) ...<Widget>[
               const SizedBox(height: 12),
-              if (_canGenerate(slot))
+              if (_canGenerate(slot) && slot.isSlay)
+                // A SLAY day is written in the chat Write, on that day (the
+                // web's `writeHref`): its idea, its shape, or Plexa's one
+                // question when it has no story yet.
+                PrimaryButton(
+                  label: 'Write it with Plexa',
+                  expand: true,
+                  onPressed: () {
+                    final GoRouter router = GoRouter.of(context);
+                    Navigator.of(context).pop();
+                    router.push(
+                      ZaveRoutes.createForDay(
+                        widget.weekNumber,
+                        widget.slotIndex,
+                        season: widget.season,
+                      ),
+                    );
+                  },
+                )
+              else if (_canGenerate(slot))
                 PrimaryButton(
                   label: slot.format == 'carousel'
                       ? 'Build this carousel'

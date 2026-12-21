@@ -67,6 +67,11 @@ class ZaveRoutes {
   /// Compose, personal brand. Nav visibility: personal.
   static const String create = '/create';
 
+  /// The chat Write for one planner day (the web's `writeHref`): `week` is
+  /// the planner week number, `day` the slot index (Mon = 0).
+  static String createForDay(int week, int day, {int? season}) =>
+      '$create?week=$week&day=$day${season == null ? '' : '&season=$season'}';
+
   /// Compose, company brand. Nav visibility: company.
   static const String companyPost = '/company-post';
 
@@ -228,6 +233,7 @@ class ZaveRoutes {
 
   /// The learner's removed claims and their one appeal each.
   static const String contestAppeals = '/contest/appeals';
+
   /// The "Watch how" guides, every one in a list (the web's `/levels/guides`,
   /// menu → How-to videos).
   static const String contestGuides = '/contest/guides';

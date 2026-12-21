@@ -287,6 +287,24 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     if (mounted) _reread();
   }
 
+  /// "Write the post". A SLAY day (planned from the idea pool) is written in
+  /// the chat Write, on that day — the web's `writeHref`; any other day is
+  /// generated in its day sheet.
+  Future<void> _write(MonthDay day, PlannerMonthRead read) async {
+    if (day.slot?.isSlay ?? false) {
+      await context.push<void>(
+        ZaveRoutes.createForDay(
+          day.week.weekNumber,
+          day.slotIndex,
+          season: read.season,
+        ),
+      );
+      if (mounted) _reread();
+      return;
+    }
+    await _openDay(day, read, pendingGenerate: false);
+  }
+
   Future<void> _openArticle(MonthDay day, PlannerMonthRead read) async {
     _pointAt(day.week.weekNumber, read);
     await showPlannerSheet<void>(
@@ -922,7 +940,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
             onApprove: () => _approve(day),
             onPublish: () => _publish(day),
             onBackToDraft: () => _backToDraft(day),
-            onWrite: () => _openDay(day, read, pendingGenerate: false),
+            onWrite: () => _write(day, read),
             onRewrite: () => _confirmRewrite(day, read),
             onOpenDetails: () => _openDay(day, read),
             onEdit: (String id) => context.push(ZaveRoutes.post(id)),
