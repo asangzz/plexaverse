@@ -223,12 +223,49 @@ String? contestLevelRoute(PathNode node) {
     // The Connection Sprint, in levels mode.
     PathNodeKind.connectLeaders => '${ZaveRoutes.connections}?from=contest',
     PathNodeKind.followWinners => ZaveRoutes.contestFollow,
+    // The chest opens on the path itself: a tap collects it.
+    PathNodeKind.dayReward => null,
+    PathNodeKind.stories => ZaveRoutes.contestStories,
+    PathNodeKind.steal => ZaveRoutes.contestSteal,
+    PathNodeKind.numbersImport => ZaveRoutes.contestImport,
+    PathNodeKind.firstComment => switch (node.firstComment) {
+      final NodeFirstComment fc => contestFirstCommentRoute(fc),
+      null => null,
+    },
+    PathNodeKind.profile => Uri(
+      path: ZaveRoutes.contestProfile,
+      queryParameters: <String, String>{
+        if (node.profile?.step case final String step when step.isNotEmpty)
+          'step': step,
+      },
+    ).toString(),
     PathNodeKind.article || PathNodeKind.video => switch (node.claim) {
       final NodeClaim claim => contestClaimRoute(claim.kind, claim.occurrence),
       null => null,
     },
     PathNodeKind.unknown => null,
   };
+}
+
+/// The first-comment level for one target: under a post (`postId`) or the
+/// week's article (`article`, the article claim's occurrence). Null when it
+/// names neither.
+String? contestFirstCommentRoute(NodeFirstComment fc) {
+  final String? postId = fc.postId;
+  final String? article = fc.article;
+  if (postId != null && postId.isNotEmpty) {
+    return Uri(
+      path: ZaveRoutes.contestFirstComment,
+      queryParameters: <String, String>{'postId': postId},
+    ).toString();
+  }
+  if (article != null && article.isNotEmpty) {
+    return Uri(
+      path: ZaveRoutes.contestFirstComment,
+      queryParameters: <String, String>{'article': article},
+    ).toString();
+  }
+  return null;
 }
 
 /// The `week=` of a server set-up link, or null.

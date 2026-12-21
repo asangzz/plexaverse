@@ -7,10 +7,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:plexaverse/core/links/plexaverse.dart';
 import 'package:plexaverse/core/network/dio_client.dart';
 import 'package:plexaverse/core/network/interceptors/error_interceptor.dart';
 import 'package:plexaverse/core/platform/link_opening.dart';
+import 'package:plexaverse/core/router/zave_routes.dart';
 import 'package:plexaverse/features/contest/application/contest_controllers.dart';
 import 'package:plexaverse/features/contest/application/lesson_controllers.dart';
 import 'package:plexaverse/features/contest/data/contest_repositories.dart';
@@ -40,7 +42,7 @@ import 'contest_home_harness.dart';
 ///   * the "Feature me" box starts empty, ticking it is not yet a yes, and
 ///     un-ticking is the whole withdrawal;
 ///   * a profile link is opened only after the server's own rule passes it,
-///     and the rules and appeals open on the web.
+///     the rules open on the web, and an appeal in the app's own page.
 void main() {
   setUp(FakeContestWorld.reset);
 
@@ -537,14 +539,14 @@ void main() {
   });
 
   group('the appeal, under a removed claim', () {
-    testWidgets('“Appeal the decision” opens the web’s removed claims and '
-        'appeals', (WidgetTester tester) async {
+    testWidgets('“Appeal the decision” opens the app’s removed claims and '
+        'appeals page, not the web', (WidgetTester tester) async {
       final _Opener opener = _Opener();
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: <Override>[linkOpeningProvider.overrideWithValue(opener)],
-          child: const MaterialApp(
-            home: Scaffold(
+      final GoRouter router = GoRouter(
+        routes: <RouteBase>[
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(
               body: FeedCommentsRevoked(
                 view: FeedCommentsView(
                   status: FeedCommentsStatus.revoked,
@@ -554,6 +556,17 @@ void main() {
               ),
             ),
           ),
+          GoRoute(
+            path: ZaveRoutes.contestAppeals,
+            builder: (_, _) => const Text('appeals page'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: <Override>[linkOpeningProvider.overrideWithValue(opener)],
+          child: MaterialApp.router(routerConfig: router),
         ),
       );
       expect(
@@ -561,8 +574,9 @@ void main() {
         findsOneWidget,
       );
       await tester.tap(find.bySemanticsLabel('Appeal the decision'));
-      await tester.pump();
-      expect(opener.opened, <String>[plexaverseLevelsAppealsUrl]);
+      await tester.pumpAndSettle();
+      expect(find.text('appeals page'), findsOneWidget);
+      expect(opener.opened, isEmpty);
     });
   });
 

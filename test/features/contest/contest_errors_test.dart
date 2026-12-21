@@ -420,7 +420,8 @@ void main() {
     // There is no join call any more (24 Nov 2026): reading is joining.
     // The path asks for the follow level and the open-all-week Sunday
     // levels, both of which this build draws.
-    test('the path asks for the follow level and the Sunday levels', () async {
+    test('the path asks for the follow level, the Sunday levels and the '
+        'day chest', () async {
       final (ApiContestRepository repo, _Canned wire) = _stack(
         200,
         _ok(<String, dynamic>{
@@ -432,7 +433,9 @@ void main() {
       expect(wire.seen.single.path, '/contest/path');
       expect(wire.seen.single.queryParameters, <String, dynamic>{
         'followLevel': '1',
+        'dayReward': '1',
         'setupLevels': '1',
+        'laraLevels': '1',
       });
     });
 
@@ -450,6 +453,7 @@ void main() {
       expect(skipWire.seen.single.path, '/contest/skip');
       expect(skipWire.seen.single.queryParameters, <String, dynamic>{
         'setupLevels': '1',
+        'laraLevels': '1',
       });
       expect(skipWire.seen.single.data, <String, dynamic>{
         'nodeId': '2026-11-11:comment',
@@ -466,6 +470,7 @@ void main() {
       expect(readWire.seen.single.path, '/contest/tasks/plan');
       expect(readWire.seen.single.queryParameters, <String, dynamic>{
         'setupLevels': '1',
+        'laraLevels': '1',
       });
 
       final (ApiContestRepository mark, _Canned markWire) = _stack(
@@ -479,6 +484,7 @@ void main() {
       expect(markWire.seen.single.path, '/contest/tasks/plan');
       expect(markWire.seen.single.queryParameters, <String, dynamic>{
         'setupLevels': '1',
+        'laraLevels': '1',
       });
     });
 

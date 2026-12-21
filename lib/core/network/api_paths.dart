@@ -423,6 +423,46 @@ class ApiPaths {
   /// NOT_RUNNING; 404 NOT_ENTERED; 500 INTERNAL.
   static const String contestSkip = '/contest/skip';
 
+  // ── The habit levels (3 Dec 2026) — read with `?laraLevels=1` ───────────
+
+  /// GET → `{view: HabitLevelView}`; POST settles it from the fact → `{result:
+  /// {view, pointsApplied}}`. Same shape for the three below.
+  static const String contestTaskStories = '/contest/tasks/stories';
+  static const String contestTaskSteal = '/contest/tasks/steal';
+  static const String contestTaskImport = '/contest/tasks/import';
+
+  /// GET `?postId=` | `?article=` → `{view: FirstCommentView}`; POST
+  /// `{occurrence}` → `{result: {view, alreadyDone}}`. 0 XP.
+  static const String contestTaskFirstComment = '/contest/tasks/first-comment';
+
+  /// GET → `{claims, windowDays, decisionDays, authorityDays}`; POST
+  /// `{taskId, message}` → `{claim}`. Every revoke can be appealed once.
+  static const String contestAppeals = '/contest/appeals';
+
+  /// POST `{text, kind, source?}` → 201 `{item}` — one Substance Bank item.
+  static const String substance = '/substance';
+
+  /// POST `{text}` or multipart `file` → `{family, draft, match}`: a post's
+  /// shape, NOT saved. Gated as a post (402).
+  static const String structuresSteal = '/structures/steal';
+
+  /// POST `{structure, postId?}` (or `{structureId}`) → `{structure}`.
+  static const String structures = '/structures';
+
+  /// POST `{postId}` | `{articleId}`, `force?` → `{comment}`: Plexa drafts
+  /// the first comment. Gated as a post.
+  static const String writeFirstComment = '/write/first-comment';
+
+  /// GET → `{lastImport, best}`; POST multipart `file` (+ `postId` for a
+  /// screenshot) → the import's result.
+  static const String reachImport = '/reach/import';
+
+  /// POST (no body) → `{result: {status: collected | already_collected |
+  /// paused, pointsApplied, dayKey, node}}` — collect today's "Day complete"
+  /// chest (owner, 1 Dec 2026). 409 LOCKED / NOT_OPEN / NOT_RUNNING, 404
+  /// NOT_ENTERED. The path carries the chest only with `?dayReward=1`.
+  static const String contestDayReward = '/contest/day-reward';
+
   /// GET `{consistency}` — the consistency meter (owner, 17 Nov 2026):
   /// `state` off | no_contest | not_joined | no_tasks | measuring; `percent`
   /// (floored) is contest XP earned ÷ XP on offer over the caller's billing

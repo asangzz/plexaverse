@@ -450,6 +450,38 @@ abstract class SkipResult with _$SkipResult {
       _$SkipResultFromJson(json);
 }
 
+// ── "Day complete" — the day's chest ────────────────────────────────────────
+
+/// What collecting the chest came to. Mirrors `DayRewardResult['status']`;
+/// an unknown status reads as collected-before — nothing new was paid.
+enum DayRewardStatus {
+  collected,
+  @JsonValue('already_collected')
+  alreadyCollected,
+  paused,
+}
+
+/// `POST /contest/day-reward` → `{result}`. Mirrors the web's
+/// `lib/services/contest-day-reward.service.ts` `DayRewardResult`.
+@freezed
+abstract class DayRewardResult with _$DayRewardResult {
+  const factory DayRewardResult({
+    @JsonKey(unknownEnumValue: DayRewardStatus.alreadyCollected)
+    @Default(DayRewardStatus.alreadyCollected)
+    DayRewardStatus status,
+
+    /// The XP this tap paid: 0 when collected before or paused.
+    @Default(0) int pointsApplied,
+    @Default('') String dayKey,
+
+    /// The chest as the path now draws it.
+    PathNode? node,
+  }) = _DayRewardResult;
+
+  factory DayRewardResult.fromJson(Map<String, dynamic> json) =>
+      _$DayRewardResultFromJson(json);
+}
+
 // ── "Follow last round's top learners" ──────────────────────────────────────
 
 /// Where the follow level stands. Mirrors `FollowWinnersView['status']`; an

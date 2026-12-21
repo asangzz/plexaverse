@@ -551,6 +551,832 @@ as int,
 
 
 /// @nodoc
+mixin _$NodeProgress {
+
+ int get done; int get required;
+/// Create a copy of NodeProgress
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$NodeProgressCopyWith<NodeProgress> get copyWith => _$NodeProgressCopyWithImpl<NodeProgress>(this as NodeProgress, _$identity);
+
+  /// Serializes this NodeProgress to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is NodeProgress&&(identical(other.done, done) || other.done == done)&&(identical(other.required, required) || other.required == required));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,done,required);
+
+@override
+String toString() {
+  return 'NodeProgress(done: $done, required: $required)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $NodeProgressCopyWith<$Res>  {
+  factory $NodeProgressCopyWith(NodeProgress value, $Res Function(NodeProgress) _then) = _$NodeProgressCopyWithImpl;
+@useResult
+$Res call({
+ int done, int required
+});
+
+
+
+
+}
+/// @nodoc
+class _$NodeProgressCopyWithImpl<$Res>
+    implements $NodeProgressCopyWith<$Res> {
+  _$NodeProgressCopyWithImpl(this._self, this._then);
+
+  final NodeProgress _self;
+  final $Res Function(NodeProgress) _then;
+
+/// Create a copy of NodeProgress
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? done = null,Object? required = null,}) {
+  return _then(_self.copyWith(
+done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
+as int,required: null == required ? _self.required : required // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [NodeProgress].
+extension NodeProgressPatterns on NodeProgress {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _NodeProgress value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _NodeProgress() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _NodeProgress value)  $default,){
+final _that = this;
+switch (_that) {
+case _NodeProgress():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _NodeProgress value)?  $default,){
+final _that = this;
+switch (_that) {
+case _NodeProgress() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int done,  int required)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _NodeProgress() when $default != null:
+return $default(_that.done,_that.required);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int done,  int required)  $default,) {final _that = this;
+switch (_that) {
+case _NodeProgress():
+return $default(_that.done,_that.required);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int done,  int required)?  $default,) {final _that = this;
+switch (_that) {
+case _NodeProgress() when $default != null:
+return $default(_that.done,_that.required);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _NodeProgress implements NodeProgress {
+  const _NodeProgress({this.done = 0, this.required = 0});
+  factory _NodeProgress.fromJson(Map<String, dynamic> json) => _$NodeProgressFromJson(json);
+
+@override@JsonKey() final  int done;
+@override@JsonKey() final  int required;
+
+/// Create a copy of NodeProgress
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$NodeProgressCopyWith<_NodeProgress> get copyWith => __$NodeProgressCopyWithImpl<_NodeProgress>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$NodeProgressToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _NodeProgress&&(identical(other.done, done) || other.done == done)&&(identical(other.required, required) || other.required == required));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,done,required);
+
+@override
+String toString() {
+  return 'NodeProgress(done: $done, required: $required)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$NodeProgressCopyWith<$Res> implements $NodeProgressCopyWith<$Res> {
+  factory _$NodeProgressCopyWith(_NodeProgress value, $Res Function(_NodeProgress) _then) = __$NodeProgressCopyWithImpl;
+@override @useResult
+$Res call({
+ int done, int required
+});
+
+
+
+
+}
+/// @nodoc
+class __$NodeProgressCopyWithImpl<$Res>
+    implements _$NodeProgressCopyWith<$Res> {
+  __$NodeProgressCopyWithImpl(this._self, this._then);
+
+  final _NodeProgress _self;
+  final $Res Function(_NodeProgress) _then;
+
+/// Create a copy of NodeProgress
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? done = null,Object? required = null,}) {
+  return _then(_NodeProgress(
+done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
+as int,required: null == required ? _self.required : required // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$NodeFirstComment {
+
+/// `post` or `article`.
+ String get target;/// Sent back unchanged to `POST /contest/tasks/first-comment`.
+ String get occurrence; String? get postId;/// The article claim's occurrence, for an article's first comment.
+ String? get article;/// "Open post": the post on LinkedIn (from the URN LinkedIn gave), or the
+/// article's claimed link. Null until it is live. Never fetched here.
+ String? get openUrl;/// When the post goes out, for one not out yet (ISO).
+ String? get opensAt;
+/// Create a copy of NodeFirstComment
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$NodeFirstCommentCopyWith<NodeFirstComment> get copyWith => _$NodeFirstCommentCopyWithImpl<NodeFirstComment>(this as NodeFirstComment, _$identity);
+
+  /// Serializes this NodeFirstComment to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is NodeFirstComment&&(identical(other.target, target) || other.target == target)&&(identical(other.occurrence, occurrence) || other.occurrence == occurrence)&&(identical(other.postId, postId) || other.postId == postId)&&(identical(other.article, article) || other.article == article)&&(identical(other.openUrl, openUrl) || other.openUrl == openUrl)&&(identical(other.opensAt, opensAt) || other.opensAt == opensAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,target,occurrence,postId,article,openUrl,opensAt);
+
+@override
+String toString() {
+  return 'NodeFirstComment(target: $target, occurrence: $occurrence, postId: $postId, article: $article, openUrl: $openUrl, opensAt: $opensAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $NodeFirstCommentCopyWith<$Res>  {
+  factory $NodeFirstCommentCopyWith(NodeFirstComment value, $Res Function(NodeFirstComment) _then) = _$NodeFirstCommentCopyWithImpl;
+@useResult
+$Res call({
+ String target, String occurrence, String? postId, String? article, String? openUrl, String? opensAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$NodeFirstCommentCopyWithImpl<$Res>
+    implements $NodeFirstCommentCopyWith<$Res> {
+  _$NodeFirstCommentCopyWithImpl(this._self, this._then);
+
+  final NodeFirstComment _self;
+  final $Res Function(NodeFirstComment) _then;
+
+/// Create a copy of NodeFirstComment
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? target = null,Object? occurrence = null,Object? postId = freezed,Object? article = freezed,Object? openUrl = freezed,Object? opensAt = freezed,}) {
+  return _then(_self.copyWith(
+target: null == target ? _self.target : target // ignore: cast_nullable_to_non_nullable
+as String,occurrence: null == occurrence ? _self.occurrence : occurrence // ignore: cast_nullable_to_non_nullable
+as String,postId: freezed == postId ? _self.postId : postId // ignore: cast_nullable_to_non_nullable
+as String?,article: freezed == article ? _self.article : article // ignore: cast_nullable_to_non_nullable
+as String?,openUrl: freezed == openUrl ? _self.openUrl : openUrl // ignore: cast_nullable_to_non_nullable
+as String?,opensAt: freezed == opensAt ? _self.opensAt : opensAt // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [NodeFirstComment].
+extension NodeFirstCommentPatterns on NodeFirstComment {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _NodeFirstComment value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _NodeFirstComment() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _NodeFirstComment value)  $default,){
+final _that = this;
+switch (_that) {
+case _NodeFirstComment():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _NodeFirstComment value)?  $default,){
+final _that = this;
+switch (_that) {
+case _NodeFirstComment() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String target,  String occurrence,  String? postId,  String? article,  String? openUrl,  String? opensAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _NodeFirstComment() when $default != null:
+return $default(_that.target,_that.occurrence,_that.postId,_that.article,_that.openUrl,_that.opensAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String target,  String occurrence,  String? postId,  String? article,  String? openUrl,  String? opensAt)  $default,) {final _that = this;
+switch (_that) {
+case _NodeFirstComment():
+return $default(_that.target,_that.occurrence,_that.postId,_that.article,_that.openUrl,_that.opensAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String target,  String occurrence,  String? postId,  String? article,  String? openUrl,  String? opensAt)?  $default,) {final _that = this;
+switch (_that) {
+case _NodeFirstComment() when $default != null:
+return $default(_that.target,_that.occurrence,_that.postId,_that.article,_that.openUrl,_that.opensAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _NodeFirstComment extends NodeFirstComment {
+  const _NodeFirstComment({this.target = 'post', this.occurrence = '', this.postId, this.article, this.openUrl, this.opensAt}): super._();
+  factory _NodeFirstComment.fromJson(Map<String, dynamic> json) => _$NodeFirstCommentFromJson(json);
+
+/// `post` or `article`.
+@override@JsonKey() final  String target;
+/// Sent back unchanged to `POST /contest/tasks/first-comment`.
+@override@JsonKey() final  String occurrence;
+@override final  String? postId;
+/// The article claim's occurrence, for an article's first comment.
+@override final  String? article;
+/// "Open post": the post on LinkedIn (from the URN LinkedIn gave), or the
+/// article's claimed link. Null until it is live. Never fetched here.
+@override final  String? openUrl;
+/// When the post goes out, for one not out yet (ISO).
+@override final  String? opensAt;
+
+/// Create a copy of NodeFirstComment
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$NodeFirstCommentCopyWith<_NodeFirstComment> get copyWith => __$NodeFirstCommentCopyWithImpl<_NodeFirstComment>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$NodeFirstCommentToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _NodeFirstComment&&(identical(other.target, target) || other.target == target)&&(identical(other.occurrence, occurrence) || other.occurrence == occurrence)&&(identical(other.postId, postId) || other.postId == postId)&&(identical(other.article, article) || other.article == article)&&(identical(other.openUrl, openUrl) || other.openUrl == openUrl)&&(identical(other.opensAt, opensAt) || other.opensAt == opensAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,target,occurrence,postId,article,openUrl,opensAt);
+
+@override
+String toString() {
+  return 'NodeFirstComment(target: $target, occurrence: $occurrence, postId: $postId, article: $article, openUrl: $openUrl, opensAt: $opensAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$NodeFirstCommentCopyWith<$Res> implements $NodeFirstCommentCopyWith<$Res> {
+  factory _$NodeFirstCommentCopyWith(_NodeFirstComment value, $Res Function(_NodeFirstComment) _then) = __$NodeFirstCommentCopyWithImpl;
+@override @useResult
+$Res call({
+ String target, String occurrence, String? postId, String? article, String? openUrl, String? opensAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$NodeFirstCommentCopyWithImpl<$Res>
+    implements _$NodeFirstCommentCopyWith<$Res> {
+  __$NodeFirstCommentCopyWithImpl(this._self, this._then);
+
+  final _NodeFirstComment _self;
+  final $Res Function(_NodeFirstComment) _then;
+
+/// Create a copy of NodeFirstComment
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? target = null,Object? occurrence = null,Object? postId = freezed,Object? article = freezed,Object? openUrl = freezed,Object? opensAt = freezed,}) {
+  return _then(_NodeFirstComment(
+target: null == target ? _self.target : target // ignore: cast_nullable_to_non_nullable
+as String,occurrence: null == occurrence ? _self.occurrence : occurrence // ignore: cast_nullable_to_non_nullable
+as String,postId: freezed == postId ? _self.postId : postId // ignore: cast_nullable_to_non_nullable
+as String?,article: freezed == article ? _self.article : article // ignore: cast_nullable_to_non_nullable
+as String?,openUrl: freezed == openUrl ? _self.openUrl : openUrl // ignore: cast_nullable_to_non_nullable
+as String?,opensAt: freezed == opensAt ? _self.opensAt : opensAt // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$NodeProfile {
+
+/// `headline`, `about`, `banner` or `guide`.
+ String get step;/// Which of the four days (1-based).
+ int get day;
+/// Create a copy of NodeProfile
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$NodeProfileCopyWith<NodeProfile> get copyWith => _$NodeProfileCopyWithImpl<NodeProfile>(this as NodeProfile, _$identity);
+
+  /// Serializes this NodeProfile to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is NodeProfile&&(identical(other.step, step) || other.step == step)&&(identical(other.day, day) || other.day == day));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,step,day);
+
+@override
+String toString() {
+  return 'NodeProfile(step: $step, day: $day)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $NodeProfileCopyWith<$Res>  {
+  factory $NodeProfileCopyWith(NodeProfile value, $Res Function(NodeProfile) _then) = _$NodeProfileCopyWithImpl;
+@useResult
+$Res call({
+ String step, int day
+});
+
+
+
+
+}
+/// @nodoc
+class _$NodeProfileCopyWithImpl<$Res>
+    implements $NodeProfileCopyWith<$Res> {
+  _$NodeProfileCopyWithImpl(this._self, this._then);
+
+  final NodeProfile _self;
+  final $Res Function(NodeProfile) _then;
+
+/// Create a copy of NodeProfile
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? step = null,Object? day = null,}) {
+  return _then(_self.copyWith(
+step: null == step ? _self.step : step // ignore: cast_nullable_to_non_nullable
+as String,day: null == day ? _self.day : day // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [NodeProfile].
+extension NodeProfilePatterns on NodeProfile {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _NodeProfile value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _NodeProfile() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _NodeProfile value)  $default,){
+final _that = this;
+switch (_that) {
+case _NodeProfile():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _NodeProfile value)?  $default,){
+final _that = this;
+switch (_that) {
+case _NodeProfile() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String step,  int day)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _NodeProfile() when $default != null:
+return $default(_that.step,_that.day);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String step,  int day)  $default,) {final _that = this;
+switch (_that) {
+case _NodeProfile():
+return $default(_that.step,_that.day);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String step,  int day)?  $default,) {final _that = this;
+switch (_that) {
+case _NodeProfile() when $default != null:
+return $default(_that.step,_that.day);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _NodeProfile implements NodeProfile {
+  const _NodeProfile({this.step = '', this.day = 1});
+  factory _NodeProfile.fromJson(Map<String, dynamic> json) => _$NodeProfileFromJson(json);
+
+/// `headline`, `about`, `banner` or `guide`.
+@override@JsonKey() final  String step;
+/// Which of the four days (1-based).
+@override@JsonKey() final  int day;
+
+/// Create a copy of NodeProfile
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$NodeProfileCopyWith<_NodeProfile> get copyWith => __$NodeProfileCopyWithImpl<_NodeProfile>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$NodeProfileToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _NodeProfile&&(identical(other.step, step) || other.step == step)&&(identical(other.day, day) || other.day == day));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,step,day);
+
+@override
+String toString() {
+  return 'NodeProfile(step: $step, day: $day)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$NodeProfileCopyWith<$Res> implements $NodeProfileCopyWith<$Res> {
+  factory _$NodeProfileCopyWith(_NodeProfile value, $Res Function(_NodeProfile) _then) = __$NodeProfileCopyWithImpl;
+@override @useResult
+$Res call({
+ String step, int day
+});
+
+
+
+
+}
+/// @nodoc
+class __$NodeProfileCopyWithImpl<$Res>
+    implements _$NodeProfileCopyWith<$Res> {
+  __$NodeProfileCopyWithImpl(this._self, this._then);
+
+  final _NodeProfile _self;
+  final $Res Function(_NodeProfile) _then;
+
+/// Create a copy of NodeProfile
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? step = null,Object? day = null,}) {
+  return _then(_NodeProfile(
+step: null == step ? _self.step : step // ignore: cast_nullable_to_non_nullable
+as String,day: null == day ? _self.day : day // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$NodeSetup {
 
 /// The planner day: 0 = Monday … 6 = Sunday.
@@ -1134,7 +1960,11 @@ mixin _$PathNode {
 /// holding one back, never [canSkip], and START only once nothing else
 /// today is open. State `missed` means its post day has gone: drawn
 /// disabled with its "Day passed" reason. False for an unknown kind.
-@JsonKey(readValue: _openAllWeekUnlessUnknown) bool get openAllWeek;
+@JsonKey(readValue: _openAllWeekUnlessUnknown) bool get openAllWeek;/// The day chest only: the levels it asks for done, of how many.
+ NodeProgress? get dayReward;/// The first comment only: what it goes under.
+ NodeFirstComment? get firstComment;/// A first-week profile step only.
+ NodeProfile? get profile;/// Sunday's stories only: items added this week, of how many asked for.
+ NodeProgress? get habit;
 /// Create a copy of PathNode
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1147,16 +1977,16 @@ $PathNodeCopyWith<PathNode> get copyWith => _$PathNodeCopyWithImpl<PathNode>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PathNode&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.state, state) || other.state == state)&&(identical(other.title, title) || other.title == title)&&(identical(other.points, points) || other.points == points)&&(identical(other.href, href) || other.href == href)&&(identical(other.detail, detail) || other.detail == detail)&&(identical(other.started, started) || other.started == started)&&(identical(other.part, part) || other.part == part)&&(identical(other.claim, claim) || other.claim == claim)&&(identical(other.follow, follow) || other.follow == follow)&&(identical(other.canSkip, canSkip) || other.canSkip == canSkip)&&(identical(other.setup, setup) || other.setup == setup)&&(identical(other.openAllWeek, openAllWeek) || other.openAllWeek == openAllWeek));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PathNode&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.state, state) || other.state == state)&&(identical(other.title, title) || other.title == title)&&(identical(other.points, points) || other.points == points)&&(identical(other.href, href) || other.href == href)&&(identical(other.detail, detail) || other.detail == detail)&&(identical(other.started, started) || other.started == started)&&(identical(other.part, part) || other.part == part)&&(identical(other.claim, claim) || other.claim == claim)&&(identical(other.follow, follow) || other.follow == follow)&&(identical(other.canSkip, canSkip) || other.canSkip == canSkip)&&(identical(other.setup, setup) || other.setup == setup)&&(identical(other.openAllWeek, openAllWeek) || other.openAllWeek == openAllWeek)&&(identical(other.dayReward, dayReward) || other.dayReward == dayReward)&&(identical(other.firstComment, firstComment) || other.firstComment == firstComment)&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.habit, habit) || other.habit == habit));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,kind,state,title,points,href,detail,started,part,claim,follow,canSkip,setup,openAllWeek);
+int get hashCode => Object.hash(runtimeType,id,kind,state,title,points,href,detail,started,part,claim,follow,canSkip,setup,openAllWeek,dayReward,firstComment,profile,habit);
 
 @override
 String toString() {
-  return 'PathNode(id: $id, kind: $kind, state: $state, title: $title, points: $points, href: $href, detail: $detail, started: $started, part: $part, claim: $claim, follow: $follow, canSkip: $canSkip, setup: $setup, openAllWeek: $openAllWeek)';
+  return 'PathNode(id: $id, kind: $kind, state: $state, title: $title, points: $points, href: $href, detail: $detail, started: $started, part: $part, claim: $claim, follow: $follow, canSkip: $canSkip, setup: $setup, openAllWeek: $openAllWeek, dayReward: $dayReward, firstComment: $firstComment, profile: $profile, habit: $habit)';
 }
 
 
@@ -1167,11 +1997,11 @@ abstract mixin class $PathNodeCopyWith<$Res>  {
   factory $PathNodeCopyWith(PathNode value, $Res Function(PathNode) _then) = _$PathNodeCopyWithImpl;
 @useResult
 $Res call({
- String id,@JsonKey(unknownEnumValue: PathNodeKind.unknown) PathNodeKind kind,@JsonKey(readValue: _stateUnlessUnknown, unknownEnumValue: PathNodeState.locked) PathNodeState state, String title, int points,@JsonKey(readValue: _hrefUnlessUnknown) String? href, String? detail, bool started, NodePart? part, NodeClaim? claim, FollowProgress? follow,@JsonKey(readValue: _canSkipUnlessUnknown) bool canSkip, NodeSetup? setup,@JsonKey(readValue: _openAllWeekUnlessUnknown) bool openAllWeek
+ String id,@JsonKey(unknownEnumValue: PathNodeKind.unknown) PathNodeKind kind,@JsonKey(readValue: _stateUnlessUnknown, unknownEnumValue: PathNodeState.locked) PathNodeState state, String title, int points,@JsonKey(readValue: _hrefUnlessUnknown) String? href, String? detail, bool started, NodePart? part, NodeClaim? claim, FollowProgress? follow,@JsonKey(readValue: _canSkipUnlessUnknown) bool canSkip, NodeSetup? setup,@JsonKey(readValue: _openAllWeekUnlessUnknown) bool openAllWeek, NodeProgress? dayReward, NodeFirstComment? firstComment, NodeProfile? profile, NodeProgress? habit
 });
 
 
-$NodePartCopyWith<$Res>? get part;$NodeClaimCopyWith<$Res>? get claim;$FollowProgressCopyWith<$Res>? get follow;$NodeSetupCopyWith<$Res>? get setup;
+$NodePartCopyWith<$Res>? get part;$NodeClaimCopyWith<$Res>? get claim;$FollowProgressCopyWith<$Res>? get follow;$NodeSetupCopyWith<$Res>? get setup;$NodeProgressCopyWith<$Res>? get dayReward;$NodeFirstCommentCopyWith<$Res>? get firstComment;$NodeProfileCopyWith<$Res>? get profile;$NodeProgressCopyWith<$Res>? get habit;
 
 }
 /// @nodoc
@@ -1184,7 +2014,7 @@ class _$PathNodeCopyWithImpl<$Res>
 
 /// Create a copy of PathNode
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kind = null,Object? state = null,Object? title = null,Object? points = null,Object? href = freezed,Object? detail = freezed,Object? started = null,Object? part = freezed,Object? claim = freezed,Object? follow = freezed,Object? canSkip = null,Object? setup = freezed,Object? openAllWeek = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kind = null,Object? state = null,Object? title = null,Object? points = null,Object? href = freezed,Object? detail = freezed,Object? started = null,Object? part = freezed,Object? claim = freezed,Object? follow = freezed,Object? canSkip = null,Object? setup = freezed,Object? openAllWeek = null,Object? dayReward = freezed,Object? firstComment = freezed,Object? profile = freezed,Object? habit = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
@@ -1200,7 +2030,11 @@ as NodeClaim?,follow: freezed == follow ? _self.follow : follow // ignore: cast_
 as FollowProgress?,canSkip: null == canSkip ? _self.canSkip : canSkip // ignore: cast_nullable_to_non_nullable
 as bool,setup: freezed == setup ? _self.setup : setup // ignore: cast_nullable_to_non_nullable
 as NodeSetup?,openAllWeek: null == openAllWeek ? _self.openAllWeek : openAllWeek // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,dayReward: freezed == dayReward ? _self.dayReward : dayReward // ignore: cast_nullable_to_non_nullable
+as NodeProgress?,firstComment: freezed == firstComment ? _self.firstComment : firstComment // ignore: cast_nullable_to_non_nullable
+as NodeFirstComment?,profile: freezed == profile ? _self.profile : profile // ignore: cast_nullable_to_non_nullable
+as NodeProfile?,habit: freezed == habit ? _self.habit : habit // ignore: cast_nullable_to_non_nullable
+as NodeProgress?,
   ));
 }
 /// Create a copy of PathNode
@@ -1250,6 +2084,54 @@ $NodeSetupCopyWith<$Res>? get setup {
 
   return $NodeSetupCopyWith<$Res>(_self.setup!, (value) {
     return _then(_self.copyWith(setup: value));
+  });
+}/// Create a copy of PathNode
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$NodeProgressCopyWith<$Res>? get dayReward {
+    if (_self.dayReward == null) {
+    return null;
+  }
+
+  return $NodeProgressCopyWith<$Res>(_self.dayReward!, (value) {
+    return _then(_self.copyWith(dayReward: value));
+  });
+}/// Create a copy of PathNode
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$NodeFirstCommentCopyWith<$Res>? get firstComment {
+    if (_self.firstComment == null) {
+    return null;
+  }
+
+  return $NodeFirstCommentCopyWith<$Res>(_self.firstComment!, (value) {
+    return _then(_self.copyWith(firstComment: value));
+  });
+}/// Create a copy of PathNode
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$NodeProfileCopyWith<$Res>? get profile {
+    if (_self.profile == null) {
+    return null;
+  }
+
+  return $NodeProfileCopyWith<$Res>(_self.profile!, (value) {
+    return _then(_self.copyWith(profile: value));
+  });
+}/// Create a copy of PathNode
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$NodeProgressCopyWith<$Res>? get habit {
+    if (_self.habit == null) {
+    return null;
+  }
+
+  return $NodeProgressCopyWith<$Res>(_self.habit!, (value) {
+    return _then(_self.copyWith(habit: value));
   });
 }
 }
@@ -1333,10 +2215,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(unknownEnumValue: PathNodeKind.unknown)  PathNodeKind kind, @JsonKey(readValue: _stateUnlessUnknown, unknownEnumValue: PathNodeState.locked)  PathNodeState state,  String title,  int points, @JsonKey(readValue: _hrefUnlessUnknown)  String? href,  String? detail,  bool started,  NodePart? part,  NodeClaim? claim,  FollowProgress? follow, @JsonKey(readValue: _canSkipUnlessUnknown)  bool canSkip,  NodeSetup? setup, @JsonKey(readValue: _openAllWeekUnlessUnknown)  bool openAllWeek)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(unknownEnumValue: PathNodeKind.unknown)  PathNodeKind kind, @JsonKey(readValue: _stateUnlessUnknown, unknownEnumValue: PathNodeState.locked)  PathNodeState state,  String title,  int points, @JsonKey(readValue: _hrefUnlessUnknown)  String? href,  String? detail,  bool started,  NodePart? part,  NodeClaim? claim,  FollowProgress? follow, @JsonKey(readValue: _canSkipUnlessUnknown)  bool canSkip,  NodeSetup? setup, @JsonKey(readValue: _openAllWeekUnlessUnknown)  bool openAllWeek,  NodeProgress? dayReward,  NodeFirstComment? firstComment,  NodeProfile? profile,  NodeProgress? habit)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PathNode() when $default != null:
-return $default(_that.id,_that.kind,_that.state,_that.title,_that.points,_that.href,_that.detail,_that.started,_that.part,_that.claim,_that.follow,_that.canSkip,_that.setup,_that.openAllWeek);case _:
+return $default(_that.id,_that.kind,_that.state,_that.title,_that.points,_that.href,_that.detail,_that.started,_that.part,_that.claim,_that.follow,_that.canSkip,_that.setup,_that.openAllWeek,_that.dayReward,_that.firstComment,_that.profile,_that.habit);case _:
   return orElse();
 
 }
@@ -1354,10 +2236,10 @@ return $default(_that.id,_that.kind,_that.state,_that.title,_that.points,_that.h
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(unknownEnumValue: PathNodeKind.unknown)  PathNodeKind kind, @JsonKey(readValue: _stateUnlessUnknown, unknownEnumValue: PathNodeState.locked)  PathNodeState state,  String title,  int points, @JsonKey(readValue: _hrefUnlessUnknown)  String? href,  String? detail,  bool started,  NodePart? part,  NodeClaim? claim,  FollowProgress? follow, @JsonKey(readValue: _canSkipUnlessUnknown)  bool canSkip,  NodeSetup? setup, @JsonKey(readValue: _openAllWeekUnlessUnknown)  bool openAllWeek)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(unknownEnumValue: PathNodeKind.unknown)  PathNodeKind kind, @JsonKey(readValue: _stateUnlessUnknown, unknownEnumValue: PathNodeState.locked)  PathNodeState state,  String title,  int points, @JsonKey(readValue: _hrefUnlessUnknown)  String? href,  String? detail,  bool started,  NodePart? part,  NodeClaim? claim,  FollowProgress? follow, @JsonKey(readValue: _canSkipUnlessUnknown)  bool canSkip,  NodeSetup? setup, @JsonKey(readValue: _openAllWeekUnlessUnknown)  bool openAllWeek,  NodeProgress? dayReward,  NodeFirstComment? firstComment,  NodeProfile? profile,  NodeProgress? habit)  $default,) {final _that = this;
 switch (_that) {
 case _PathNode():
-return $default(_that.id,_that.kind,_that.state,_that.title,_that.points,_that.href,_that.detail,_that.started,_that.part,_that.claim,_that.follow,_that.canSkip,_that.setup,_that.openAllWeek);case _:
+return $default(_that.id,_that.kind,_that.state,_that.title,_that.points,_that.href,_that.detail,_that.started,_that.part,_that.claim,_that.follow,_that.canSkip,_that.setup,_that.openAllWeek,_that.dayReward,_that.firstComment,_that.profile,_that.habit);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1374,10 +2256,10 @@ return $default(_that.id,_that.kind,_that.state,_that.title,_that.points,_that.h
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(unknownEnumValue: PathNodeKind.unknown)  PathNodeKind kind, @JsonKey(readValue: _stateUnlessUnknown, unknownEnumValue: PathNodeState.locked)  PathNodeState state,  String title,  int points, @JsonKey(readValue: _hrefUnlessUnknown)  String? href,  String? detail,  bool started,  NodePart? part,  NodeClaim? claim,  FollowProgress? follow, @JsonKey(readValue: _canSkipUnlessUnknown)  bool canSkip,  NodeSetup? setup, @JsonKey(readValue: _openAllWeekUnlessUnknown)  bool openAllWeek)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(unknownEnumValue: PathNodeKind.unknown)  PathNodeKind kind, @JsonKey(readValue: _stateUnlessUnknown, unknownEnumValue: PathNodeState.locked)  PathNodeState state,  String title,  int points, @JsonKey(readValue: _hrefUnlessUnknown)  String? href,  String? detail,  bool started,  NodePart? part,  NodeClaim? claim,  FollowProgress? follow, @JsonKey(readValue: _canSkipUnlessUnknown)  bool canSkip,  NodeSetup? setup, @JsonKey(readValue: _openAllWeekUnlessUnknown)  bool openAllWeek,  NodeProgress? dayReward,  NodeFirstComment? firstComment,  NodeProfile? profile,  NodeProgress? habit)?  $default,) {final _that = this;
 switch (_that) {
 case _PathNode() when $default != null:
-return $default(_that.id,_that.kind,_that.state,_that.title,_that.points,_that.href,_that.detail,_that.started,_that.part,_that.claim,_that.follow,_that.canSkip,_that.setup,_that.openAllWeek);case _:
+return $default(_that.id,_that.kind,_that.state,_that.title,_that.points,_that.href,_that.detail,_that.started,_that.part,_that.claim,_that.follow,_that.canSkip,_that.setup,_that.openAllWeek,_that.dayReward,_that.firstComment,_that.profile,_that.habit);case _:
   return null;
 
 }
@@ -1389,7 +2271,7 @@ return $default(_that.id,_that.kind,_that.state,_that.title,_that.points,_that.h
 @JsonSerializable()
 
 class _PathNode extends PathNode {
-  const _PathNode({this.id = '', @JsonKey(unknownEnumValue: PathNodeKind.unknown) this.kind = PathNodeKind.unknown, @JsonKey(readValue: _stateUnlessUnknown, unknownEnumValue: PathNodeState.locked) this.state = PathNodeState.locked, this.title = '', this.points = 0, @JsonKey(readValue: _hrefUnlessUnknown) this.href, this.detail, this.started = false, this.part, this.claim, this.follow, @JsonKey(readValue: _canSkipUnlessUnknown) this.canSkip = false, this.setup, @JsonKey(readValue: _openAllWeekUnlessUnknown) this.openAllWeek = false}): super._();
+  const _PathNode({this.id = '', @JsonKey(unknownEnumValue: PathNodeKind.unknown) this.kind = PathNodeKind.unknown, @JsonKey(readValue: _stateUnlessUnknown, unknownEnumValue: PathNodeState.locked) this.state = PathNodeState.locked, this.title = '', this.points = 0, @JsonKey(readValue: _hrefUnlessUnknown) this.href, this.detail, this.started = false, this.part, this.claim, this.follow, @JsonKey(readValue: _canSkipUnlessUnknown) this.canSkip = false, this.setup, @JsonKey(readValue: _openAllWeekUnlessUnknown) this.openAllWeek = false, this.dayReward, this.firstComment, this.profile, this.habit}): super._();
   factory _PathNode.fromJson(Map<String, dynamic> json) => _$PathNodeFromJson(json);
 
 /// Opaque and stable within the path: `<day>:lesson:<k>`, `<day>:<kind>`,
@@ -1435,6 +2317,14 @@ class _PathNode extends PathNode {
 /// today is open. State `missed` means its post day has gone: drawn
 /// disabled with its "Day passed" reason. False for an unknown kind.
 @override@JsonKey(readValue: _openAllWeekUnlessUnknown) final  bool openAllWeek;
+/// The day chest only: the levels it asks for done, of how many.
+@override final  NodeProgress? dayReward;
+/// The first comment only: what it goes under.
+@override final  NodeFirstComment? firstComment;
+/// A first-week profile step only.
+@override final  NodeProfile? profile;
+/// Sunday's stories only: items added this week, of how many asked for.
+@override final  NodeProgress? habit;
 
 /// Create a copy of PathNode
 /// with the given fields replaced by the non-null parameter values.
@@ -1449,16 +2339,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PathNode&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.state, state) || other.state == state)&&(identical(other.title, title) || other.title == title)&&(identical(other.points, points) || other.points == points)&&(identical(other.href, href) || other.href == href)&&(identical(other.detail, detail) || other.detail == detail)&&(identical(other.started, started) || other.started == started)&&(identical(other.part, part) || other.part == part)&&(identical(other.claim, claim) || other.claim == claim)&&(identical(other.follow, follow) || other.follow == follow)&&(identical(other.canSkip, canSkip) || other.canSkip == canSkip)&&(identical(other.setup, setup) || other.setup == setup)&&(identical(other.openAllWeek, openAllWeek) || other.openAllWeek == openAllWeek));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PathNode&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.state, state) || other.state == state)&&(identical(other.title, title) || other.title == title)&&(identical(other.points, points) || other.points == points)&&(identical(other.href, href) || other.href == href)&&(identical(other.detail, detail) || other.detail == detail)&&(identical(other.started, started) || other.started == started)&&(identical(other.part, part) || other.part == part)&&(identical(other.claim, claim) || other.claim == claim)&&(identical(other.follow, follow) || other.follow == follow)&&(identical(other.canSkip, canSkip) || other.canSkip == canSkip)&&(identical(other.setup, setup) || other.setup == setup)&&(identical(other.openAllWeek, openAllWeek) || other.openAllWeek == openAllWeek)&&(identical(other.dayReward, dayReward) || other.dayReward == dayReward)&&(identical(other.firstComment, firstComment) || other.firstComment == firstComment)&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.habit, habit) || other.habit == habit));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,kind,state,title,points,href,detail,started,part,claim,follow,canSkip,setup,openAllWeek);
+int get hashCode => Object.hash(runtimeType,id,kind,state,title,points,href,detail,started,part,claim,follow,canSkip,setup,openAllWeek,dayReward,firstComment,profile,habit);
 
 @override
 String toString() {
-  return 'PathNode(id: $id, kind: $kind, state: $state, title: $title, points: $points, href: $href, detail: $detail, started: $started, part: $part, claim: $claim, follow: $follow, canSkip: $canSkip, setup: $setup, openAllWeek: $openAllWeek)';
+  return 'PathNode(id: $id, kind: $kind, state: $state, title: $title, points: $points, href: $href, detail: $detail, started: $started, part: $part, claim: $claim, follow: $follow, canSkip: $canSkip, setup: $setup, openAllWeek: $openAllWeek, dayReward: $dayReward, firstComment: $firstComment, profile: $profile, habit: $habit)';
 }
 
 
@@ -1469,11 +2359,11 @@ abstract mixin class _$PathNodeCopyWith<$Res> implements $PathNodeCopyWith<$Res>
   factory _$PathNodeCopyWith(_PathNode value, $Res Function(_PathNode) _then) = __$PathNodeCopyWithImpl;
 @override @useResult
 $Res call({
- String id,@JsonKey(unknownEnumValue: PathNodeKind.unknown) PathNodeKind kind,@JsonKey(readValue: _stateUnlessUnknown, unknownEnumValue: PathNodeState.locked) PathNodeState state, String title, int points,@JsonKey(readValue: _hrefUnlessUnknown) String? href, String? detail, bool started, NodePart? part, NodeClaim? claim, FollowProgress? follow,@JsonKey(readValue: _canSkipUnlessUnknown) bool canSkip, NodeSetup? setup,@JsonKey(readValue: _openAllWeekUnlessUnknown) bool openAllWeek
+ String id,@JsonKey(unknownEnumValue: PathNodeKind.unknown) PathNodeKind kind,@JsonKey(readValue: _stateUnlessUnknown, unknownEnumValue: PathNodeState.locked) PathNodeState state, String title, int points,@JsonKey(readValue: _hrefUnlessUnknown) String? href, String? detail, bool started, NodePart? part, NodeClaim? claim, FollowProgress? follow,@JsonKey(readValue: _canSkipUnlessUnknown) bool canSkip, NodeSetup? setup,@JsonKey(readValue: _openAllWeekUnlessUnknown) bool openAllWeek, NodeProgress? dayReward, NodeFirstComment? firstComment, NodeProfile? profile, NodeProgress? habit
 });
 
 
-@override $NodePartCopyWith<$Res>? get part;@override $NodeClaimCopyWith<$Res>? get claim;@override $FollowProgressCopyWith<$Res>? get follow;@override $NodeSetupCopyWith<$Res>? get setup;
+@override $NodePartCopyWith<$Res>? get part;@override $NodeClaimCopyWith<$Res>? get claim;@override $FollowProgressCopyWith<$Res>? get follow;@override $NodeSetupCopyWith<$Res>? get setup;@override $NodeProgressCopyWith<$Res>? get dayReward;@override $NodeFirstCommentCopyWith<$Res>? get firstComment;@override $NodeProfileCopyWith<$Res>? get profile;@override $NodeProgressCopyWith<$Res>? get habit;
 
 }
 /// @nodoc
@@ -1486,7 +2376,7 @@ class __$PathNodeCopyWithImpl<$Res>
 
 /// Create a copy of PathNode
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kind = null,Object? state = null,Object? title = null,Object? points = null,Object? href = freezed,Object? detail = freezed,Object? started = null,Object? part = freezed,Object? claim = freezed,Object? follow = freezed,Object? canSkip = null,Object? setup = freezed,Object? openAllWeek = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kind = null,Object? state = null,Object? title = null,Object? points = null,Object? href = freezed,Object? detail = freezed,Object? started = null,Object? part = freezed,Object? claim = freezed,Object? follow = freezed,Object? canSkip = null,Object? setup = freezed,Object? openAllWeek = null,Object? dayReward = freezed,Object? firstComment = freezed,Object? profile = freezed,Object? habit = freezed,}) {
   return _then(_PathNode(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
@@ -1502,7 +2392,11 @@ as NodeClaim?,follow: freezed == follow ? _self.follow : follow // ignore: cast_
 as FollowProgress?,canSkip: null == canSkip ? _self.canSkip : canSkip // ignore: cast_nullable_to_non_nullable
 as bool,setup: freezed == setup ? _self.setup : setup // ignore: cast_nullable_to_non_nullable
 as NodeSetup?,openAllWeek: null == openAllWeek ? _self.openAllWeek : openAllWeek // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,dayReward: freezed == dayReward ? _self.dayReward : dayReward // ignore: cast_nullable_to_non_nullable
+as NodeProgress?,firstComment: freezed == firstComment ? _self.firstComment : firstComment // ignore: cast_nullable_to_non_nullable
+as NodeFirstComment?,profile: freezed == profile ? _self.profile : profile // ignore: cast_nullable_to_non_nullable
+as NodeProfile?,habit: freezed == habit ? _self.habit : habit // ignore: cast_nullable_to_non_nullable
+as NodeProgress?,
   ));
 }
 
@@ -1553,6 +2447,54 @@ $NodeSetupCopyWith<$Res>? get setup {
 
   return $NodeSetupCopyWith<$Res>(_self.setup!, (value) {
     return _then(_self.copyWith(setup: value));
+  });
+}/// Create a copy of PathNode
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$NodeProgressCopyWith<$Res>? get dayReward {
+    if (_self.dayReward == null) {
+    return null;
+  }
+
+  return $NodeProgressCopyWith<$Res>(_self.dayReward!, (value) {
+    return _then(_self.copyWith(dayReward: value));
+  });
+}/// Create a copy of PathNode
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$NodeFirstCommentCopyWith<$Res>? get firstComment {
+    if (_self.firstComment == null) {
+    return null;
+  }
+
+  return $NodeFirstCommentCopyWith<$Res>(_self.firstComment!, (value) {
+    return _then(_self.copyWith(firstComment: value));
+  });
+}/// Create a copy of PathNode
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$NodeProfileCopyWith<$Res>? get profile {
+    if (_self.profile == null) {
+    return null;
+  }
+
+  return $NodeProfileCopyWith<$Res>(_self.profile!, (value) {
+    return _then(_self.copyWith(profile: value));
+  });
+}/// Create a copy of PathNode
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$NodeProgressCopyWith<$Res>? get habit {
+    if (_self.habit == null) {
+    return null;
+  }
+
+  return $NodeProgressCopyWith<$Res>(_self.habit!, (value) {
+    return _then(_self.copyWith(habit: value));
   });
 }
 }

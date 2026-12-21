@@ -183,6 +183,27 @@ class ZaveRoutes {
   /// on LinkedIn and on Plexaverse.
   static const String contestFollow = '/contest/follow';
 
+  // The habit levels (3 Dec 2026) and the appeals, as the web's
+  // `/levels/<section>` pages.
+
+  /// Sunday's "Add this week's stories": Plexa's check-in.
+  static const String contestStories = '/contest/stories';
+
+  /// Tuesday's "Steal a post's structure".
+  static const String contestSteal = '/contest/steal';
+
+  /// Saturday's "Import your LinkedIn numbers".
+  static const String contestImport = '/contest/import';
+
+  /// "Add your first comment". Reads `postId` or `article` from the query.
+  static const String contestFirstComment = '/contest/first-comment';
+
+  /// The first-week profile steps. Reads `step` from the query.
+  static const String contestProfile = '/contest/profile';
+
+  /// The learner's removed claims and their one appeal each.
+  static const String contestAppeals = '/contest/appeals';
+
   /// Where a web `/levels…` address opens in the app: the level's own screen
   /// for the ones the app has (query kept — `?part=2` on the lesson), the
   /// levels page for the rest (the rules and the appeals are web pages the
@@ -199,6 +220,12 @@ class ZaveRoutes {
       'plan',
       'claim',
       'follow',
+      'stories',
+      'steal',
+      'import',
+      'first-comment',
+      'profile',
+      'appeals',
     };
     if (segments.length != 2 || !mirrored.contains(section)) return contest;
     return Uri(

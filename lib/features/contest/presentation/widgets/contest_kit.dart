@@ -610,5 +610,11 @@ IconData contestKindIcon(PathNodeKind kind) => switch (kind) {
   PathNodeKind.article => AppIcons.article,
   PathNodeKind.video => AppIcons.play,
   PathNodeKind.followWinners => AppIcons.personAdd,
+  PathNodeKind.dayReward => AppIcons.star,
+  PathNodeKind.stories => AppIcons.article,
+  PathNodeKind.steal => AppIcons.sparkle,
+  PathNodeKind.numbersImport => AppIcons.star,
+  PathNodeKind.firstComment => AppIcons.comment,
+  PathNodeKind.profile => AppIcons.personAdd,
   PathNodeKind.unknown => AppIcons.lock,
 };

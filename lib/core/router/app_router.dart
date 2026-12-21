@@ -32,7 +32,13 @@ import '../../features/compose/presentation/pages/write_chat_page.dart';
 import '../../features/contest/presentation/pages/contest_claim_page.dart';
 import '../../features/contest/presentation/pages/contest_comment_page.dart';
 import '../../features/contest/presentation/pages/contest_feed_comments_page.dart';
+import '../../features/contest/presentation/pages/contest_appeals_page.dart';
+import '../../features/contest/presentation/pages/contest_first_comment_page.dart';
 import '../../features/contest/presentation/pages/contest_follow_page.dart';
+import '../../features/contest/presentation/pages/contest_import_page.dart';
+import '../../features/contest/presentation/pages/contest_profile_page.dart';
+import '../../features/contest/presentation/pages/contest_steal_page.dart';
+import '../../features/contest/presentation/pages/contest_stories_page.dart';
 import '../../features/contest/presentation/pages/contest_invites_page.dart';
 import '../../features/contest/presentation/pages/contest_lesson_page.dart';
 import '../../features/contest/presentation/pages/contest_page.dart';
@@ -405,6 +411,30 @@ GoRouter appRouter(Ref ref) {
       _fullScreen(ZaveRoutes.contestInvites, const ContestInvitesPage()),
       _fullScreen(ZaveRoutes.contestPlan, const ContestPlanPage()),
       _fullScreen(ZaveRoutes.contestFollow, const ContestFollowPage()),
+      // The habit levels (3 Dec 2026) and the removed claims.
+      _fullScreen(ZaveRoutes.contestStories, const ContestStoriesPage()),
+      _fullScreen(ZaveRoutes.contestSteal, const ContestStealPage()),
+      _fullScreen(ZaveRoutes.contestImport, const ContestImportPage()),
+      _fullScreen(ZaveRoutes.contestAppeals, const ContestAppealsPage()),
+      GoRoute(
+        path: ZaveRoutes.contestFirstComment,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CupertinoPage<void>(
+          key: state.pageKey,
+          child: ContestFirstCommentPage(
+            postId: state.uri.queryParameters['postId'],
+            article: state.uri.queryParameters['article'],
+          ),
+        ),
+      ),
+      GoRoute(
+        path: ZaveRoutes.contestProfile,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CupertinoPage<void>(
+          key: state.pageKey,
+          child: ContestProfilePage(step: state.uri.queryParameters['step']),
+        ),
+      ),
       // Which piece is claimed is the query, as the path's node built it. The
       // occurrence is opaque and goes back to the server as it came.
       GoRoute(

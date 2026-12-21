@@ -126,7 +126,7 @@ String dividerSpoken(PathDay day) =>
 /// Outside the day's order: the follow level and the open-all-week Sunday
 /// levels (`isOutsideGate`). They are not the day's own count.
 bool isOutsideGate(PathNode node) =>
-    node.kind == PathNodeKind.followWinners || node.openAllWeek;
+    node.kind.isOutsideGate || node.openAllWeek;
 
 /// Today's levels finished of offered, the roadmap's rule; null when the day
 /// offers none.
@@ -145,6 +145,15 @@ bool isOutsideGate(PathNode node) =>
 /// Every level today offers is done (LandingLevelsAllDone); null otherwise.
 ({int done, int offered})? isDayDone(PathDay? today) {
   if (today == null) return null;
+  // The day chest is outside the count, but the day is not done while it
+  // waits to be collected. A paused chest cannot be, so it holds nothing.
+  for (final PathNode n in today.nodes) {
+    if (n.isDayChest &&
+        n.state != PathNodeState.done &&
+        n.state != PathNodeState.unavailable) {
+      return null;
+    }
+  }
   final ({int done, int offered})? count = countDayLevels(today.nodes);
   if (count == null || count.offered <= 0) return null;
   return count.done >= count.offered ? count : null;

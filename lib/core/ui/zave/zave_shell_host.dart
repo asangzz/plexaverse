@@ -117,8 +117,11 @@ class ZaveShellHost extends ConsumerWidget {
             () => openLinkAndReport(drawer, ref, plexaverseLevelsRulesUrl),
           ),
           (
-            'Appeals · on the web',
-            () => openLinkAndReport(drawer, ref, plexaverseLevelsAppealsUrl),
+            'Appeals',
+            () {
+              Navigator.of(drawer).pop();
+              navigate(ZaveRoutes.contestAppeals);
+            },
           ),
         ],
         onSignOut: () {

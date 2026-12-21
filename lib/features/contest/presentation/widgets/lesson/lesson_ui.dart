@@ -529,9 +529,11 @@ class LessonPausedCard extends StatelessWidget {
 
 // ── Today's path, as the lesson reads it ─────────────────────────────────────
 
-/// Today's levels as the path numbers them.
-List<PathNode> todayLevels(ContestPath? path) =>
-    path?.today?.nodes ?? const <PathNode>[];
+/// Today's levels as the path numbers them — the day chest is not a level.
+List<PathNode> todayLevels(ContestPath? path) => <PathNode>[
+  for (final PathNode n in path?.today?.nodes ?? const <PathNode>[])
+    if (!n.isDayChest) n,
+];
 
 /// "Level n of `of`" for today's lesson part [part] (1-based), or null
 /// without the path. The web's `lessonPartLevel`.

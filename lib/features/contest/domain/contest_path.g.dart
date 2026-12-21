@@ -29,6 +29,43 @@ _FollowProgress _$FollowProgressFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$FollowProgressToJson(_FollowProgress instance) =>
     <String, dynamic>{'done': instance.done, 'total': instance.total};
 
+_NodeProgress _$NodeProgressFromJson(Map<String, dynamic> json) =>
+    _NodeProgress(
+      done: (json['done'] as num?)?.toInt() ?? 0,
+      required: (json['required'] as num?)?.toInt() ?? 0,
+    );
+
+Map<String, dynamic> _$NodeProgressToJson(_NodeProgress instance) =>
+    <String, dynamic>{'done': instance.done, 'required': instance.required};
+
+_NodeFirstComment _$NodeFirstCommentFromJson(Map<String, dynamic> json) =>
+    _NodeFirstComment(
+      target: json['target'] as String? ?? 'post',
+      occurrence: json['occurrence'] as String? ?? '',
+      postId: json['postId'] as String?,
+      article: json['article'] as String?,
+      openUrl: json['openUrl'] as String?,
+      opensAt: json['opensAt'] as String?,
+    );
+
+Map<String, dynamic> _$NodeFirstCommentToJson(_NodeFirstComment instance) =>
+    <String, dynamic>{
+      'target': instance.target,
+      'occurrence': instance.occurrence,
+      'postId': instance.postId,
+      'article': instance.article,
+      'openUrl': instance.openUrl,
+      'opensAt': instance.opensAt,
+    };
+
+_NodeProfile _$NodeProfileFromJson(Map<String, dynamic> json) => _NodeProfile(
+  step: json['step'] as String? ?? '',
+  day: (json['day'] as num?)?.toInt() ?? 1,
+);
+
+Map<String, dynamic> _$NodeProfileToJson(_NodeProfile instance) =>
+    <String, dynamic>{'step': instance.step, 'day': instance.day};
+
 _NodeSetup _$NodeSetupFromJson(Map<String, dynamic> json) => _NodeSetup(
   dayIndex: (json['dayIndex'] as num?)?.toInt() ?? 0,
   step:
@@ -114,6 +151,18 @@ _PathNode _$PathNodeFromJson(Map<String, dynamic> json) => _PathNode(
       ? null
       : NodeSetup.fromJson(json['setup'] as Map<String, dynamic>),
   openAllWeek: _openAllWeekUnlessUnknown(json, 'openAllWeek') as bool? ?? false,
+  dayReward: json['dayReward'] == null
+      ? null
+      : NodeProgress.fromJson(json['dayReward'] as Map<String, dynamic>),
+  firstComment: json['firstComment'] == null
+      ? null
+      : NodeFirstComment.fromJson(json['firstComment'] as Map<String, dynamic>),
+  profile: json['profile'] == null
+      ? null
+      : NodeProfile.fromJson(json['profile'] as Map<String, dynamic>),
+  habit: json['habit'] == null
+      ? null
+      : NodeProgress.fromJson(json['habit'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PathNodeToJson(_PathNode instance) => <String, dynamic>{
@@ -131,6 +180,10 @@ Map<String, dynamic> _$PathNodeToJson(_PathNode instance) => <String, dynamic>{
   'canSkip': instance.canSkip,
   'setup': instance.setup?.toJson(),
   'openAllWeek': instance.openAllWeek,
+  'dayReward': instance.dayReward?.toJson(),
+  'firstComment': instance.firstComment?.toJson(),
+  'profile': instance.profile?.toJson(),
+  'habit': instance.habit?.toJson(),
 };
 
 const _$PathNodeKindEnumMap = {
@@ -143,6 +196,12 @@ const _$PathNodeKindEnumMap = {
   PathNodeKind.article: 'article',
   PathNodeKind.video: 'video',
   PathNodeKind.followWinners: 'follow_winners',
+  PathNodeKind.dayReward: 'day_reward',
+  PathNodeKind.stories: 'stories',
+  PathNodeKind.steal: 'steal',
+  PathNodeKind.numbersImport: 'numbers_import',
+  PathNodeKind.firstComment: 'first_comment',
+  PathNodeKind.profile: 'profile',
   PathNodeKind.unknown: 'unknown',
 };
 

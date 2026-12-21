@@ -78,6 +78,39 @@ abstract final class LevelGlyphs {
     '<path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>'
     '<path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
   );
+
+  /// Sunday's stories: a notebook.
+  static const LandingGlyph stories = LandingGlyph(
+    '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>'
+    '<path d="M8 7h8M8 11h6"/>',
+  );
+
+  /// Tuesday's steal: stacked layers, a post's shape lifted off it.
+  static const LandingGlyph steal = LandingGlyph(
+    '<path d="m12 2 9 5-9 5-9-5 9-5z"/>'
+    '<path d="m3 12 9 5 9-5"/>'
+    '<path d="m3 17 9 5 9-5"/>',
+  );
+
+  /// Saturday's import: bars, the week's numbers.
+  static const LandingGlyph chart = LandingGlyph(
+    '<path d="M3 3v18h18"/>'
+    '<path d="M8 17v-5M13 17V8M18 17v-9"/>',
+  );
+
+  /// The first comment: a bubble with a plus.
+  static const LandingGlyph reply = LandingGlyph(
+    '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'
+    '<path d="M12 8v6M9 11h6"/>',
+  );
+
+  /// A profile step: an ID card.
+  static const LandingGlyph profile = LandingGlyph(
+    '<rect x="2" y="4" width="20" height="16" rx="2"/>'
+    '<circle cx="8.5" cy="11" r="2.5"/>'
+    '<path d="M5 17a3.5 3.5 0 0 1 7 0M15 9h4M15 13h3"/>',
+  );
+
   static const LandingGlyph check = LandingGlyph(
     '<path d="M20 6 9 17l-5-5"/>',
     stroke: 2.4,
@@ -125,6 +158,12 @@ LandingGlyph levelGlyph(PathNode node) {
     PathNodeKind.weeklyInvites => LevelGlyphs.camera,
     PathNodeKind.planWeek => LevelGlyphs.plan,
     PathNodeKind.followWinners => LevelGlyphs.follow,
+    PathNodeKind.dayReward => LevelGlyphs.chest,
+    PathNodeKind.stories => LevelGlyphs.stories,
+    PathNodeKind.steal => LevelGlyphs.steal,
+    PathNodeKind.numbersImport => LevelGlyphs.chart,
+    PathNodeKind.firstComment => LevelGlyphs.reply,
+    PathNodeKind.profile => LevelGlyphs.profile,
     PathNodeKind.unknown => LevelGlyphs.unknown,
   };
 }

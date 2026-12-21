@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../../../core/links/plexaverse.dart';
+import '../../../../../core/router/zave_routes.dart';
 import '../../../../../core/ui/landing/landing_kit.dart';
-import '../../../../../core/ui/widgets/open_link.dart';
 import '../../../domain/contest_repository.dart';
 import '../../../domain/contest_words.dart';
 import '../levels_page_words.dart';
@@ -269,8 +269,7 @@ class _NodeCardState extends ConsumerState<NodeCard> {
             _UnderlinedLink(
               label: 'See removed claims and appeals',
               link: true,
-              onTap: () =>
-                  openLinkAndReport(context, ref, plexaverseLevelsAppealsUrl),
+              onTap: () => context.push(ZaveRoutes.contestAppeals),
             ),
           ],
           if (widget.skipError != null) _error(),

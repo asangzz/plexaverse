@@ -42,6 +42,9 @@ const String plexaverseLevelsRulesUrl = '$_site/levels/rules';
 /// its own: a revoke is appealed there, once, within its window.
 const String plexaverseLevelsAppealsUrl = '$_site/levels/appeals';
 
+/// The first week's profile steps, on the web (`?step=headline|about|…`).
+const String plexaverseLevelsProfileUrl = '$_site/levels/profile';
+
 /// Someone's public Plexaverse profile (owner, 24 Nov 2026) — the page at
 /// `www.plexaverse.com/<handle>`. Built only from a handle the server sent.
 String plexaverseProfileUrl(String handle) => '$_site/$handle';

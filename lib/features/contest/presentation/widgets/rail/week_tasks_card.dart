@@ -68,7 +68,8 @@ class WeekTasksCard extends StatelessWidget {
     final List<(PathDay, PathNode)> all = <(PathDay, PathNode)>[
       for (final PathDay d in days)
         for (final PathNode n in d.nodes)
-          if (n.kind != PathNodeKind.lesson && !n.kind.isClaim) (d, n),
+          if (n.kind != PathNodeKind.lesson && !n.isDayChest && !n.kind.isClaim)
+            (d, n),
     ];
     final List<List<(PathDay, PathNode)>> daily = <List<(PathDay, PathNode)>>[
       for (final PathNodeKind kind in _dailyKinds)

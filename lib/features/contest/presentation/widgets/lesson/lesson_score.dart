@@ -64,10 +64,15 @@ class LessonScore extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final int? streak = ref.watch(contestOverviewProvider).value?.entry?.streak;
-    final WeekReward? weekReward = ref
-        .watch(contestPathProvider)
-        .value
-        ?.weekReward;
+    final ContestPath? todayPath = ref.watch(contestPathProvider).value;
+    final WeekReward? weekReward = todayPath?.weekReward;
+    // The day's chest, when the path carries one still to collect.
+    final PathNode? chest = todayPath?.dayChest;
+    final bool showChest =
+        chest != null &&
+        chest.points > 0 &&
+        chest.state != PathNodeState.done &&
+        chest.state != PathNodeState.unavailable;
 
     final QuizScore? score = quiz.score;
     final int? points = quiz.completed && score != null ? score.points : null;
@@ -222,6 +227,30 @@ class LessonScore extends ConsumerWidget {
             ),
             style: note,
           ),
+        if (!weekDone)
+          if (weekLeftLine(weekReward, quiz.dayKey) case final String line)
+            Text(line, style: note),
+        if (showChest)
+          Text.rich(
+            TextSpan(
+              children: <InlineSpan>[
+                const TextSpan(text: 'Day complete chest: '),
+                TextSpan(
+                  text: contestXp(chest.points),
+                  style: const TextStyle(
+                    color: LandingColors.xp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                TextSpan(
+                  text: chest.state == PathNodeState.today
+                      ? ' is ready to collect on today’s levels.'
+                      : ' to collect once every level of today is done.',
+                ),
+              ],
+            ),
+            style: note,
+          ),
         if (tomorrow != null) Text(tomorrow, style: note),
         if (learnt.isNotEmpty) ...<Widget>[
           const SizedBox(height: 10),
@@ -250,6 +279,54 @@ class LessonScore extends ConsumerWidget {
       end: const <Widget>[LessonNextFoot()],
     );
   }
+}
+
+/// "Week bonus: +500 XP once every day’s lesson to Sat 26 Dec is done. 2
+/// days to go." — the web's LessonDone line, while the week is still
+/// winnable. Null once it is won, missed or pays nothing.
+String? weekLeftLine(WeekReward? reward, String? dayKey) {
+  if (reward == null || reward.earned || reward.missedDay) return null;
+  final WeekRewardDays? days = reward.days;
+  if (reward.points <= 0 || days == null) return null;
+  final int left = math.max(0, days.required - days.done);
+  if (left == 0) return null;
+  final String? end = weekEndLabel(dayKey);
+  return 'Week bonus: ${contestXp(reward.points)} once every day’s lesson '
+      '${end == null ? 'this week' : 'to $end'} is done. '
+      '${formatCount(left)} ${left == 1 ? 'day' : 'days'} to go.';
+}
+
+/// The week's Saturday from a day key, as "Sat 26 Dec" — the web's
+/// `weekEndLabel`.
+String? weekEndLabel(String? dayKey) {
+  if (dayKey == null) return null;
+  final DateTime? d = DateTime.tryParse('${dayKey}T00:00:00Z');
+  if (d == null) return null;
+  final DateTime sat = d.add(Duration(days: 6 - d.weekday % 7));
+  const List<String> wd = <String>[
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+  const List<String> mo = <String>[
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${wd[sat.weekday - 1]} ${sat.day} ${mo[sat.month - 1]}';
 }
 
 class _XpRow extends StatelessWidget {
