@@ -34,6 +34,39 @@ enum PathNodeKind {
   /// it would draw it as a dead locked node.
   @JsonValue('follow_winners')
   followWinners,
+
+  /// TODAY's "Day complete" chest (owner, 1 Dec 2026): after the day's last
+  /// level, before the follow level. Not a level — never numbered, never
+  /// START, outside the order like the follow level, and never counted as
+  /// one of the day's levels. Locked until every level the day asks for is
+  /// done, `today` ready to collect (a tap: `POST /contest/day-reward`),
+  /// `done` collected, `unavailable` while scoring is paused. A past day
+  /// carries one only once collected. Sent because this build asks with
+  /// `?dayReward=1`.
+  @JsonValue('day_reward')
+  dayReward,
+
+  // The habit levels (owner, 3 Dec 2026 — the web's lib/habit-levels.ts),
+  // from the week of Sun 6 Dec 2026, sent because this build asks with
+  // `?laraLevels=1`. Ordinary gated levels, each skippable when current.
+
+  /// Sunday: "Add this week's stories" — two Substance Bank items this week.
+  stories,
+
+  /// Tuesday: "Steal a post's structure" — one saved to the library that day.
+  steal,
+
+  /// Saturday, after the invites: "Import your LinkedIn numbers".
+  @JsonValue('numbers_import')
+  numbersImport,
+
+  /// "Add your first comment" under each post day's post and the article
+  /// (0 XP, self-reported). `unavailable` until the post is out.
+  @JsonValue('first_comment')
+  firstComment,
+
+  /// The learner's first four days: one profile step a day (0 XP).
+  profile,
   unknown;
 
   /// The server's spelling — what a level's id and the web's routes use.
@@ -43,6 +76,9 @@ enum PathNodeKind {
     PathNodeKind.weeklyInvites => 'weekly_invites',
     PathNodeKind.planWeek => 'plan_week',
     PathNodeKind.followWinners => 'follow_winners',
+    PathNodeKind.dayReward => 'day_reward',
+    PathNodeKind.numbersImport => 'numbers_import',
+    PathNodeKind.firstComment => 'first_comment',
     _ => name,
   };
 
@@ -58,6 +94,19 @@ enum PathNodeKind {
   /// retired (25 Nov 2026), still shown until it is decided.
   bool get isClaim =>
       this == PathNodeKind.article || this == PathNodeKind.video;
+
+  /// Outside today's one-at-a-time order (the web's `OUTSIDE_GATE_KINDS`):
+  /// never locked behind a level, never holding one back, never START.
+  bool get isOutsideGate =>
+      this == PathNodeKind.followWinners || this == PathNodeKind.dayReward;
+
+  /// One of the habit levels (3 Dec 2026).
+  bool get isHabit =>
+      this == PathNodeKind.stories ||
+      this == PathNodeKind.steal ||
+      this == PathNodeKind.numbersImport ||
+      this == PathNodeKind.firstComment ||
+      this == PathNodeKind.profile;
 }
 
 /// Which step of a planner post day a Sunday set-up level is. The same
@@ -189,6 +238,63 @@ abstract class FollowProgress with _$FollowProgress {
       _$FollowProgressFromJson(json);
 }
 
+/// A count of how far something is: the day chest's levels done of those it
+/// asks for (`dayReward`), or Sunday's stories added of those asked for
+/// (`habit`).
+@freezed
+abstract class NodeProgress with _$NodeProgress {
+  const factory NodeProgress({@Default(0) int done, @Default(0) int required}) =
+      _NodeProgress;
+
+  factory NodeProgress.fromJson(Map<String, dynamic> json) =>
+      _$NodeProgressFromJson(json);
+}
+
+/// What a first comment goes under — the web's `PathNode['firstComment']`.
+@freezed
+abstract class NodeFirstComment with _$NodeFirstComment {
+  const NodeFirstComment._();
+
+  const factory NodeFirstComment({
+    /// `post` or `article`.
+    @Default('post') String target,
+
+    /// Sent back unchanged to `POST /contest/tasks/first-comment`.
+    @Default('') String occurrence,
+    String? postId,
+
+    /// The article claim's occurrence, for an article's first comment.
+    String? article,
+
+    /// "Open post": the post on LinkedIn (from the URN LinkedIn gave), or the
+    /// article's claimed link. Null until it is live. Never fetched here.
+    String? openUrl,
+
+    /// When the post goes out, for one not out yet (ISO).
+    String? opensAt,
+  }) = _NodeFirstComment;
+
+  factory NodeFirstComment.fromJson(Map<String, dynamic> json) =>
+      _$NodeFirstCommentFromJson(json);
+
+  bool get isArticle => target == 'article';
+}
+
+/// A first-week profile step — the web's `PathNode['profile']`.
+@freezed
+abstract class NodeProfile with _$NodeProfile {
+  const factory NodeProfile({
+    /// `headline`, `about`, `banner` or `guide`.
+    @Default('') String step,
+
+    /// Which of the four days (1-based).
+    @Default(1) int day,
+  }) = _NodeProfile;
+
+  factory NodeProfile.fromJson(Map<String, dynamic> json) =>
+      _$NodeProfileFromJson(json);
+}
+
 /// A Sunday set-up level's planner day and step — the web's
 /// `PathNode['setup']`: "Write Monday's post" is `{dayIndex: 0, step: post}`.
 /// Absent on "Plan this week" and on every other kind.
@@ -309,12 +415,27 @@ abstract class PathNode with _$PathNode {
     @JsonKey(readValue: _openAllWeekUnlessUnknown)
     @Default(false)
     bool openAllWeek,
+
+    /// The day chest only: the levels it asks for done, of how many.
+    NodeProgress? dayReward,
+
+    /// The first comment only: what it goes under.
+    NodeFirstComment? firstComment,
+
+    /// A first-week profile step only.
+    NodeProfile? profile,
+
+    /// Sunday's stories only: items added this week, of how many asked for.
+    NodeProgress? habit,
   }) = _PathNode;
 
   factory PathNode.fromJson(Map<String, dynamic> json) =>
       _$PathNodeFromJson(json);
 
   bool get isLesson => kind == PathNodeKind.lesson;
+
+  /// The "Day complete" chest — drawn as a tile, never as a level.
+  bool get isDayChest => kind == PathNodeKind.dayReward;
 
   /// A planner set-up step ("Write Monday's post"), opened in the Planner
   /// rather than on the plan page.
@@ -547,8 +668,19 @@ abstract class ContestPath with _$ContestPath {
   PathNode? todayNodeFor(PathNodeKind kind, {String? occurrence}) {
     for (final PathNode n in today?.nodes ?? const <PathNode>[]) {
       if (n.kind != kind || n.openAllWeek) continue;
-      if (occurrence != null && n.claim?.occurrence != occurrence) continue;
+      if (occurrence != null &&
+          (n.claim?.occurrence ?? n.firstComment?.occurrence) != occurrence) {
+        continue;
+      }
       return n;
+    }
+    return null;
+  }
+
+  /// Today's "Day complete" chest, when the path carries one.
+  PathNode? get dayChest {
+    for (final PathNode n in today?.nodes ?? const <PathNode>[]) {
+      if (n.kind == PathNodeKind.dayReward) return n;
     }
     return null;
   }

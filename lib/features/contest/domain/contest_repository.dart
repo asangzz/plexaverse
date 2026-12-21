@@ -156,6 +156,12 @@ abstract class ContestRepository {
   /// [ContestNotRunning], [ContestNotEntered].
   Future<SkipResult> skipLevel(String nodeId);
 
+  /// `POST /contest/day-reward?dayReward=1` — collect today's "Day complete"
+  /// chest. The server rebuilds today's levels and pays `rules.dayReward`
+  /// once a day. [ContestLocked] (a level is still to do), [ContestNotOpen],
+  /// [ContestNotRunning], [ContestNotEntered].
+  Future<DayRewardResult> collectDayReward();
+
   /// `GET /contest/consistency` — the consistency meter: contest XP earned ÷
   /// XP on offer over the learner's billing window. A pure read. `state`
   /// off, no_contest or not_joined means show nothing; compare with

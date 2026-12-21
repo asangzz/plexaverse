@@ -39,8 +39,24 @@ class ApiContestRepository implements ContestRepository {
   /// The layout this build draws: the open-all-week Sunday levels. Sent on
   /// the path, the skip and both plan calls alike — the server decides a
   /// lock or a skip on the layout the caller says it draws.
+  ///
+  /// With `laraLevels=1` (3 Dec 2026): this build draws the habit levels —
+  /// Sunday's stories, Tuesday's steal, Saturday's import, the first
+  /// comments and the first week's profile steps. The server sends the flag
+  /// only alongside `setupLevels`, and decides a lock, a skip or the day's
+  /// chest against them only when it is here.
   static const Map<String, dynamic> _setupLevels = <String, dynamic>{
     'setupLevels': '1',
+    'laraLevels': '1',
+  };
+
+  /// The path's opt-ins, past the layout: the follow level and the "Day
+  /// complete" chest (`dayReward=1`, 1 Dec 2026) — each a node a build that
+  /// predates it would draw as a dead lock.
+  static const Map<String, dynamic> _pathFlags = <String, dynamic>{
+    'followLevel': '1',
+    'dayReward': '1',
+    ..._setupLevels,
   };
 
   @override
@@ -80,10 +96,7 @@ class ApiContestRepository implements ContestRepository {
     final Response<Map<String, dynamic>> r = await _client
         .get<Map<String, dynamic>>(
           ApiPaths.contestPath,
-          queryParameters: <String, dynamic>{
-            'followLevel': '1',
-            ..._setupLevels,
-          },
+          queryParameters: _pathFlags,
         );
     return ContestPath.fromJson(_inner(_body(r), 'path'));
   });
@@ -266,6 +279,16 @@ class ApiContestRepository implements ContestRepository {
   });
 
   @override
+  Future<DayRewardResult> collectDayReward() => _call(() async {
+    final Response<Map<String, dynamic>> r = await _client
+        .post<Map<String, dynamic>>(
+          ApiPaths.contestDayReward,
+          queryParameters: _pathFlags,
+        );
+    return DayRewardResult.fromJson(_inner(_body(r), 'result'));
+  });
+
+  @override
   Future<ConsistencyView> fetchConsistency() => _call(() async {
     final Response<Map<String, dynamic>> r = await _client
         .get<Map<String, dynamic>>(ApiPaths.contestConsistency);
@@ -393,6 +416,10 @@ class ApiContestRepository implements ContestRepository {
   /// whose `details` the interceptor drops — [PlanRefusal] reads them off the
   /// raw body), then the contest's own code at any status, and only then the
   /// [Failure]'s class.
+  /// [_mapped], for the levels' other repositories (the habit levels, the
+  /// appeals), so a refusal reads the same wherever it came from.
+  static ContestRefusal refusalOf(DioException e) => _mapped(e);
+
   static ContestRefusal _mapped(DioException e) {
     final PlanRefusal? plan = PlanRefusal.fromDioException(e);
     if (plan != null) return ContestPlanRefused(plan);
@@ -518,6 +545,10 @@ class FakeContestRepository implements ContestRepository {
   @override
   Future<SkipResult> skipLevel(String nodeId) =>
       _answer((FakeContestWorld w) => w.skip(nodeId));
+
+  @override
+  Future<DayRewardResult> collectDayReward() =>
+      _answer((FakeContestWorld w) => w.collectDayReward());
 
   @override
   Future<ConsistencyView> fetchConsistency() =>

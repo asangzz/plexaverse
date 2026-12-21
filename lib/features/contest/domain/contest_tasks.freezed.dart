@@ -3848,6 +3848,306 @@ as bool,
 
 
 /// @nodoc
+mixin _$DayRewardResult {
+
+@JsonKey(unknownEnumValue: DayRewardStatus.alreadyCollected) DayRewardStatus get status;/// The XP this tap paid: 0 when collected before or paused.
+ int get pointsApplied; String get dayKey;/// The chest as the path now draws it.
+ PathNode? get node;
+/// Create a copy of DayRewardResult
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$DayRewardResultCopyWith<DayRewardResult> get copyWith => _$DayRewardResultCopyWithImpl<DayRewardResult>(this as DayRewardResult, _$identity);
+
+  /// Serializes this DayRewardResult to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DayRewardResult&&(identical(other.status, status) || other.status == status)&&(identical(other.pointsApplied, pointsApplied) || other.pointsApplied == pointsApplied)&&(identical(other.dayKey, dayKey) || other.dayKey == dayKey)&&(identical(other.node, node) || other.node == node));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,status,pointsApplied,dayKey,node);
+
+@override
+String toString() {
+  return 'DayRewardResult(status: $status, pointsApplied: $pointsApplied, dayKey: $dayKey, node: $node)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $DayRewardResultCopyWith<$Res>  {
+  factory $DayRewardResultCopyWith(DayRewardResult value, $Res Function(DayRewardResult) _then) = _$DayRewardResultCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: DayRewardStatus.alreadyCollected) DayRewardStatus status, int pointsApplied, String dayKey, PathNode? node
+});
+
+
+$PathNodeCopyWith<$Res>? get node;
+
+}
+/// @nodoc
+class _$DayRewardResultCopyWithImpl<$Res>
+    implements $DayRewardResultCopyWith<$Res> {
+  _$DayRewardResultCopyWithImpl(this._self, this._then);
+
+  final DayRewardResult _self;
+  final $Res Function(DayRewardResult) _then;
+
+/// Create a copy of DayRewardResult
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? pointsApplied = null,Object? dayKey = null,Object? node = freezed,}) {
+  return _then(_self.copyWith(
+status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as DayRewardStatus,pointsApplied: null == pointsApplied ? _self.pointsApplied : pointsApplied // ignore: cast_nullable_to_non_nullable
+as int,dayKey: null == dayKey ? _self.dayKey : dayKey // ignore: cast_nullable_to_non_nullable
+as String,node: freezed == node ? _self.node : node // ignore: cast_nullable_to_non_nullable
+as PathNode?,
+  ));
+}
+/// Create a copy of DayRewardResult
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PathNodeCopyWith<$Res>? get node {
+    if (_self.node == null) {
+    return null;
+  }
+
+  return $PathNodeCopyWith<$Res>(_self.node!, (value) {
+    return _then(_self.copyWith(node: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [DayRewardResult].
+extension DayRewardResultPatterns on DayRewardResult {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _DayRewardResult value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _DayRewardResult() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _DayRewardResult value)  $default,){
+final _that = this;
+switch (_that) {
+case _DayRewardResult():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _DayRewardResult value)?  $default,){
+final _that = this;
+switch (_that) {
+case _DayRewardResult() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: DayRewardStatus.alreadyCollected)  DayRewardStatus status,  int pointsApplied,  String dayKey,  PathNode? node)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _DayRewardResult() when $default != null:
+return $default(_that.status,_that.pointsApplied,_that.dayKey,_that.node);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: DayRewardStatus.alreadyCollected)  DayRewardStatus status,  int pointsApplied,  String dayKey,  PathNode? node)  $default,) {final _that = this;
+switch (_that) {
+case _DayRewardResult():
+return $default(_that.status,_that.pointsApplied,_that.dayKey,_that.node);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: DayRewardStatus.alreadyCollected)  DayRewardStatus status,  int pointsApplied,  String dayKey,  PathNode? node)?  $default,) {final _that = this;
+switch (_that) {
+case _DayRewardResult() when $default != null:
+return $default(_that.status,_that.pointsApplied,_that.dayKey,_that.node);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _DayRewardResult implements DayRewardResult {
+  const _DayRewardResult({@JsonKey(unknownEnumValue: DayRewardStatus.alreadyCollected) this.status = DayRewardStatus.alreadyCollected, this.pointsApplied = 0, this.dayKey = '', this.node});
+  factory _DayRewardResult.fromJson(Map<String, dynamic> json) => _$DayRewardResultFromJson(json);
+
+@override@JsonKey(unknownEnumValue: DayRewardStatus.alreadyCollected) final  DayRewardStatus status;
+/// The XP this tap paid: 0 when collected before or paused.
+@override@JsonKey() final  int pointsApplied;
+@override@JsonKey() final  String dayKey;
+/// The chest as the path now draws it.
+@override final  PathNode? node;
+
+/// Create a copy of DayRewardResult
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$DayRewardResultCopyWith<_DayRewardResult> get copyWith => __$DayRewardResultCopyWithImpl<_DayRewardResult>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$DayRewardResultToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DayRewardResult&&(identical(other.status, status) || other.status == status)&&(identical(other.pointsApplied, pointsApplied) || other.pointsApplied == pointsApplied)&&(identical(other.dayKey, dayKey) || other.dayKey == dayKey)&&(identical(other.node, node) || other.node == node));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,status,pointsApplied,dayKey,node);
+
+@override
+String toString() {
+  return 'DayRewardResult(status: $status, pointsApplied: $pointsApplied, dayKey: $dayKey, node: $node)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$DayRewardResultCopyWith<$Res> implements $DayRewardResultCopyWith<$Res> {
+  factory _$DayRewardResultCopyWith(_DayRewardResult value, $Res Function(_DayRewardResult) _then) = __$DayRewardResultCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(unknownEnumValue: DayRewardStatus.alreadyCollected) DayRewardStatus status, int pointsApplied, String dayKey, PathNode? node
+});
+
+
+@override $PathNodeCopyWith<$Res>? get node;
+
+}
+/// @nodoc
+class __$DayRewardResultCopyWithImpl<$Res>
+    implements _$DayRewardResultCopyWith<$Res> {
+  __$DayRewardResultCopyWithImpl(this._self, this._then);
+
+  final _DayRewardResult _self;
+  final $Res Function(_DayRewardResult) _then;
+
+/// Create a copy of DayRewardResult
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? pointsApplied = null,Object? dayKey = null,Object? node = freezed,}) {
+  return _then(_DayRewardResult(
+status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as DayRewardStatus,pointsApplied: null == pointsApplied ? _self.pointsApplied : pointsApplied // ignore: cast_nullable_to_non_nullable
+as int,dayKey: null == dayKey ? _self.dayKey : dayKey // ignore: cast_nullable_to_non_nullable
+as String,node: freezed == node ? _self.node : node // ignore: cast_nullable_to_non_nullable
+as PathNode?,
+  ));
+}
+
+/// Create a copy of DayRewardResult
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PathNodeCopyWith<$Res>? get node {
+    if (_self.node == null) {
+    return null;
+  }
+
+  return $PathNodeCopyWith<$Res>(_self.node!, (value) {
+    return _then(_self.copyWith(node: value));
+  });
+}
+}
+
+
+/// @nodoc
 mixin _$FollowWinnerView {
 
 /// Their Plexaverse handle: what the step and the follow take, and their

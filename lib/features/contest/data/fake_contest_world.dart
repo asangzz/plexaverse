@@ -793,8 +793,8 @@ class FakeContestWorld {
           // The follow level goes after the gate: it is outside the
           // one-at-a-time order, never locked and never skipped.
           nodes: key == _todayKey
-              ? <PathNode>[..._gate(nodes), ?_followNode()]
-              : nodes,
+              ? _withChest(_gate(nodes), key)
+              : <PathNode>[...nodes, ?_pastChest(key)],
         ),
       );
     }
@@ -2293,6 +2293,123 @@ class FakeContestWorld {
 
   /// Today's follow node — the server's `followNodeFor`: open while any top
   /// learner is left, done on the day the last is followed, gone after.
+  // ── "Day complete" — the day's chest ─────────────────────────────────────
+
+  /// What the chest pays (the server's default `rules.dayReward`).
+  static const int _dayReward = 50;
+
+  /// The days whose chest was collected, and what each paid.
+  final Map<String, int> _chestsPaid = <String, int>{};
+
+  /// Today's gated levels, then the chest, then the follow level — the
+  /// server's order.
+  List<PathNode> _withChest(List<PathNode> gated, String key) => <PathNode>[
+    ...gated,
+    ?_todayChest(gated, key),
+    ?_followNode(),
+  ];
+
+  /// The levels the chest asks for: every level of the day but the Planner's
+  /// 0-XP set-up steps and the unavailable ones.
+  List<PathNode> _chestLevels(List<PathNode> nodes) => <PathNode>[
+    for (final PathNode n in nodes)
+      if (!n.kind.isOutsideGate &&
+          !n.openAllWeek &&
+          n.kind != PathNodeKind.planWeek &&
+          n.state != PathNodeState.unavailable)
+        n,
+  ];
+
+  PathNode? _todayChest(List<PathNode> gated, String key) {
+    final List<PathNode> asked = _chestLevels(gated);
+    if (asked.isEmpty) return null;
+    final int done = asked.where((PathNode n) => isHandedIn(n.state)).length;
+    final String id = '$key:${PathNodeKind.dayReward.wire}';
+    final NodeProgress progress = NodeProgress(
+      done: done,
+      required: asked.length,
+    );
+    final int? paid = _chestsPaid[key];
+    if (paid != null) {
+      return PathNode(
+        id: id,
+        kind: PathNodeKind.dayReward,
+        state: PathNodeState.done,
+        title: 'Day complete',
+        points: paid,
+        detail: 'Collected',
+        dayReward: progress,
+      );
+    }
+    if (_scoringPaused) {
+      return PathNode(
+        id: id,
+        kind: PathNodeKind.dayReward,
+        state: PathNodeState.unavailable,
+        title: 'Day complete',
+        detail: 'Your XP is paused, so today’s chest earns nothing',
+        dayReward: progress,
+      );
+    }
+    final bool ready = done == asked.length;
+    return PathNode(
+      id: id,
+      kind: PathNodeKind.dayReward,
+      state: ready ? PathNodeState.today : PathNodeState.locked,
+      title: 'Day complete',
+      points: _dayReward,
+      detail: ready ? 'Tap to collect' : 'Finish today’s levels to open it',
+      dayReward: progress,
+    );
+  }
+
+  /// A past day carries a chest only once it was collected.
+  PathNode? _pastChest(String key) {
+    final int? paid = _chestsPaid[key];
+    if (paid == null) return null;
+    return PathNode(
+      id: '$key:${PathNodeKind.dayReward.wire}',
+      kind: PathNodeKind.dayReward,
+      state: PathNodeState.done,
+      title: 'Day complete',
+      points: paid,
+      detail: 'Collected',
+    );
+  }
+
+  /// `POST /contest/day-reward`, as the server answers it.
+  DayRewardResult collectDayReward() {
+    if (!_running) {
+      throw const ContestNotRunning('No round of levels is running.');
+    }
+    _assertEntrant();
+    final PathNode? chest = path().dayChest;
+    if (chest == null) {
+      throw const ContestNotOpen('There is no chest to open today.');
+    }
+    if (_chestsPaid.containsKey(_todayKey)) {
+      return DayRewardResult(dayKey: _todayKey, node: path().dayChest);
+    }
+    if (_scoringPaused) {
+      return DayRewardResult(
+        status: DayRewardStatus.paused,
+        dayKey: _todayKey,
+        node: chest,
+      );
+    }
+    if (chest.state != PathNodeState.today) {
+      throw const ContestLocked('Finish today’s levels first.');
+    }
+    _chestsPaid[_todayKey] = _dayReward;
+    _total += _dayReward;
+    return DayRewardResult(
+      status: DayRewardStatus.collected,
+      pointsApplied: _dayReward,
+      dayKey: _todayKey,
+      node: path().dayChest,
+    );
+  }
+
   PathNode? _followNode() {
     if (!_hasFollowLevel) return null;
     final List<FollowWinnerView> views = <FollowWinnerView>[

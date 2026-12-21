@@ -375,6 +375,36 @@ Map<String, dynamic> _$SkipResultToJson(_SkipResult instance) =>
       'alreadySkipped': instance.alreadySkipped,
     };
 
+_DayRewardResult _$DayRewardResultFromJson(Map<String, dynamic> json) =>
+    _DayRewardResult(
+      status:
+          $enumDecodeNullable(
+            _$DayRewardStatusEnumMap,
+            json['status'],
+            unknownValue: DayRewardStatus.alreadyCollected,
+          ) ??
+          DayRewardStatus.alreadyCollected,
+      pointsApplied: (json['pointsApplied'] as num?)?.toInt() ?? 0,
+      dayKey: json['dayKey'] as String? ?? '',
+      node: json['node'] == null
+          ? null
+          : PathNode.fromJson(json['node'] as Map<String, dynamic>),
+    );
+
+Map<String, dynamic> _$DayRewardResultToJson(_DayRewardResult instance) =>
+    <String, dynamic>{
+      'status': _$DayRewardStatusEnumMap[instance.status]!,
+      'pointsApplied': instance.pointsApplied,
+      'dayKey': instance.dayKey,
+      'node': instance.node?.toJson(),
+    };
+
+const _$DayRewardStatusEnumMap = {
+  DayRewardStatus.collected: 'collected',
+  DayRewardStatus.alreadyCollected: 'already_collected',
+  DayRewardStatus.paused: 'paused',
+};
+
 _FollowWinnerView _$FollowWinnerViewFromJson(Map<String, dynamic> json) =>
     _FollowWinnerView(
       handle: json['handle'] as String? ?? '',

@@ -71,6 +71,12 @@ String kindWord(PathNodeKind kind) => switch (kind) {
   PathNodeKind.article => 'LinkedIn · Article link',
   PathNodeKind.video => 'LinkedIn · Video link',
   PathNodeKind.followWinners => 'LinkedIn + Plexaverse · Top learners',
+  PathNodeKind.dayReward => 'Day complete',
+  PathNodeKind.stories => 'Your stories',
+  PathNodeKind.steal => 'Steal a structure',
+  PathNodeKind.numbersImport => 'Your numbers',
+  PathNodeKind.firstComment => 'LinkedIn · First comment',
+  PathNodeKind.profile => 'LinkedIn · Profile',
   PathNodeKind.unknown => 'Level',
 };
 
@@ -204,13 +210,18 @@ String actionWord(PathNode node) {
 String? currentNodeId(List<PathDay> days) {
   for (final PathDay day in days) {
     if (!day.isToday) continue;
-    for (final PathNode n in day.nodes) {
+    // The "Day complete" chest is not a level: it never takes START.
+    final List<PathNode> nodes = <PathNode>[
+      for (final PathNode n in day.nodes)
+        if (!n.isDayChest) n,
+    ];
+    for (final PathNode n in nodes) {
       if (!n.openAllWeek && _isOpen(n.state)) return n.id;
     }
-    for (final PathNode n in day.nodes) {
+    for (final PathNode n in nodes) {
       if (n.state == PathNodeState.skipped) return n.id;
     }
-    for (final PathNode n in day.nodes) {
+    for (final PathNode n in nodes) {
       if (n.openAllWeek && n.state == PathNodeState.today) return n.id;
     }
     return null;
@@ -225,6 +236,7 @@ PathNode? openLevelOf(List<PathDay> days) {
   for (final PathDay day in days) {
     if (!day.isToday) continue;
     for (final PathNode n in day.nodes) {
+      if (n.isDayChest) continue;
       if (!n.openAllWeek && _isOpen(n.state)) return n;
     }
     for (final PathNode n in day.nodes) {

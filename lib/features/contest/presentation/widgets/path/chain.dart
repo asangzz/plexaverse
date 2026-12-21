@@ -81,6 +81,19 @@ class ChainChest extends ChainEntry {
   final bool open;
 }
 
+/// The "Day complete" chest (a `day_reward` node, 1 Dec 2026): a tile like
+/// the lesson chest, where the server put it — after the day's levels. Not a
+/// level: it takes no number.
+class ChainDayChest extends ChainEntry {
+  const ChainDayChest({required this.node, required this.day}) : super('');
+
+  final PathNode node;
+  final PathDay day;
+
+  @override
+  String get key => node.id;
+}
+
 /// The week trophy at the lane's end (This week only).
 class ChainTrophy extends ChainEntry {
   const ChainTrophy(this.reward) : super('week-trophy');
@@ -203,6 +216,10 @@ ChainGroup _groupOf(
   final List<ChainEntry> entries = <ChainEntry>[];
   int level = 0;
   for (final PathNode node in day.nodes) {
+    if (node.isDayChest) {
+      entries.add(ChainDayChest(node: node, day: day));
+      continue;
+    }
     level++;
     entries.add(
       ChainLevel(
@@ -323,6 +340,7 @@ ChainLayout layoutChain(
       final PathDay? day = switch (e) {
         ChainLevel(:final PathDay day) => day,
         ChainChest(:final PathDay day) => day,
+        ChainDayChest(:final PathDay day) => day,
         ChainTrophy() => null,
       };
       if (day != null && day.isToday) frontier = i;

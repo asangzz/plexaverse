@@ -15,6 +15,7 @@ import '../../../domain/contest_repository.dart';
 import '../../../domain/contest_words.dart';
 import '../levels_page_words.dart';
 import 'chain.dart';
+import 'day_chest_tile.dart';
 import 'level_glyphs.dart';
 import 'node_card.dart';
 import 'path_node.dart';
@@ -415,6 +416,13 @@ class _LevelChainState extends ConsumerState<LevelChain> {
               kicker: const <InlineSpan>[TextSpan(text: 'Lesson chest')],
               name: open ? 'Opened with the lesson' : 'Opens with the lesson',
             ),
+          );
+        case ChainDayChest(:final PathNode node):
+          item = DayChestTile(
+            key: ValueKey<String>(e.key),
+            node: node,
+            side: p.side,
+            labelWidth: labelMaxWidth(p, width, cap: ChainLane.labelCapTile),
           );
         case ChainTrophy(:final WeekReward? reward):
           final WeekTrophy t = weekTrophy(reward);

@@ -85,7 +85,9 @@ List<Quest> questsFor(PathDay? today, LessonProgress? lesson) {
   ];
   bool setupShown = false;
   for (final PathNode n in today.nodes) {
-    if (n.kind == PathNodeKind.lesson || n.state == PathNodeState.unavailable) {
+    if (n.kind == PathNodeKind.lesson ||
+        n.isDayChest ||
+        n.state == PathNodeState.unavailable) {
       continue;
     }
     if (n.isSetupStep) {
