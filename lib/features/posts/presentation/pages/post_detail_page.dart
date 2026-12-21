@@ -8,6 +8,7 @@ import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
 import '../../../../core/ui/zave/zave_image_sheet.dart';
+import '../../../persona/domain/reach_reading.dart';
 import '../../application/post_library_controllers.dart';
 import '../../domain/library_post.dart';
 import '../post_words.dart';
@@ -396,9 +397,25 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
               ),
             ],
           ],
+          if (post.review != null) ...<Widget>[
+            const SizedBox(height: 16),
+            _ReviewLine(review: post.review!),
+          ],
           if (post.isPublished && post.metrics != null) ...<Widget>[
             const SizedBox(height: 16),
             _Figures(metrics: post.metrics!),
+          ],
+          if (post.isPublished) ...<Widget>[
+            const SizedBox(height: 16),
+            // Keyed on the stored figures so a save (or a refresh) reseeds
+            // the fields from the server's row.
+            _ReachForm(
+              key: ValueKey<String>(
+                '${post.reachMeasuredAt}|${post.reach?.impressions}|'
+                '${post.reach?.reactions}|${post.reach?.comments}',
+              ),
+              post: post,
+            ),
           ],
           const SizedBox(height: 16),
           Wrap(
@@ -662,6 +679,224 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                 },
         ),
       ],
+    );
+  }
+}
+
+/// The stored review's line (the web's `ReviewLine`): a dot and whether the
+/// post keeps the writing rules, then up to three it breaks.
+class _ReviewLine extends StatelessWidget {
+  const _ReviewLine({required this.review});
+
+  final PostReview review;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<String> errors = review.errors;
+    final String line = review.ok
+        ? 'Review: passes the writing rules'
+        : 'Review: ${errors.length == 1 ? 'one writing rule' : '${errors.isEmpty ? 'some' : errors.length} writing rules'} to fix';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: review.ok ? LandingColors.live : LandingColors.red,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                line,
+                style: LandingType.body(
+                  14,
+                  height: 1.5,
+                  color: LandingColors.ink88,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (!review.ok)
+          for (final String e in errors.take(3))
+            Padding(
+              padding: const EdgeInsets.only(left: 18, top: 4),
+              child: Text(
+                '\u2022  $e',
+                style: LandingType.body(
+                  13,
+                  height: 1.6,
+                  color: LandingColors.ink62,
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+/// "The reach you saw" (LandingPostsStates2): LinkedIn gives apps none of a
+/// personal post's figures, so the user types what the post shows. A column
+/// nobody reported stays empty — never a 0 they didn't type.
+class _ReachForm extends ConsumerStatefulWidget {
+  const _ReachForm({required this.post, super.key});
+
+  final LibraryPost post;
+
+  @override
+  ConsumerState<_ReachForm> createState() => _ReachFormState();
+}
+
+class _ReachFormState extends ConsumerState<_ReachForm> {
+  static final NumberFormat _number = NumberFormat.decimalPattern('en_IN');
+
+  late final TextEditingController _impressions = _seed(
+    widget.post.reach?.impressions,
+  );
+  late final TextEditingController _reactions = _seed(
+    widget.post.reach?.reactions,
+  );
+  late final TextEditingController _comments = _seed(
+    widget.post.reach?.comments,
+  );
+  ({bool ok, String text})? _said;
+
+  static TextEditingController _seed(int? n) =>
+      TextEditingController(text: n == null ? '' : _number.format(n));
+
+  @override
+  void dispose() {
+    _impressions.dispose();
+    _reactions.dispose();
+    _comments.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final int? impressions = parseCount(_impressions.text);
+    final int? reactions = parseCount(_reactions.text);
+    final int? comments = parseCount(_comments.text);
+    final List<int?> all = <int?>[impressions, reactions, comments];
+    if (all.contains(invalidCount)) {
+      setState(
+        () => _said = (ok: false, text: 'Use whole numbers only, like 1,240.'),
+      );
+      return;
+    }
+    if (all.every((int? n) => n == null)) {
+      setState(() => _said = (ok: false, text: 'Type at least one number.'));
+      return;
+    }
+    setState(() => _said = null);
+    final Object? problem = await ref
+        .read(postDetailActionProvider(widget.post.id).notifier)
+        .saveReach(
+          ReachReadingInput(
+            postId: widget.post.id,
+            impressions: impressions,
+            reactions: reactions,
+            comments: comments,
+            // Reposts are kept as typed before: the save replaces the row.
+            reposts: widget.post.reach?.reposts,
+          ),
+        );
+    if (!mounted) return;
+    setState(
+      () => _said = problem == null
+          ? (ok: true, text: 'Saved.')
+          : (ok: false, text: 'Could not save those numbers.'),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final DateTime? measured = widget.post.reachMeasuredAt;
+    final bool saving =
+        ref.watch(postDetailActionProvider(widget.post.id)) ==
+        PostDetailOp.reach;
+
+    Widget field(String label, TextEditingController c) => Expanded(
+      child: LandingField(
+        label: label,
+        controller: c,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.next,
+      ),
+    );
+
+    return LandingPanel(
+      tone: PanelTone.ink,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Semantics(
+            header: true,
+            child: Text(
+              'The reach you saw',
+              style: LandingType.mono(14, color: LandingColors.ink62),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            measured != null
+                ? 'LinkedIn doesn\u2019t share these with apps, so these are the numbers you typed on ${shortDay(measured)}. Change any of them to what the post shows now.'
+                : 'LinkedIn doesn\u2019t share these with apps. Type what the post shows now.',
+            style: LandingType.body(
+              14,
+              height: 1.6,
+              color: LandingColors.ink62,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              field('Impressions', _impressions),
+              const SizedBox(width: 8),
+              field('Reactions', _reactions),
+              const SizedBox(width: 8),
+              field('Comments', _comments),
+            ],
+          ),
+          const SizedBox(height: 12),
+          PrimaryButton(
+            label: saving
+                ? 'Saving…'
+                : (measured != null
+                      ? 'Save the new numbers'
+                      : 'Save the numbers'),
+            busy: saving,
+            size: LandingButtonSize.lg,
+            expand: true,
+            onPressed: saving ? null : _submit,
+          ),
+          Semantics(
+            liveRegion: true,
+            child: _said == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      _said!.text,
+                      style: LandingType.body(
+                        13,
+                        weight: FontWeight.w600,
+                        height: 1.6,
+                        color: _said!.ok
+                            ? LandingColors.ink88
+                            : LandingColors.error,
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

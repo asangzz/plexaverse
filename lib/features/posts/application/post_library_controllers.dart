@@ -1,6 +1,17 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../home/application/home_controllers.dart';
+import '../../home/domain/roadmap_level.dart';
+import '../../home/domain/roadmap_planets.dart' show roadmapTotalDays;
+import '../../home/domain/roadmap_progress.dart';
+import '../../missions/data/missions_repositories.dart';
+import '../../persona/data/persona_writes_repository.dart';
+import '../../persona/domain/reach_reading.dart';
+import '../../planner/data/planner_repositories.dart';
+import '../../planner/domain/post_formats.dart' show RefineResult;
+import '../../pricing/application/pricing_controller.dart'
+    show planAllowancesProvider;
 import '../data/post_counts_reader.dart';
 import '../data/post_library_repositories.dart';
 import '../domain/post_counts.dart';
@@ -302,21 +313,65 @@ class PostDetail extends _$PostDetail {
   Future<LibraryPost> build(String postId) =>
       ref.watch(postLibraryRepositoryProvider).fetchOne(postId);
 
-  Future<void> approve() => _apply(
-    (PostLibraryRepository repo) =>
-        repo.update(postId, status: PostLibraryStatus.approved),
-  );
+  /// The roadmap's progress, read BEFORE an approve or publish is sent:
+  /// the server names today's pending post only while it is still pending
+  /// (the web's `creditSocialProofIfApplicable`, review 17 Dec 2026). A
+  /// failed read is no credit, never a failed write.
+  Future<RoadmapProgress?> _progressBefore() async {
+    try {
+      return await ref.read(roadmapProgressControllerProvider.future);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Approving or publishing today's pending post here completes the day's
+  /// "Publish a post" step on the roadmap, as the web's post page does.
+  /// Never fails the write it follows.
+  Future<void> _creditRoadmap(RoadmapProgress? progress) async {
+    try {
+      if (progress == null || progress.pendingPostIdToday != postId) return;
+      final int day = progress.currentDay.clamp(1, roadmapTotalDays);
+      RoadmapStep? step;
+      for (final RoadmapLevel level in buildRoadmap(progress)) {
+        if (level.id != day) continue;
+        for (final RoadmapStep s in level.steps) {
+          if (s.key == 'publish-post') step = s;
+        }
+      }
+      if (step == null) return;
+      await ref
+          .read(missionsRepositoryProvider)
+          .completeStep(levelId: day, stepId: step.id);
+      ref.invalidate(roadmapProgressControllerProvider);
+    } on Object {
+      // The post went through; the roadmap catches up on its next read.
+    }
+  }
+
+  Future<void> approve() async {
+    final RoadmapProgress? before = await _progressBefore();
+    await _apply(
+      (PostLibraryRepository repo) =>
+          repo.update(postId, status: PostLibraryStatus.approved),
+    );
+    await _creditRoadmap(before);
+  }
 
   /// Approve for a time — `PATCH /posts/{id} {status:'approved',
   /// scheduledFor}`: "Pick a time" on a post that did not go out, and
   /// "Approve and pick a time" on one whose time has gone.
-  Future<void> approveAt(DateTime at) => _apply(
-    (PostLibraryRepository repo) => repo.update(
-      postId,
-      status: PostLibraryStatus.approved,
-      scheduledFor: at,
-    ),
-  );
+  Future<void> approveAt(DateTime at) async {
+    final RoadmapProgress? before = await _progressBefore();
+    await _apply(
+      (PostLibraryRepository repo) => repo.update(
+        postId,
+        status: PostLibraryStatus.approved,
+        scheduledFor: at,
+      ),
+    );
+    await _creditRoadmap(before);
+  }
 
   /// Saves the edited body, optionally moving the post to another status.
   ///
@@ -343,6 +398,7 @@ class PostDetail extends _$PostDetail {
 
   /// Publish to LinkedIn now. Returns the share URL when there is one.
   Future<String?> publish() async {
+    final RoadmapProgress? before = await _progressBefore();
     final String? url = await ref
         .read(postLibraryRepositoryProvider)
         .publish(postId);
@@ -351,7 +407,45 @@ class PostDetail extends _$PostDetail {
         .fetchOne(postId);
     state = AsyncData<LibraryPost>(fresh);
     ref.read(postLibraryProvider.notifier).mergeUpdated(fresh);
+    await _creditRoadmap(before);
     return url;
+  }
+
+  /// "Fix with AI" on a held post — the planner's refine for the day the post
+  /// fills (`POST /planner/refine-post`, counted by `ai_refine_post` only when
+  /// a rewrite ran). The route reads the user's current journey itself, so
+  /// only the week and the day are meaningful; the post is read back after,
+  /// since the refine rewrites its text and its review.
+  ///
+  /// Throws the planner's `PlannerActionFailure` — with `refusal` set for the
+  /// plan gate.
+  Future<RefineResult> refine(PostPlannedSlot slot) async {
+    final RefineResult result = await ref
+        .read(plannerRepositoryProvider)
+        .refinePost(
+          weekNumber: slot.weekNumber,
+          season: 0,
+          dayIndex: slot.dayIndex,
+        );
+    ref.invalidate(planAllowancesProvider);
+    final LibraryPost fresh = await ref
+        .read(postLibraryRepositoryProvider)
+        .fetchOne(postId);
+    state = AsyncData<LibraryPost>(fresh);
+    ref.read(postLibraryProvider.notifier).mergeUpdated(fresh);
+    return result;
+  }
+
+  /// "The reach you saw" — the figures the user typed for this published
+  /// post (`POST /persona/reach/reading` with `postId`; LinkedIn gives apps
+  /// none). The save replaces the post's row, so the post is read back.
+  Future<void> saveReach(ReachReadingInput input) async {
+    await ref.read(personaWritesRepositoryProvider).recordReading(input);
+    final LibraryPost fresh = await ref
+        .read(postLibraryRepositoryProvider)
+        .fetchOne(postId);
+    state = AsyncData<LibraryPost>(fresh);
+    ref.read(postLibraryProvider.notifier).mergeUpdated(fresh);
   }
 
   Future<void> delete() async {
@@ -373,7 +467,7 @@ class PostDetail extends _$PostDetail {
 
 /// What the detail screen can have in flight. One at a time, which is what the
 /// screen already enforced by disabling its whole action bar.
-enum PostDetailOp { approve, publish, save, schedule, delete }
+enum PostDetailOp { approve, publish, save, schedule, delete, refine, reach }
 
 /// Which action a post currently has running — null when none does.
 ///
@@ -428,6 +522,21 @@ class PostDetailAction extends _$PostDetailAction {
 
   Future<Object?> delete() =>
       _run(PostDetailOp.delete, (PostDetail d) => d.delete());
+
+  /// Save "The reach you saw" — see [PostDetail.saveReach].
+  Future<Object?> saveReach(ReachReadingInput input) =>
+      _run(PostDetailOp.reach, (PostDetail d) => d.saveReach(input));
+
+  /// Fix with AI — see [PostDetail.refine]. The result, or the failure.
+  Future<({RefineResult? result, Object? error})> refine(
+    PostPlannedSlot slot,
+  ) async {
+    RefineResult? result;
+    final Object? error = await _run(PostDetailOp.refine, (PostDetail d) async {
+      result = await d.refine(slot);
+    });
+    return (result: result, error: error);
+  }
 
   /// Publish, and hand back the share URL the caller needs to open the post.
   ///

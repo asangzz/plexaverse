@@ -2,8 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/plan/plan_limit_sheet.dart';
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
+import '../../../planner/domain/planner_repository.dart'
+    show PlannerActionFailure;
+import '../../../pricing/application/pricing_controller.dart'
+    show planAllowancesProvider;
+import '../../../pricing/domain/allowance.dart';
 import '../../../settings/application/settings_controllers.dart';
 import '../../application/post_library_controllers.dart';
 import '../../domain/library_post.dart';
@@ -145,6 +151,39 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     );
   }
 
+  /// Fix with AI — the planner's refine for the day this post fills. A plan
+  /// refusal opens the plan sheet; anything else is said on the card.
+  Future<void> _refine(PostPlannedSlot slot) async {
+    setState(() => _message = null);
+    final outcome = await _actions.refine(slot);
+    if (!mounted) return;
+    final Object? error = outcome.error;
+    if (error is PlannerActionFailure && error.refusal != null) {
+      await PlanLimitSheet.show(context, error.refusal!);
+      return;
+    }
+    setState(
+      () => _message = error != null
+          ? (
+              ok: false,
+              text: error is PlannerActionFailure && error.message != null
+                  ? error.message!
+                  : 'Could not fix this post.',
+            )
+          : (outcome.result?.ok ?? false)
+          ? (
+              ok: true,
+              text:
+                  'Fixed. It keeps the writing rules now \u2014 pick a time for it.',
+            )
+          : (
+              ok: false,
+              text:
+                  'It still breaks a rule. Edit it yourself, or try once more.',
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AsyncValue<LibraryPost> detail = ref.watch(
@@ -159,6 +198,17 @@ class _FailedCardState extends ConsumerState<FailedCard> {
         : failureWords(failure);
     final bool reconnectKind = failure?.kind == 'reconnect';
     final bool held = failure?.kind == 'held';
+    // A held post the user rewrote, or whose review passes now, can go out.
+    final bool fixed = held && (detail.value?.heldFixed ?? false);
+    final PostPlannedSlot? slot = detail.value?.plannedSlot;
+    final Allowance? fixes = held && !fixed && slot != null
+        ? ref
+              .watch(planAllowancesProvider)
+              .value
+              ?.rows
+              .where((Allowance a) => a.key == 'ai_refine_post')
+              .firstOrNull
+        : null;
     final bool accountsKnown = accounts.hasValue;
     final bool noAccountNow = accountsKnown && accounts.requireValue.isEmpty;
     final bool connectedNow = accountsKnown && !noAccountNow;
@@ -167,6 +217,7 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     final bool busy = running != null;
     final bool publishing = running == PostDetailOp.publish;
     final bool picking = running == PostDetailOp.schedule;
+    final bool refining = running == PostDetailOp.refine;
 
     final List<Widget> body = <Widget>[];
     if (detail.hasError && !detail.hasValue) {
@@ -208,7 +259,18 @@ class _FailedCardState extends ConsumerState<FailedCard> {
         ),
       );
     } else {
-      if (words != null) {
+      if (held && fixed) {
+        body.add(
+          Text(
+            'Fixed: it keeps the writing rules now. Pick a time for it.',
+            style: LandingType.body(
+              14,
+              height: 1.6,
+              color: LandingColors.ink88,
+            ),
+          ),
+        );
+      } else if (words != null) {
         body.add(
           Container(
             width: double.infinity,
@@ -283,15 +345,48 @@ class _FailedCardState extends ConsumerState<FailedCard> {
             ),
           ),
         ]);
-      } else if (held) {
+      } else if (held && !fixed) {
         body.add(
-          GhostButton(
-            label: 'Edit',
-            size: LandingButtonSize.lg,
-            expand: true,
-            onPressed: widget.onOpen,
+          Row(
+            children: <Widget>[
+              if (slot != null) ...<Widget>[
+                Expanded(
+                  child: PrimaryButton(
+                    label: refining ? 'Fixing…' : 'Fix with AI',
+                    busy: refining,
+                    size: LandingButtonSize.lg,
+                    expand: true,
+                    onPressed: busy || fixes?.remaining == 0
+                        ? null
+                        : () => _refine(slot),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: GhostButton(
+                  label: 'Edit',
+                  size: LandingButtonSize.lg,
+                  expand: true,
+                  onPressed: busy ? null : widget.onOpen,
+                ),
+              ),
+            ],
           ),
         );
+        if (fixes != null && fixes.enabled && fixes.remaining != null) {
+          body.addAll(<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              '${fixes.remaining} of ${fixes.limit} fixes left ${_periodPhrase(fixes.period)}',
+              style: LandingType.body(
+                13,
+                height: 1.6,
+                color: LandingColors.ink55,
+              ),
+            ),
+          ]);
+        }
       } else {
         body.add(
           Row(
@@ -300,7 +395,7 @@ class _FailedCardState extends ConsumerState<FailedCard> {
                 child: PrimaryButton(
                   label: publishing
                       ? 'Publishing…'
-                      : (reconnectKind ? 'Publish now' : 'Try again'),
+                      : (reconnectKind || held ? 'Publish now' : 'Try again'),
                   busy: publishing,
                   size: LandingButtonSize.lg,
                   expand: true,
@@ -369,3 +464,10 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     );
   }
 }
+
+/// "today" / "this week" / "this month" — the web's `periodPhrase`.
+String _periodPhrase(AllowancePeriod period) => switch (period) {
+  AllowancePeriod.day => 'today',
+  AllowancePeriod.week => 'this week',
+  AllowancePeriod.month => 'this month',
+};

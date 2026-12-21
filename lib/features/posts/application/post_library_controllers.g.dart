@@ -202,7 +202,7 @@ final class PostDetailProvider
   }
 }
 
-String _$postDetailHash() => r'35efa98abd0d76171f87f9408d721a7905a8ffaf';
+String _$postDetailHash() => r'8b606e78334d4b86c468d4e6360a84395ad7b898';
 
 /// One post — the web's `/posts/[id]`.
 ///
@@ -360,7 +360,7 @@ final class PostDetailActionProvider
   }
 }
 
-String _$postDetailActionHash() => r'db4fd180724f25128ab52bd9d6daa77ec928e1c3';
+String _$postDetailActionHash() => r'6305b29a75c910a979570c53fa22a01f4fbb9332';
 
 /// Which action a post currently has running — null when none does.
 ///

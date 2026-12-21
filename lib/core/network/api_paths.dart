@@ -107,6 +107,20 @@ class ApiPaths {
   /// Optional `?days=N` trims the window.
   static const String personaReachHistory = '/persona/reach/history';
 
+  /// One confirmed reading — a post's figures (`postId`) or the profile's —
+  /// with the web's whole body (`POST /persona/reach` on the web). The
+  /// narrow [personaReach] stays followers-only for shipped builds.
+  static const String personaReachReading = '/persona/reach/reading';
+
+  /// Reads LinkedIn analytics screenshots (multipart `files`, up to 4) into a
+  /// proposal; nothing is saved and the image is never stored.
+  static const String personaReachParse = '/persona/reach/parse';
+
+  /// The Substance Bank: POST adds one piece of material; `/substance/<id>`
+  /// DELETE removes one.
+  static const String substance = '/substance';
+  static String substanceItem(String id) => '/substance/$id';
+
   /// POST — starts a new journey after day 1000. `{targetRole?}`. Idempotent.
   ///
   /// The path still says "season" because it is the server's compatibility
