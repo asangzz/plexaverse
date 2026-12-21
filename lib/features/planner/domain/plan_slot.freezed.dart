@@ -62,7 +62,9 @@ mixin _$PlanSlot {
 /// idea comes from. Go through [ideaSource] / [ideaLabel].
 @JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? get rawIdea;/// The library structure the day is written in ("Shape: …").
 @JsonKey(fromJson: _stringOrNull) String? get structureName;/// "No image · Text only" was chosen for this day.
-@JsonKey(fromJson: _boolOrFalse) bool get textOnly;
+@JsonKey(fromJson: _boolOrFalse) bool get textOnly;/// A company page's poster style for this day (`professional`, `anime`,
+/// … — the web's `lib/poster-style.ts`), or null for the page's default.
+@JsonKey(fromJson: _stringOrNull) String? get posterStyle;
 /// Create a copy of PlanSlot
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -75,16 +77,16 @@ $PlanSlotCopyWith<PlanSlot> get copyWith => _$PlanSlotCopyWithImpl<PlanSlot>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlanSlot&&(identical(other.day, day) || other.day == day)&&(identical(other.type, type) || other.type == type)&&(identical(other.format, format) || other.format == format)&&(identical(other.previewImageUrl, previewImageUrl) || other.previewImageUrl == previewImageUrl)&&(identical(other.fullImageUrl, fullImageUrl) || other.fullImageUrl == fullImageUrl)&&(identical(other.angle, angle) || other.angle == angle)&&(identical(other.title, title) || other.title == title)&&(identical(other.titleEditedByUser, titleEditedByUser) || other.titleEditedByUser == titleEditedByUser)&&const DeepCollectionEquality().equals(other.hashtags, hashtags)&&(identical(other.status, status) || other.status == status)&&(identical(other.postId, postId) || other.postId == postId)&&(identical(other.rawKind, rawKind) || other.rawKind == rawKind)&&(identical(other.restDay, restDay) || other.restDay == restDay)&&(identical(other.artifact, artifact) || other.artifact == artifact)&&(identical(other.posterTag, posterTag) || other.posterTag == posterTag)&&(identical(other.rawRole, rawRole) || other.rawRole == rawRole)&&(identical(other.formatId, formatId) || other.formatId == formatId)&&(identical(other.rawImageKind, rawImageKind) || other.rawImageKind == rawImageKind)&&(identical(other.formatFellBack, formatFellBack) || other.formatFellBack == formatFellBack)&&const DeepCollectionEquality().equals(other.rawReview, rawReview)&&(identical(other.cardText, cardText) || other.cardText == cardText)&&const DeepCollectionEquality().equals(other.rawReferencePhoto, rawReferencePhoto)&&const DeepCollectionEquality().equals(other.rawNews, rawNews)&&(identical(other.writtenAs, writtenAs) || other.writtenAs == writtenAs)&&const DeepCollectionEquality().equals(other.rawIdea, rawIdea)&&(identical(other.structureName, structureName) || other.structureName == structureName)&&(identical(other.textOnly, textOnly) || other.textOnly == textOnly));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlanSlot&&(identical(other.day, day) || other.day == day)&&(identical(other.type, type) || other.type == type)&&(identical(other.format, format) || other.format == format)&&(identical(other.previewImageUrl, previewImageUrl) || other.previewImageUrl == previewImageUrl)&&(identical(other.fullImageUrl, fullImageUrl) || other.fullImageUrl == fullImageUrl)&&(identical(other.angle, angle) || other.angle == angle)&&(identical(other.title, title) || other.title == title)&&(identical(other.titleEditedByUser, titleEditedByUser) || other.titleEditedByUser == titleEditedByUser)&&const DeepCollectionEquality().equals(other.hashtags, hashtags)&&(identical(other.status, status) || other.status == status)&&(identical(other.postId, postId) || other.postId == postId)&&(identical(other.rawKind, rawKind) || other.rawKind == rawKind)&&(identical(other.restDay, restDay) || other.restDay == restDay)&&(identical(other.artifact, artifact) || other.artifact == artifact)&&(identical(other.posterTag, posterTag) || other.posterTag == posterTag)&&(identical(other.rawRole, rawRole) || other.rawRole == rawRole)&&(identical(other.formatId, formatId) || other.formatId == formatId)&&(identical(other.rawImageKind, rawImageKind) || other.rawImageKind == rawImageKind)&&(identical(other.formatFellBack, formatFellBack) || other.formatFellBack == formatFellBack)&&const DeepCollectionEquality().equals(other.rawReview, rawReview)&&(identical(other.cardText, cardText) || other.cardText == cardText)&&const DeepCollectionEquality().equals(other.rawReferencePhoto, rawReferencePhoto)&&const DeepCollectionEquality().equals(other.rawNews, rawNews)&&(identical(other.writtenAs, writtenAs) || other.writtenAs == writtenAs)&&const DeepCollectionEquality().equals(other.rawIdea, rawIdea)&&(identical(other.structureName, structureName) || other.structureName == structureName)&&(identical(other.textOnly, textOnly) || other.textOnly == textOnly)&&(identical(other.posterStyle, posterStyle) || other.posterStyle == posterStyle));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hashAll([runtimeType,day,type,format,previewImageUrl,fullImageUrl,angle,title,titleEditedByUser,const DeepCollectionEquality().hash(hashtags),status,postId,rawKind,restDay,artifact,posterTag,rawRole,formatId,rawImageKind,formatFellBack,const DeepCollectionEquality().hash(rawReview),cardText,const DeepCollectionEquality().hash(rawReferencePhoto),const DeepCollectionEquality().hash(rawNews),writtenAs,const DeepCollectionEquality().hash(rawIdea),structureName,textOnly]);
+int get hashCode => Object.hashAll([runtimeType,day,type,format,previewImageUrl,fullImageUrl,angle,title,titleEditedByUser,const DeepCollectionEquality().hash(hashtags),status,postId,rawKind,restDay,artifact,posterTag,rawRole,formatId,rawImageKind,formatFellBack,const DeepCollectionEquality().hash(rawReview),cardText,const DeepCollectionEquality().hash(rawReferencePhoto),const DeepCollectionEquality().hash(rawNews),writtenAs,const DeepCollectionEquality().hash(rawIdea),structureName,textOnly,posterStyle]);
 
 @override
 String toString() {
-  return 'PlanSlot(day: $day, type: $type, format: $format, previewImageUrl: $previewImageUrl, fullImageUrl: $fullImageUrl, angle: $angle, title: $title, titleEditedByUser: $titleEditedByUser, hashtags: $hashtags, status: $status, postId: $postId, rawKind: $rawKind, restDay: $restDay, artifact: $artifact, posterTag: $posterTag, rawRole: $rawRole, formatId: $formatId, rawImageKind: $rawImageKind, formatFellBack: $formatFellBack, rawReview: $rawReview, cardText: $cardText, rawReferencePhoto: $rawReferencePhoto, rawNews: $rawNews, writtenAs: $writtenAs, rawIdea: $rawIdea, structureName: $structureName, textOnly: $textOnly)';
+  return 'PlanSlot(day: $day, type: $type, format: $format, previewImageUrl: $previewImageUrl, fullImageUrl: $fullImageUrl, angle: $angle, title: $title, titleEditedByUser: $titleEditedByUser, hashtags: $hashtags, status: $status, postId: $postId, rawKind: $rawKind, restDay: $restDay, artifact: $artifact, posterTag: $posterTag, rawRole: $rawRole, formatId: $formatId, rawImageKind: $rawImageKind, formatFellBack: $formatFellBack, rawReview: $rawReview, cardText: $cardText, rawReferencePhoto: $rawReferencePhoto, rawNews: $rawNews, writtenAs: $writtenAs, rawIdea: $rawIdea, structureName: $structureName, textOnly: $textOnly, posterStyle: $posterStyle)';
 }
 
 
@@ -95,7 +97,7 @@ abstract mixin class $PlanSlotCopyWith<$Res>  {
   factory $PlanSlotCopyWith(PlanSlot value, $Res Function(PlanSlot) _then) = _$PlanSlotCopyWithImpl;
 @useResult
 $Res call({
- String day, String type, String format, String? previewImageUrl, String? fullImageUrl, String angle, String title, bool titleEditedByUser, List<String> hashtags,@JsonKey(unknownEnumValue: SlotStatus.planned) SlotStatus status, String? postId,@JsonKey(name: 'kind') String? rawKind, bool restDay, String? artifact, String? posterTag,@JsonKey(name: 'role', fromJson: _stringOrNull) String? rawRole,@JsonKey(fromJson: _stringOrNull) String? formatId,@JsonKey(name: 'imageKind', fromJson: _stringOrNull) String? rawImageKind,@JsonKey(fromJson: _boolOrFalse) bool formatFellBack,@JsonKey(name: 'review', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawReview,@JsonKey(fromJson: _stringOrNull) String? cardText,@JsonKey(name: 'referencePhoto', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawReferencePhoto,@JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawNews,@JsonKey(fromJson: _stringOrNull) String? writtenAs,@JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawIdea,@JsonKey(fromJson: _stringOrNull) String? structureName,@JsonKey(fromJson: _boolOrFalse) bool textOnly
+ String day, String type, String format, String? previewImageUrl, String? fullImageUrl, String angle, String title, bool titleEditedByUser, List<String> hashtags,@JsonKey(unknownEnumValue: SlotStatus.planned) SlotStatus status, String? postId,@JsonKey(name: 'kind') String? rawKind, bool restDay, String? artifact, String? posterTag,@JsonKey(name: 'role', fromJson: _stringOrNull) String? rawRole,@JsonKey(fromJson: _stringOrNull) String? formatId,@JsonKey(name: 'imageKind', fromJson: _stringOrNull) String? rawImageKind,@JsonKey(fromJson: _boolOrFalse) bool formatFellBack,@JsonKey(name: 'review', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawReview,@JsonKey(fromJson: _stringOrNull) String? cardText,@JsonKey(name: 'referencePhoto', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawReferencePhoto,@JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawNews,@JsonKey(fromJson: _stringOrNull) String? writtenAs,@JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawIdea,@JsonKey(fromJson: _stringOrNull) String? structureName,@JsonKey(fromJson: _boolOrFalse) bool textOnly,@JsonKey(fromJson: _stringOrNull) String? posterStyle
 });
 
 
@@ -112,7 +114,7 @@ class _$PlanSlotCopyWithImpl<$Res>
 
 /// Create a copy of PlanSlot
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? day = null,Object? type = null,Object? format = null,Object? previewImageUrl = freezed,Object? fullImageUrl = freezed,Object? angle = null,Object? title = null,Object? titleEditedByUser = null,Object? hashtags = null,Object? status = null,Object? postId = freezed,Object? rawKind = freezed,Object? restDay = null,Object? artifact = freezed,Object? posterTag = freezed,Object? rawRole = freezed,Object? formatId = freezed,Object? rawImageKind = freezed,Object? formatFellBack = null,Object? rawReview = freezed,Object? cardText = freezed,Object? rawReferencePhoto = freezed,Object? rawNews = freezed,Object? writtenAs = freezed,Object? rawIdea = freezed,Object? structureName = freezed,Object? textOnly = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? day = null,Object? type = null,Object? format = null,Object? previewImageUrl = freezed,Object? fullImageUrl = freezed,Object? angle = null,Object? title = null,Object? titleEditedByUser = null,Object? hashtags = null,Object? status = null,Object? postId = freezed,Object? rawKind = freezed,Object? restDay = null,Object? artifact = freezed,Object? posterTag = freezed,Object? rawRole = freezed,Object? formatId = freezed,Object? rawImageKind = freezed,Object? formatFellBack = null,Object? rawReview = freezed,Object? cardText = freezed,Object? rawReferencePhoto = freezed,Object? rawNews = freezed,Object? writtenAs = freezed,Object? rawIdea = freezed,Object? structureName = freezed,Object? textOnly = null,Object? posterStyle = freezed,}) {
   return _then(_self.copyWith(
 day: null == day ? _self.day : day // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -141,7 +143,8 @@ as Map<String, dynamic>?,writtenAs: freezed == writtenAs ? _self.writtenAs : wri
 as String?,rawIdea: freezed == rawIdea ? _self.rawIdea : rawIdea // ignore: cast_nullable_to_non_nullable
 as Map<String, dynamic>?,structureName: freezed == structureName ? _self.structureName : structureName // ignore: cast_nullable_to_non_nullable
 as String?,textOnly: null == textOnly ? _self.textOnly : textOnly // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,posterStyle: freezed == posterStyle ? _self.posterStyle : posterStyle // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -226,10 +229,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String day,  String type,  String format,  String? previewImageUrl,  String? fullImageUrl,  String angle,  String title,  bool titleEditedByUser,  List<String> hashtags, @JsonKey(unknownEnumValue: SlotStatus.planned)  SlotStatus status,  String? postId, @JsonKey(name: 'kind')  String? rawKind,  bool restDay,  String? artifact,  String? posterTag, @JsonKey(name: 'role', fromJson: _stringOrNull)  String? rawRole, @JsonKey(fromJson: _stringOrNull)  String? formatId, @JsonKey(name: 'imageKind', fromJson: _stringOrNull)  String? rawImageKind, @JsonKey(fromJson: _boolOrFalse)  bool formatFellBack, @JsonKey(name: 'review', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawReview, @JsonKey(fromJson: _stringOrNull)  String? cardText, @JsonKey(name: 'referencePhoto', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawReferencePhoto, @JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawNews, @JsonKey(fromJson: _stringOrNull)  String? writtenAs, @JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawIdea, @JsonKey(fromJson: _stringOrNull)  String? structureName, @JsonKey(fromJson: _boolOrFalse)  bool textOnly)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String day,  String type,  String format,  String? previewImageUrl,  String? fullImageUrl,  String angle,  String title,  bool titleEditedByUser,  List<String> hashtags, @JsonKey(unknownEnumValue: SlotStatus.planned)  SlotStatus status,  String? postId, @JsonKey(name: 'kind')  String? rawKind,  bool restDay,  String? artifact,  String? posterTag, @JsonKey(name: 'role', fromJson: _stringOrNull)  String? rawRole, @JsonKey(fromJson: _stringOrNull)  String? formatId, @JsonKey(name: 'imageKind', fromJson: _stringOrNull)  String? rawImageKind, @JsonKey(fromJson: _boolOrFalse)  bool formatFellBack, @JsonKey(name: 'review', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawReview, @JsonKey(fromJson: _stringOrNull)  String? cardText, @JsonKey(name: 'referencePhoto', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawReferencePhoto, @JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawNews, @JsonKey(fromJson: _stringOrNull)  String? writtenAs, @JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawIdea, @JsonKey(fromJson: _stringOrNull)  String? structureName, @JsonKey(fromJson: _boolOrFalse)  bool textOnly, @JsonKey(fromJson: _stringOrNull)  String? posterStyle)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PlanSlot() when $default != null:
-return $default(_that.day,_that.type,_that.format,_that.previewImageUrl,_that.fullImageUrl,_that.angle,_that.title,_that.titleEditedByUser,_that.hashtags,_that.status,_that.postId,_that.rawKind,_that.restDay,_that.artifact,_that.posterTag,_that.rawRole,_that.formatId,_that.rawImageKind,_that.formatFellBack,_that.rawReview,_that.cardText,_that.rawReferencePhoto,_that.rawNews,_that.writtenAs,_that.rawIdea,_that.structureName,_that.textOnly);case _:
+return $default(_that.day,_that.type,_that.format,_that.previewImageUrl,_that.fullImageUrl,_that.angle,_that.title,_that.titleEditedByUser,_that.hashtags,_that.status,_that.postId,_that.rawKind,_that.restDay,_that.artifact,_that.posterTag,_that.rawRole,_that.formatId,_that.rawImageKind,_that.formatFellBack,_that.rawReview,_that.cardText,_that.rawReferencePhoto,_that.rawNews,_that.writtenAs,_that.rawIdea,_that.structureName,_that.textOnly,_that.posterStyle);case _:
   return orElse();
 
 }
@@ -247,10 +250,10 @@ return $default(_that.day,_that.type,_that.format,_that.previewImageUrl,_that.fu
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String day,  String type,  String format,  String? previewImageUrl,  String? fullImageUrl,  String angle,  String title,  bool titleEditedByUser,  List<String> hashtags, @JsonKey(unknownEnumValue: SlotStatus.planned)  SlotStatus status,  String? postId, @JsonKey(name: 'kind')  String? rawKind,  bool restDay,  String? artifact,  String? posterTag, @JsonKey(name: 'role', fromJson: _stringOrNull)  String? rawRole, @JsonKey(fromJson: _stringOrNull)  String? formatId, @JsonKey(name: 'imageKind', fromJson: _stringOrNull)  String? rawImageKind, @JsonKey(fromJson: _boolOrFalse)  bool formatFellBack, @JsonKey(name: 'review', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawReview, @JsonKey(fromJson: _stringOrNull)  String? cardText, @JsonKey(name: 'referencePhoto', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawReferencePhoto, @JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawNews, @JsonKey(fromJson: _stringOrNull)  String? writtenAs, @JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawIdea, @JsonKey(fromJson: _stringOrNull)  String? structureName, @JsonKey(fromJson: _boolOrFalse)  bool textOnly)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String day,  String type,  String format,  String? previewImageUrl,  String? fullImageUrl,  String angle,  String title,  bool titleEditedByUser,  List<String> hashtags, @JsonKey(unknownEnumValue: SlotStatus.planned)  SlotStatus status,  String? postId, @JsonKey(name: 'kind')  String? rawKind,  bool restDay,  String? artifact,  String? posterTag, @JsonKey(name: 'role', fromJson: _stringOrNull)  String? rawRole, @JsonKey(fromJson: _stringOrNull)  String? formatId, @JsonKey(name: 'imageKind', fromJson: _stringOrNull)  String? rawImageKind, @JsonKey(fromJson: _boolOrFalse)  bool formatFellBack, @JsonKey(name: 'review', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawReview, @JsonKey(fromJson: _stringOrNull)  String? cardText, @JsonKey(name: 'referencePhoto', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawReferencePhoto, @JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawNews, @JsonKey(fromJson: _stringOrNull)  String? writtenAs, @JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawIdea, @JsonKey(fromJson: _stringOrNull)  String? structureName, @JsonKey(fromJson: _boolOrFalse)  bool textOnly, @JsonKey(fromJson: _stringOrNull)  String? posterStyle)  $default,) {final _that = this;
 switch (_that) {
 case _PlanSlot():
-return $default(_that.day,_that.type,_that.format,_that.previewImageUrl,_that.fullImageUrl,_that.angle,_that.title,_that.titleEditedByUser,_that.hashtags,_that.status,_that.postId,_that.rawKind,_that.restDay,_that.artifact,_that.posterTag,_that.rawRole,_that.formatId,_that.rawImageKind,_that.formatFellBack,_that.rawReview,_that.cardText,_that.rawReferencePhoto,_that.rawNews,_that.writtenAs,_that.rawIdea,_that.structureName,_that.textOnly);case _:
+return $default(_that.day,_that.type,_that.format,_that.previewImageUrl,_that.fullImageUrl,_that.angle,_that.title,_that.titleEditedByUser,_that.hashtags,_that.status,_that.postId,_that.rawKind,_that.restDay,_that.artifact,_that.posterTag,_that.rawRole,_that.formatId,_that.rawImageKind,_that.formatFellBack,_that.rawReview,_that.cardText,_that.rawReferencePhoto,_that.rawNews,_that.writtenAs,_that.rawIdea,_that.structureName,_that.textOnly,_that.posterStyle);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -267,10 +270,10 @@ return $default(_that.day,_that.type,_that.format,_that.previewImageUrl,_that.fu
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String day,  String type,  String format,  String? previewImageUrl,  String? fullImageUrl,  String angle,  String title,  bool titleEditedByUser,  List<String> hashtags, @JsonKey(unknownEnumValue: SlotStatus.planned)  SlotStatus status,  String? postId, @JsonKey(name: 'kind')  String? rawKind,  bool restDay,  String? artifact,  String? posterTag, @JsonKey(name: 'role', fromJson: _stringOrNull)  String? rawRole, @JsonKey(fromJson: _stringOrNull)  String? formatId, @JsonKey(name: 'imageKind', fromJson: _stringOrNull)  String? rawImageKind, @JsonKey(fromJson: _boolOrFalse)  bool formatFellBack, @JsonKey(name: 'review', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawReview, @JsonKey(fromJson: _stringOrNull)  String? cardText, @JsonKey(name: 'referencePhoto', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawReferencePhoto, @JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawNews, @JsonKey(fromJson: _stringOrNull)  String? writtenAs, @JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawIdea, @JsonKey(fromJson: _stringOrNull)  String? structureName, @JsonKey(fromJson: _boolOrFalse)  bool textOnly)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String day,  String type,  String format,  String? previewImageUrl,  String? fullImageUrl,  String angle,  String title,  bool titleEditedByUser,  List<String> hashtags, @JsonKey(unknownEnumValue: SlotStatus.planned)  SlotStatus status,  String? postId, @JsonKey(name: 'kind')  String? rawKind,  bool restDay,  String? artifact,  String? posterTag, @JsonKey(name: 'role', fromJson: _stringOrNull)  String? rawRole, @JsonKey(fromJson: _stringOrNull)  String? formatId, @JsonKey(name: 'imageKind', fromJson: _stringOrNull)  String? rawImageKind, @JsonKey(fromJson: _boolOrFalse)  bool formatFellBack, @JsonKey(name: 'review', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawReview, @JsonKey(fromJson: _stringOrNull)  String? cardText, @JsonKey(name: 'referencePhoto', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawReferencePhoto, @JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawNews, @JsonKey(fromJson: _stringOrNull)  String? writtenAs, @JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawIdea, @JsonKey(fromJson: _stringOrNull)  String? structureName, @JsonKey(fromJson: _boolOrFalse)  bool textOnly, @JsonKey(fromJson: _stringOrNull)  String? posterStyle)?  $default,) {final _that = this;
 switch (_that) {
 case _PlanSlot() when $default != null:
-return $default(_that.day,_that.type,_that.format,_that.previewImageUrl,_that.fullImageUrl,_that.angle,_that.title,_that.titleEditedByUser,_that.hashtags,_that.status,_that.postId,_that.rawKind,_that.restDay,_that.artifact,_that.posterTag,_that.rawRole,_that.formatId,_that.rawImageKind,_that.formatFellBack,_that.rawReview,_that.cardText,_that.rawReferencePhoto,_that.rawNews,_that.writtenAs,_that.rawIdea,_that.structureName,_that.textOnly);case _:
+return $default(_that.day,_that.type,_that.format,_that.previewImageUrl,_that.fullImageUrl,_that.angle,_that.title,_that.titleEditedByUser,_that.hashtags,_that.status,_that.postId,_that.rawKind,_that.restDay,_that.artifact,_that.posterTag,_that.rawRole,_that.formatId,_that.rawImageKind,_that.formatFellBack,_that.rawReview,_that.cardText,_that.rawReferencePhoto,_that.rawNews,_that.writtenAs,_that.rawIdea,_that.structureName,_that.textOnly,_that.posterStyle);case _:
   return null;
 
 }
@@ -282,7 +285,7 @@ return $default(_that.day,_that.type,_that.format,_that.previewImageUrl,_that.fu
 @JsonSerializable()
 
 class _PlanSlot extends PlanSlot {
-  const _PlanSlot({required this.day, this.type = 'general', this.format = 'text', this.previewImageUrl, this.fullImageUrl, this.angle = '', this.title = '', this.titleEditedByUser = false, final  List<String> hashtags = const <String>[], @JsonKey(unknownEnumValue: SlotStatus.planned) this.status = SlotStatus.planned, this.postId, @JsonKey(name: 'kind') this.rawKind, this.restDay = false, this.artifact, this.posterTag, @JsonKey(name: 'role', fromJson: _stringOrNull) this.rawRole, @JsonKey(fromJson: _stringOrNull) this.formatId, @JsonKey(name: 'imageKind', fromJson: _stringOrNull) this.rawImageKind, @JsonKey(fromJson: _boolOrFalse) this.formatFellBack = false, @JsonKey(name: 'review', fromJson: _mapOrNull, toJson: _passThrough) final  Map<String, dynamic>? rawReview, @JsonKey(fromJson: _stringOrNull) this.cardText, @JsonKey(name: 'referencePhoto', fromJson: _mapOrNull, toJson: _passThrough) final  Map<String, dynamic>? rawReferencePhoto, @JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough) final  Map<String, dynamic>? rawNews, @JsonKey(fromJson: _stringOrNull) this.writtenAs, @JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough) final  Map<String, dynamic>? rawIdea, @JsonKey(fromJson: _stringOrNull) this.structureName, @JsonKey(fromJson: _boolOrFalse) this.textOnly = false}): _hashtags = hashtags,_rawReview = rawReview,_rawReferencePhoto = rawReferencePhoto,_rawNews = rawNews,_rawIdea = rawIdea,super._();
+  const _PlanSlot({required this.day, this.type = 'general', this.format = 'text', this.previewImageUrl, this.fullImageUrl, this.angle = '', this.title = '', this.titleEditedByUser = false, final  List<String> hashtags = const <String>[], @JsonKey(unknownEnumValue: SlotStatus.planned) this.status = SlotStatus.planned, this.postId, @JsonKey(name: 'kind') this.rawKind, this.restDay = false, this.artifact, this.posterTag, @JsonKey(name: 'role', fromJson: _stringOrNull) this.rawRole, @JsonKey(fromJson: _stringOrNull) this.formatId, @JsonKey(name: 'imageKind', fromJson: _stringOrNull) this.rawImageKind, @JsonKey(fromJson: _boolOrFalse) this.formatFellBack = false, @JsonKey(name: 'review', fromJson: _mapOrNull, toJson: _passThrough) final  Map<String, dynamic>? rawReview, @JsonKey(fromJson: _stringOrNull) this.cardText, @JsonKey(name: 'referencePhoto', fromJson: _mapOrNull, toJson: _passThrough) final  Map<String, dynamic>? rawReferencePhoto, @JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough) final  Map<String, dynamic>? rawNews, @JsonKey(fromJson: _stringOrNull) this.writtenAs, @JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough) final  Map<String, dynamic>? rawIdea, @JsonKey(fromJson: _stringOrNull) this.structureName, @JsonKey(fromJson: _boolOrFalse) this.textOnly = false, @JsonKey(fromJson: _stringOrNull) this.posterStyle}): _hashtags = hashtags,_rawReview = rawReview,_rawReferencePhoto = rawReferencePhoto,_rawNews = rawNews,_rawIdea = rawIdea,super._();
   factory _PlanSlot.fromJson(Map<String, dynamic> json) => _$PlanSlotFromJson(json);
 
 /// 'Monday' … 'Sunday'.
@@ -402,6 +405,9 @@ class _PlanSlot extends PlanSlot {
 @override@JsonKey(fromJson: _stringOrNull) final  String? structureName;
 /// "No image · Text only" was chosen for this day.
 @override@JsonKey(fromJson: _boolOrFalse) final  bool textOnly;
+/// A company page's poster style for this day (`professional`, `anime`,
+/// … — the web's `lib/poster-style.ts`), or null for the page's default.
+@override@JsonKey(fromJson: _stringOrNull) final  String? posterStyle;
 
 /// Create a copy of PlanSlot
 /// with the given fields replaced by the non-null parameter values.
@@ -416,16 +422,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlanSlot&&(identical(other.day, day) || other.day == day)&&(identical(other.type, type) || other.type == type)&&(identical(other.format, format) || other.format == format)&&(identical(other.previewImageUrl, previewImageUrl) || other.previewImageUrl == previewImageUrl)&&(identical(other.fullImageUrl, fullImageUrl) || other.fullImageUrl == fullImageUrl)&&(identical(other.angle, angle) || other.angle == angle)&&(identical(other.title, title) || other.title == title)&&(identical(other.titleEditedByUser, titleEditedByUser) || other.titleEditedByUser == titleEditedByUser)&&const DeepCollectionEquality().equals(other._hashtags, _hashtags)&&(identical(other.status, status) || other.status == status)&&(identical(other.postId, postId) || other.postId == postId)&&(identical(other.rawKind, rawKind) || other.rawKind == rawKind)&&(identical(other.restDay, restDay) || other.restDay == restDay)&&(identical(other.artifact, artifact) || other.artifact == artifact)&&(identical(other.posterTag, posterTag) || other.posterTag == posterTag)&&(identical(other.rawRole, rawRole) || other.rawRole == rawRole)&&(identical(other.formatId, formatId) || other.formatId == formatId)&&(identical(other.rawImageKind, rawImageKind) || other.rawImageKind == rawImageKind)&&(identical(other.formatFellBack, formatFellBack) || other.formatFellBack == formatFellBack)&&const DeepCollectionEquality().equals(other._rawReview, _rawReview)&&(identical(other.cardText, cardText) || other.cardText == cardText)&&const DeepCollectionEquality().equals(other._rawReferencePhoto, _rawReferencePhoto)&&const DeepCollectionEquality().equals(other._rawNews, _rawNews)&&(identical(other.writtenAs, writtenAs) || other.writtenAs == writtenAs)&&const DeepCollectionEquality().equals(other._rawIdea, _rawIdea)&&(identical(other.structureName, structureName) || other.structureName == structureName)&&(identical(other.textOnly, textOnly) || other.textOnly == textOnly));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlanSlot&&(identical(other.day, day) || other.day == day)&&(identical(other.type, type) || other.type == type)&&(identical(other.format, format) || other.format == format)&&(identical(other.previewImageUrl, previewImageUrl) || other.previewImageUrl == previewImageUrl)&&(identical(other.fullImageUrl, fullImageUrl) || other.fullImageUrl == fullImageUrl)&&(identical(other.angle, angle) || other.angle == angle)&&(identical(other.title, title) || other.title == title)&&(identical(other.titleEditedByUser, titleEditedByUser) || other.titleEditedByUser == titleEditedByUser)&&const DeepCollectionEquality().equals(other._hashtags, _hashtags)&&(identical(other.status, status) || other.status == status)&&(identical(other.postId, postId) || other.postId == postId)&&(identical(other.rawKind, rawKind) || other.rawKind == rawKind)&&(identical(other.restDay, restDay) || other.restDay == restDay)&&(identical(other.artifact, artifact) || other.artifact == artifact)&&(identical(other.posterTag, posterTag) || other.posterTag == posterTag)&&(identical(other.rawRole, rawRole) || other.rawRole == rawRole)&&(identical(other.formatId, formatId) || other.formatId == formatId)&&(identical(other.rawImageKind, rawImageKind) || other.rawImageKind == rawImageKind)&&(identical(other.formatFellBack, formatFellBack) || other.formatFellBack == formatFellBack)&&const DeepCollectionEquality().equals(other._rawReview, _rawReview)&&(identical(other.cardText, cardText) || other.cardText == cardText)&&const DeepCollectionEquality().equals(other._rawReferencePhoto, _rawReferencePhoto)&&const DeepCollectionEquality().equals(other._rawNews, _rawNews)&&(identical(other.writtenAs, writtenAs) || other.writtenAs == writtenAs)&&const DeepCollectionEquality().equals(other._rawIdea, _rawIdea)&&(identical(other.structureName, structureName) || other.structureName == structureName)&&(identical(other.textOnly, textOnly) || other.textOnly == textOnly)&&(identical(other.posterStyle, posterStyle) || other.posterStyle == posterStyle));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hashAll([runtimeType,day,type,format,previewImageUrl,fullImageUrl,angle,title,titleEditedByUser,const DeepCollectionEquality().hash(_hashtags),status,postId,rawKind,restDay,artifact,posterTag,rawRole,formatId,rawImageKind,formatFellBack,const DeepCollectionEquality().hash(_rawReview),cardText,const DeepCollectionEquality().hash(_rawReferencePhoto),const DeepCollectionEquality().hash(_rawNews),writtenAs,const DeepCollectionEquality().hash(_rawIdea),structureName,textOnly]);
+int get hashCode => Object.hashAll([runtimeType,day,type,format,previewImageUrl,fullImageUrl,angle,title,titleEditedByUser,const DeepCollectionEquality().hash(_hashtags),status,postId,rawKind,restDay,artifact,posterTag,rawRole,formatId,rawImageKind,formatFellBack,const DeepCollectionEquality().hash(_rawReview),cardText,const DeepCollectionEquality().hash(_rawReferencePhoto),const DeepCollectionEquality().hash(_rawNews),writtenAs,const DeepCollectionEquality().hash(_rawIdea),structureName,textOnly,posterStyle]);
 
 @override
 String toString() {
-  return 'PlanSlot(day: $day, type: $type, format: $format, previewImageUrl: $previewImageUrl, fullImageUrl: $fullImageUrl, angle: $angle, title: $title, titleEditedByUser: $titleEditedByUser, hashtags: $hashtags, status: $status, postId: $postId, rawKind: $rawKind, restDay: $restDay, artifact: $artifact, posterTag: $posterTag, rawRole: $rawRole, formatId: $formatId, rawImageKind: $rawImageKind, formatFellBack: $formatFellBack, rawReview: $rawReview, cardText: $cardText, rawReferencePhoto: $rawReferencePhoto, rawNews: $rawNews, writtenAs: $writtenAs, rawIdea: $rawIdea, structureName: $structureName, textOnly: $textOnly)';
+  return 'PlanSlot(day: $day, type: $type, format: $format, previewImageUrl: $previewImageUrl, fullImageUrl: $fullImageUrl, angle: $angle, title: $title, titleEditedByUser: $titleEditedByUser, hashtags: $hashtags, status: $status, postId: $postId, rawKind: $rawKind, restDay: $restDay, artifact: $artifact, posterTag: $posterTag, rawRole: $rawRole, formatId: $formatId, rawImageKind: $rawImageKind, formatFellBack: $formatFellBack, rawReview: $rawReview, cardText: $cardText, rawReferencePhoto: $rawReferencePhoto, rawNews: $rawNews, writtenAs: $writtenAs, rawIdea: $rawIdea, structureName: $structureName, textOnly: $textOnly, posterStyle: $posterStyle)';
 }
 
 
@@ -436,7 +442,7 @@ abstract mixin class _$PlanSlotCopyWith<$Res> implements $PlanSlotCopyWith<$Res>
   factory _$PlanSlotCopyWith(_PlanSlot value, $Res Function(_PlanSlot) _then) = __$PlanSlotCopyWithImpl;
 @override @useResult
 $Res call({
- String day, String type, String format, String? previewImageUrl, String? fullImageUrl, String angle, String title, bool titleEditedByUser, List<String> hashtags,@JsonKey(unknownEnumValue: SlotStatus.planned) SlotStatus status, String? postId,@JsonKey(name: 'kind') String? rawKind, bool restDay, String? artifact, String? posterTag,@JsonKey(name: 'role', fromJson: _stringOrNull) String? rawRole,@JsonKey(fromJson: _stringOrNull) String? formatId,@JsonKey(name: 'imageKind', fromJson: _stringOrNull) String? rawImageKind,@JsonKey(fromJson: _boolOrFalse) bool formatFellBack,@JsonKey(name: 'review', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawReview,@JsonKey(fromJson: _stringOrNull) String? cardText,@JsonKey(name: 'referencePhoto', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawReferencePhoto,@JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawNews,@JsonKey(fromJson: _stringOrNull) String? writtenAs,@JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawIdea,@JsonKey(fromJson: _stringOrNull) String? structureName,@JsonKey(fromJson: _boolOrFalse) bool textOnly
+ String day, String type, String format, String? previewImageUrl, String? fullImageUrl, String angle, String title, bool titleEditedByUser, List<String> hashtags,@JsonKey(unknownEnumValue: SlotStatus.planned) SlotStatus status, String? postId,@JsonKey(name: 'kind') String? rawKind, bool restDay, String? artifact, String? posterTag,@JsonKey(name: 'role', fromJson: _stringOrNull) String? rawRole,@JsonKey(fromJson: _stringOrNull) String? formatId,@JsonKey(name: 'imageKind', fromJson: _stringOrNull) String? rawImageKind,@JsonKey(fromJson: _boolOrFalse) bool formatFellBack,@JsonKey(name: 'review', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawReview,@JsonKey(fromJson: _stringOrNull) String? cardText,@JsonKey(name: 'referencePhoto', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawReferencePhoto,@JsonKey(name: 'news', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawNews,@JsonKey(fromJson: _stringOrNull) String? writtenAs,@JsonKey(name: 'idea', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawIdea,@JsonKey(fromJson: _stringOrNull) String? structureName,@JsonKey(fromJson: _boolOrFalse) bool textOnly,@JsonKey(fromJson: _stringOrNull) String? posterStyle
 });
 
 
@@ -453,7 +459,7 @@ class __$PlanSlotCopyWithImpl<$Res>
 
 /// Create a copy of PlanSlot
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? day = null,Object? type = null,Object? format = null,Object? previewImageUrl = freezed,Object? fullImageUrl = freezed,Object? angle = null,Object? title = null,Object? titleEditedByUser = null,Object? hashtags = null,Object? status = null,Object? postId = freezed,Object? rawKind = freezed,Object? restDay = null,Object? artifact = freezed,Object? posterTag = freezed,Object? rawRole = freezed,Object? formatId = freezed,Object? rawImageKind = freezed,Object? formatFellBack = null,Object? rawReview = freezed,Object? cardText = freezed,Object? rawReferencePhoto = freezed,Object? rawNews = freezed,Object? writtenAs = freezed,Object? rawIdea = freezed,Object? structureName = freezed,Object? textOnly = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? day = null,Object? type = null,Object? format = null,Object? previewImageUrl = freezed,Object? fullImageUrl = freezed,Object? angle = null,Object? title = null,Object? titleEditedByUser = null,Object? hashtags = null,Object? status = null,Object? postId = freezed,Object? rawKind = freezed,Object? restDay = null,Object? artifact = freezed,Object? posterTag = freezed,Object? rawRole = freezed,Object? formatId = freezed,Object? rawImageKind = freezed,Object? formatFellBack = null,Object? rawReview = freezed,Object? cardText = freezed,Object? rawReferencePhoto = freezed,Object? rawNews = freezed,Object? writtenAs = freezed,Object? rawIdea = freezed,Object? structureName = freezed,Object? textOnly = null,Object? posterStyle = freezed,}) {
   return _then(_PlanSlot(
 day: null == day ? _self.day : day // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -482,7 +488,8 @@ as Map<String, dynamic>?,writtenAs: freezed == writtenAs ? _self.writtenAs : wri
 as String?,rawIdea: freezed == rawIdea ? _self._rawIdea : rawIdea // ignore: cast_nullable_to_non_nullable
 as Map<String, dynamic>?,structureName: freezed == structureName ? _self.structureName : structureName // ignore: cast_nullable_to_non_nullable
 as String?,textOnly: null == textOnly ? _self.textOnly : textOnly // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,posterStyle: freezed == posterStyle ? _self.posterStyle : posterStyle // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -780,7 +787,9 @@ as String?,
 /// @nodoc
 mixin _$PlannerState {
 
- WeekPlan? get plan; int get currentWeekNumber; int get currentSeason; String? get upcomingTopic; String? get upcomingPhase; String? get upcomingTitle;
+ WeekPlan? get plan; int get currentWeekNumber; int get currentSeason; String? get upcomingTopic; String? get upcomingPhase; String? get upcomingTitle;/// The image step's defaults (additive, 21 Dec 2026): who gets an AI
+/// poster and in which style. Go through [imageDefaults].
+@JsonKey(name: 'imageDefaults', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? get rawImageDefaults;
 /// Create a copy of PlannerState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -793,16 +802,16 @@ $PlannerStateCopyWith<PlannerState> get copyWith => _$PlannerStateCopyWithImpl<P
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlannerState&&(identical(other.plan, plan) || other.plan == plan)&&(identical(other.currentWeekNumber, currentWeekNumber) || other.currentWeekNumber == currentWeekNumber)&&(identical(other.currentSeason, currentSeason) || other.currentSeason == currentSeason)&&(identical(other.upcomingTopic, upcomingTopic) || other.upcomingTopic == upcomingTopic)&&(identical(other.upcomingPhase, upcomingPhase) || other.upcomingPhase == upcomingPhase)&&(identical(other.upcomingTitle, upcomingTitle) || other.upcomingTitle == upcomingTitle));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlannerState&&(identical(other.plan, plan) || other.plan == plan)&&(identical(other.currentWeekNumber, currentWeekNumber) || other.currentWeekNumber == currentWeekNumber)&&(identical(other.currentSeason, currentSeason) || other.currentSeason == currentSeason)&&(identical(other.upcomingTopic, upcomingTopic) || other.upcomingTopic == upcomingTopic)&&(identical(other.upcomingPhase, upcomingPhase) || other.upcomingPhase == upcomingPhase)&&(identical(other.upcomingTitle, upcomingTitle) || other.upcomingTitle == upcomingTitle)&&const DeepCollectionEquality().equals(other.rawImageDefaults, rawImageDefaults));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,plan,currentWeekNumber,currentSeason,upcomingTopic,upcomingPhase,upcomingTitle);
+int get hashCode => Object.hash(runtimeType,plan,currentWeekNumber,currentSeason,upcomingTopic,upcomingPhase,upcomingTitle,const DeepCollectionEquality().hash(rawImageDefaults));
 
 @override
 String toString() {
-  return 'PlannerState(plan: $plan, currentWeekNumber: $currentWeekNumber, currentSeason: $currentSeason, upcomingTopic: $upcomingTopic, upcomingPhase: $upcomingPhase, upcomingTitle: $upcomingTitle)';
+  return 'PlannerState(plan: $plan, currentWeekNumber: $currentWeekNumber, currentSeason: $currentSeason, upcomingTopic: $upcomingTopic, upcomingPhase: $upcomingPhase, upcomingTitle: $upcomingTitle, rawImageDefaults: $rawImageDefaults)';
 }
 
 
@@ -813,7 +822,7 @@ abstract mixin class $PlannerStateCopyWith<$Res>  {
   factory $PlannerStateCopyWith(PlannerState value, $Res Function(PlannerState) _then) = _$PlannerStateCopyWithImpl;
 @useResult
 $Res call({
- WeekPlan? plan, int currentWeekNumber, int currentSeason, String? upcomingTopic, String? upcomingPhase, String? upcomingTitle
+ WeekPlan? plan, int currentWeekNumber, int currentSeason, String? upcomingTopic, String? upcomingPhase, String? upcomingTitle,@JsonKey(name: 'imageDefaults', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawImageDefaults
 });
 
 
@@ -830,7 +839,7 @@ class _$PlannerStateCopyWithImpl<$Res>
 
 /// Create a copy of PlannerState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? plan = freezed,Object? currentWeekNumber = null,Object? currentSeason = null,Object? upcomingTopic = freezed,Object? upcomingPhase = freezed,Object? upcomingTitle = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? plan = freezed,Object? currentWeekNumber = null,Object? currentSeason = null,Object? upcomingTopic = freezed,Object? upcomingPhase = freezed,Object? upcomingTitle = freezed,Object? rawImageDefaults = freezed,}) {
   return _then(_self.copyWith(
 plan: freezed == plan ? _self.plan : plan // ignore: cast_nullable_to_non_nullable
 as WeekPlan?,currentWeekNumber: null == currentWeekNumber ? _self.currentWeekNumber : currentWeekNumber // ignore: cast_nullable_to_non_nullable
@@ -838,7 +847,8 @@ as int,currentSeason: null == currentSeason ? _self.currentSeason : currentSeaso
 as int,upcomingTopic: freezed == upcomingTopic ? _self.upcomingTopic : upcomingTopic // ignore: cast_nullable_to_non_nullable
 as String?,upcomingPhase: freezed == upcomingPhase ? _self.upcomingPhase : upcomingPhase // ignore: cast_nullable_to_non_nullable
 as String?,upcomingTitle: freezed == upcomingTitle ? _self.upcomingTitle : upcomingTitle // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,rawImageDefaults: freezed == rawImageDefaults ? _self.rawImageDefaults : rawImageDefaults // ignore: cast_nullable_to_non_nullable
+as Map<String, dynamic>?,
   ));
 }
 /// Create a copy of PlannerState
@@ -935,10 +945,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( WeekPlan? plan,  int currentWeekNumber,  int currentSeason,  String? upcomingTopic,  String? upcomingPhase,  String? upcomingTitle)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( WeekPlan? plan,  int currentWeekNumber,  int currentSeason,  String? upcomingTopic,  String? upcomingPhase,  String? upcomingTitle, @JsonKey(name: 'imageDefaults', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawImageDefaults)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PlannerState() when $default != null:
-return $default(_that.plan,_that.currentWeekNumber,_that.currentSeason,_that.upcomingTopic,_that.upcomingPhase,_that.upcomingTitle);case _:
+return $default(_that.plan,_that.currentWeekNumber,_that.currentSeason,_that.upcomingTopic,_that.upcomingPhase,_that.upcomingTitle,_that.rawImageDefaults);case _:
   return orElse();
 
 }
@@ -956,10 +966,10 @@ return $default(_that.plan,_that.currentWeekNumber,_that.currentSeason,_that.upc
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( WeekPlan? plan,  int currentWeekNumber,  int currentSeason,  String? upcomingTopic,  String? upcomingPhase,  String? upcomingTitle)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( WeekPlan? plan,  int currentWeekNumber,  int currentSeason,  String? upcomingTopic,  String? upcomingPhase,  String? upcomingTitle, @JsonKey(name: 'imageDefaults', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawImageDefaults)  $default,) {final _that = this;
 switch (_that) {
 case _PlannerState():
-return $default(_that.plan,_that.currentWeekNumber,_that.currentSeason,_that.upcomingTopic,_that.upcomingPhase,_that.upcomingTitle);case _:
+return $default(_that.plan,_that.currentWeekNumber,_that.currentSeason,_that.upcomingTopic,_that.upcomingPhase,_that.upcomingTitle,_that.rawImageDefaults);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -976,10 +986,10 @@ return $default(_that.plan,_that.currentWeekNumber,_that.currentSeason,_that.upc
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( WeekPlan? plan,  int currentWeekNumber,  int currentSeason,  String? upcomingTopic,  String? upcomingPhase,  String? upcomingTitle)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( WeekPlan? plan,  int currentWeekNumber,  int currentSeason,  String? upcomingTopic,  String? upcomingPhase,  String? upcomingTitle, @JsonKey(name: 'imageDefaults', fromJson: _mapOrNull, toJson: _passThrough)  Map<String, dynamic>? rawImageDefaults)?  $default,) {final _that = this;
 switch (_that) {
 case _PlannerState() when $default != null:
-return $default(_that.plan,_that.currentWeekNumber,_that.currentSeason,_that.upcomingTopic,_that.upcomingPhase,_that.upcomingTitle);case _:
+return $default(_that.plan,_that.currentWeekNumber,_that.currentSeason,_that.upcomingTopic,_that.upcomingPhase,_that.upcomingTitle,_that.rawImageDefaults);case _:
   return null;
 
 }
@@ -991,7 +1001,7 @@ return $default(_that.plan,_that.currentWeekNumber,_that.currentSeason,_that.upc
 @JsonSerializable()
 
 class _PlannerState extends PlannerState {
-  const _PlannerState({this.plan, this.currentWeekNumber = 1, this.currentSeason = 1, this.upcomingTopic, this.upcomingPhase, this.upcomingTitle}): super._();
+  const _PlannerState({this.plan, this.currentWeekNumber = 1, this.currentSeason = 1, this.upcomingTopic, this.upcomingPhase, this.upcomingTitle, @JsonKey(name: 'imageDefaults', fromJson: _mapOrNull, toJson: _passThrough) final  Map<String, dynamic>? rawImageDefaults}): _rawImageDefaults = rawImageDefaults,super._();
   factory _PlannerState.fromJson(Map<String, dynamic> json) => _$PlannerStateFromJson(json);
 
 @override final  WeekPlan? plan;
@@ -1000,6 +1010,19 @@ class _PlannerState extends PlannerState {
 @override final  String? upcomingTopic;
 @override final  String? upcomingPhase;
 @override final  String? upcomingTitle;
+/// The image step's defaults (additive, 21 Dec 2026): who gets an AI
+/// poster and in which style. Go through [imageDefaults].
+ final  Map<String, dynamic>? _rawImageDefaults;
+/// The image step's defaults (additive, 21 Dec 2026): who gets an AI
+/// poster and in which style. Go through [imageDefaults].
+@override@JsonKey(name: 'imageDefaults', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? get rawImageDefaults {
+  final value = _rawImageDefaults;
+  if (value == null) return null;
+  if (_rawImageDefaults is EqualUnmodifiableMapView) return _rawImageDefaults;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(value);
+}
+
 
 /// Create a copy of PlannerState
 /// with the given fields replaced by the non-null parameter values.
@@ -1014,16 +1037,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlannerState&&(identical(other.plan, plan) || other.plan == plan)&&(identical(other.currentWeekNumber, currentWeekNumber) || other.currentWeekNumber == currentWeekNumber)&&(identical(other.currentSeason, currentSeason) || other.currentSeason == currentSeason)&&(identical(other.upcomingTopic, upcomingTopic) || other.upcomingTopic == upcomingTopic)&&(identical(other.upcomingPhase, upcomingPhase) || other.upcomingPhase == upcomingPhase)&&(identical(other.upcomingTitle, upcomingTitle) || other.upcomingTitle == upcomingTitle));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlannerState&&(identical(other.plan, plan) || other.plan == plan)&&(identical(other.currentWeekNumber, currentWeekNumber) || other.currentWeekNumber == currentWeekNumber)&&(identical(other.currentSeason, currentSeason) || other.currentSeason == currentSeason)&&(identical(other.upcomingTopic, upcomingTopic) || other.upcomingTopic == upcomingTopic)&&(identical(other.upcomingPhase, upcomingPhase) || other.upcomingPhase == upcomingPhase)&&(identical(other.upcomingTitle, upcomingTitle) || other.upcomingTitle == upcomingTitle)&&const DeepCollectionEquality().equals(other._rawImageDefaults, _rawImageDefaults));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,plan,currentWeekNumber,currentSeason,upcomingTopic,upcomingPhase,upcomingTitle);
+int get hashCode => Object.hash(runtimeType,plan,currentWeekNumber,currentSeason,upcomingTopic,upcomingPhase,upcomingTitle,const DeepCollectionEquality().hash(_rawImageDefaults));
 
 @override
 String toString() {
-  return 'PlannerState(plan: $plan, currentWeekNumber: $currentWeekNumber, currentSeason: $currentSeason, upcomingTopic: $upcomingTopic, upcomingPhase: $upcomingPhase, upcomingTitle: $upcomingTitle)';
+  return 'PlannerState(plan: $plan, currentWeekNumber: $currentWeekNumber, currentSeason: $currentSeason, upcomingTopic: $upcomingTopic, upcomingPhase: $upcomingPhase, upcomingTitle: $upcomingTitle, rawImageDefaults: $rawImageDefaults)';
 }
 
 
@@ -1034,7 +1057,7 @@ abstract mixin class _$PlannerStateCopyWith<$Res> implements $PlannerStateCopyWi
   factory _$PlannerStateCopyWith(_PlannerState value, $Res Function(_PlannerState) _then) = __$PlannerStateCopyWithImpl;
 @override @useResult
 $Res call({
- WeekPlan? plan, int currentWeekNumber, int currentSeason, String? upcomingTopic, String? upcomingPhase, String? upcomingTitle
+ WeekPlan? plan, int currentWeekNumber, int currentSeason, String? upcomingTopic, String? upcomingPhase, String? upcomingTitle,@JsonKey(name: 'imageDefaults', fromJson: _mapOrNull, toJson: _passThrough) Map<String, dynamic>? rawImageDefaults
 });
 
 
@@ -1051,7 +1074,7 @@ class __$PlannerStateCopyWithImpl<$Res>
 
 /// Create a copy of PlannerState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? plan = freezed,Object? currentWeekNumber = null,Object? currentSeason = null,Object? upcomingTopic = freezed,Object? upcomingPhase = freezed,Object? upcomingTitle = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? plan = freezed,Object? currentWeekNumber = null,Object? currentSeason = null,Object? upcomingTopic = freezed,Object? upcomingPhase = freezed,Object? upcomingTitle = freezed,Object? rawImageDefaults = freezed,}) {
   return _then(_PlannerState(
 plan: freezed == plan ? _self.plan : plan // ignore: cast_nullable_to_non_nullable
 as WeekPlan?,currentWeekNumber: null == currentWeekNumber ? _self.currentWeekNumber : currentWeekNumber // ignore: cast_nullable_to_non_nullable
@@ -1059,7 +1082,8 @@ as int,currentSeason: null == currentSeason ? _self.currentSeason : currentSeaso
 as int,upcomingTopic: freezed == upcomingTopic ? _self.upcomingTopic : upcomingTopic // ignore: cast_nullable_to_non_nullable
 as String?,upcomingPhase: freezed == upcomingPhase ? _self.upcomingPhase : upcomingPhase // ignore: cast_nullable_to_non_nullable
 as String?,upcomingTitle: freezed == upcomingTitle ? _self.upcomingTitle : upcomingTitle // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,rawImageDefaults: freezed == rawImageDefaults ? _self._rawImageDefaults : rawImageDefaults // ignore: cast_nullable_to_non_nullable
+as Map<String, dynamic>?,
   ));
 }
 

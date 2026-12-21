@@ -77,6 +77,10 @@ abstract class WeeklyArticle with _$WeeklyArticle {
     /// blank page in the product, so the model is asked for candidates in the
     /// same call that writes the article.
     @Default(<String>[]) List<String> newsletterNameSuggestions,
+
+    /// The post this article expands (the Thursday card's "Expands
+    /// Wednesday's post"), or null when it was written from the week's best.
+    String? sourcePostId,
   }) = _WeeklyArticle;
 
   factory WeeklyArticle.fromJson(Map<String, dynamic> json) =>
@@ -124,8 +128,67 @@ abstract class ArticleState with _$ArticleState {
     @Default(false) bool isFirstArticle,
     @Default(1) int weekNumber,
     @Default(1) int season,
+
+    /// The post the article expands, when it is still there (additive).
+    ArticleSourceOption? source,
+
+    /// The posts it could expand instead — this week's and last week's that
+    /// went out or are approved, newest first ("Pick another post").
+    @Default(<ArticleSourceOption>[]) List<ArticleSourceOption> sourceOptions,
   }) = _ArticleState;
 
   factory ArticleState.fromJson(Map<String, dynamic> json) =>
       _$ArticleStateFromJson(json);
 }
+
+/// One post an article can expand (the web's `ArticleSourceOption`).
+@freezed
+abstract class ArticleSourceOption with _$ArticleSourceOption {
+  const ArticleSourceOption._();
+
+  const factory ArticleSourceOption({
+    required String postId,
+    required int weekNumber,
+    @Default(0) int dayIndex,
+
+    /// 'Mon' … 'Sun'.
+    @Default('') String day,
+    @Default('') String title,
+
+    /// The reach the user logged for it, or null.
+    int? impressions,
+    @Default('') String status,
+  }) = _ArticleSourceOption;
+
+  factory ArticleSourceOption.fromJson(Map<String, dynamic> json) =>
+      _$ArticleSourceOptionFromJson(json);
+}
+
+/// "Mon's post", or "last Fri's post" for a post of the week before (the
+/// web's `sourceDayLabel`).
+String sourceDayLabel(ArticleSourceOption s, int weekNumber) =>
+    '${s.weekNumber < weekNumber ? 'last ' : ''}${s.day}’s post';
+
+/// "1,240 impressions you logged", or null with nothing logged.
+String? loggedReachLine(int? impressions) {
+  if (impressions == null || impressions < 0) return null;
+  final String n = impressions.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (Match m) => ',',
+  );
+  return '$n impression${impressions == 1 ? '' : 's'} you logged';
+}
+
+/// "Expands Mon’s post — 1,240 impressions you logged" / "… — the most
+/// specific story" (the web's `expandsLine`).
+String expandsLine(ArticleSourceOption s, int weekNumber) =>
+    'Expands ${sourceDayLabel(s, weekNumber)} — '
+    '${loggedReachLine(s.impressions) ?? 'the most specific story'}';
+
+/// One row of "Pick another post": "Wed · How I cut the report to one page ·
+/// 980 impressions you logged" (the web's `sourceOptionLabel`).
+String sourceOptionLabel(ArticleSourceOption o, int weekNumber) => <String>[
+  o.weekNumber < weekNumber ? 'Last ${o.day}' : o.day,
+  o.title.isEmpty ? 'Untitled post' : o.title,
+  loggedReachLine(o.impressions) ?? 'no reach logged',
+].join(' · ');

@@ -442,6 +442,8 @@ class PlannerController extends _$PlannerController {
     int slotIndex,
     SlotImageMode mode, {
     bool consent = false,
+    int? variant,
+    String? posterStyle,
   }) => _noted(
     slotIndex,
     SlotWork.image,
@@ -458,6 +460,8 @@ class PlannerController extends _$PlannerController {
               dayIndex: slotIndex,
               mode: mode,
               consent: consent,
+              variant: variant,
+              posterStyle: posterStyle,
             );
         _note(
           slotIndex,
@@ -477,6 +481,37 @@ class PlannerController extends _$PlannerController {
         };
         if (line == null) rethrow;
         throw PlannerActionFailure(code: e.code, message: line);
+      } finally {
+        _refreshSlot(plan, slotIndex);
+      }
+    },
+  );
+
+  /// "No image · Text only" on the image step, or back. Calls no model.
+  /// Rethrows [PlannerActionFailure].
+  Future<bool> setTextOnly(int slotIndex, bool textOnly) => _noted(
+    slotIndex,
+    SlotWork.image,
+    fallback: 'Could not change the image choice.',
+    () async {
+      final WeekPlan plan = _requirePlan(slotIndex);
+      final ({int week, int season})? asked = _weekOnScreen();
+      try {
+        final bool on = await ref
+            .read(plannerRepositoryProvider)
+            .setSlotTextOnly(
+              weekNumber: plan.weekNumber,
+              season: plan.season,
+              dayIndex: slotIndex,
+              textOnly: textOnly,
+            );
+        _note(
+          slotIndex,
+          SlotWork.image,
+          on ? 'This post goes out as text only.' : 'Pick the image for it.',
+          week: asked,
+        );
+        return on;
       } finally {
         _refreshSlot(plan, slotIndex);
       }

@@ -556,6 +556,8 @@ class ApiPlannerRepository implements PlannerRepository {
     required int dayIndex,
     required SlotImageMode mode,
     bool consent = false,
+    int? variant,
+    String? posterStyle,
   }) => _action(() async {
     final response = await _client.post<Map<String, dynamic>>(
       ApiPaths.plannerImage,
@@ -565,6 +567,8 @@ class ApiPlannerRepository implements PlannerRepository {
         'dayIndex': dayIndex,
         'mode': mode.wire,
         if (consent) 'consent': true,
+        if (variant != null && variant > 0) 'variant': variant,
+        'posterStyle': ?posterStyle,
       },
     );
     final Map<String, dynamic> data =
@@ -574,6 +578,69 @@ class ApiPlannerRepository implements PlannerRepository {
       throw const PlannerActionFailure(code: 'FAILED');
     }
     return SlotImageMade(imageUrl: url, kindUsed: data['kindUsed'] as String?);
+  });
+
+  @override
+  Future<bool> setSlotTextOnly({
+    required int weekNumber,
+    required int season,
+    required int dayIndex,
+    required bool textOnly,
+  }) => _action(() async {
+    final response = await _client.put<Map<String, dynamic>>(
+      ApiPaths.plannerImage,
+      data: <String, dynamic>{
+        'weekNumber': weekNumber,
+        'season': season,
+        'dayIndex': dayIndex,
+        'textOnly': textOnly,
+      },
+    );
+    return response.data?['textOnly'] == true;
+  });
+
+  @override
+  Future<void> initWeekPlan() => _action(() async {
+    final response = await _client.post<Map<String, dynamic>>(
+      ApiPaths.aiInitWeekPlan,
+    );
+    final Map<String, dynamic>? data = response.data;
+    if (data != null && data['ok'] == false) {
+      throw PlannerActionFailure(
+        code: 'FAILED',
+        message:
+            data['error'] as String? ?? 'Failed to generate your content plan.',
+      );
+    }
+  });
+
+  @override
+  Future<ArticleWritten> writeArticle({
+    required int weekNumber,
+    required int season,
+    bool force = false,
+    String? sourcePostId,
+  }) => _action(() async {
+    final response = await _client.post<Map<String, dynamic>>(
+      ApiPaths.writeArticle,
+      data: <String, dynamic>{
+        'weekNumber': weekNumber,
+        'season': season,
+        if (force) 'force': true,
+        'sourcePostId': ?sourcePostId,
+      },
+    );
+    final Map<String, dynamic> data =
+        response.data ?? const <String, dynamic>{};
+    final Object? article = data['article'];
+    if (article is! Map<String, dynamic>) {
+      throw const PlannerActionFailure(code: 'FAILED');
+    }
+    return ArticleWritten(
+      article: WeeklyArticle.fromJson(article),
+      firstComment: data['firstComment'] as String?,
+      written: data['written'] == true,
+    );
   });
 
   @override
@@ -1153,9 +1220,34 @@ class FakePlannerRepository implements PlannerRepository {
         // stored, so both flows are walkable end to end against the fake.
         scheduledFor: _articleScheduledFor,
         publishedAt: _articlePublishedAt,
+        sourcePostId: _articleSourcePostId,
       ),
+      source: _sampleSources
+          .where((ArticleSourceOption o) => o.postId == _articleSourcePostId)
+          .firstOrNull,
+      sourceOptions: _sampleSources,
     );
   }
+
+  /// Sample posts the mock article can expand ("Pick another post").
+  static const List<ArticleSourceOption> _sampleSources = <ArticleSourceOption>[
+    ArticleSourceOption(
+      postId: 'mock-post-wed',
+      weekNumber: 3,
+      dayIndex: 2,
+      day: 'Wed',
+      title: 'Sample: the handoff nobody documents',
+      impressions: 412,
+      status: 'published',
+    ),
+    ArticleSourceOption(
+      postId: 'mock-post-mon',
+      weekNumber: 3,
+      day: 'Mon',
+      title: 'Sample: three steps to a cleaner brief',
+      status: 'published',
+    ),
+  ];
 
   @override
   Future<String> fetchArticleBody({int? week, int? season}) async {
@@ -1296,6 +1388,8 @@ class FakePlannerRepository implements PlannerRepository {
     required int dayIndex,
     required SlotImageMode mode,
     bool consent = false,
+    int? variant,
+    String? posterStyle,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 900));
     final PlanSlot slot = _slotAt(dayIndex);
@@ -1320,13 +1414,68 @@ class FakePlannerRepository implements PlannerRepository {
         message: 'Tick the box to send your photo to OpenAI first.',
       );
     }
-    const String url = 'https://picsum.photos/seed/plexaverse-slot/1080/1350';
+    final String url =
+        'https://picsum.photos/seed/plexaverse-slot-${variant ?? 0}/1080/1350';
     _replaceSlot(
       dayIndex,
-      (PlanSlot s) => s.copyWith(previewImageUrl: url, fullImageUrl: url),
+      (PlanSlot s) => s.copyWith(
+        previewImageUrl: url,
+        fullImageUrl: url,
+        textOnly: false,
+        posterStyle: posterStyle ?? s.posterStyle,
+      ),
     );
-    return const SlotImageMade(imageUrl: url, kindUsed: 'ai_poster');
+    return SlotImageMade(
+      imageUrl: url,
+      kindUsed: mode == SlotImageMode.card ? 'template' : 'ai_poster',
+    );
   }
+
+  @override
+  Future<bool> setSlotTextOnly({
+    required int weekNumber,
+    required int season,
+    required int dayIndex,
+    required bool textOnly,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    _replaceSlot(
+      dayIndex,
+      (PlanSlot s) => textOnly
+          ? s.copyWith(
+              textOnly: true,
+              previewImageUrl: null,
+              fullImageUrl: null,
+            )
+          : s.copyWith(textOnly: false),
+    );
+    return textOnly;
+  }
+
+  /// The mock's first plan exists from the start; asking again is a no-op,
+  /// as on the server.
+  @override
+  Future<void> initWeekPlan() async {
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+  }
+
+  @override
+  Future<ArticleWritten> writeArticle({
+    required int weekNumber,
+    required int season,
+    bool force = false,
+    String? sourcePostId,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    _articleSourcePostId = sourcePostId ?? _articleSourcePostId;
+    return ArticleWritten(
+      article: _articleNow().copyWith(sourcePostId: _articleSourcePostId),
+      written: true,
+    );
+  }
+
+  /// The post the sample article expands, once one is picked.
+  String? _articleSourcePostId;
 
   @override
   Future<NewsStatus> fetchNewsStatus() async =>

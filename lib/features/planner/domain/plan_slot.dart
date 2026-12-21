@@ -184,6 +184,10 @@ abstract class PlanSlot with _$PlanSlot {
 
     /// "No image · Text only" was chosen for this day.
     @JsonKey(fromJson: _boolOrFalse) @Default(false) bool textOnly,
+
+    /// A company page's poster style for this day (`professional`, `anime`,
+    /// … — the web's `lib/poster-style.ts`), or null for the page's default.
+    @JsonKey(fromJson: _stringOrNull) String? posterStyle,
   }) = _PlanSlot;
 
   factory PlanSlot.fromJson(Map<String, dynamic> json) =>
@@ -325,6 +329,11 @@ abstract class PlannerState with _$PlannerState {
     String? upcomingTopic,
     String? upcomingPhase,
     String? upcomingTitle,
+
+    /// The image step's defaults (additive, 21 Dec 2026): who gets an AI
+    /// poster and in which style. Go through [imageDefaults].
+    @JsonKey(name: 'imageDefaults', fromJson: _mapOrNull, toJson: _passThrough)
+    Map<String, dynamic>? rawImageDefaults,
   }) = _PlannerState;
 
   factory PlannerState.fromJson(Map<String, dynamic> json) =>
@@ -332,4 +341,35 @@ abstract class PlannerState with _$PlannerState {
 
   /// This week exists and has content.
   bool get isGenerated => plan != null;
+
+  /// The image step's defaults; a personal account in the default style
+  /// when the server (an older one) sent none.
+  PlannerImageDefaults get imageDefaults =>
+      PlannerImageDefaults.fromJson(rawImageDefaults);
+}
+
+/// The planner image step's defaults (the web's `PlannerImageDefaults`):
+/// AI posters are for company pages only; with the admin switch
+/// `company_auto_ai_poster` off a company page is offered its poster but
+/// defaults to the designed card.
+class PlannerImageDefaults {
+  const PlannerImageDefaults({
+    this.companyPage = false,
+    this.defaultPosterStyle = 'professional',
+    this.aiPosterByDefault = false,
+  });
+
+  factory PlannerImageDefaults.fromJson(Map<String, dynamic>? json) =>
+      PlannerImageDefaults(
+        companyPage: json?['companyPage'] == true,
+        defaultPosterStyle: switch (json?['defaultPosterStyle']) {
+          final String s when s.isNotEmpty => s,
+          _ => 'professional',
+        },
+        aiPosterByDefault: json?['aiPosterByDefault'] == true,
+      );
+
+  final bool companyPage;
+  final String defaultPosterStyle;
+  final bool aiPosterByDefault;
 }

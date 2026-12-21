@@ -44,6 +44,7 @@ _PlanSlot _$PlanSlotFromJson(Map<String, dynamic> json) => _PlanSlot(
   rawIdea: _mapOrNull(json['idea']),
   structureName: _stringOrNull(json['structureName']),
   textOnly: json['textOnly'] == null ? false : _boolOrFalse(json['textOnly']),
+  posterStyle: _stringOrNull(json['posterStyle']),
 );
 
 Map<String, dynamic> _$PlanSlotToJson(_PlanSlot instance) => <String, dynamic>{
@@ -74,6 +75,7 @@ Map<String, dynamic> _$PlanSlotToJson(_PlanSlot instance) => <String, dynamic>{
   'idea': _passThrough(instance.rawIdea),
   'structureName': instance.structureName,
   'textOnly': instance.textOnly,
+  'posterStyle': instance.posterStyle,
 };
 
 const _$SlotStatusEnumMap = {
@@ -118,6 +120,7 @@ _PlannerState _$PlannerStateFromJson(Map<String, dynamic> json) =>
       upcomingTopic: json['upcomingTopic'] as String?,
       upcomingPhase: json['upcomingPhase'] as String?,
       upcomingTitle: json['upcomingTitle'] as String?,
+      rawImageDefaults: _mapOrNull(json['imageDefaults']),
     );
 
 Map<String, dynamic> _$PlannerStateToJson(_PlannerState instance) =>
@@ -128,4 +131,5 @@ Map<String, dynamic> _$PlannerStateToJson(_PlannerState instance) =>
       'upcomingTopic': instance.upcomingTopic,
       'upcomingPhase': instance.upcomingPhase,
       'upcomingTitle': instance.upcomingTitle,
+      'imageDefaults': _passThrough(instance.rawImageDefaults),
     };
