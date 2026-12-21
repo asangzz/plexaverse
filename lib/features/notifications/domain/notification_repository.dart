@@ -20,11 +20,16 @@ class NotificationsUnavailable implements Exception {
 abstract class NotificationRepository {
   /// Register this device's FCM token for push delivery
   /// (`POST /notifications/devices`). Idempotent on the server — re-sending
-  /// the same token just refreshes its last-seen timestamp.
-  Future<void> registerDevice(String token, {String platform});
+  /// the same token just refreshes its last-seen timestamp, and a token
+  /// another account registered on this phone moves to this one.
+  Future<void> registerDevice(
+    String token, {
+    String platform,
+    String? appVersion,
+  });
 
-  /// Unregister an FCM token (`DELETE /notifications/devices?token=`).
-  /// Unknown tokens are a no-op server-side.
+  /// Unregister an FCM token (`DELETE /notifications/devices`, body
+  /// `{ token }`). Unknown tokens are a no-op server-side.
   Future<void> unregisterDevice(String token);
 
   /// Live foreground pushes. FCM `onMessage` (mapped off the platform adapter)
@@ -54,7 +59,6 @@ abstract class NotificationRepository {
   /// Marks every notification read.
   Future<void> markAllRead();
 }
-
 
 /// One page of the server-side inbox.
 class NotificationPage {

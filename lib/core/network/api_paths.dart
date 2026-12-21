@@ -686,10 +686,12 @@ class ApiPaths {
   static const String linkedInReshare = '/linkedin/posts/reshare';
 
   // ── Notifications ───────────────────────────────────────────────────────
-  // NOTE: there is no device-registration endpoint. The old client POSTed to
-  // `/notifications/devices` on every launch and 404ed silently. Push cannot
-  // work until that route is added server-side.
   static const String notifications = '/notifications';
+
+  /// POST `{ token, platform, appVersion? }` registers this install's FCM
+  /// token; DELETE `{ token }` removes it (22 Dec 2026). 503 NOT_READY until
+  /// the server's push_devices migration runs — the caller stays silent.
+  static const String notificationDevices = '/notifications/devices';
   static const String notificationsUnreadCount = '/notifications/unread-count';
   static const String notificationsMarkAllRead = '/notifications/mark-all-read';
 

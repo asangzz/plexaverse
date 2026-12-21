@@ -15,11 +15,9 @@ import 'core/platform/notifications_service.dart';
 import 'core/responsive/screen_util_init.dart';
 import 'core/security/jailbreak_detector.dart';
 import 'core/storage/media_cache_sweeper.dart';
-import 'core/storage/session_store.dart';
 import 'core/sync/sync_engine.dart';
 import 'core/tenant/catalogue.dart';
 import 'core/tenant/tenant_controller.dart';
-import 'features/notifications/application/push_registration.dart';
 
 /// Single boot path for every flavor. Each `main_<flavor>.dart` is a one-liner
 /// `Future<void> main() => bootstrap(env: Env.<flavor>);` — the flavor selects
@@ -89,13 +87,8 @@ Future<void> _startApp(Env env) async {
   // failure doesn't surface as an unhandled zone error.
   unawaited(_runMediaCacheSweep(container));
 
-  // Push registration — fire-and-forget, gated on Firebase being ready and a
-  // restored session (auto-login). `register()` is itself best-effort (a null
-  // FCM token or missing config no-ops), but we skip it entirely when signed
-  // out so a signed-out device never registers. The FCM background handler is
-  // already wired above; foreground pushes surface via the in-app overlay,
-  // bridged by NotificationIngestor (materialised inside PushRegistration).
-  if (firebaseReady) unawaited(_registerPushIfSignedIn(container));
+  // Push registration runs from PlexaverseApp, which listens to the auth
+  // gate: at boot when a session is restored and on every sign-in.
 
   runApp(
     UncontrolledProviderScope(
@@ -111,24 +104,6 @@ Future<void> _startApp(Env env) async {
   );
 }
 
-/// Registers this device for push when a session was restored at boot. Skips
-/// the whole path when signed out so a signed-out device never registers.
-/// Best-effort — swallows its own failures (a flaky network or absent Firebase
-/// config must never block boot).
-Future<void> _registerPushIfSignedIn(ProviderContainer container) async {
-  try {
-    final token = await container.read(sessionStoreProvider).activeAccessToken();
-    if (token == null || token.isEmpty) return;
-    await container.read(pushRegistrationProvider.notifier).register();
-  } on Object catch (error, stack) {
-    container.read(appLoggerProvider).warn(
-          'Push registration at boot failed',
-          error: error,
-          stackTrace: stack,
-        );
-  }
-}
-
 Future<void> _runMediaCacheSweep(ProviderContainer container) async {
   // Disk cleanup runs in the background; both the provider materialisation
   // (MediaCache.create → secure storage + path_provider) and the sweep pass
@@ -139,7 +114,9 @@ Future<void> _runMediaCacheSweep(ProviderContainer container) async {
     final sweeper = await container.read(mediaCacheSweeperProvider.future);
     await sweeper.sweep();
   } on Object catch (error, stack) {
-    container.read(appLoggerProvider).warn(
+    container
+        .read(appLoggerProvider)
+        .warn(
           'Media cache sweep failed at boot',
           error: error,
           stackTrace: stack,

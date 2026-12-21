@@ -25,6 +25,7 @@ class MockNotificationRepository implements NotificationRepository {
   Future<void> registerDevice(
     String token, {
     String platform = 'android',
+    String? appVersion,
   }) async {}
 
   @override
@@ -136,30 +137,38 @@ class ApiNotificationRepository implements NotificationRepository {
   Future<void> markAllRead() =>
       _client.post<Map<String, dynamic>>(ApiPaths.notificationsMarkAllRead);
 
-  // Both of these intentionally do nothing.
-  //
-  // The mobile API has NO device-registration endpoint. These used to POST and
-  // DELETE against `/notifications/devices`, which meant every launch fired a
-  // request that 404ed — swallowed by the caller's best-effort catch, so the
-  // app looked like it had push registered when it never did.
-  //
-  // Push notifications cannot work until that route is added server-side. Doing
-  // nothing is the honest behaviour until then; a silent 404 per launch is not.
+  /// Best-effort: the caller ([PushRegistration]) swallows every failure,
+  /// including the 503 NOT_READY a server without the push_devices table
+  /// answers, so a push that cannot be set up never surfaces as an error.
   @override
   Future<void> registerDevice(
     String token, {
     String platform = 'android',
-  }) async {}
+    String? appVersion,
+  }) => _client.post<Map<String, dynamic>>(
+    ApiPaths.notificationDevices,
+    data: <String, dynamic>{
+      'token': token,
+      'platform': platform,
+      'appVersion': ?appVersion,
+    },
+  );
 
   @override
-  Future<void> unregisterDevice(String token) async {}
+  Future<void> unregisterDevice(String token) =>
+      _client.delete<Map<String, dynamic>>(
+        ApiPaths.notificationDevices,
+        data: <String, dynamic>{'token': token},
+      );
 
   @override
   Stream<AppNotification> get incoming => _push.incomingMessages.map(fromPush);
 
-  /// Maps a foreground [PushMessage] to an [AppNotification]. The FCM payload
-  /// carries the in-app deep link in `data['route']` (RULINGS #15) and the
-  /// product category in `data['type']`. Public for testing the mapping.
+  /// Maps a foreground [PushMessage] to an [AppNotification]. The server's
+  /// FCM payload carries the notice's WEB link in `data['link']` (resolved
+  /// like an inbox row's, `resolveNotificationLink`; `data['route']` is read
+  /// for older payloads) and the notice's type in `data['type']`. Public for
+  /// testing the mapping.
   static AppNotification fromPush(PushMessage m) {
     return AppNotification(
       id: m.id ?? 'push-${clock.now().microsecondsSinceEpoch}',
@@ -168,7 +177,7 @@ class ApiNotificationRepository implements NotificationRepository {
       category: NotificationCategoryX.fromWire(m.data['type']),
       createdAt: clock.now(),
       read: false,
-      route: m.data['route'],
+      route: pushLinkOf(m),
       // Kept as sent: a push in the server's own types ('warning', 'error')
       // still says the notice needs doing.
       type: m.data['type'],
@@ -192,3 +201,13 @@ final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
     ref.watch(dioClientProvider),
   );
 });
+
+/// The link a push carries: the server's `data.link` (the notice's web path),
+/// else a legacy `data.route`; null when empty.
+String? pushLinkOf(PushMessage m) {
+  for (final String key in const <String>['link', 'route']) {
+    final String? v = m.data[key]?.trim();
+    if (v != null && v.isNotEmpty) return v;
+  }
+  return null;
+}

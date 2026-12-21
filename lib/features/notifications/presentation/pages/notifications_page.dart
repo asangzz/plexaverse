@@ -10,11 +10,13 @@ import '../../../../core/router/zave_routes.dart';
 import '../../../../core/storage/app_database.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../application/notification_controllers.dart';
+import '../../application/push_registration.dart';
 import '../../domain/notification_models.dart' show NoticeStatus;
 import '../../../../core/ui/widgets/open_link.dart';
 import '../notification_links.dart';
 import '../notification_visuals.dart';
 import '../widgets/notification_card.dart';
+import '../widgets/push_alerts_card.dart';
 
 /// Read notices stay under Updates for this long (the web's
 /// UPDATES_READ_DAYS).
@@ -220,8 +222,16 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                     status: statusOf(shown[i]),
                   ),
                 ],
-              // Live extras, after the board's list: clearing the inbox, and
-              // the debug "simulate" the drawer always had.
+              // Live extras, after the board's list: the web's push opt-in
+              // (only while push is off and can be turned on), clearing the
+              // inbox, and the debug "simulate" the drawer always had.
+              if (PushAlertsCard.showsFor(
+                ref.watch(pushSettingControllerProvider).value,
+                dismissed: ref.watch(pushCardDismissedProvider),
+              )) ...<Widget>[
+                const SizedBox(height: 18),
+                const PushAlertsCard(),
+              ],
               if (all.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 18),
                 Center(

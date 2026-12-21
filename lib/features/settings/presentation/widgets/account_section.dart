@@ -26,6 +26,7 @@ import '../../domain/settings_repository.dart';
 import 'settings_page_kit.dart';
 import 'settings_section.dart';
 import '../../../guides/presentation/widgets/app_settings_rows.dart';
+import '../../../notifications/presentation/widgets/push_setting_row.dart';
 
 /// The boards' red: the destructive control's edge and words.
 const Color _deleteLine = Color(0x8CFF5A5F);
@@ -544,13 +545,8 @@ class _GoogleSignInRowState extends ConsumerState<_GoogleSignInRow> {
   }
 }
 
-/// **Notifications** — the App board's "On this phone".
-///
-/// The web subscribes the browser to Web Push. The app's equivalent is an FCM
-/// device token, and there is **no route to register one**: `api_paths.dart`
-/// records that the previous client POSTed to `/notifications/devices` on every
-/// launch and 404ed silently every time. So this states the position instead
-/// of drawing the board's switch over something that cannot be switched.
+/// **Notifications** — the App board's "On this phone": this phone's push
+/// switch (the web's `PushRow`) and Vibration.
 class NotificationsSection extends StatelessWidget {
   const NotificationsSection({super.key});
 
@@ -558,22 +554,11 @@ class NotificationsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return const SettingsSection(
       title: 'On this phone',
-      lead: 'Approvals, your lesson reminder and replies to your comments.',
+      lead: 'These are kept on this phone. Your other devices have their own.',
       boxed: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          UnavailableNote(
-            title: 'Push is not wired up yet',
-            message:
-                'Post-approval and daily-mission alerts cannot reach this '
-                'device until the API can register it. Your in-app '
-                'notifications list still works, and approvals keep arriving '
-                'on your approval channel.',
-          ),
-          SizedBox(height: 12),
-          VibrationSettingRow(),
-        ],
+        children: <Widget>[PushSettingRow(), VibrationSettingRow()],
       ),
     );
   }
