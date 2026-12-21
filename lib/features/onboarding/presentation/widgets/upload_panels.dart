@@ -3,6 +3,7 @@ import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/platform/image_picking.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../settings/domain/settings_repository.dart';
 import '../../domain/cv_read_failure.dart';
@@ -57,6 +58,154 @@ class UploadPanel extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The screenshot step (the web's `ImageDropzone`, landing skin): the
+/// dashed area adds screenshots — "N of 5 added" once there are some — a row
+/// of 64px thumbnails, each with a remove button whose 44px target overhangs
+/// its corner, then "Choose files" / "Analyse my style" in white and a ghost
+/// "Skip". Nothing is sent until "Analyse my style".
+class ScreenshotsPanel extends StatelessWidget {
+  const ScreenshotsPanel({
+    required this.shots,
+    required this.onPick,
+    required this.onRemove,
+    required this.onAnalyse,
+    required this.onSkip,
+    super.key,
+  });
+
+  final List<PickedImage> shots;
+  final VoidCallback? onPick;
+  final ValueChanged<int> onRemove;
+  final VoidCallback? onAnalyse;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool none = shots.isEmpty;
+    return OnboardingPanel(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+      gap: 16,
+      children: <Widget>[
+        DropArea(
+          icon: OnboardingGlyphs.image,
+          title: none ? 'Choose screenshots' : '${shots.length} of 5 added',
+          hint: 'PNG / JPG · up to 5 images',
+          onTap: shots.length >= 5 ? null : onPick,
+        ),
+        if (!none)
+          Semantics(
+            container: true,
+            label: 'Screenshots added',
+            child: SizedBox(
+              height: 64 + 12 + 4,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.only(top: 12, right: 12, bottom: 4),
+                itemCount: shots.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: (BuildContext context, int i) =>
+                    _Shot(shot: shots[i], onRemove: () => onRemove(i)),
+              ),
+            ),
+          ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          runSpacing: 12,
+          children: <Widget>[
+            PrimaryButton(
+              label: none ? 'Choose files' : 'Analyse my style',
+              icon: LandingIcons.sparkle,
+              onPressed: none ? onPick : onAnalyse,
+            ),
+            GhostButton(
+              label: 'Skip',
+              icon: OnboardingGlyphs.skip,
+              onPressed: onSkip,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One chosen screenshot: the 64px thumbnail, and its remove button drawn
+/// 24px at the corner with a 44px target.
+class _Shot extends StatelessWidget {
+  const _Shot({required this.shot, required this.onRemove});
+
+  final PickedImage shot;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 64,
+      height: 64,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0x1AFFFFFF)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Semantics(
+                image: true,
+                label: shot.name,
+                child: Image.memory(
+                  shot.bytes,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) =>
+                      const ColoredBox(color: LandingColors.glass),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: -12,
+            top: -12,
+            child: LandingPressable(
+              onTap: onRemove,
+              semanticLabel: 'Remove ${shot.name}',
+              builder: (BuildContext context, bool pressed) => SizedBox(
+                width: LandingSize.hit,
+                height: LandingSize.hit,
+                child: Center(
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: LandingColors.black,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0x66FFFFFF)),
+                    ),
+                    child: ExcludeSemantics(
+                      child: Text(
+                        '×',
+                        style: LandingType.body(
+                          14,
+                          weight: FontWeight.w700,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -16,11 +16,11 @@ const String kDiscoverStepDetail =
 /// ## The two paths
 ///
 /// ```
-/// personal: welcome → (brand) → connect → (state) → plan → cvUpload ─┬──────────────→ styleChoice ┬→ styleScreenshots ┬→ discover → finish → levelsIntro
-///                                                                      └→ currentRole ─┘            └→ styleWrite ───────┘
-///                                                                         (CV skipped)
+/// personal: welcome → (brand) → connect → (state) → plan → cvUpload ─┬──────────────→ styleWrite ┬────────────────────→ discover → finish → levelsIntro
+///                                                                      └→ currentRole ─┘           └→ styleScreenshots ─┘
+///                                                                         (CV skipped)       ("Upload screenshots instead")
 ///
-/// company:  welcome → (brand) → connect → (state) → plan → companyPage → companyLogo → posterStyle → companyDoc ┬──────────────────→ styleChoice → …
+/// company:  welcome → (brand) → connect → (state) → plan → companyPage → companyLogo → posterStyle → companyDoc ┬──────────────────→ styleWrite → …
 ///                                                                                                                 └→ companyDetails ─┘
 ///                                                                                                          (doc skipped or too thin)
 /// ```
@@ -114,8 +114,9 @@ enum OnboardingStep {
   /// Company only: the details the document did not supply.
   companyDetails,
 
-  /// How the voice is captured: screenshots, or a written sample.
-  styleChoice,
+  /// Screenshots of the user's own posts: the written sample's quiet way
+  /// round ("Upload screenshots instead"). Optional — skipping falls back to
+  /// the written sample.
   styleScreenshots,
 
   /// The written sample. No skip — it is the last place the voice can be
@@ -159,54 +160,11 @@ enum OnboardingStep {
     OnboardingStep.brand ||
     OnboardingStep.connect ||
     OnboardingStep.currentRole ||
-    OnboardingStep.styleChoice ||
     OnboardingStep.levelsIntro => OnboardingLane.reply,
     OnboardingStep.finish =>
       finaliseError ? OnboardingLane.reply : OnboardingLane.panel,
     _ => OnboardingLane.panel,
   };
-
-  /// The web's `progressPct`.
-  ///
-  /// Each path counts only its own milestones; the branch steps report the
-  /// milestone they belong to, so the bar neither jumps nor stalls on them.
-  /// Never below 5%, so step one still looks like progress. [brandStep] is
-  /// whether the brand question is asked at all — a step that is never shown
-  /// must not hold back the bar.
-  int progressPercent({required bool company, required bool brandStep}) {
-    final List<OnboardingStep> order = <OnboardingStep>[
-      OnboardingStep.welcome,
-      if (brandStep) OnboardingStep.brand,
-      OnboardingStep.connect,
-      OnboardingStep.plan,
-      if (company) ...const <OnboardingStep>[
-        OnboardingStep.companyPage,
-        OnboardingStep.companyLogo,
-        OnboardingStep.posterStyle,
-        OnboardingStep.companyDoc,
-      ] else
-        OnboardingStep.cvUpload,
-      OnboardingStep.styleChoice,
-      OnboardingStep.finish,
-      OnboardingStep.levelsIntro,
-    ];
-    final OnboardingStep resolved = switch (this) {
-      // Part of the plan step's turn: not a step for everyone, so it never
-      // moves the bar on its own (the web's `resolvedStep`).
-      OnboardingStep.billingState => OnboardingStep.plan,
-      // Not asked of everyone: it never moves the bar on its own.
-      OnboardingStep.adult => OnboardingStep.welcome,
-      OnboardingStep.styleScreenshots ||
-      OnboardingStep.styleWrite ||
-      OnboardingStep.discover => OnboardingStep.styleChoice,
-      OnboardingStep.companyDetails => OnboardingStep.companyDoc,
-      OnboardingStep.currentRole => OnboardingStep.cvUpload,
-      _ => this,
-    };
-    final int idx = order.indexOf(resolved);
-    final int pct = ((idx + 1) / order.length * 100).round();
-    return pct < 5 ? 5 : pct;
-  }
 
   /// What Plexa says on entering this step, verbatim from the web.
   ///
@@ -218,12 +176,17 @@ enum OnboardingStep {
   /// the region has been read (see `OnboardingChatController.planAsk`).
   /// Nor [billingState]: whether it is asked at all depends on the region and
   /// on what is on record (see `OnboardingChatController.billingStateAsk`).
+  ///
+  /// [learnsFromPosts]: the user agreed to Plexa reading their existing
+  /// LinkedIn posts (`style_learning`); only then does the connect line
+  /// promise to learn from them.
   List<String> botLines({
     required String firstName,
     required bool company,
+    bool learnsFromPosts = false,
   }) => switch (this) {
     OnboardingStep.welcome => <String>[
-      "Hey $firstName — I'm Plexa. A few questions, then I write and publish "
+      'Hey $firstName — I’m Plexa. A few questions, then I write and publish '
           'your LinkedIn posts. Ready?',
     ],
     OnboardingStep.adult => <String>[
@@ -239,7 +202,9 @@ enum OnboardingStep {
     OnboardingStep.connect => <String>[
       company
           ? 'Connect LinkedIn so I can load the company pages you manage.'
-          : "I'll publish on your behalf and learn from your existing posts.",
+          : learnsFromPosts
+          ? 'I’ll publish on your behalf and learn from your existing posts.'
+          : 'I’ll publish on your behalf.',
     ],
     OnboardingStep.billingState => const <String>[],
     OnboardingStep.plan => const <String>[],
@@ -247,12 +212,12 @@ enum OnboardingStep {
     // The only step with two lines: the second is a procedure the user has to
     // leave the app to follow, and nothing in the dock can carry it.
     OnboardingStep.cvUpload => <String>[
-      'Your LinkedIn PDF gives me your headline, skills and experience — so '
-          'the posts sound like you.',
-      'On LinkedIn: your profile → "More" → "Save to PDF".',
+      'Your LinkedIn PDF (or your CV) gives me your headline, skills and '
+          'experience — so the posts sound like you.',
+      'On LinkedIn: your profile → “More” → “Save to PDF”.',
     ],
     OnboardingStep.currentRole => <String>[
-      "What's your current role? It sets the plan I build for you.",
+      'What’s your current role? It sets the plan I build for you.',
     ],
     OnboardingStep.companyLogo => <String>[
       'Your logo goes on every poster I generate.',
@@ -265,21 +230,20 @@ enum OnboardingStep {
           'specific.',
     ],
     OnboardingStep.companyDetails => const <String>[],
-    OnboardingStep.styleChoice => <String>[
-      'Now your voice — so posts read like you wrote them.',
-    ],
     OnboardingStep.styleScreenshots => <String>[
       "Posts you wrote yourself — I'll read the tone and rhythm.",
     ],
     OnboardingStep.styleWrite => <String>[
-      "I do need this one — it's what makes every post sound like you.",
+      'Write 2–3 sentences about your work, the way you’d post them. Any '
+          'topic is fine. I use it to match your tone in every post I write '
+          'for you.',
     ],
     OnboardingStep.discover => const <String>[
       kDiscoverStepQuestion,
       kDiscoverStepDetail,
     ],
     OnboardingStep.finish => <String>[
-      "That's everything, $firstName. Building your roadmap now…",
+      'That’s everything, $firstName. Building your roadmap now…',
     ],
     // The shared words: the web says the same, word for word.
     OnboardingStep.levelsIntro => kLevelsIntroLines,

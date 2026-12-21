@@ -21,6 +21,8 @@ import 'package:plexaverse/features/onboarding/domain/onboarding_repository.dart
 import 'package:plexaverse/features/onboarding/presentation/widgets/plan_panel.dart';
 import 'package:plexaverse/features/pricing/data/pricing_repositories.dart';
 import 'package:plexaverse/features/pricing/domain/pricing_repository.dart';
+import 'package:plexaverse/features/settings/data/settings_repositories.dart';
+import 'package:plexaverse/features/settings/domain/settings_repository.dart';
 
 /// The onboarding runs in the web's order, on both paths.
 ///
@@ -323,6 +325,7 @@ void main() {
     UpiAppProbe? probe,
     AdultDeclarationRepository? adult,
     FinishDraftStore? drafts,
+    SettingsRepository? settings,
   }) async {
     sheet = _Sheet();
     container = ProviderContainer(
@@ -340,6 +343,8 @@ void main() {
         if (adult != null)
           adultDeclarationRepositoryProvider.overrideWithValue(adult),
         if (drafts != null) finishDraftStoreProvider.overrideWithValue(drafts),
+        if (settings != null)
+          settingsRepositoryProvider.overrideWithValue(settings),
       ],
     );
     addTearDown(container.dispose);
@@ -385,6 +390,30 @@ void main() {
     expect(state().step, OnboardingStep.connect);
   });
 
+  testWidgets('under 18: deleting asks for the password only when the '
+      'server does, then says the account is deleted', (
+    WidgetTester tester,
+  ) async {
+    final _PasswordGate settings = _PasswordGate();
+    await open(
+      tester,
+      adult: FakeAdultDeclarationRepository(declared: false),
+      settings: settings,
+    );
+    await act(tester, () => chat().acknowledgeWelcome());
+    await act(tester, () => chat().sayUnder18());
+
+    await act(tester, () => chat().deleteAccountUnder18());
+    expect(state().accountDeleted, isFalse);
+    expect(state().deleteNeedsPassword, isTrue);
+    expect(state().deleteError, 'Password required to confirm deletion.');
+
+    await act(tester, () => chat().deleteAccountUnder18(password: 'pw'));
+    expect(settings.passwords, <String>['', 'pw']);
+    expect(state().accountDeleted, isTrue);
+    expect(state().deletingAccount, isFalse);
+  });
+
   testWidgets('an unreadable PDF is its own card, and the role can be typed '
       'instead', (WidgetTester tester) async {
     await open(tester, onboarding: const _UnreadableCv());
@@ -425,7 +454,6 @@ void main() {
       await act(tester, () => chat().startPlan());
       await act(tester, () => chat().skipCv());
       await act(tester, () => chat().pickRole('Software Engineer'));
-      await act(tester, () => chat().chooseWrite());
       await act(tester, () => chat().switchToScreenshots());
 
       expect(visited.sublist(visited.length - 2), <OnboardingStep>[
@@ -448,7 +476,6 @@ void main() {
     await act(tester, () => chat().startPlan());
     await act(tester, () => chat().skipCv());
     await act(tester, () => chat().pickRole('Software Engineer'));
-    await act(tester, () => chat().chooseWrite());
     await act(
       tester,
       () => chat().submitVoiceSample(
@@ -466,7 +493,6 @@ void main() {
       OnboardingStep.plan,
       OnboardingStep.cvUpload,
       OnboardingStep.currentRole,
-      OnboardingStep.styleChoice,
       OnboardingStep.styleWrite,
       OnboardingStep.discover,
       OnboardingStep.finish,
@@ -502,8 +528,21 @@ void main() {
     await act(tester, () => chat().saveBillingState('27'));
     await act(tester, () => chat().startPlan());
     await act(tester, () => chat().uploadCv());
-    await act(tester, () => chat().chooseScreenshots());
-    await act(tester, () => chat().uploadScreenshots());
+    // The box first; its screenshots are the quiet way round it.
+    await act(tester, () => chat().switchToScreenshots());
+    // Chosen, then removed, then chosen again: nothing is sent until
+    // "Analyse my style".
+    await act(tester, () => chat().pickScreenshots());
+    expect(state().styleShots, isNotEmpty);
+    expect(visited.last, OnboardingStep.styleScreenshots);
+    while (state().styleShots.isNotEmpty) {
+      chat().removeScreenshot(0);
+    }
+    await act(tester, () => chat().analyseScreenshots());
+    expect(state().step, OnboardingStep.styleScreenshots);
+    await act(tester, () => chat().pickScreenshots());
+    await act(tester, () => chat().analyseScreenshots());
+    expect(state().styleShots, isEmpty);
     await act(tester, () => chat().discoverDone(shown: true));
 
     expect(visited, <OnboardingStep>[
@@ -512,7 +551,7 @@ void main() {
       OnboardingStep.billingState,
       OnboardingStep.plan,
       OnboardingStep.cvUpload,
-      OnboardingStep.styleChoice,
+      OnboardingStep.styleWrite,
       OnboardingStep.styleScreenshots,
       OnboardingStep.discover,
       OnboardingStep.finish,
@@ -546,7 +585,6 @@ void main() {
           website: 'acme.in',
         ),
       );
-      await act(tester, () => chat().skipScreenshots());
       await act(
         tester,
         () => chat().submitVoiceSample(
@@ -565,7 +603,6 @@ void main() {
         OnboardingStep.posterStyle,
         OnboardingStep.companyDoc,
         OnboardingStep.companyDetails,
-        OnboardingStep.styleChoice,
         OnboardingStep.styleWrite,
         OnboardingStep.finish,
         OnboardingStep.levelsIntro,
@@ -620,7 +657,7 @@ void main() {
     // No XP promise: connecting pays nothing since wallet XP was retired.
     expect(
       lines.last,
-      "I'll publish on your behalf and learn from your existing posts.",
+      'I’ll publish on your behalf and learn from your existing posts.',
     );
 
     await act(tester, () => chat().connectLinkedin());
@@ -846,7 +883,6 @@ void main() {
       await act(tester, () => chat().startPlan());
       await act(tester, () => chat().skipCv());
       await act(tester, () => chat().pickRole('Data analyst'));
-      await act(tester, () => chat().chooseWrite());
       await act(
         tester,
         () => chat().submitVoiceSample(
@@ -1279,4 +1315,25 @@ void main() {
       expect(state().step, OnboardingStep.plan);
     });
   });
+}
+
+/// A password account: the first erasure without one is refused, as the
+/// server's PASSWORD_REQUIRED.
+class _PasswordGate extends FakeSettingsRepository {
+  final List<String> passwords = <String>[];
+
+  @override
+  Future<List<String>> deleteAccount({required String password}) async {
+    passwords.add(password);
+    if (password.isEmpty) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/user/account'),
+        error: const ValidationFailure(
+          message: 'Password required to confirm deletion.',
+          errorCode: 'PASSWORD_REQUIRED',
+        ),
+      );
+    }
+    return const <String>[];
+  }
 }

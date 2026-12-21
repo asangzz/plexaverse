@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../../core/platform/image_picking.dart';
 import '../../pricing/domain/plan_offer.dart';
 import '../domain/cv_read_failure.dart';
 import '../domain/onboarding_repository.dart';
@@ -33,6 +34,10 @@ abstract class OnboardingChatState with _$OnboardingChatState {
     /// swaps the composer for the typing hint — wiping what the user typed and
     /// asking them to retry into an emptied box.
     @Default('') String voiceDraft,
+
+    /// The screenshots chosen on the screenshot step, not yet sent — shown
+    /// as thumbnails with a remove button until "Analyse my style".
+    @Default(<PickedImage>[]) List<PickedImage> styleShots,
     @Default(false) bool isFinalising,
 
     /// The 18+ step: the declaration is being saved.
@@ -44,6 +49,21 @@ abstract class OnboardingChatState with _$OnboardingChatState {
     /// Said "I'm under 18": setup stops and the panel offers deletion,
     /// log-out, or "I chose this by mistake". Nothing is recorded.
     @Default(false) bool under18,
+
+    /// Under 18: the account is being deleted from the confirm sheet.
+    @Default(false) bool deletingAccount,
+
+    /// Under 18: why the last deletion did not go, in one sentence.
+    String? deleteError,
+
+    /// Under 18: the server asked for the account's password, so the confirm
+    /// sheet shows "Your Plexaverse password" (the web's needsPassword).
+    @Default(false) bool deleteNeedsPassword,
+
+    /// Under 18: the account is deleted — "Your account is deleted." over
+    /// everything, and one way out. Signed out only from there, so the
+    /// screen is seen.
+    @Default(false) bool accountDeleted,
 
     /// The LinkedIn PDF that could not be used, shown as its own card with
     /// "Choose another file" and "Type my role instead".
@@ -60,6 +80,12 @@ abstract class OnboardingChatState with _$OnboardingChatState {
     /// whose browser hand-off fails (the app's LinkedIn redirect depends on a
     /// portal setting the web does not) behind a step they cannot pass.
     @Default(false) bool connectFailed,
+
+    /// The user said yes to Plexa reading their existing LinkedIn posts
+    /// (`style_learning`, asked at sign-up). The connect line promises that
+    /// learning only then; while the ledger loads, or cannot be read, it says
+    /// the shorter line — the web's `learnsFromPosts`.
+    @Default(false) bool learnsFromPosts,
 
     /// The connected LinkedIn profile's name, for the web's
     /// "Connected as {name}" line.

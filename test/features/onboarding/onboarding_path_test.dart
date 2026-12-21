@@ -3,53 +3,13 @@ import 'package:plexaverse/features/contest/domain/levels_words.dart';
 import 'package:plexaverse/features/onboarding/domain/onboarding_answers.dart';
 import 'package:plexaverse/features/onboarding/domain/onboarding_inputs.dart';
 import 'package:plexaverse/features/onboarding/domain/onboarding_step.dart';
+import 'package:plexaverse/features/onboarding/presentation/widgets/onboarding_progress.dart';
 
 /// The onboarding's pure parts: the progress bar, the company-document gaps,
 /// and the one write that ends it. The step ORDER is pinned by
 /// onboarding_flow_test.dart, which drives the controller end to end.
 void main() {
-  /// The milestones each path counts — the web's `progressPct` order lists,
-  /// with the brand question only while the company brand is open.
-  List<OnboardingStep> path({required bool company, required bool brand}) =>
-      <OnboardingStep>[
-        OnboardingStep.welcome,
-        if (brand) OnboardingStep.brand,
-        OnboardingStep.connect,
-        OnboardingStep.plan,
-        if (company) ...<OnboardingStep>[
-          OnboardingStep.companyPage,
-          OnboardingStep.companyLogo,
-          OnboardingStep.posterStyle,
-          OnboardingStep.companyDoc,
-        ] else
-          OnboardingStep.cvUpload,
-        OnboardingStep.styleChoice,
-        OnboardingStep.finish,
-        // The web's order lists end on `levels-intro` (24 Nov 2026).
-        OnboardingStep.levelsIntro,
-      ];
-
-  const List<(bool, bool)> variants = <(bool, bool)>[
-    (false, false),
-    (false, true),
-    (true, false),
-    (true, true),
-  ];
-
   group('progress', () {
-    test('every path reaches 100% on the levels intro, its last step', () {
-      for (final (bool c, bool b) in variants) {
-        expect(
-          OnboardingStep.levelsIntro.progressPercent(company: c, brandStep: b),
-          100,
-        );
-        expect(
-          OnboardingStep.finish.progressPercent(company: c, brandStep: b),
-          lessThan(100),
-        );
-      }
-    });
-
     test('the levels intro says the web’s words, and answers with a chip', () {
       expect(
         OnboardingStep.levelsIntro.botLines(firstName: 'Riya', company: false),
@@ -58,62 +18,18 @@ void main() {
       expect(OnboardingStep.levelsIntro.lane(), OnboardingLane.reply);
     });
 
-    test('matches the web: (index + 1) / path length, never below 5%', () {
-      for (final (bool c, bool b) in variants) {
-        final List<OnboardingStep> steps = path(company: c, brand: b);
-        for (int i = 0; i < steps.length; i++) {
-          final int expected = ((i + 1) / steps.length * 100).round();
-          expect(
-            steps[i].progressPercent(company: c, brandStep: b),
-            expected < 5 ? 5 : expected,
-            reason: '${steps[i]} on company=$c brand=$b',
-          );
-        }
+    test('the writing voice is one part: the box, or its screenshots', () {
+      // The web's stepAfterProfile (30 Nov 2026): the box straight away, no
+      // "screenshots or a sample?" question before it.
+      for (final OnboardingStep s in <OnboardingStep>[
+        OnboardingStep.styleScreenshots,
+        OnboardingStep.styleWrite,
+      ]) {
+        expect(onboardingProgress(s).part, 6);
+        expect(onboardingProgress(s).label, 'Writing voice');
       }
-    });
-
-    test('a branch step reports the milestone it belongs to', () {
-      // The web's resolvedStep: the bar neither jumps nor stalls on them.
-      expect(
-        OnboardingStep.currentRole.progressPercent(
-          company: false,
-          brandStep: false,
-        ),
-        OnboardingStep.cvUpload.progressPercent(
-          company: false,
-          brandStep: false,
-        ),
-      );
-      expect(
-        OnboardingStep.companyDetails.progressPercent(
-          company: true,
-          brandStep: false,
-        ),
-        OnboardingStep.companyDoc.progressPercent(
-          company: true,
-          brandStep: false,
-        ),
-      );
-      for (final (bool c, bool b) in variants) {
-        // The State is part of the plan's turn: asked of India buyers only,
-        // so it never moves the bar on its own (the web's resolvedStep).
-        expect(
-          OnboardingStep.billingState.progressPercent(company: c, brandStep: b),
-          OnboardingStep.plan.progressPercent(company: c, brandStep: b),
-        );
-        for (final OnboardingStep s in <OnboardingStep>[
-          OnboardingStep.styleScreenshots,
-          OnboardingStep.styleWrite,
-        ]) {
-          expect(
-            s.progressPercent(company: c, brandStep: b),
-            OnboardingStep.styleChoice.progressPercent(
-              company: c,
-              brandStep: b,
-            ),
-          );
-        }
-      }
+      expect(onboardingProgress(OnboardingStep.discover).percent, 86);
+      expect(onboardingProgress(OnboardingStep.finish).percent, 100);
     });
   });
 

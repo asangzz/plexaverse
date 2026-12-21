@@ -11,8 +11,6 @@ import '../../../pricing/domain/billing_state.dart';
 import '../../../settings/application/settings_controllers.dart';
 import '../../../settings/domain/settings_entities.dart';
 import '../../../settings/presentation/widgets/gstin_section.dart';
-import '../../../settings/presentation/widgets/account_section.dart'
-    show confirmDeleteAccount;
 import '../../application/onboarding_chat_controller.dart';
 import '../../application/onboarding_controller.dart';
 import '../../domain/onboarding_repository.dart';
@@ -28,6 +26,7 @@ import '../widgets/role_picker.dart';
 import '../../../discover/presentation/widgets/discover_onboarding_panel.dart';
 import '../widgets/step_panels.dart';
 import '../widgets/tone_panel.dart';
+import '../widgets/under18_delete.dart';
 import '../widgets/upload_panels.dart';
 
 /// The onboarding chat — header, thread and band — the conversational setup
@@ -174,12 +173,27 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) => Column(
           children: <Widget>[
-            OnboardingHeader(
-              lead: widget.lead,
-              progress: onboardingProgress(chat.step),
-              onLogout: _confirmLogout,
-            ),
-            if (chat.finishLater)
+            // Deleted: over everything, header included — the chat behind
+            // belongs to an account that is gone.
+            if (!chat.accountDeleted)
+              OnboardingHeader(
+                lead: widget.lead,
+                progress: onboardingProgress(chat.step),
+                onLogout: _confirmLogout,
+              ),
+            if (chat.accountDeleted)
+              Expanded(
+                // The web signs out to its landing; the app's signed-out
+                // start is its own.
+                child: SafeArea(
+                  bottom: false,
+                  child: AccountDeletedScreen(
+                    onLeave: () =>
+                        ref.read(signOutControllerProvider.notifier).signOut(),
+                  ),
+                ),
+              )
+            else if (chat.finishLater)
               Expanded(
                 child: FinishLaterScreen(
                   onLogout: () =>
@@ -198,7 +212,7 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
                   reply: reply,
                 ),
               ),
-            if (panel && !chat.finishLater)
+            if (panel && !chat.finishLater && !chat.accountDeleted)
               OnboardingBand(
                 screenHeight: constraints.maxHeight,
                 tall: chat.step == OnboardingStep.plan,
@@ -242,7 +256,7 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
           // First person, because it answers the greeting's "Ready?" — and
           // because it is echoed verbatim as the user's own bubble.
           ReplyChip(
-            label: "I'm ready",
+            label: 'I’m ready',
             icon: OnboardingGlyphs.rocket,
             onTap: controller.acknowledgeWelcome,
           ),
@@ -267,27 +281,6 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
         hint: hint,
         face: laneFace,
         onPick: (String role) => controller.pickRole(role),
-      ),
-      OnboardingStep.styleChoice => ReplyLane(
-        hint: hint,
-        face: laneFace,
-        chips: <Widget>[
-          ReplyChip(
-            label: 'Upload screenshots',
-            icon: OnboardingGlyphs.image,
-            onTap: () => controller.chooseScreenshots(),
-          ),
-          ReplyChip(
-            label: 'Write a sample',
-            icon: OnboardingGlyphs.pen,
-            onTap: () => controller.chooseWrite(),
-          ),
-          ReplySkipChip(
-            label: 'No screenshots handy',
-            icon: OnboardingGlyphs.skip,
-            onTap: () => controller.skipScreenshots(),
-          ),
-        ],
       ),
       // How the levels work has been said (the web's LEVELS_INTRO, word for
       // word); the one reply goes to Level 1, and the published rules open
@@ -373,7 +366,7 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
       OnboardingStep.adult =>
         chat.under18
             ? Under18Panel(
-                onDelete: () => confirmDeleteAccount(context, ref),
+                onDelete: () => showUnder18DeleteSheet(context),
                 // Nothing to keep: setup stops here, so no "are you sure".
                 onLogout: () =>
                     ref.read(signOutControllerProvider.notifier).signOut(),
@@ -472,12 +465,13 @@ class _OnboardingChatBodyState extends ConsumerState<OnboardingChatBody> {
         doc: chat.answers.companyDoc,
         onSubmit: controller.submitCompanyDetails,
       ),
-      OnboardingStep.styleScreenshots => UploadPanel(
-        icon: OnboardingGlyphs.image,
-        title: 'Choose screenshots',
-        hint: 'PNG / JPG · up to 5 images',
-        onPick: () => controller.uploadScreenshots(),
-        skipLabel: 'Skip',
+      OnboardingStep.styleScreenshots => ScreenshotsPanel(
+        shots: chat.styleShots,
+        onPick: () => controller.pickScreenshots(),
+        onRemove: controller.removeScreenshot,
+        onAnalyse: chat.isBotTyping
+            ? null
+            : () => controller.analyseScreenshots(),
         onSkip: () => controller.skipScreenshots(),
       ),
       // Still no skip — deliberate. This is the last place the user's own
@@ -516,6 +510,7 @@ List<String> _askLines(OnboardingChatState chat) => switch (chat.step) {
   _ => chat.step.botLines(
     firstName: chat.firstName ?? 'there',
     company: chat.answers.isCompany,
+    learnsFromPosts: chat.learnsFromPosts,
   ),
 };
 
