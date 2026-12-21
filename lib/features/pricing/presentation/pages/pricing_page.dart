@@ -42,10 +42,10 @@ import '../../../settings/presentation/widgets/gstin_section.dart';
 ///   mandate's own monthly price and the server's line; "you are here" and
 ///   the next debit are the server's figures for this account
 ///   (`GET /contest/consistency` → `price`), shown only with the reward
-///   switched on. The web also draws it beside an autopay OFFER with a
-///   reward; this app's offer does not carry that field yet, so an account
-///   without a mandate is told one price and no ladder. Everyone else reads
-///   that one plan pays for the AI features.
+///   switched on. With no mandate it is drawn beside an autopay OFFER that
+///   carries the reward (`tokenOffer.consistencyReward`), priced from the
+///   offer's own plan price, as the web does. Everyone else reads that one
+///   plan pays for the AI features.
 /// - Billing words: no XP, level or game words on this page.
 ///
 /// ## How a plan is bought
@@ -145,9 +145,25 @@ class PricingPage extends ConsumerWidget {
         ? null
         : offerFor(personal);
     final bool liveMandate = autopayLive && personal != null;
+    // Beside an autopay OFFER that carries the reward (`tokenOffer.
+    // consistencyReward`, only while it applies to this account) as the web
+    // does: the same list, priced from the offer's own plan price.
+    final PlanOffer? autopayOffer =
+        personalOffer != null && personalOffer.recurring ? personalOffer : null;
+    final TokenOfferReward? offerReward = autopayOffer?.consistencyReward;
     final ConsistencyRewardStatus? reward =
         liveMandate && (mandate?.consistencyReward?.live ?? false)
         ? mandate!.consistencyReward
+        : !autopayLive && offerReward != null
+        ? ConsistencyRewardStatus(
+            live: true,
+            consented: offerReward.consented,
+            staleConsent: offerReward.staleConsent,
+            minDays: offerReward.minDays,
+            thresholdPct: offerReward.thresholdPct > 0
+                ? offerReward.thresholdPct
+                : null,
+          )
         : null;
     final AsyncValue<ConsistencyView>? consistency = reward == null
         ? null
@@ -167,9 +183,11 @@ class PricingPage extends ConsumerWidget {
         view.state == ConsistencyState.measuring &&
         view.percent != null;
     final int? monthlyPaise = mandate?.monthlyPaise;
-    final num? basePrice = monthlyPaise != null
-        ? monthlyPaise / 100
-        : prices?.subscriptionAmountInr[PricingPlan.personal.id];
+    final num? basePrice =
+        autopayOffer?.price ??
+        (monthlyPaise != null
+            ? monthlyPaise / 100
+            : prices?.subscriptionAmountInr[PricingPlan.personal.id]);
     final List<_Rung> rungs = reward == null || basePrice == null
         ? const <_Rung>[]
         : _ladder(
@@ -211,6 +229,7 @@ class PricingPage extends ConsumerWidget {
           price: view.price,
           consented: reward.consented,
           switchLabel: switchLabel,
+          registered: autopayLive,
         ),
       if (rungs.isNotEmpty) _PriceLadder(rungs: rungs),
       for (final PricingPlan plan in plans)
@@ -589,12 +608,16 @@ class _MeterCard extends StatelessWidget {
     required this.price,
     required this.consented,
     required this.switchLabel,
+    this.registered = true,
   });
 
   final int percent;
   final ConsistencyPrice? price;
   final bool consented;
   final String? switchLabel;
+
+  /// A UPI AutoPay mandate is running (Settings → Billing has the switch).
+  final bool registered;
 
   @override
   Widget build(BuildContext context) {
@@ -693,7 +716,8 @@ class _MeterCard extends StatelessWidget {
     if (label == null) return null;
     if (consented) return Text('“$label” is on.', style: _line);
     return Text(
-      '“$label” is off, so a month is the plan price. Switch it on in '
+      '“$label” is off, so a month is the plan price. '
+      '${registered ? 'Switch it on in ' : 'Set up UPI AutoPay, then switch it on in '}'
       'Settings → Billing.',
       style: _line,
     );
