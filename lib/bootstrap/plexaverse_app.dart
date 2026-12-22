@@ -18,8 +18,10 @@ import '../core/theme/zave/zave_theme.dart';
 import '../core/ui/widgets/in_app_notification_overlay.dart';
 import '../core/ui/widgets/offline_overlay.dart';
 import '../core/ui/widgets/open_link.dart';
+import '../features/notifications/application/notification_controllers.dart';
 import '../features/notifications/application/push_registration.dart';
 import '../features/notifications/presentation/notification_links.dart';
+import '../features/notifications/presentation/open_notice_route.dart';
 import '../l10n/gen/app_localizations.dart';
 
 // The biometric app-lock lives in the auth feature slice (feature-auth.md):
@@ -81,10 +83,16 @@ class _PlexaverseAppState extends ConsumerState<PlexaverseApp>
       },
       fireImmediately: true,
     );
+    // Foreground pushes: hold a listener on the ingestor for the app's whole
+    // life. Riverpod 3 pauses a provider nobody listens to, and a `ref.read`
+    // is not a listen — the ingestor (and its FCM onMessage subscription)
+    // sat paused, so a push that arrived with the app open showed no banner
+    // and never reached the inbox (found on a phone, 22 Dec 2026).
+    ref.listenManual<void>(notificationIngestorProvider, (_, _) {});
     // Push: register this install whenever a session starts — the one
-    // restored at boot and every sign-in after. `register()` asks the OS
-    // nothing and sends the token only when this phone's switch is on and
-    // notifications are already allowed; sign-out unregisters first
+    // restored at boot and every sign-in after. `register()` shows the OS
+    // prompt once per install (owner, 22 Dec 2026) and sends the token once
+    // notifications are allowed and this phone's switch is on; sign-out unregisters first
     // (SignOutController). Best-effort and silent throughout.
     ref.listenManual<AsyncValue<AuthGate>>(authGateProvider, (
       _,
@@ -221,7 +229,7 @@ class _PlexaverseAppState extends ConsumerState<PlexaverseApp>
               onOpen: (String route, String title) {
                 switch (resolveNotificationLink(route, title: title)) {
                   case NoticeInApp(route: final String inApp):
-                    router.push(inApp);
+                    openNoticeRoute(router, inApp);
                   case NoticeOnWeb(:final String url):
                     unawaited(openLinkKeepingClipboard(ref, url));
                   case NoticeNowhere():

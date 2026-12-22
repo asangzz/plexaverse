@@ -6,7 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../responsive/screen_util.dart';
 import '../../theme/app_spacing.dart';
-import '../../theme/zave/zave.dart';
+import '../../theme/landing/landing_tokens.dart';
+import '../../theme/landing/landing_type.dart';
 import '../app_icons.dart';
 import '../zave/zave_press.dart';
 
@@ -95,7 +96,7 @@ class InAppNotificationOverlay extends ConsumerStatefulWidget {
 
 class _InAppNotificationOverlayState
     extends ConsumerState<InAppNotificationOverlay> {
-  static const Duration _visibleFor = Duration(seconds: 4);
+  static const Duration _visibleFor = Duration(seconds: 6);
   Timer? _autoDismiss;
   String? _shownId;
 
@@ -212,19 +213,23 @@ class _NotificationBanner extends StatelessWidget {
         // because it arrives unbidden over whatever the user was reading.
         child: ZavePress(
           child: Material(
-            // The kit's card surface, not `scheme.surface` on an elevation.
-            // Zave builds depth from fills and hairlines; a Material shadow
-            // over a dark ground reads as a smudge rather than a lift.
+            // The profile's plan card (LandingPanel lavender, radius 28), owner
+            // 22 Dec 2026: the old glass card was see-through over whatever
+            // page sat under it, so the words could not be read.
             color: Colors.transparent,
-            child: DecoratedBox(
-              decoration: ZaveSurface.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Ink(
+              decoration: BoxDecoration(
+                gradient: LandingSurfaces.lavender,
+                borderRadius: BorderRadius.circular(28),
+              ),
               child: InkWell(
                 onTap: onTap,
                 child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md.w,
-                    vertical: AppSpacing.md.h,
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
                   child: Semantics(
                     liveRegion: true,
                     child: Row(
@@ -232,7 +237,7 @@ class _NotificationBanner extends StatelessWidget {
                         Icon(
                           AppIcons.notifications,
                           size: _iconSize.r,
-                          color: ZaveColors.white,
+                          color: LandingColors.lavenderInk,
                         ),
                         SizedBox(width: AppSpacing.md.w),
                         Expanded(
@@ -244,16 +249,25 @@ class _NotificationBanner extends StatelessWidget {
                                 notification.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: ZaveType.label,
+                                // The plan card's title and line (profile_plan_card).
+                                style: LandingType.display(
+                                  18,
+                                  em: -0.02,
+                                  color: LandingColors.lavenderInk,
+                                ),
                               ),
                               if (notification.body != null &&
                                   notification.body!.isNotEmpty) ...<Widget>[
-                                SizedBox(height: AppSpacing.xxs.h),
+                                const SizedBox(height: 2),
                                 Text(
                                   notification.body!,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: ZaveType.bodyMuted,
+                                  style: LandingType.body(
+                                    14,
+                                    height: 1.5,
+                                    color: LandingColors.lavenderInk,
+                                  ),
                                 ),
                               ],
                             ],
