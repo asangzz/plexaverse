@@ -9,123 +9,31 @@ import '../../domain/time_zones.dart';
 import 'settings_page_kit.dart';
 import 'settings_section.dart';
 
-/// **Time zone** and **Daily mission time** — the App board's time zone
-/// (chosen from every zone, as the web's `TimezoneField`), and when the daily
-/// mission arrives.
+/// **Time zone** — the App screen's time zone (chosen from every zone, as the
+/// web's `TimezoneField`).
 ///
-/// ## Why there is no cadence here any more
+/// ## Why there is no mission time and no cadence here
 ///
-/// This screen used to offer POSTS PER WEEK (3 / 5 / 7) and PUBLISHING DAYS
-/// (a Sun–Sat picker). Both wrote real columns. Neither changed anything.
+/// The web's App screen dropped its "Mission Schedule": it has handed out no
+/// daily missions since 12 Nov 2026 (components/settings/screens/
+/// AppSettings.tsx). The app follows the web, so the "Daily mission time" row
+/// is not drawn either. The stored `preferredTime` is left as it is — the
+/// field, its API and the write are untouched; only the row is gone.
 ///
-/// `preferredDays` is validated by the zod schema, stored on
-/// `UserPreferences`, and **read by nothing** — no scheduler, no planner, no
-/// publish path. The week's shape comes from `WEEK_SHAPE`, which is fixed.
-///
-/// `postsPerWeek` is read in exactly one place, `generateWeekPlan`'s
-/// maintenance mode, and that is now a no-op: the kept set is
-/// `postingDays().slice(0, 3)` and the week has two post days, so a cap of
-/// three blanks nothing. The field is NOT dead — `season.service` still sets
-/// it to 3 when a user picks the maintenance path at the end of a season, and
-/// if the week ever regains a fourth posting day the cap bites again. What was
-/// wrong was letting someone set it HERE, where it reads as a promise about
-/// how often they will post.
-///
-/// The web has no cadence UI at all; it captures these at onboarding and never
-/// shows them again. So this is not mobile losing something the web has — it
-/// is mobile no longer offering a choice the product cannot honour, which is
-/// the thing the alignment work exists to fix.
-///
-/// What is left is live: `preferredTime` feeds the publish time, the chain
-/// fire time, the daily mission and the calendar event.
-class CadenceSection extends ConsumerStatefulWidget {
+/// POSTS PER WEEK and PUBLISHING DAYS were dropped earlier: `preferredDays`
+/// is read by nothing, and `postsPerWeek` only by the planner's maintenance
+/// mode, which a two-post week makes a no-op. The web has no cadence UI.
+class CadenceSection extends StatelessWidget {
   const CadenceSection({required this.preferences, super.key});
 
   final UserPreferences preferences;
 
   @override
-  ConsumerState<CadenceSection> createState() => _CadenceSectionState();
-}
-
-class _CadenceSectionState extends ConsumerState<CadenceSection> {
-  /// The picked time, unsaved. A form draft like the text fields in the
-  /// sections either side of this one — it means nothing until Save, and
-  /// backing out is how you discard it.
-  late TimeOfDay _time = _parseTime(widget.preferences.preferredTime);
-
-  static TimeOfDay _parseTime(String raw) {
-    final List<String> parts = raw.split(':');
-    final int? hour = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
-    final int? minute = parts.length > 1 ? int.tryParse(parts[1]) : null;
-    // A malformed stored value must not crash the screen; 09:00 is the
-    // server's own default.
-    if (hour == null || minute == null || hour > 23 || minute > 59) {
-      return const TimeOfDay(hour: 9, minute: 0);
-    }
-    return TimeOfDay(hour: hour, minute: minute);
-  }
-
-  static String _formatTime(TimeOfDay time) =>
-      '${time.hour.toString().padLeft(2, '0')}:'
-      '${time.minute.toString().padLeft(2, '0')}';
-
-  Future<void> _pickTime() async {
-    // Material's own picker. The kit has no time picker, and building one
-    // would be a large surface with no web counterpart to align to.
-    final TimeOfDay? picked = await showTimePicker(
-      context: context,
-      initialTime: _time,
-    );
-    if (picked != null && mounted) setState(() => _time = picked);
-  }
-
-  Future<void> _save() async {
-    final String? failure = await ref
-        .read(settingsWriteControllerProvider.notifier)
-        .saveMissionTime(_formatTime(_time));
-    if (!mounted) return;
-    showSettingsMessage(context, failure ?? 'Schedule updated.');
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final bool saving = ref.watch(
-      settingsWriteControllerProvider.select(
-        (Set<String> open) => open.contains(SettingsWrite.missionTime),
-      ),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        SettingsSection(
-          title: 'Time zone',
-          boxed: false,
-          child: _TimeZoneField(saved: widget.preferences.timezone),
-        ),
-        SizedBox(height: SettingsSection.gap),
-        SettingsSection(
-          title: 'Daily mission time',
-          lead: 'When should your mission directive hit your inbox?',
-          boxed: false,
-          child: Row(
-            children: <Widget>[
-              GhostButton(
-                label: _formatTime(_time),
-                icon: LandingIcons.clock,
-                semanticLabel: 'Daily mission time, ${_formatTime(_time)}',
-                onPressed: _pickTime,
-              ),
-              const Spacer(),
-              PrimaryButton(
-                label: saving ? 'Saving…' : 'Save',
-                busy: saving,
-                onPressed: saving ? null : _save,
-              ),
-            ],
-          ),
-        ),
-      ],
+    return SettingsSection(
+      title: 'Time zone',
+      boxed: false,
+      child: _TimeZoneField(saved: preferences.timezone),
     );
   }
 }
@@ -146,6 +54,37 @@ class AutoPostSection extends ConsumerWidget {
 
   final UserPreferences preferences;
 
+  /// The web's AutoPostSection: on at once; off only after "Pause
+  /// auto-post?" — then the line that says what happened.
+  Future<void> _apply(BuildContext context, WidgetRef ref, bool next) async {
+    if (!next) {
+      final bool ok = await showLandingConfirm(
+        context,
+        title: 'Pause auto-post?',
+        description:
+            'Plexa stops writing your planned posts. Nothing already written '
+            'is deleted.',
+        confirmLabel: 'Yes, pause',
+        cancelLabel: 'Keep it on',
+      );
+      if (!ok || !context.mounted) return;
+    }
+    await ref.read(preferencesControllerProvider.notifier).setAutoPost(next);
+    if (!context.mounted) return;
+    final bool? now = ref
+        .read(preferencesControllerProvider)
+        .value
+        ?.autoPostEnabled;
+    showSettingsMessage(
+      context,
+      now != next
+          ? 'Could not change auto-post. Try again.'
+          : next
+          ? 'On. Your next planned post will be ready the day before.'
+          : 'Paused. Turn it back on any time.',
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool enabled = preferences.autoPostEnabled;
@@ -158,12 +97,11 @@ class AutoPostSection extends ConsumerWidget {
         child: SettingsSwitchRow(
           title: 'Write my planned posts for me',
           subtitle:
-              'Plexa writes each planned post the day before and sends it '
-              'for your approval.',
+              'Plexa writes each planned post the day before and sends it to '
+              'you for approval. Off stops it writing (and spending on AI) '
+              'until you turn it back on.',
           value: enabled,
-          onChanged: (bool next) => ref
-              .read(preferencesControllerProvider.notifier)
-              .setAutoPost(next),
+          onChanged: (bool next) => _apply(context, ref, next),
         ),
       ),
     );
@@ -173,9 +111,11 @@ class AutoPostSection extends ConsumerWidget {
 /// The web's `TimezoneField`: the saved zone, tapped to choose another from
 /// every zone the app knows; saved at once ("Saved — India (IST)").
 ///
-/// The web also offers "Use this device's time zone". Flutter reads the
-/// phone's zone only as an abbreviation ("IST"), never an IANA name, so the
-/// app cannot offer it without a plugin; the list is the way to change it.
+/// "Use this device's time zone", as the web offers it, whenever the phone's
+/// zone can be named. Dart gives the phone's zone only as an abbreviation and
+/// an offset ("IST", +5:30), never an IANA name, so [deviceTimeZone] maps
+/// them to the one zone they fit — and offers nothing when they fit several
+/// (EST, CET …) rather than guess.
 class _TimeZoneField extends ConsumerWidget {
   const _TimeZoneField({required this.saved});
 
@@ -187,6 +127,11 @@ class _TimeZoneField extends ConsumerWidget {
       builder: (BuildContext _) => _TimeZoneSheet(saved: saved),
     );
     if (picked == null || picked == saved || !context.mounted) return;
+    await _save(context, ref, picked);
+  }
+
+  Future<void> _save(BuildContext context, WidgetRef ref, String zone) async {
+    final String picked = zone;
     final String? failure = await ref
         .read(settingsWriteControllerProvider.notifier)
         .saveTimezone(picked);
@@ -204,6 +149,22 @@ class _TimeZoneField extends ConsumerWidget {
     final String shown = saved.trim().isEmpty
         ? 'Choose your time zone'
         : timeZoneOption(saved);
+    final DateTime now = DateTime.now();
+    final String? device = deviceTimeZone(
+      abbreviation: now.timeZoneName,
+      offset: now.timeZoneOffset,
+    );
+    // The web shows the offer while the device's zone differs from the saved
+    // one; a saved alias of the same zone (Asia/Calcutta) counts as the same.
+    final String? detected =
+        device == null ||
+            sameTimeZoneNow(
+              saved,
+              abbreviation: now.timeZoneName,
+              offset: now.timeZoneOffset,
+            )
+        ? null
+        : device;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -262,6 +223,25 @@ class _TimeZoneField extends ConsumerWidget {
         const SettingsNote(
           'Your lesson reminder comes between 7 and 10 pm in this time zone.',
         ),
+        if (detected != null) ...<Widget>[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                'This device is on ${timeZoneOption(detected)}.',
+                style: LandingType.body(14, color: LandingColors.ink62),
+              ),
+              GhostButton(
+                label: 'Use this device’s time zone',
+                busy: saving,
+                onPressed: saving ? null : () => _save(context, ref, detected),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

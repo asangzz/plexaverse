@@ -15,6 +15,8 @@ import 'package:plexaverse/features/pricing/domain/pricing_repository.dart';
 import 'package:plexaverse/features/settings/application/settings_controllers.dart';
 import 'package:plexaverse/features/settings/domain/settings_repository.dart';
 import 'package:plexaverse/features/settings/presentation/widgets/billing_section.dart';
+import 'package:plexaverse/features/settings/presentation/widgets/tax_documents_list.dart'
+    show TaxDocumentSheet;
 
 /// Settings → Billing → Tax invoices (TOKEN_AUTOPAY_SPEC.md §5.9): the list
 /// `GET /api/mobile/v1/billing/invoices` sends, and one document's printable
@@ -587,9 +589,8 @@ void main() {
       );
     });
 
-    testWidgets('Download hands the page to the share sheet once it loads', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('Download hands the page straight to the share sheet — one '
+        'step, as the web\'s download link', (WidgetTester tester) async {
       final _Sharing sharing = _Sharing();
       await _pumpSection(
         tester,
@@ -604,6 +605,8 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(sharing.files.single.$1, 'PX-2627-000001.html');
+      // No document sheet on the way.
+      expect(find.byType(TaxDocumentSheet), findsNothing);
     });
 
     testWidgets('an unreadable list says so and tries again', (

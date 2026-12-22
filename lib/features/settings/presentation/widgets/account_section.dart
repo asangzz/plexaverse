@@ -18,7 +18,7 @@ import '../../../pricing/domain/consistency_reward.dart'
         kRewardNotOfferedLine;
 import '../../../profile/domain/public_profile_words.dart';
 import '../../application/account_extras_controller.dart';
-import '../../domain/account_extras.dart' show PastConcern;
+import '../../domain/account_extras.dart' show ConcernsRead, PastConcern;
 import '../../application/privacy_controller.dart';
 import '../../application/settings_controllers.dart';
 import '../../application/settings_write_controller.dart';
@@ -564,19 +564,37 @@ class NotificationsSection extends StatelessWidget {
   }
 }
 
-/// **Your data** — the DPDP rights surface.
+/// **Your data & consent** — the DPDP rights surface, as the web's
+/// `PrivacyDataPanel` draws it: five sections in its order — Your data &
+/// consent, Download your data, Nominate someone (India, or one on file),
+/// Raise a concern (with "Your concerns"), Delete your account.
 ///
-/// The web's `PrivacyDataPanel` is the surface users actually reach for
-/// consent, export, nomination, grievance and deletion (CLAUDE.md §12a). None
-/// of it has a mobile route. That is worth stating plainly rather than omitting
-/// the section: a data-protection right the user cannot find is, from their
-/// side, a right they do not have.
+/// [anchors] carry the web's `#consent`, `#export` and `#delete-account`, so
+/// the Settings home's "Download my data" and "Delete my account" land on
+/// their part, as the web's links do.
 class DataPrivacySection extends ConsumerStatefulWidget {
-  const DataPrivacySection({super.key});
+  const DataPrivacySection({this.anchors, super.key});
+
+  /// `consent`, `export`, `delete-account` → the key on that section.
+  final Map<String, GlobalKey>? anchors;
+
+  /// The parts a link can name (the web's ids).
+  static const Set<String> sections = <String>{
+    'consent',
+    'export',
+    'delete-account',
+  };
 
   @override
   ConsumerState<DataPrivacySection> createState() => _DataPrivacySectionState();
 }
+
+/// The web's SHARED_WITH_LINE (lib/privacy-region.ts), by privacy region.
+String sharedWithLine(String privacyRegion) => privacyRegion == 'INTL'
+    ? 'Everything we hold about you, what we do with it, and every company '
+          'we share it with — including our AI providers.'
+    : 'Everything we hold about you, what we do with it, and every company '
+          'we share it with — including the AI providers outside India.';
 
 /// Stateful only for `mounted`: every one of these flows crosses a dialog the
 /// user can sit in indefinitely, and the request state they used to carry now
@@ -588,15 +606,11 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
   }
 
   /// DPDP s14 — who may act for the user if they cannot act for themselves.
-  Future<void> _nominate() async {
+  /// [existing] pre-fills the sheet (the web's "Change").
+  Future<void> _nominate(Nominee? existing) async {
     final PrivacyController privacy = ref.read(
       privacyControllerProvider.notifier,
     );
-    // Null covers both "none on file" and "the read failed" — see the
-    // controller: a read that cannot be reached must not block the naming.
-    final Nominee? existing = await privacy.nomination();
-    if (!mounted) return;
-
     final Nominee? next = await LandingSheet.show<Nominee>(
       context,
       builder: (BuildContext ctx) => _NominationSheet(existing: existing),
@@ -604,7 +618,16 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
     if (next == null || !mounted) return;
 
     final String? failure = await privacy.saveNomination(next);
-    _say(failure ?? 'Saved. ${next.name} can act for you.');
+    if (failure == null) ref.invalidate(nomineeOnFileProvider);
+    _say(failure ?? 'Nomination saved.');
+  }
+
+  Future<void> _removeNominee() async {
+    final String? failure = await ref
+        .read(privacyControllerProvider.notifier)
+        .clearNomination();
+    if (failure == null) ref.invalidate(nomineeOnFileProvider);
+    _say(failure ?? 'Nomination removed.');
   }
 
   /// DPDP s13 — raise a concern, and report the deadline it carries.
@@ -620,13 +643,16 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
         .read(privacyControllerProvider.notifier)
         .raiseGrievance(category: entry.category, message: entry.message);
     if (days != null) ref.invalidate(pastConcernsProvider);
-    // The deadline comes from the server — it is stamped on the row, and
-    // quoting a constant here could promise a date the record disagrees with.
     _say(
       days == null
           ? "We couldn't submit that. Try again."
-          : 'Raised. We will respond within $days days.',
+          : 'Sent. We will come back to you.',
     );
+  }
+
+  Widget _anchored(String id, Widget child) {
+    final GlobalKey? key = widget.anchors?[id];
+    return key == null ? child : KeyedSubtree(key: key, child: child);
   }
 
   @override
@@ -635,10 +661,10 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
       consentControllerProvider,
     );
     final ConsentLedger? ledger = consents.value;
+    final Nominee? nominee = ref.watch(nomineeOnFileProvider).value;
+    // The web: offered in India; outside it, only while one is on file.
     final bool showNominee =
-        ledger == null ||
-        ledger.offersNominee ||
-        ref.watch(nomineeOnFileProvider).value != null;
+        ledger == null || ledger.offersNominee || nominee != null;
     // Watched, not read: this is the export's and the erasure's in-flight
     // state, and watching it is also what holds the autoDispose controller
     // open for the length of a request this screen started.
@@ -646,143 +672,290 @@ class _DataPrivacySectionState extends ConsumerState<DataPrivacySection> {
     // Whether Billing has the consistency reward's switch to send them to.
     final bool rewardOffered =
         ref.watch(autopayStatusProvider).value?.consistencyReward?.live == true;
+    final ConcernsRead? concerns = ref.watch(pastConcernsProvider).value;
+    final int responseDays = concerns?.responseDays ?? 30;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SettingsSection(
-          title: 'Your data & consent',
-          lead:
-              'What you have agreed to, everything we hold about you, and the '
-              'way out.',
-          padded: false,
-          child: switch (consents) {
-            AsyncError<ConsentLedger>() => Padding(
-              padding: const EdgeInsets.all(16),
-              child: SectionError(
-                boxed: false,
-                message: "We couldn't load your consent settings.",
-                onRetry: () => ref.invalidate(consentControllerProvider),
-              ),
-            ),
-            AsyncData<ConsentLedger>(:final ConsentLedger value) => Column(
+        // ── Consent ──────────────────────────────────────────────────────
+        _anchored(
+          'consent',
+          SettingsSection(
+            title: 'Your data & consent',
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                for (int i = 0; i < value.purposes.length; i++) ...<Widget>[
-                  if (i > 0) const SettingsDivider(),
-                  _ConsentRow(
-                    purpose: value.purposes[i],
-                    rewardOffered: rewardOffered,
-                    onWithdraw: _staleInContextGrant(value.purposes[i])
-                        ? () async {
-                            final String? failure = await ref
-                                .read(consentControllerProvider.notifier)
-                                .set(value.purposes[i].purpose, false);
-                            if (failure != null) _say(failure);
-                          }
-                        : null,
-                    // The shoutout and the public profile are switched ON
-                    // only on their own cards (the link, the handle and the
-                    // 18+ tick they need are given there; the server refuses
-                    // a grant from here). OFF works here like any other.
-                    onChanged:
-                        value.purposes[i].required_ ||
-                            _onlyOnItsCard(value.purposes[i])
-                        ? null
-                        : (bool next) async {
-                            final String? failure = await ref
-                                .read(consentControllerProvider.notifier)
-                                .set(value.purposes[i].purpose, next);
-                            if (failure != null) _say(failure);
-                          },
+                const SettingsPara(
+                  'What you have allowed us to do. Change any of it whenever '
+                  'you like — turning something off stops that processing.',
+                ),
+                if (ledger != null &&
+                    ledger.noticeVersion.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 4),
+                  SettingsNote(
+                    'Privacy notice version ${ledger.noticeVersion}',
                   ),
                 ],
+                const SizedBox(height: 8),
+                switch (consents) {
+                  AsyncError<ConsentLedger>() => SectionError(
+                    boxed: false,
+                    message: "We couldn't load your consent settings.",
+                    onRetry: () => ref.invalidate(consentControllerProvider),
+                  ),
+                  AsyncData<ConsentLedger>(:final ConsentLedger value) =>
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        for (
+                          int i = 0;
+                          i < value.purposes.length;
+                          i++
+                        ) ...<Widget>[
+                          if (i > 0) const SettingsDivider(),
+                          _ConsentRow(
+                            purpose: value.purposes[i],
+                            rewardOffered: rewardOffered,
+                            onWithdraw: _staleInContextGrant(value.purposes[i])
+                                ? () async {
+                                    final String? failure = await ref
+                                        .read(
+                                          consentControllerProvider.notifier,
+                                        )
+                                        .set(value.purposes[i].purpose, false);
+                                    if (failure != null) _say(failure);
+                                  }
+                                : null,
+                            // The shoutout, the public profile and the
+                            // reward are switched ON only on their own cards
+                            // (the server refuses a grant from here). OFF
+                            // works here like any other.
+                            onChanged:
+                                value.purposes[i].required_ ||
+                                    _onlyOnItsCard(value.purposes[i])
+                                ? null
+                                : (bool next) async {
+                                    final String? failure = await ref
+                                        .read(
+                                          consentControllerProvider.notifier,
+                                        )
+                                        .set(value.purposes[i].purpose, next);
+                                    _say(
+                                      failure ??
+                                          (next
+                                              ? 'Turned on.'
+                                              : 'Turned off. We have stopped '
+                                                    'that processing.'),
+                                    );
+                                  },
+                          ),
+                        ],
+                      ],
+                    ),
+                  _ => const SectionSkeleton(lines: 3, boxed: false),
+                },
               ],
             ),
-            _ => const Padding(
-              padding: EdgeInsets.all(16),
-              child: SectionSkeleton(lines: 3, boxed: false),
-            ),
-          },
+          ),
         ),
         SizedBox(height: SettingsSection.gap),
-        SettingsSection(
-          title: 'Your rights',
-          padded: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              SettingsActionRow(
-                title: 'Download my data',
-                subtitle: 'Everything we hold about you, to read and copy.',
-                action: SettingsPillButton(
-                  label: 'Download',
-                  semanticLabel: 'Download my data',
+        // ── Access (s11) ────────────────────────────────────────────────
+        _anchored(
+          'export',
+          SettingsSection(
+            title: 'Download your data',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SettingsPara(sharedWithLine(ledger?.privacyRegion ?? 'IN')),
+                const SizedBox(height: 14),
+                PrimaryButton(
+                  label: 'Download my data',
                   busy: busy,
                   onPressed: busy ? null : () => exportMyData(context, ref),
                 ),
-              ),
-              // Offered only in India (DPDP s14); outside it, only while
-              // one is already on file (privacyRegion, web parity).
-              if (showNominee) ...<Widget>[
-                const SettingsDivider(),
-                SettingsActionRow(
-                  title: 'Name someone to act for me',
-                  action: SettingsPillButton(
-                    label: 'Name',
-                    semanticLabel: 'Name someone to act for me',
-                    onPressed: busy ? null : _nominate,
-                  ),
-                ),
               ],
-              const SettingsDivider(),
-              SettingsActionRow(
-                title: 'Raise a concern',
-                action: SettingsPillButton(
-                  label: 'Raise',
-                  semanticLabel: 'Raise a concern',
-                  onPressed: busy ? null : _raiseGrievance,
+            ),
+          ),
+        ),
+        // ── Nomination (s14) ────────────────────────────────────────────
+        if (showNominee) ...<Widget>[
+          SizedBox(height: SettingsSection.gap),
+          SettingsSection(
+            title: 'Nominate someone',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const SettingsPara(
+                  'You can name someone to act on your behalf — to access or '
+                  'delete your data — if you die or become unable to do it '
+                  'yourself.',
+                ),
+                const SizedBox(height: 14),
+                if (nominee != null)
+                  _NomineeOnFile(
+                    nominee: nominee,
+                    onChange: () => _nominate(nominee),
+                    onRemove: _removeNominee,
+                  )
+                else
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: PrimaryButton(
+                      label: 'Name someone',
+                      onPressed: () => _nominate(null),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        SizedBox(height: SettingsSection.gap),
+        // ── Grievance (s13) ─────────────────────────────────────────────
+        SettingsSection(
+          title: 'Raise a concern',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              SettingsPara(
+                'Something wrong with how we handle your data? Tell us here. '
+                'We respond within $responseDays days.',
+              ),
+              const SizedBox(height: 14),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: PrimaryButton(
+                  label: 'Raise a concern',
+                  onPressed: _raiseGrievance,
                 ),
               ),
+              _PastConcerns(concerns: concerns?.concerns),
             ],
           ),
         ),
-        const _PastConcerns(),
         SizedBox(height: SettingsSection.gap),
-        DeleteAccountButton(
-          onPressed: () => confirmDeleteAccount(context, ref),
+        // ── Erasure (s12) ───────────────────────────────────────────────
+        _anchored(
+          'delete-account',
+          SettingsSection(
+            title: 'Delete your account',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const SettingsPara(
+                  'This erases your posts, drafts, writing samples, images and '
+                  'connections, and disconnects LinkedIn. It cannot be undone.',
+                ),
+                const SizedBox(height: 8),
+                const SettingsNote(
+                  'We keep billing records — Indian tax law requires it — '
+                  'with your name and email removed. Posts you already '
+                  'published stay on LinkedIn; we cannot remove those for '
+                  'you.',
+                ),
+                const SizedBox(height: 14),
+                DeleteAccountButton(
+                  onPressed: () => confirmDeleteAccount(context, ref),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );
   }
 }
 
-/// The web's "Your concerns": each concern raised, its kind, whether it is
-/// open, and our reply once there is one. Nothing while none, loading, or
-/// unreadable — the Raise row above still works.
-class _PastConcerns extends ConsumerWidget {
-  const _PastConcerns();
+/// The nominee on file, with Change and Remove (the web's card).
+class _NomineeOnFile extends StatelessWidget {
+  const _NomineeOnFile({
+    required this.nominee,
+    required this.onChange,
+    required this.onRemove,
+  });
+
+  final Nominee nominee;
+  final VoidCallback onChange;
+  final VoidCallback onRemove;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final List<PastConcern> list =
-        ref.watch(pastConcernsProvider).value ?? const <PastConcern>[];
+  Widget build(BuildContext context) {
+    final String? relationship = nominee.relationship?.trim();
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: LandingColors.glass,
+        border: Border.all(color: LandingColors.glassLine),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  nominee.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: LandingType.body(15, lineHeight: 20),
+                ),
+                Text(
+                  relationship == null || relationship.isEmpty
+                      ? nominee.email
+                      : '${nominee.email} · $relationship',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: LandingType.body(
+                    13,
+                    lineHeight: 18,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          SettingsPillButton(label: 'Change', onPressed: onChange),
+          const SizedBox(width: 8),
+          SettingsPillButton(label: 'Remove', onPressed: onRemove),
+        ],
+      ),
+    );
+  }
+}
+
+/// The web's "Your concerns", inside Raise a concern: each concern raised,
+/// its kind, whether it is open, and our reply once there is one. Nothing
+/// while none, loading, or unreadable — the button above still works.
+class _PastConcerns extends StatelessWidget {
+  const _PastConcerns({required this.concerns});
+
+  final List<PastConcern>? concerns;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<PastConcern> list = concerns ?? const <PastConcern>[];
     if (list.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.only(top: SettingsSection.gap),
-      child: SettingsSection(
-        title: 'Your concerns',
-        boxed: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            for (final PastConcern c in list)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _ConcernCard(concern: c),
-              ),
-          ],
-        ),
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const SettingsDivider(),
+          const SizedBox(height: 16),
+          Text(
+            'Your concerns',
+            style: LandingType.mono(12, color: LandingColors.ink55),
+          ),
+          const SizedBox(height: 10),
+          for (final PastConcern c in list)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _ConcernCard(concern: c),
+            ),
+        ],
       ),
     );
   }
@@ -912,32 +1085,45 @@ class _ConsentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? subtitle = purpose.required_
-        ? 'Required to run your account. To stop this, delete the account.'
+        ? 'Required to run your account. To stop everything, delete your '
+              'account below.'
         : _onlyOnItsCard(purpose)
         ? _whereToGrant(purpose, rewardOffered: rewardOffered)
         : null;
-    final Widget? below = _onlyOnItsCard(purpose)
-        ? (onWithdraw == null
-              ? null
-              : Align(
-                  alignment: Alignment.centerLeft,
-                  child: SettingsPillButton(
-                    label: _staleWithdrawLabel,
-                    onPressed: onWithdraw,
-                  ),
-                ))
-        : (!purpose.required_ && purpose.stale)
-        ? const SettingsNote(
-            'Our notice changed since you answered — please choose again.',
-            color: LandingColors.xp,
-          )
-        : null;
+    // The web shows the stale line on any row decided under an older
+    // notice, and under an in-context purpose the way to withdraw it.
+    final List<Widget> below = <Widget>[
+      if (purpose.stale)
+        const SettingsNote(
+          'Our privacy notice changed since you decided this — please choose '
+          'again.',
+          color: LandingColors.xp,
+        ),
+      if (_onlyOnItsCard(purpose) && onWithdraw != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SettingsPillButton(
+            label: _staleWithdrawLabel,
+            onPressed: onWithdraw,
+          ),
+        ),
+    ];
     return SettingsSwitchRow(
       title: purpose.label,
       subtitle: subtitle,
       value: purpose.granted,
       onChanged: onChanged,
-      below: below,
+      below: below.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (int i = 0; i < below.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(height: 6),
+                  below[i],
+                ],
+              ],
+            ),
     );
   }
 }

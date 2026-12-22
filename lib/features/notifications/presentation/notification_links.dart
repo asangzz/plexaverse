@@ -233,7 +233,9 @@ NoticeTarget resolveNotificationLink(String? link, {String? title}) {
         'invoices' ||
         'allowances' => ZaveRoutes.settingsBillingAt(fragment),
         'public-profile' => ZaveRoutes.settingsPublicProfile,
-        'consent' || 'delete-account' || 'export' => ZaveRoutes.settingsPrivacy,
+        'consent' ||
+        'delete-account' ||
+        'export' => ZaveRoutes.settingsPrivacyAt(fragment),
         _ => ZaveRoutes.settings,
       });
     }
@@ -242,6 +244,22 @@ NoticeTarget resolveNotificationLink(String? link, {String? title}) {
       if (screen == ZaveRoutes.settingsBilling &&
           _billingSections.contains(fragment)) {
         return NoticeInApp(ZaveRoutes.settingsBillingAt(fragment));
+      }
+      if (screen == ZaveRoutes.settingsPrivacy &&
+          const <String>{
+            'consent',
+            'export',
+            'delete-account',
+          }.contains(fragment)) {
+        return NoticeInApp(ZaveRoutes.settingsPrivacyAt(fragment));
+      }
+      // Profile & voice, Posting and App at a section (`#voice`,
+      // `#auto-post`, `#timezone` …); an id the screen lacks opens its top.
+      if ((screen == ZaveRoutes.settingsProfile ||
+              screen == ZaveRoutes.settingsPosting ||
+              screen == ZaveRoutes.settingsApp) &&
+          RegExp(r'^[a-z-]+$').hasMatch(fragment)) {
+        return NoticeInApp(ZaveRoutes.settingsAt(screen!, fragment));
       }
       return NoticeInApp(screen ?? ZaveRoutes.settings);
     }

@@ -60,33 +60,228 @@ bool _isPublicPage(String? route) => switch (resolveNotificationLink(route)) {
   _ => false,
 };
 
+/// Our own top-level pages, which are never someone's public page: the
+/// web's RESERVED_HANDLES (lib/profile-handle.ts) word for word, plus the
+/// app's old /odyssey. The web's `notificationDisplay` gives these no
+/// category; a handle containing "plexaverse" is reserved there too.
+const Set<String> _ourPages = <String>{
+  'about',
+  'accounts',
+  'admin',
+  'api',
+  'business-english',
+  'calendar',
+  'comments',
+  'company-advocacy',
+  'company-analytics',
+  'company-auto-comment',
+  'company-banner',
+  'company-post',
+  'components',
+  'connections',
+  'contact',
+  'create',
+  'dashboard',
+  'discover',
+  'festive',
+  'for-business',
+  'growth-hacks',
+  'headshots',
+  'journey-complete',
+  'levels',
+  'login',
+  'oauth',
+  'onboarding',
+  'open',
+  'persona',
+  'personal-branding-guide',
+  'placement',
+  'planner',
+  'plexa',
+  'posts',
+  'pricing',
+  'privacy',
+  'refund-policy',
+  'reimagine',
+  'reset-password',
+  'roadmap',
+  'schedules',
+  'season-complete',
+  'settings',
+  'shipping-policy',
+  'studio',
+  'styleguide',
+  'template-creator',
+  'terms',
+  'title-creator',
+  'topics',
+  'zave-style-guide',
+  'well-known',
+  'opengraph-image',
+  'twitter-image',
+  'icon',
+  'apple-icon',
+  'manifest',
+  'robots',
+  'sitemap',
+  'favicon',
+  'monitoring',
+  'images',
+  'videos',
+  'fonts',
+  'sw',
+  'static',
+  'assets',
+  'public',
+  'contest',
+  'contests',
+  'learn',
+  'season',
+  'journey',
+  'mcp',
+  'chatgpt',
+  'www',
+  'plexaverse',
+  'help',
+  'support',
+  'logout',
+  'signup',
+  'signin',
+  'sign-in',
+  'sign-up',
+  'register',
+  'u',
+  'profile',
+  'profiles',
+  'me',
+  'cv',
+  'follow',
+  'follows',
+  'followers',
+  'following',
+  'newsletter',
+  'newsletters',
+  'feed',
+  'explore',
+  'search',
+  'home',
+  'app',
+  'apps',
+  'auth',
+  'account',
+  'billing',
+  'invoices',
+  'notifications',
+  'messages',
+  'inbox',
+  'blog',
+  'news',
+  'careers',
+  'jobs',
+  'team',
+  'legal',
+  'security',
+  'status',
+  'docs',
+  'developers',
+  'download',
+  'downloads',
+  'invite',
+  'invites',
+  'refer',
+  'referral',
+  'referrals',
+  'leaderboard',
+  'hall-of-fame',
+  'shoutout',
+  'rules',
+  'appeals',
+  'faq',
+  'contact-us',
+  'users',
+  'user',
+  'handle',
+  'handles',
+  'mobile',
+  'ios',
+  'android',
+  'analytics',
+  'upgrade',
+  'checkout',
+  'pay',
+  'payment',
+  'payments',
+  'subscribe',
+  'unsubscribe',
+  'verify',
+  'reset',
+  'password',
+  'callback',
+  'webhook',
+  'webhooks',
+  'cron',
+  'health',
+  'tasks',
+  'test',
+  'demo',
+  'official',
+  'staff',
+  'moderator',
+  'mod',
+  'root',
+  'system',
+  'null',
+  'undefined',
+  'anonymous',
+  'guest',
+  'owner',
+  'founder',
+  'team-plexaverse',
+  'plexaverse-team',
+  'guide',
+  'guides',
+  'write',
+  'steal',
+  'structures',
+  'checkin',
+  'check-in',
+  'first-comment',
+  'headline',
+  'ideas',
+  'idea-pool',
+  'import',
+  'reach',
+  'odyssey',
+};
+
 /// Which part of the product a notice is from: "Posts", "Levels", "Money",
 /// "Your page" or "Settings" — or null for a route this table does not know.
 String? notificationCategory({required String? route, required String title}) {
   final String? path = _pathOf(route);
   if (path == null) return null;
-  if (_under(path, '/levels') ||
-      _under(path, '/contest') ||
-      _under(path, '/roadmap') ||
-      _under(path, '/odyssey')) {
+  // Exactly the web's `notificationDisplay` routes: /roadmap, /odyssey,
+  // /analytics, a bare /posts and /schedule are left uncategorised there, so
+  // they are here.
+  if (_under(path, '/levels') || _under(path, '/contest')) {
     return 'Levels';
   }
-  if (_under(path, '/posts') ||
+  if (path.startsWith('/posts/') ||
       _under(path, '/planner') ||
       _under(path, '/comments') ||
       path == '/accounts' ||
       path == '/schedules' ||
-      path == '/schedule' ||
       path == '/calendar' ||
-      path == '/persona' ||
-      path == '/analytics') {
+      path == '/persona') {
     return 'Posts';
   }
   if (path == '/pricing') return 'Money';
   if (path == '/settings') {
     return _moneyTitle.hasMatch(title) ? 'Money' : 'Settings';
   }
-  if (!path.substring(1).contains('/') && _isPublicPage(route)) {
+  if (!path.substring(1).contains('/') &&
+      !_ourPages.contains(path.substring(1)) &&
+      !path.contains('plexaverse') &&
+      _isPublicPage(route)) {
     return 'Your page';
   }
   return null;
@@ -130,7 +325,7 @@ NotificationAction? notificationAction({
   if (_under(path, '/planner')) {
     return const NotificationAction('Open the Planner');
   }
-  if (path == '/schedules' || path == '/schedule') {
+  if (path == '/schedules') {
     return const NotificationAction('Open your schedule');
   }
   if (path == '/calendar') {

@@ -80,7 +80,7 @@ final class PrivacyControllerProvider
   }
 }
 
-String _$privacyControllerHash() => r'1a50f2b202ffd101f6508513536ea9a18f0521f2';
+String _$privacyControllerHash() => r'51fb63376a90a1e25891d74bc2d42cfed545a8dc';
 
 /// The DPDP rights family: export (s11), erasure (s12), grievance (s13) and
 /// nomination (s14).

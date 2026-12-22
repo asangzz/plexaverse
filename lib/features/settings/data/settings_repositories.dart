@@ -841,21 +841,27 @@ class FakeSettingsRepository implements SettingsRepository {
     return 'sample-brand-template';
   }
 
+  /// The nominee named in this session, so the screen's "on file" card
+  /// shows what was saved, as the real server would.
+  Nominee? _nominee;
+
   @override
   Future<Nominee?> fetchNomination() async {
     await Future<void>.delayed(_latency);
-    return null;
+    return _nominee;
   }
 
   @override
   Future<String?> saveNomination(Nominee nominee) async {
     await Future<void>.delayed(_latency);
+    _nominee = nominee;
     return null;
   }
 
   @override
   Future<void> clearNomination() async {
     await Future<void>.delayed(_latency);
+    _nominee = null;
   }
 
   @override

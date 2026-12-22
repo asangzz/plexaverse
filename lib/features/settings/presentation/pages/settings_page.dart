@@ -13,11 +13,8 @@ import '../../../preferences/application/preferences_controller.dart';
 import '../../../pricing/application/pricing_controller.dart'
     show autopayStatusProvider;
 import '../../../pricing/domain/autopay.dart';
-import '../../../pricing/application/billing_state_controller.dart';
-import '../../../pricing/domain/billing_state.dart';
 import '../../../profile/application/profile_controllers.dart';
 import '../../../profile/presentation/widgets/public_profile_section.dart';
-import '../../application/privacy_controller.dart';
 import '../../application/account_extras_controller.dart';
 import '../../application/settings_controllers.dart';
 import '../../domain/plan_billing.dart' show untilDay;
@@ -81,7 +78,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       preferencesControllerProvider,
     );
     final UserPreferences? prefs = preferences.value;
-    final BillingState? billingState = ref.watch(billingStateProvider).value;
     final bool? published = ref
         .watch(publicProfileSettingsControllerProvider)
         .value
@@ -108,15 +104,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         _HomeRow(
           SettingsGlyphs.person,
           'Profile details',
-          prefs?.profession,
+          professionValue(prefs?.profession),
           () => _open(ZaveRoutes.settingsProfile),
-          'profession title headline role brand company',
+          'profession title headline role',
         ),
         _HomeRow(
           SettingsGlyphs.voice,
           'Your voice',
           null,
-          () => _open(ZaveRoutes.settingsProfile),
+          () =>
+              _open(ZaveRoutes.settingsAt(ZaveRoutes.settingsProfile, 'voice')),
           'writing samples style teach voice',
         ),
         _HomeRow(
@@ -139,28 +136,36 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           SettingsGlyphs.send,
           'Auto-post',
           prefs == null ? null : (prefs.autoPostEnabled ? 'On' : 'Off'),
-          () => _open(ZaveRoutes.settingsPosting),
+          () => _open(
+            ZaveRoutes.settingsAt(ZaveRoutes.settingsPosting, 'auto-post'),
+          ),
           'automatic generate pause chain',
         ),
         _HomeRow(
           SettingsGlyphs.link,
           'Connected accounts',
           linkedinValue(linkedin, isCompany: prefs?.isCompany ?? false),
-          () => _open(ZaveRoutes.settingsPosting),
+          () => _open(
+            ZaveRoutes.settingsAt(ZaveRoutes.settingsPosting, 'accounts'),
+          ),
           'linkedin whatsapp slack google calendar connect disconnect company logo poster brand template',
         ),
         _HomeRow(
           SettingsGlyphs.approve,
           'Approvals',
           prefs == null ? null : approvalName(prefs.approvalChannel),
-          () => _open(ZaveRoutes.settingsPosting),
+          () => _open(
+            ZaveRoutes.settingsAt(ZaveRoutes.settingsPosting, 'approvals'),
+          ),
           'approval channel whatsapp slack',
         ),
         _HomeRow(
           SettingsGlyphs.bubble,
           'Comment topics',
           null,
-          () => _open(ZaveRoutes.settingsPosting),
+          () => _open(
+            ZaveRoutes.settingsAt(ZaveRoutes.settingsPosting, 'comment-topics'),
+          ),
           'topics comments top voices',
         ),
       ]),
@@ -184,14 +189,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           SettingsGlyphs.phone,
           'Vibration',
           vibration == null ? null : (vibration ? 'On' : 'Off'),
-          () => _open(ZaveRoutes.settingsApp),
+          () =>
+              _open(ZaveRoutes.settingsAt(ZaveRoutes.settingsApp, 'vibration')),
           'haptics vibrate',
         ),
         _HomeRow(
           SettingsGlyphs.clock,
           'Time zone',
           prefs == null ? null : timeZoneLabel(prefs.timezone),
-          () => _open(ZaveRoutes.settingsApp),
+          () =>
+              _open(ZaveRoutes.settingsAt(ZaveRoutes.settingsApp, 'timezone')),
           'timezone time reminder',
         ),
       ]),
@@ -206,7 +213,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         _HomeRow(
           SettingsGlyphs.receipt,
           'GST details',
-          billingState?.stateName ?? billingStateName(billingState?.stateCode),
+          // The web's GST details row shows no value.
+          null,
           () => _open(ZaveRoutes.settingsBillingAt('gst')),
           'gst gstin state invoice tax',
         ),
@@ -223,7 +231,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           SettingsGlyphs.download,
           'Download my data',
           null,
-          () => exportMyData(context, ref),
+          () => _open(ZaveRoutes.settingsPrivacyAt('export')),
           'export download data',
         ),
       ]),
@@ -232,7 +240,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           SettingsGlyphs.play,
           'Replay product guides',
           null,
-          () => _open(ZaveRoutes.settingsApp),
+          () => _open(ZaveRoutes.settingsAt(ZaveRoutes.settingsApp, 'guides')),
           'guides tour walkthrough',
         ),
         _HomeRow(
@@ -363,7 +371,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   const SizedBox(height: 12),
                   Center(
                     child: _DeleteLink(
-                      onTap: () => confirmDeleteAccount(context, ref),
+                      onTap: () =>
+                          _open(ZaveRoutes.settingsPrivacyAt('delete-account')),
                     ),
                   ),
                 ],
@@ -524,6 +533,14 @@ String? planShortLine(AutopayStatus? data) {
   return 'UPI AutoPay on';
 }
 
+/// Profile details' value: the profession, trimmed; nothing when blank (the
+/// web's `useSettingsValues`).
+@visibleForTesting
+String? professionValue(String? profession) {
+  final String p = profession?.trim() ?? '';
+  return p.isEmpty ? null : p;
+}
+
 /// Connected accounts' value: the brand's LinkedIn account — "LinkedIn"
 /// when it can publish, "Reconnect" when it cannot, "Connect" when there is
 /// none (the web's `useSettingsValues`). Null until the accounts are read.
@@ -544,21 +561,19 @@ String? linkedinValue(
   return account.isHealthy ? 'LinkedIn' : 'Reconnect';
 }
 
-/// The home's quiet "Delete my account" link (14/600, the boards' red).
-///
-/// Watches the erasure controller: it is autoDispose, and the confirm sheet
-/// that follows a tap takes no watch of its own — without one here the
-/// controller is torn down while the sheet is open and the erasure never runs.
-class _DeleteLink extends ConsumerWidget {
+/// The home's quiet "Delete my account" link (14/600, the boards' red). It
+/// opens Your data & consent at "Delete your account", as the web's link to
+/// `/settings/privacy#delete-account` does — the erasure itself is asked
+/// there.
+class _DeleteLink extends StatelessWidget {
   const _DeleteLink({required this.onTap});
 
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final bool busy = ref.watch(privacyControllerProvider);
+  Widget build(BuildContext context) {
     return LandingPressable(
-      onTap: busy ? null : onTap,
+      onTap: onTap,
       semanticLabel: 'Delete my account',
       builder: (BuildContext context, bool pressed) => ExcludeSemantics(
         child: ConstrainedBox(
@@ -610,35 +625,51 @@ List<Widget> _spaced(List<Widget> children) => <Widget>[
   ],
 ];
 
-/// LandingSettingsProfile — "Profile & voice".
+/// LandingSettingsProfile — "Profile & voice". Opened at "Your voice"
+/// ([section] `voice`, the web's `/settings/profile#voice`) from the home's
+/// row.
 class SettingsProfilePage extends ConsumerWidget {
-  const SettingsProfilePage({super.key});
+  const SettingsProfilePage({this.section, super.key});
+
+  final String? section;
+
+  /// The sections a link can name (the web's ids).
+  static const Set<String> sections = <String>{'details', 'voice'};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return SettingsSubPage(
-      title: 'Profile & voice',
-      onRefresh: () async {
-        ref
-          ..invalidate(preferencesControllerProvider)
-          ..invalidate(voiceSummaryProvider);
-        await ref.read(preferencesControllerProvider.future);
-      },
-      children: <Widget>[
-        _WithPreferences(
-          builder: (UserPreferences prefs) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _spaced(<Widget>[
-              ProfileSection(preferences: prefs),
-              const YourVoiceSection(),
-              BrandTypeSection(preferences: prefs),
-              // Company-brand identity renders only for a company brand,
-              // exactly as the web gates it on `brandType === 'company'`.
-              if (prefs.isCompany) CompanyBrandSection(preferences: prefs),
-            ]),
+    return SectionSeeker(
+      section: section,
+      ids: sections,
+      builder: (Map<String, GlobalKey> anchors) => SettingsSubPage(
+        title: 'Profile & voice',
+        onRefresh: () async {
+          ref
+            ..invalidate(preferencesControllerProvider)
+            ..invalidate(voiceSummaryProvider);
+          await ref.read(preferencesControllerProvider.future);
+        },
+        children: <Widget>[
+          _WithPreferences(
+            builder: (UserPreferences prefs) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _spaced(<Widget>[
+                // The web's Profile & voice holds these two only: no brand
+                // switch (the web never offers one after onboarding), and the
+                // company brand lives on Posting.
+                KeyedSubtree(
+                  key: anchors['details'],
+                  child: ProfileSection(preferences: prefs),
+                ),
+                KeyedSubtree(
+                  key: anchors['voice'],
+                  child: const YourVoiceSection(),
+                ),
+              ]),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -656,57 +687,178 @@ class SettingsPublicProfilePage extends StatelessWidget {
   }
 }
 
-/// LandingSettingsPosting.
+/// LandingSettingsPosting. Opened at one of its sections ([section]
+/// `auto-post`, `accounts`, `approvals`, `company-brand`, `comment-topics` —
+/// the web's `/settings/posting#…`) from the home's rows.
 class SettingsPostingPage extends ConsumerWidget {
-  const SettingsPostingPage({super.key});
+  const SettingsPostingPage({this.section, super.key});
+
+  final String? section;
+
+  /// The sections a link can name (the web's ids).
+  static const Set<String> sections = <String>{
+    'auto-post',
+    'accounts',
+    'approvals',
+    'company-brand',
+    'comment-topics',
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return SettingsSubPage(
-      title: 'Posting',
-      onRefresh: () async {
-        ref
-          ..invalidate(preferencesControllerProvider)
-          ..invalidate(linkedinAccountsControllerProvider)
-          ..invalidate(slackControllerProvider)
-          ..invalidate(calendarControllerProvider);
-        await ref.read(preferencesControllerProvider.future);
-      },
-      children: <Widget>[
-        _WithPreferences(
-          builder: (UserPreferences prefs) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _spaced(<Widget>[
-              AutoPostSection(preferences: prefs),
-              ConnectionsSection(brandType: prefs.brandType),
-              ApprovalChannelSection(preferences: prefs),
-              SubjectsSection(preferences: prefs),
-            ]),
+    return SectionSeeker(
+      section: section,
+      ids: sections,
+      builder: (Map<String, GlobalKey> anchors) => SettingsSubPage(
+        title: 'Posting',
+        onRefresh: () async {
+          ref
+            ..invalidate(preferencesControllerProvider)
+            ..invalidate(linkedinAccountsControllerProvider)
+            ..invalidate(slackControllerProvider)
+            ..invalidate(calendarControllerProvider);
+          await ref.read(preferencesControllerProvider.future);
+        },
+        children: <Widget>[
+          _WithPreferences(
+            builder: (UserPreferences prefs) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _spaced(<Widget>[
+                KeyedSubtree(
+                  key: anchors['auto-post'],
+                  child: AutoPostSection(preferences: prefs),
+                ),
+                KeyedSubtree(
+                  key: anchors['accounts'],
+                  child: ConnectionsSection(brandType: prefs.brandType),
+                ),
+                KeyedSubtree(
+                  key: anchors['approvals'],
+                  child: ApprovalChannelSection(preferences: prefs),
+                ),
+                // The web's PostingSettings: a company brand's section sits
+                // between Approvals and Comment topics.
+                if (prefs.isCompany)
+                  KeyedSubtree(
+                    key: anchors['company-brand'],
+                    child: SettingsSection(
+                      title: 'Company brand',
+                      lead:
+                          'What your company page’s posts and posters are made '
+                          'from.',
+                      boxed: false,
+                      child: CompanyBrandSection(preferences: prefs),
+                    ),
+                  ),
+                KeyedSubtree(
+                  key: anchors['comment-topics'],
+                  child: SubjectsSection(preferences: prefs),
+                ),
+              ]),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// LandingSettingsApp.
+/// LandingSettingsApp. Opened at one of its sections ([section] `device`,
+/// `vibration`, `timezone`, `guides` — the web's `/settings/app#…`) from the
+/// home's rows. Vibration is a row of "On this phone", so it lands there.
 class SettingsAppPage extends StatelessWidget {
-  const SettingsAppPage({super.key});
+  const SettingsAppPage({this.section, super.key});
+
+  final String? section;
+
+  /// The sections a link can name (the web's ids).
+  static const Set<String> sections = <String>{'device', 'timezone', 'guides'};
 
   @override
   Widget build(BuildContext context) {
-    return SettingsSubPage(
-      title: 'App',
-      children: <Widget>[
-        const NotificationsSection(),
-        _WithPreferences(
-          builder: (UserPreferences prefs) =>
-              CadenceSection(preferences: prefs),
-        ),
-        const ProductGuidesSection(),
-      ],
+    return SectionSeeker(
+      section: section == 'vibration' ? 'device' : section,
+      ids: sections,
+      builder: (Map<String, GlobalKey> anchors) => SettingsSubPage(
+        title: 'App',
+        children: <Widget>[
+          KeyedSubtree(
+            key: anchors['device'],
+            child: const NotificationsSection(),
+          ),
+          _WithPreferences(
+            builder: (UserPreferences prefs) => KeyedSubtree(
+              key: anchors['timezone'],
+              child: CadenceSection(preferences: prefs),
+            ),
+          ),
+          KeyedSubtree(
+            key: anchors['guides'],
+            child: const ProductGuidesSection(),
+          ),
+        ],
+      ),
     );
   }
+}
+
+/// Opens a screen at one of its sections, as the web's `#id` links do: the
+/// [builder] gets a key per id in [ids] to put on that section, and once
+/// [section]'s key is drawn — the sections above it load on their own, so it
+/// waits for the page to settle, up to 10 s — it is scrolled into view.
+class SectionSeeker extends StatefulWidget {
+  const SectionSeeker({
+    required this.section,
+    required this.ids,
+    required this.builder,
+    super.key,
+  });
+
+  final String? section;
+  final Set<String> ids;
+  final Widget Function(Map<String, GlobalKey> anchors) builder;
+
+  @override
+  State<SectionSeeker> createState() => _SectionSeekerState();
+}
+
+class _SectionSeekerState extends State<SectionSeeker> {
+  late final Map<String, GlobalKey> _anchors = <String, GlobalKey>{
+    for (final String s in widget.ids) s: GlobalKey(debugLabel: 'section-$s'),
+  };
+  Timer? _seek;
+
+  @override
+  void initState() {
+    super.initState();
+    final String? section = widget.section;
+    if (section == null || !_anchors.containsKey(section)) return;
+    int tries = 0;
+    _seek = Timer.periodic(const Duration(milliseconds: 250), (Timer t) {
+      tries += 1;
+      final BuildContext? target = _anchors[section]!.currentContext;
+      if (target != null && tries >= 2) {
+        t.cancel();
+        Scrollable.ensureVisible(
+          target,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 300),
+        );
+      } else if (tries >= 40) {
+        t.cancel();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _seek?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_anchors);
 }
 
 /// LandingSettingsAccount.
@@ -839,15 +991,63 @@ class SettingsStudioTokenPage extends StatelessWidget {
   }
 }
 
-/// "Your data & consent".
-class SettingsPrivacyPage extends StatelessWidget {
-  const SettingsPrivacyPage({super.key});
+/// "Your data & consent" — the web's PrivacySettings. Opened at one of its
+/// parts ([section]: `consent`, `export`, `delete-account` — the web's
+/// `#consent` …), that part is scrolled into view once it is drawn, as the
+/// web's `useScrollToHashOnce` does.
+class SettingsPrivacyPage extends StatefulWidget {
+  const SettingsPrivacyPage({this.section, super.key});
+
+  final String? section;
+
+  @override
+  State<SettingsPrivacyPage> createState() => _SettingsPrivacyPageState();
+}
+
+class _SettingsPrivacyPageState extends State<SettingsPrivacyPage> {
+  late final Map<String, GlobalKey> _anchors = <String, GlobalKey>{
+    for (final String s in DataPrivacySection.sections)
+      s: GlobalKey(debugLabel: 'privacy-$s'),
+  };
+  Timer? _seek;
+
+  @override
+  void initState() {
+    super.initState();
+    final String? section = widget.section;
+    if (section != null && _anchors.containsKey(section)) {
+      int tries = 0;
+      // Polled, as Plan & billing's: the parts above it load on their own,
+      // and the scroll waits until the page has settled around it.
+      _seek = Timer.periodic(const Duration(milliseconds: 250), (Timer t) {
+        tries += 1;
+        final BuildContext? target = _anchors[section]!.currentContext;
+        if (target != null && tries >= 2) {
+          t.cancel();
+          Scrollable.ensureVisible(
+            target,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 300),
+          );
+        } else if (tries >= 40) {
+          t.cancel();
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _seek?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const SettingsSubPage(
+    return SettingsSubPage(
       title: 'Your data & consent',
-      children: <Widget>[DataPrivacySection()],
+      children: <Widget>[DataPrivacySection(anchors: _anchors)],
     );
   }
 }

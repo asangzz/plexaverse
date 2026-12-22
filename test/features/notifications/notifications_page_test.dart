@@ -435,6 +435,21 @@ void main() {
       expect(notificationCategory(route: '/planner', title: 'x'), 'Posts');
       expect(notificationCategory(route: '/journey/x', title: 'x'), isNull);
       expect(notificationCategory(route: null, title: 'x'), isNull);
+      // Routes the web's notificationDisplay leaves uncategorised.
+      for (final String route in <String>[
+        '/roadmap',
+        '/odyssey',
+        '/analytics',
+        '/posts',
+        '/schedule',
+        // Reserved on the web (RESERVED_HANDLES), so never someone's page.
+        '/write',
+        '/reach',
+        '/leaderboard',
+        '/plexaverse-team',
+      ]) {
+        expect(notificationCategory(route: route, title: 'x'), isNull);
+      }
     });
 
     test('the first day carries "Start Level 1" while it lasts', () {

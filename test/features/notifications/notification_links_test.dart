@@ -154,11 +154,29 @@ void main() {
       r('/settings/billing#nothing'),
       const NoticeInApp('/settings/billing'),
     );
+    // Profile & voice, Posting and App open at the named section, as the
+    // web's `#voice`, `#auto-post` and `#timezone` scroll to it.
     expect(
       r('/settings/profile#voice'),
-      const NoticeInApp('/settings/profile'),
+      const NoticeInApp('/settings/profile?section=voice'),
     );
-    expect(r('/settings#export'), const NoticeInApp('/settings/privacy'));
+    expect(
+      r('/settings/posting#auto-post'),
+      const NoticeInApp('/settings/posting?section=auto-post'),
+    );
+    expect(
+      r('/settings/app#timezone'),
+      const NoticeInApp('/settings/app?section=timezone'),
+    );
+    expect(r('/settings/app'), const NoticeInApp('/settings/app'));
+    expect(
+      r('/settings#export'),
+      const NoticeInApp('/settings/privacy?section=export'),
+    );
+    expect(
+      r('/settings/privacy#delete-account'),
+      const NoticeInApp('/settings/privacy?section=delete-account'),
+    );
     expect(r('/settings/unknown'), const NoticeInApp('/settings'));
   });
 

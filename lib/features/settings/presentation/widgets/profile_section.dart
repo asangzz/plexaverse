@@ -78,32 +78,28 @@ class _ProfileSectionState extends ConsumerState<ProfileSection> {
     return SettingsSection(
       title: 'Profile details',
       lead: 'Plexa writes your posts for this role and this headline.',
-      boxed: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           LandingField(
             controller: _profession,
             label: 'Profession or title',
-            placeholder: 'e.g. Mobile Application Developer',
+            placeholder: 'e.g. Mobile app developer',
             textInputAction: TextInputAction.next,
           ),
           const SizedBox(height: 12),
           LandingField(
             controller: _headline,
             label: 'LinkedIn headline',
-            placeholder: 'e.g. Building next-gen apps',
+            placeholder: 'e.g. I build apps people open every day',
             textInputAction: TextInputAction.done,
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: QuietButton(
-              label: 'Write a better one with Plexa',
-              onPressed: () => context.push(ZaveRoutes.roadmapHeadlineHook),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
+          const SizedBox(height: 16),
+          // The web's row: Save changes, then the headline chat beside it.
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
               PrimaryButton(
                 label: saving ? 'Saving…' : 'Save changes',
@@ -111,7 +107,15 @@ class _ProfileSectionState extends ConsumerState<ProfileSection> {
                 busy: saving,
                 onPressed: saving ? null : _save,
               ),
-              const SizedBox(width: 14),
+              QuietButton(
+                label: 'Write a better headline with Plexa',
+                onPressed: () => context.push(ZaveRoutes.roadmapHeadlineHook),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
               if (_saved)
                 Semantics(
                   liveRegion: true,
@@ -135,76 +139,6 @@ class _ProfileSectionState extends ConsumerState<ProfileSection> {
                   ),
                 ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// **Brand** — personal or company.
-///
-/// A deliberate addition. The web sets `brandType` during onboarding and never
-/// offers it again, so a user who picked wrong has to ask support. It is one
-/// PATCH against a field the mobile API already accepts, and it decides which
-/// navigation, which compose screen and which half of this page the user sees —
-/// which makes hiding it the expensive choice, not the safe one.
-class BrandTypeSection extends ConsumerWidget {
-  const BrandTypeSection({required this.preferences, super.key});
-
-  final UserPreferences preferences;
-
-  Future<void> _select(
-    BuildContext context,
-    WidgetRef ref,
-    String brandType,
-  ) async {
-    final SettingsWriteController writes = ref.read(
-      settingsWriteControllerProvider.notifier,
-    );
-    // The chips are already nulled while a save is open; this is the second
-    // belt the original carried, kept because a chip tap is the save here.
-    if (writes.isBusy(SettingsWrite.brandType)) return;
-    if (brandType == preferences.brandType) return;
-    final String? failure = await writes.saveBrandType(brandType);
-    if (!context.mounted) return;
-    showSettingsMessage(
-      context,
-      failure ??
-          (brandType == 'company'
-              ? 'Switched to your company brand.'
-              : 'Switched to your personal brand.'),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final String? current = preferences.brandType;
-    final bool saving = ref.watch(
-      settingsWriteControllerProvider.select(
-        (Set<String> open) => open.contains(SettingsWrite.brandType),
-      ),
-    );
-
-    return SettingsSection(
-      title: 'Brand',
-      lead:
-          'Who Plexaverse writes for. This decides your navigation, your '
-          'compose screen, and which sections appear below.',
-      boxed: false,
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: <Widget>[
-          ChipToggle(
-            label: 'Personal',
-            pressed: current == 'personal',
-            onPressed: saving ? null : () => _select(context, ref, 'personal'),
-          ),
-          ChipToggle(
-            label: 'Company',
-            pressed: current == 'company',
-            onPressed: saving ? null : () => _select(context, ref, 'company'),
           ),
         ],
       ),
