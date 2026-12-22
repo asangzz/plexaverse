@@ -202,16 +202,18 @@ class _DaySheetState extends ConsumerState<DaySheet> {
       if (!ok) return;
     }
 
-    String note = '';
+    final PlannerNotes notes = ref.read(plannerNotesProvider.notifier);
+    final PlannerSetupQuestions questions = ref.read(
+      plannerSetupQuestionsProvider.notifier,
+    );
+    notes.clear(widget.slotIndex, SlotWork.writing);
+    questions.clear(widget.slotIndex);
+    String? failed;
     try {
       final GeneratedSlot? result = await ref
           .read(plannerControllerProvider.notifier)
           .generate(widget.slotIndex, force: force);
-      note = switch (result) {
-        null => "That didn't go through. Try again.",
-        GeneratedSlot(alreadyGenerated: true) => 'That day already has a post.',
-        _ => force ? 'Rewritten.' : 'Written. Review it, then approve.',
-      };
+      if (result == null) failed = 'Something went wrong';
       if (result != null && !result.alreadyGenerated && mounted) {
         _bodyDirty.value = false;
         setState(() => _bodyLoadedFor = null);
@@ -222,7 +224,11 @@ class _DaySheetState extends ConsumerState<DaySheet> {
         if (mounted) await PlanLimitSheet.show(context, refusal);
         return;
       }
-      note = switch (e.kind) {
+      if (e.isNoIdea && (e.message ?? '').isNotEmpty) {
+        questions.ask(widget.slotIndex, e.message!);
+        return;
+      }
+      failed = switch (e.kind) {
         PlannerGenerateFailureKind.needsPlan =>
           e.message ?? 'Writing posts needs a Plexaverse plan.',
         PlannerGenerateFailureKind.limitReached =>
@@ -232,12 +238,17 @@ class _DaySheetState extends ConsumerState<DaySheet> {
         PlannerGenerateFailureKind.notAPostDay =>
           e.message ?? 'This day is not a post — there is nothing to write.',
         PlannerGenerateFailureKind.failed =>
-          e.message ?? "That didn't go through. Try again.",
+          e.message ?? 'Something went wrong',
       };
     }
-
-    if (!mounted || note.isEmpty) return;
-    _say(note);
+    if (failed == null) return;
+    // A rewrite started from the card keeps the post on screen: its failure
+    // is a line, not the panel's "Generation failed".
+    if (force) {
+      if (mounted) _say(failed);
+      return;
+    }
+    notes.say(widget.slotIndex, SlotWork.writing, failed, isError: true);
   }
 
   /// The day's redo of its image (the web's `handleRedoPoster`): a poster
@@ -387,6 +398,20 @@ class _DaySheetState extends ConsumerState<DaySheet> {
     final bool busy = working.contains(SlotWork.writing);
     final bool titleBusy = working.contains(SlotWork.title);
     final bool imageBusy = working.contains(SlotWork.image);
+    final String? question = ref.watch(
+      plannerSetupQuestionsProvider.select(
+        (Map<int, String> m) => m[widget.slotIndex],
+      ),
+    );
+    final PlannerNote? failure = switch (ref.watch(
+      plannerNotesProvider.select(
+        (Map<String, PlannerNote> m) =>
+            m[PlannerNotes.keyOf(widget.slotIndex, SlotWork.writing)],
+      ),
+    )) {
+      final PlannerNote n when n.isError => n,
+      _ => null,
+    };
     final bool saving = working.contains(SlotWork.saving);
     final bool scriptBusy = working.contains(SlotWork.script);
 
@@ -791,14 +816,33 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                   );
                 },
               ),
-            if (_canGenerate(slot) || _canRegenerate(slot)) ...<Widget>[
-              const SizedBox(height: 12),
-              if (_canGenerate(slot) && slot.isSlay)
-                // A SLAY day is written in the chat Write, on that day (the
-                // web's `writeHref`): its idea, its shape, or Plexa's one
-                // question when it has no story yet.
+            // ── Generate (no post yet) — the web panel's footer ───────────
+            // A failed write says so here; a day with no real story gets
+            // Plexa's question and the way to answer it in Write. Rewriting a
+            // written post is the day card's "Rewrite", as on the web.
+            if (_canGenerate(slot)) ...<Widget>[
+              if (question != null) ...<Widget>[
+                const SizedBox(height: 24),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    'Plexa needs a story for this day first',
+                    style: LandingType.body(15, weight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '$question Answer it in Write and the post is written from '
+                  'what you say.',
+                  style: LandingType.body(
+                    14,
+                    height: 1.65,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+                const SizedBox(height: 12),
                 PrimaryButton(
-                  label: 'Write it with Plexa',
+                  label: 'Answer in Write',
                   expand: true,
                   onPressed: () {
                     final GoRouter router = GoRouter.of(context);
@@ -811,27 +855,42 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                       ),
                     );
                   },
-                )
-              else if (_canGenerate(slot))
-                PrimaryButton(
-                  label: slot.format == 'carousel'
-                      ? 'Build this carousel'
-                      : 'Write this post',
-                  expand: true,
-                  busy: busy,
-                  onPressed: busy ? null : () => _run(slot, force: false),
-                )
-              else ...<Widget>[
-                GhostButton(
-                  label: slot.format == 'carousel'
-                      ? 'Build it again'
-                      : 'Write it again',
-                  icon: LandingIcons.retry,
-                  expand: true,
-                  busy: busy,
-                  onPressed: busy ? null : () => _run(slot, force: true),
+                ),
+              ] else if (failure != null) ...<Widget>[
+                const SizedBox(height: 24),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    'Generation failed',
+                    style: LandingType.body(
+                      15,
+                      weight: FontWeight.w700,
+                      color: const Color(0xFFFFB3B5),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  failure.text,
+                  style: LandingType.body(
+                    14,
+                    height: 1.65,
+                    color: LandingColors.ink62,
+                  ),
                 ),
               ],
+              const SizedBox(height: 16),
+              GhostButton(
+                label: busy
+                    ? 'Writing…'
+                    : question != null || failure != null
+                    ? 'Try again'
+                    : 'Generate post',
+                icon: LandingIcons.sparkle,
+                expand: true,
+                busy: busy,
+                onPressed: busy ? null : () => _run(slot, force: false),
+              ),
             ],
           ],
         ),
