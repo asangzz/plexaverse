@@ -245,6 +245,33 @@ void main() {
       expect(find.text('Next: Rewrite your About'), findsOneWidget);
     });
 
+    testWidgets('the chat is anchored to the bottom, its actions pinned '
+        'under it (the web\'s ProfileStepShell)', (WidgetTester tester) async {
+      await pump(tester, step: 'headline');
+      await tester.binding.setSurfaceSize(const Size(390, 1400));
+      await tester.pumpAndSettle();
+      final Finder log = find.bySemanticsLabel('Conversation with Plexa');
+      expect(log, findsOneWidget);
+      final Finder button = find.text('Write me better ones');
+      // The main action is outside the scrolling log, at the foot.
+      expect(
+        find.ancestor(of: button, matching: find.byType(Scrollable)),
+        findsNothing,
+      );
+      final double logBottom = tester.getRect(log).bottom;
+      expect(tester.getTopLeft(button).dy, greaterThan(logBottom - 1));
+      // A short question sits just above its answer: the log's content ends
+      // at the log's foot, with the room above it.
+      final double asks = tester
+          .getBottomLeft(
+            find.text(
+              'I grade every headline on one formula: what you do and who you help, proof anyone could check, and a number.',
+            ),
+          )
+          .dy;
+      expect(asks, greaterThan(tester.getRect(log).top + 200));
+    });
+
     testWidgets('the About: drafted, checked, changed, pasted', (
       WidgetTester tester,
     ) async {
