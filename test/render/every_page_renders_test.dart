@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/no_material_fallback.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:plexaverse/core/config/env.dart';
@@ -182,6 +184,14 @@ void main() {
               reason: '${page.key} threw at ${size.key}:\n$error',
             );
           }
+          // No text in the "no Material above it" fallback (yellow double
+          // underline) — what the menu pages' dock labels showed.
+          expect(
+            textsWithoutMaterial(tester),
+            isEmpty,
+            reason:
+                '${page.key} draws text outside any Material at ${size.key}',
+          );
           // The planner reads a whole month (its weeks, then each card's
           // post and the newsletter's body): let the last answers land.
           if (page.key == 'Planner') {

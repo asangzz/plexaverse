@@ -75,7 +75,10 @@ class _PrivacyMask extends StatelessWidget {
       // solid white (Zave reserves white for the one primary action on a
       // screen), so painting the cover with it turned the whole mask into a
       // white sheet. A privacy cover wants the brand's dark surface.
-      child: ColoredBox(
+      // A Material, not a bare ColoredBox: the cover sits above the
+      // navigator, where text has no Material and would take Flutter's
+      // yellow-underlined fallback style (22 Dec 2026).
+      child: Material(
         color: ZaveColors.midnight,
         child: Center(
           child: Padding(

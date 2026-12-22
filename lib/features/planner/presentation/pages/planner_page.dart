@@ -651,7 +651,10 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
       body = _monthView(read, stale: month.hasError);
     }
 
-    return ColoredBox(
+    // A Material, not a bare ColoredBox: the page's text needs one above it
+    // wherever it is drawn (the shell's Scaffold gives one, a test harness
+    // or any other host may not — no yellow-underlined fallback text).
+    return Material(
       color: LandingColors.black,
       child: RefreshIndicator(
         color: LandingColors.white,

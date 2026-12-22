@@ -43,45 +43,52 @@ class LandingDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double inset = MediaQuery.of(context).padding.bottom;
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      label: 'App',
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: LandingColors.black,
-          border: Border(top: BorderSide(color: LandingColors.hairline)),
-        ),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            2.5,
-            10,
-            12.5,
-            inset > 12.5 ? inset : 12.5,
+    // Its own Material: the dock under a menu page (MenuPageDock) sits
+    // outside that page's Scaffold, and a Text with no Material above it
+    // takes Flutter's fallback style — the labels showed yellow underlines
+    // (found on a phone, 22 Dec 2026).
+    return Material(
+      type: MaterialType.transparency,
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: 'App',
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: LandingColors.black,
+            border: Border(top: BorderSide(color: LandingColors.hairline)),
           ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 375),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  for (final DockItem item in dockItems)
-                    Expanded(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 75),
-                          child: _DockButton(
-                            item: item,
-                            on: item.section == current,
-                            onTap: () {
-                              AppHaptics.tap();
-                              onSelect(item.section);
-                            },
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              2.5,
+              10,
+              12.5,
+              inset > 12.5 ? inset : 12.5,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 375),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    for (final DockItem item in dockItems)
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 75),
+                            child: _DockButton(
+                              item: item,
+                              on: item.section == current,
+                              onTap: () {
+                                AppHaptics.tap();
+                                onSelect(item.section);
+                              },
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

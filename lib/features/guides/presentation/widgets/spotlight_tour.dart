@@ -100,82 +100,89 @@ class _SpotlightTourState extends ConsumerState<SpotlightTour> {
     final ActiveTourController tour = ref.read(activeTourProvider.notifier);
     final int total = active.tour.steps.length;
 
-    return Focus(
-      autofocus: true,
-      onKeyEvent: (FocusNode node, KeyEvent e) {
-        if (e is! KeyDownEvent) return KeyEventResult.ignored;
-        if (e.logicalKey == LogicalKeyboardKey.escape) {
-          tour.finish();
-        } else if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
-          tour.next();
-        } else if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
-          tour.back();
-        } else {
-          return KeyEventResult.ignored;
-        }
-        return KeyEventResult.handled;
-      },
-      child: Semantics(
-        scopesRoute: true,
-        namesRoute: true,
-        explicitChildNodes: true,
-        label: '${active.tour.label} tour, step ${active.index + 1} of $total',
-        child: ValueListenableBuilder<Rect?>(
-          valueListenable: _target,
-          builder: (BuildContext context, Rect? target, Widget? _) {
-            return LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints box) {
-                final Size screen = box.biggest;
-                final Rect? hole = target?.inflate(8);
-                return Stack(
-                  children: <Widget>[
-                    // The click blocker: a tap on the dim does nothing.
-                    Positioned.fill(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {},
-                        child: ExcludeSemantics(
-                          child: CustomPaint(painter: _Dim(hole)),
-                        ),
-                      ),
-                    ),
-                    if (hole != null)
-                      Positioned.fromRect(
-                        rect: hole,
-                        child: IgnorePointer(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: LandingColors.white,
-                                width: 2,
-                              ),
-                              boxShadow: const <BoxShadow>[
-                                BoxShadow(
-                                  color: Color(0x47B8B0FF),
-                                  blurRadius: 40,
-                                  spreadRadius: 8,
-                                ),
-                              ],
-                            ),
+    // Its own Material: the tour is drawn in the root overlay, above every
+    // Scaffold, and text with no Material above it takes Flutter's
+    // yellow-underlined fallback style (22 Dec 2026).
+    return Material(
+      type: MaterialType.transparency,
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (FocusNode node, KeyEvent e) {
+          if (e is! KeyDownEvent) return KeyEventResult.ignored;
+          if (e.logicalKey == LogicalKeyboardKey.escape) {
+            tour.finish();
+          } else if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
+            tour.next();
+          } else if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
+            tour.back();
+          } else {
+            return KeyEventResult.ignored;
+          }
+          return KeyEventResult.handled;
+        },
+        child: Semantics(
+          scopesRoute: true,
+          namesRoute: true,
+          explicitChildNodes: true,
+          label:
+              '${active.tour.label} tour, step ${active.index + 1} of $total',
+          child: ValueListenableBuilder<Rect?>(
+            valueListenable: _target,
+            builder: (BuildContext context, Rect? target, Widget? _) {
+              return LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints box) {
+                  final Size screen = box.biggest;
+                  final Rect? hole = target?.inflate(8);
+                  return Stack(
+                    children: <Widget>[
+                      // The click blocker: a tap on the dim does nothing.
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {},
+                          child: ExcludeSemantics(
+                            child: CustomPaint(painter: _Dim(hole)),
                           ),
                         ),
                       ),
-                    // While an anchored step is still looking for its
-                    // target the card waits, so a step that is then skipped
-                    // never flashes up.
-                    if (hole != null || active.step.anchors.isEmpty)
-                      _place(
-                        context,
-                        screen,
-                        hole,
-                        _TourCard(active: active, tour: tour),
-                      ),
-                  ],
-                );
-              },
-            );
-          },
+                      if (hole != null)
+                        Positioned.fromRect(
+                          rect: hole,
+                          child: IgnorePointer(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: LandingColors.white,
+                                  width: 2,
+                                ),
+                                boxShadow: const <BoxShadow>[
+                                  BoxShadow(
+                                    color: Color(0x47B8B0FF),
+                                    blurRadius: 40,
+                                    spreadRadius: 8,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      // While an anchored step is still looking for its
+                      // target the card waits, so a step that is then skipped
+                      // never flashes up.
+                      if (hole != null || active.step.anchors.isEmpty)
+                        _place(
+                          context,
+                          screen,
+                          hole,
+                          _TourCard(active: active, tour: tour),
+                        ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
     );

@@ -8,6 +8,8 @@ import 'package:plexaverse/features/guides/domain/page_tours.dart';
 import 'package:plexaverse/features/guides/presentation/widgets/page_tour_host.dart';
 import 'package:plexaverse/core/router/auth_gate.dart';
 
+import '../../support/no_material_fallback.dart';
+
 /// Page tours (the web's `GuideProvider` + `SpotlightTour`): the first visit
 /// plays the tour once, 700 ms after the page settles; Skip tour and Done
 /// record it; a step whose anchor is never painted is skipped; a tap on the
@@ -80,6 +82,8 @@ void main() {
     await tester.pump();
     expect(find.text('1 of 3 · Connections'), findsOneWidget);
     expect(find.text('Grow the right network'), findsOneWidget);
+    // Drawn in the root overlay: its text must still sit in a Material.
+    expect(textsWithoutMaterial(tester), isEmpty);
 
     // A tap on the dim does nothing.
     await tester.tapAt(const Offset(10, 10));
