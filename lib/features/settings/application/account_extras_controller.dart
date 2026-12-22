@@ -71,9 +71,10 @@ Future<BuyerGstin?> buyerGstin(Ref ref) =>
 Future<PlanFacts> planFacts(Ref ref) =>
     ref.watch(accountExtrasRepositoryProvider).planFacts();
 
-/// The concerns the user raised, newest first (Your data & consent).
+/// The concerns the user raised, newest first, and the days we have to
+/// respond (Your data & consent → Raise a concern).
 @riverpod
-Future<List<PastConcern>> pastConcerns(Ref ref) =>
+Future<ConcernsRead> pastConcerns(Ref ref) =>
     ref.watch(accountExtrasRepositoryProvider).concerns();
 
 /// Every write of the account extras, and which are open.

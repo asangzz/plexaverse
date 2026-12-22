@@ -233,7 +233,9 @@ NoticeTarget resolveNotificationLink(String? link, {String? title}) {
         'invoices' ||
         'allowances' => ZaveRoutes.settingsBillingAt(fragment),
         'public-profile' => ZaveRoutes.settingsPublicProfile,
-        'consent' || 'delete-account' || 'export' => ZaveRoutes.settingsPrivacy,
+        'consent' ||
+        'delete-account' ||
+        'export' => ZaveRoutes.settingsPrivacyAt(fragment),
         _ => ZaveRoutes.settings,
       });
     }
@@ -242,6 +244,14 @@ NoticeTarget resolveNotificationLink(String? link, {String? title}) {
       if (screen == ZaveRoutes.settingsBilling &&
           _billingSections.contains(fragment)) {
         return NoticeInApp(ZaveRoutes.settingsBillingAt(fragment));
+      }
+      if (screen == ZaveRoutes.settingsPrivacy &&
+          const <String>{
+            'consent',
+            'export',
+            'delete-account',
+          }.contains(fragment)) {
+        return NoticeInApp(ZaveRoutes.settingsPrivacyAt(fragment));
       }
       return NoticeInApp(screen ?? ZaveRoutes.settings);
     }

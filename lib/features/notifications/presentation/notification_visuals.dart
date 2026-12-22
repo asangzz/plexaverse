@@ -60,33 +60,80 @@ bool _isPublicPage(String? route) => switch (resolveNotificationLink(route)) {
   _ => false,
 };
 
+/// Our own top-level pages, which are never someone's public page — the
+/// web's RESERVED_HANDLES (lib/profile-handle.ts) for the pages a notice can
+/// link to, plus the app's old /odyssey. The web's `notificationDisplay`
+/// gives these no category.
+const Set<String> _ourPages = <String>{
+  'about',
+  'accounts',
+  'admin',
+  'analytics',
+  'business-english',
+  'calendar',
+  'comments',
+  'connections',
+  'contact',
+  'create',
+  'dashboard',
+  'discover',
+  'journey-complete',
+  'levels',
+  'login',
+  'onboarding',
+  'open',
+  'persona',
+  'placement',
+  'planner',
+  'plexa',
+  'posts',
+  'pricing',
+  'privacy',
+  'profile',
+  'roadmap',
+  'schedule',
+  'schedules',
+  'season-complete',
+  'settings',
+  'studio',
+  'terms',
+  'topics',
+  'contest',
+  'learn',
+  'season',
+  'journey',
+  'home',
+  'notifications',
+  'odyssey',
+};
+
 /// Which part of the product a notice is from: "Posts", "Levels", "Money",
 /// "Your page" or "Settings" — or null for a route this table does not know.
 String? notificationCategory({required String? route, required String title}) {
   final String? path = _pathOf(route);
   if (path == null) return null;
-  if (_under(path, '/levels') ||
-      _under(path, '/contest') ||
-      _under(path, '/roadmap') ||
-      _under(path, '/odyssey')) {
+  // Exactly the web's `notificationDisplay` routes: /roadmap, /odyssey,
+  // /analytics, a bare /posts and /schedule are left uncategorised there, so
+  // they are here.
+  if (_under(path, '/levels') || _under(path, '/contest')) {
     return 'Levels';
   }
-  if (_under(path, '/posts') ||
+  if (path.startsWith('/posts/') ||
       _under(path, '/planner') ||
       _under(path, '/comments') ||
       path == '/accounts' ||
       path == '/schedules' ||
-      path == '/schedule' ||
       path == '/calendar' ||
-      path == '/persona' ||
-      path == '/analytics') {
+      path == '/persona') {
     return 'Posts';
   }
   if (path == '/pricing') return 'Money';
   if (path == '/settings') {
     return _moneyTitle.hasMatch(title) ? 'Money' : 'Settings';
   }
-  if (!path.substring(1).contains('/') && _isPublicPage(route)) {
+  if (!path.substring(1).contains('/') &&
+      !_ourPages.contains(path.substring(1)) &&
+      _isPublicPage(route)) {
     return 'Your page';
   }
   return null;
@@ -130,7 +177,7 @@ NotificationAction? notificationAction({
   if (_under(path, '/planner')) {
     return const NotificationAction('Open the Planner');
   }
-  if (path == '/schedules' || path == '/schedule') {
+  if (path == '/schedules') {
     return const NotificationAction('Open your schedule');
   }
   if (path == '/calendar') {

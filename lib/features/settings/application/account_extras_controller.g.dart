@@ -194,24 +194,25 @@ final class PlanFactsProvider
 
 String _$planFactsHash() => r'766d3849815e1b56c9cb20677ca05f165ad01852';
 
-/// The concerns the user raised, newest first (Your data & consent).
+/// The concerns the user raised, newest first, and the days we have to
+/// respond (Your data & consent → Raise a concern).
 
 @ProviderFor(pastConcerns)
 final pastConcernsProvider = PastConcernsProvider._();
 
-/// The concerns the user raised, newest first (Your data & consent).
+/// The concerns the user raised, newest first, and the days we have to
+/// respond (Your data & consent → Raise a concern).
 
 final class PastConcernsProvider
     extends
         $FunctionalProvider<
-          AsyncValue<List<PastConcern>>,
-          List<PastConcern>,
-          FutureOr<List<PastConcern>>
+          AsyncValue<ConcernsRead>,
+          ConcernsRead,
+          FutureOr<ConcernsRead>
         >
-    with
-        $FutureModifier<List<PastConcern>>,
-        $FutureProvider<List<PastConcern>> {
-  /// The concerns the user raised, newest first (Your data & consent).
+    with $FutureModifier<ConcernsRead>, $FutureProvider<ConcernsRead> {
+  /// The concerns the user raised, newest first, and the days we have to
+  /// respond (Your data & consent → Raise a concern).
   PastConcernsProvider._()
     : super(
         from: null,
@@ -228,17 +229,17 @@ final class PastConcernsProvider
 
   @$internal
   @override
-  $FutureProviderElement<List<PastConcern>> $createElement(
+  $FutureProviderElement<ConcernsRead> $createElement(
     $ProviderPointer pointer,
   ) => $FutureProviderElement(pointer);
 
   @override
-  FutureOr<List<PastConcern>> create(Ref ref) {
+  FutureOr<ConcernsRead> create(Ref ref) {
     return pastConcerns(ref);
   }
 }
 
-String _$pastConcernsHash() => r'3f555410860794a6c37fa599806310569a6a88d6';
+String _$pastConcernsHash() => r'146544f5b7f7d807e3cc791c6dead2c4e9623c8c';
 
 /// Every write of the account extras, and which are open.
 

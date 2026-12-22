@@ -393,7 +393,18 @@ GoRouter appRouter(Ref ref) {
       _menuPage(ZaveRoutes.settingsPosting, const SettingsPostingPage()),
       _menuPage(ZaveRoutes.settingsApp, const SettingsAppPage()),
       _menuPage(ZaveRoutes.settingsAccount, const SettingsAccountPage()),
-      _menuPage(ZaveRoutes.settingsPrivacy, const SettingsPrivacyPage()),
+      GoRoute(
+        path: ZaveRoutes.settingsPrivacy,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CupertinoPage<void>(
+          key: state.pageKey,
+          child: MenuPageDock(
+            child: SettingsPrivacyPage(
+              section: state.uri.queryParameters['section'],
+            ),
+          ),
+        ),
+      ),
       _menuPage(
         ZaveRoutes.settingsStudioToken,
         const SettingsStudioTokenPage(),

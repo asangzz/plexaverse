@@ -165,9 +165,14 @@ void main() {
     });
   });
 
-  testWidgets('the home deletes a password account, with its password', (
-    WidgetTester tester,
-  ) async {
+  test('Profile details shows the profession, trimmed, or nothing', () {
+    expect(professionValue('  Data analyst '), 'Data analyst');
+    expect(professionValue('   '), isNull);
+    expect(professionValue(null), isNull);
+  });
+
+  testWidgets('the home\'s link opens Delete your account, which deletes a '
+      'password account with its password', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(402, 874) * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -176,6 +181,12 @@ void main() {
     final GoRouter router = GoRouter(
       routes: <RouteBase>[
         GoRoute(path: '/', builder: (_, _) => const SettingsPage()),
+        GoRoute(
+          path: '/settings/privacy',
+          builder: (_, GoRouterState state) => SettingsPrivacyPage(
+            section: state.uri.queryParameters['section'],
+          ),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -210,6 +221,22 @@ void main() {
     );
     await tester.pump();
     await tester.tap(link);
+    for (int i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+
+    // The web's link lands on the privacy screen's "Delete your account"
+    // (/settings/privacy#delete-account); nothing is asked yet.
+    expect(find.text('Delete your account'), findsOneWidget);
+    expect(find.text('Delete your account?'), findsNothing);
+    final Finder button = find.text('Delete my account');
+    await tester.dragUntilVisible(
+      button,
+      find.byType(ListView).first,
+      const Offset(0, -300),
+    );
+    await tester.pump();
+    await tester.tap(button);
     for (int i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
@@ -219,7 +246,7 @@ void main() {
     // with one".
     expect(find.text('Enter your password'), findsOneWidget);
 
-    // The sheet's two fields (the home's search field comes first).
+    // The sheet's two fields are the last two on screen.
     final Finder fields = find.byType(EditableText);
     final int n = fields.evaluate().length;
     await tester.enterText(fields.at(n - 2), 'DELETE MY ACCOUNT');

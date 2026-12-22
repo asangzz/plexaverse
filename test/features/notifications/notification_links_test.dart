@@ -158,7 +158,14 @@ void main() {
       r('/settings/profile#voice'),
       const NoticeInApp('/settings/profile'),
     );
-    expect(r('/settings#export'), const NoticeInApp('/settings/privacy'));
+    expect(
+      r('/settings#export'),
+      const NoticeInApp('/settings/privacy?section=export'),
+    );
+    expect(
+      r('/settings/privacy#delete-account'),
+      const NoticeInApp('/settings/privacy?section=delete-account'),
+    );
     expect(r('/settings/unknown'), const NoticeInApp('/settings'));
   });
 

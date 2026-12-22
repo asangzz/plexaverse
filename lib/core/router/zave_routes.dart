@@ -156,6 +156,11 @@ class ZaveRoutes {
   static String settingsBillingAt(String section) =>
       '$settingsBilling?section=$section';
 
+  /// Your data & consent opened at one of its parts — the web's `#consent`,
+  /// `#export` and `#delete-account` — carried as `?section=`.
+  static String settingsPrivacyAt(String section) =>
+      '$settingsPrivacy?section=$section';
+
   /// The signed-in Profile page — the dock's fifth section (the web's
   /// `/profile`, the LandingProfile board). Not the public page, which is
   /// `www.plexaverse.com/<handle>` on the web.

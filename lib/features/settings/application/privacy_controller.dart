@@ -90,6 +90,16 @@ class PrivacyController extends _$PrivacyController {
   Future<String?> saveNomination(Nominee nominee) =>
       ref.read(settingsRepositoryProvider).saveNomination(nominee);
 
+  /// Removes the nomination on file. Returns the failure message, or null.
+  Future<String?> clearNomination() async {
+    try {
+      await ref.read(settingsRepositoryProvider).clearNomination();
+      return null;
+    } on Object {
+      return "We couldn't remove that nomination. Try again.";
+    }
+  }
+
   /// DPDP s13 — raises a concern. Returns the days the Fiduciary has to
   /// respond, or null when the submission failed.
   ///

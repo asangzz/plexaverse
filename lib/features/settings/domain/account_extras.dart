@@ -116,6 +116,18 @@ class PlanFacts {
   bool get dollarPass => passCurrency != null && passCurrency != 'INR';
 }
 
+/// `GET /user/grievance`: the concerns raised, newest first, and the days we
+/// have to respond — the web's "We respond within N days" under Raise a
+/// concern, read from the server rather than quoted from a constant.
+class ConcernsRead {
+  const ConcernsRead({required this.concerns, this.responseDays});
+
+  final List<PastConcern> concerns;
+
+  /// Null when the server sent none.
+  final int? responseDays;
+}
+
 /// A concern the user raised (DPDP s13), as `GET /user/grievance` lists it —
 /// the web's "Your concerns" under Raise a concern.
 class PastConcern {
@@ -210,5 +222,5 @@ abstract interface class AccountExtrasRepository {
   });
   Future<void> removeGstin();
   Future<PlanFacts> planFacts();
-  Future<List<PastConcern>> concerns();
+  Future<ConcernsRead> concerns();
 }

@@ -167,14 +167,19 @@ class ApiAccountExtrasRepository implements AccountExtrasRepository {
   }, 'Could not load your plan.');
 
   @override
-  Future<List<PastConcern>> concerns() => _call(() async {
+  Future<ConcernsRead> concerns() => _call(() async {
     final Response<Map<String, dynamic>> r = await _client
         .get<Map<String, dynamic>>(AccountExtrasPaths.grievance);
-    final Object? rows = _map(r.data)['grievances'];
-    return <PastConcern>[
-      if (rows is List)
-        for (final Object? row in rows) ?PastConcern.fromJson(row),
-    ];
+    final Map<String, dynamic> body = _map(r.data);
+    final Object? rows = body['grievances'];
+    final Object? days = body['responseDays'];
+    return ConcernsRead(
+      concerns: <PastConcern>[
+        if (rows is List)
+          for (final Object? row in rows) ?PastConcern.fromJson(row),
+      ],
+      responseDays: days is num && days > 0 ? days.toInt() : null,
+    );
   }, 'Could not load your concerns.');
 }
 
@@ -278,17 +283,21 @@ class FakeAccountExtrasRepository implements AccountExtrasRepository {
   }
 
   @override
-  Future<List<PastConcern>> concerns() async {
+  Future<ConcernsRead> concerns() async {
     await Future<void>.delayed(_latency);
-    return const <PastConcern>[
-      PastConcern(
-        id: 'sample-concern',
-        category: 'data_access',
-        status: 'resolved',
-        message: 'Sample concern: please send me a copy of my data.',
-        response: 'Sample reply: your export is ready under Download my data.',
-      ),
-    ];
+    return const ConcernsRead(
+      responseDays: 30,
+      concerns: <PastConcern>[
+        PastConcern(
+          id: 'sample-concern',
+          category: 'data_access',
+          status: 'resolved',
+          message: 'Sample concern: please send me a copy of my data.',
+          response:
+              'Sample reply: your export is ready under Download my data.',
+        ),
+      ],
+    );
   }
 }
 
