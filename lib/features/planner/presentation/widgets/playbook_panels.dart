@@ -146,9 +146,18 @@ String? slotNewsLine(PlanSlot slot) {
 }
 
 class SlotFormatBlock extends StatelessWidget {
-  const SlotFormatBlock({required this.slot, super.key});
+  const SlotFormatBlock({
+    required this.slot,
+    this.posterDay = false,
+    super.key,
+  });
 
   final PlanSlot slot;
+
+  /// An `ai_poster` day reads "AI poster" only for a company page whose
+  /// poster is the default, and "Designed card" for every other account
+  /// (the web's `imageKindLabel`, as PreviewPanel passes `companyPage`).
+  final bool posterDay;
 
   @override
   Widget build(BuildContext context) {
@@ -164,7 +173,12 @@ class SlotFormatBlock extends StatelessWidget {
           children: <Widget>[
             if (role != null) _Tag(role.label, dot: roleAccent(role)),
             _Tag(format.name),
-            if (slot.imageKind case final ImageKind k) _Tag(k.label),
+            if (slot.imageKind case final ImageKind k)
+              _Tag(
+                k == ImageKind.aiPoster && !posterDay
+                    ? 'Designed card'
+                    : k.label,
+              ),
           ],
         ),
         const SizedBox(height: 8),

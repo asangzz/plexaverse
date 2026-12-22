@@ -147,12 +147,12 @@ class _FailedCardState extends ConsumerState<FailedCard> {
   /// the chosen time went through, and says in itself why it did not.
   Future<void> _pick() async {
     final String day = shortDay(post.scheduledFor ?? post.createdAt);
-    final PostNoticeController notice = ref.read(
-      postNoticeProvider(post.id).notifier,
-    );
     final PostDetailAction actions = _actions;
     // The card leaves the tree once the post is approved, so the counts are
-    // refreshed through the scope, not this card's ref.
+    // refreshed through the scope, not this card's ref. The sheet's error is
+    // written through the scope too, at the moment it fails: nothing on the
+    // list watches postNoticeProvider, so a notifier read before the sheet
+    // opened is disposed by then, and the sheet watches a new one.
     final ProviderContainer scope = ProviderScope.containerOf(
       context,
       listen: false,
@@ -166,9 +166,11 @@ class _FailedCardState extends ConsumerState<FailedCard> {
       onPick: (DateTime at) async {
         final Object? problem = await actions.approveAt(at);
         if (problem != null) {
-          notice.sheetError(
-            failureText(problem, 'Could not change the schedule.'),
-          );
+          scope
+              .read(postNoticeProvider(post.id).notifier)
+              .sheetError(
+                failureText(problem, 'Could not change the schedule.'),
+              );
           return false;
         }
         scope.invalidate(postCountsProvider);

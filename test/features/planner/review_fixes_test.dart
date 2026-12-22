@@ -153,4 +153,28 @@ void main() {
       expect(find.textContaining('A real headline'), findsNothing);
     });
   });
+
+  testWidgets('an AI-poster day reads "Designed card" unless a company page '
+      'makes posters', (tester) async {
+    final PlanSlot slot = PlanSlot.fromJson(<String, dynamic>{
+      'day': 'Monday',
+      'kind': 'post',
+      'role': 'teach',
+      'formatId': 'industry_take',
+      'imageKind': 'ai_poster',
+      'status': 'planned',
+    });
+    Future<void> show({required bool posterDay}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SlotFormatBlock(slot: slot, posterDay: posterDay),
+        ),
+      ),
+    );
+    await show(posterDay: false);
+    expect(find.text('Designed card'), findsOneWidget);
+    expect(find.text('AI poster'), findsNothing);
+    await show(posterDay: true);
+    expect(find.text('AI poster'), findsOneWidget);
+  });
 }

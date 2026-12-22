@@ -652,8 +652,8 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
 }
 
 /// The post's images, never cropped (the web's PostImage): the user approves
-/// exactly what goes out. One image in the post's 4:5; a set in squares, two
-/// to a row, each contained on black.
+/// exactly what goes out. One image takes its own shape once loaded (4:5
+/// held until then); a set in squares, two to a row, each contained on black.
 class _Images extends StatelessWidget {
   const _Images({required this.urls});
 
@@ -671,7 +671,23 @@ class _Images extends StatelessWidget {
         ),
       ),
     );
-    if (urls.length == 1) return frame(urls.single, 4 / 5);
+    if (urls.length == 1) {
+      return Semantics(
+        label: 'The post\u2019s image',
+        image: true,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(32),
+          child: ColoredBox(
+            color: LandingColors.black,
+            child: PostImage(
+              url: urls.single,
+              fit: BoxFit.contain,
+              placeholderAspectRatio: 4 / 5,
+            ),
+          ),
+        ),
+      );
+    }
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints c) {
         final double w = (c.maxWidth - 10) / 2;
@@ -941,8 +957,7 @@ class _ReachFormState extends ConsumerState<_ReachForm> {
   }
 }
 
-/// A published post's figures, on a glass panel: impressions and the
-/// engaged rate, then reactions, comments and shares.
+/// The page while the post is read (the web's DetailSkeleton).
 class _DetailSkeleton extends StatelessWidget {
   const _DetailSkeleton();
 

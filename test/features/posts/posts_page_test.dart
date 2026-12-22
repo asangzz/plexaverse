@@ -159,6 +159,34 @@ void main() {
     expect(find.text('Shipped the billing rewrite'), findsOneWidget);
   });
 
+  testWidgets('a failed card’s time sheet says in itself why the OK failed', (
+    WidgetTester tester,
+  ) async {
+    final _Repo repo = await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          'f1',
+          PostLibraryStatus.failed,
+          title: 'Stuck',
+          failure: PostFailure(kind: 'refused', at: now),
+        ),
+      ])..failUpdate = true,
+    );
+    await tester.tap(find.textContaining('Didn\u2019t go out').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(GhostButton, 'Pick a time'));
+    await tester.pumpAndSettle();
+    final List<DateTime> choices = timeChoices();
+    await tester.tap(find.text(approveForChoice(choices.first)));
+    await tester.pumpAndSettle();
+
+    // The sheet stays open with its own error line, as the web's does.
+    expect(find.text(approveForChoice(choices.first)), findsOneWidget);
+    expect(find.text('Could not change the schedule.'), findsOneWidget);
+    expect(repo.updated, isEmpty);
+  });
+
   testWidgets('an empty tab says so, and Drafts offers Write a post', (
     WidgetTester tester,
   ) async {

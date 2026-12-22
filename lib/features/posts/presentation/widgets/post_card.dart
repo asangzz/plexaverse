@@ -172,12 +172,25 @@ class PostTile extends StatelessWidget {
 /// Storage URL. Decoded by [ZaveImage]'s shared cache; a malformed `data:`
 /// URL draws nothing and never throws.
 class PostImage extends StatelessWidget {
-  const PostImage({required this.url, this.fit = BoxFit.cover, super.key});
+  const PostImage({
+    required this.url,
+    this.fit = BoxFit.cover,
+    this.placeholderAspectRatio,
+    super.key,
+  });
 
   final String url;
   final BoxFit fit;
 
+  /// The shape held until the picture arrives (see [ZaveImage]); the loaded
+  /// image keeps its own.
+  final double? placeholderAspectRatio;
+
   @override
-  Widget build(BuildContext context) =>
-      ZaveImage(source: url, fit: fit, tone: ZaveImageTone.quiet);
+  Widget build(BuildContext context) => ZaveImage(
+    source: url,
+    fit: fit,
+    tone: ZaveImageTone.quiet,
+    placeholderAspectRatio: placeholderAspectRatio,
+  );
 }
