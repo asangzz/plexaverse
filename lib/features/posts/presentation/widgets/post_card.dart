@@ -13,8 +13,9 @@ import 'post_kit.dart';
 /// night-corner 3:4 — with the mono kicker and the Manrope title; a post with
 /// an image shows it between them and the tile grows to fit. Under the tile:
 /// the day and its figure. A post waiting for the user's OK keeps its own
-/// Approve and Delete (CLAUDE.md: every post keeps its own Approve); a
-/// published post keeps "Open on LinkedIn" from the app's old row.
+/// Approve and Delete (CLAUDE.md: every post keeps its own Approve); any
+/// other tile is the board's tile alone, and opens the post, where View on
+/// LinkedIn and Delete are (the web's tile).
 class PostTile extends StatelessWidget {
   const PostTile({
     required this.post,
@@ -24,7 +25,6 @@ class PostTile extends StatelessWidget {
     this.busy = false,
     this.onApprove,
     this.onDelete,
-    this.onOpenLinkedIn,
     super.key,
   });
 
@@ -37,7 +37,6 @@ class PostTile extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback? onApprove;
   final VoidCallback? onDelete;
-  final VoidCallback? onOpenLinkedIn;
 
   static const List<PanelTone> _tones = <PanelTone>[
     PanelTone.night,
@@ -139,37 +138,27 @@ class PostTile extends StatelessWidget {
             ],
           ),
         ),
-        if (approvable || (onOpenLinkedIn != null && post.linkedinUrl != null))
+        if (approvable)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Row(
               children: <Widget>[
-                if (approvable)
-                  Expanded(
-                    child: PrimaryButton(
-                      label: busy ? 'Approving…' : 'Approve',
-                      busy: busy,
-                      expand: true,
-                      semanticLabel: 'Approve “${text.title}”',
-                      onPressed: busy ? null : onApprove,
-                    ),
+                Expanded(
+                  child: PrimaryButton(
+                    label: busy ? 'Approving…' : 'Approve',
+                    busy: busy,
+                    expand: true,
+                    semanticLabel: 'Approve “${text.title}”',
+                    onPressed: busy ? null : onApprove,
                   ),
-                if (!approvable) const Spacer(),
-                if (approvable && onDelete != null)
+                ),
+                if (onDelete != null)
                   LandingIconButton(
                     glyph: postTrashGlyph,
                     label: 'Delete “${text.title}”',
                     tone: LandingIconButtonTone.ghost,
                     iconSize: 16,
                     onPressed: busy ? null : onDelete,
-                  ),
-                if (onOpenLinkedIn != null && post.linkedinUrl != null)
-                  LandingIconButton(
-                    glyph: LandingIcons.external,
-                    label: 'Open “${text.title}” on LinkedIn',
-                    tone: LandingIconButtonTone.ghost,
-                    iconSize: 16,
-                    onPressed: onOpenLinkedIn,
                   ),
               ],
             ),

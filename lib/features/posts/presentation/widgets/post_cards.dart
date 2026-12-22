@@ -12,10 +12,11 @@ import '../../../settings/application/settings_controllers.dart';
 import '../../../settings/application/settings_write_controller.dart';
 import '../../../settings/domain/settings_entities.dart';
 import '../../application/post_library_controllers.dart';
+import '../../application/post_notice_controller.dart';
 import '../../domain/library_post.dart';
 import '../post_words.dart';
 import 'post_kit.dart';
-import 'schedule_sheet.dart';
+import 'time_sheet.dart';
 
 // The library's cards (LandingPostsDidntGo, LandingPostsStates1/2; the web's
 // components/posts/PostCards.tsx): an ink panel, padding 18/18/20, gap 12 —
@@ -82,13 +83,24 @@ class FailedCard extends ConsumerStatefulWidget {
   const FailedCard({
     required this.post,
     required this.onOpen,
+    required this.onEdit,
     this.head = true,
     this.readLink = true,
+    this.whyBox = false,
     super.key,
   });
 
   final LibraryPost post;
+
+  /// "Read the whole post": the post's own page.
   final VoidCallback onOpen;
+
+  /// "Edit" on a held post: the post in Write (`/create?postId=`).
+  final VoidCallback onEdit;
+
+  /// The board's "Why" box (the list's "Didn't go out" tab) rather than one
+  /// line (the post's own page) — the web's `whyBox`.
+  final bool whyBox;
 
   /// Draw the chip, the kicker and the title (false on the post's own page,
   /// whose header already draws them).
@@ -120,35 +132,56 @@ class _FailedCardState extends ConsumerState<FailedCard> {
     // ref may already be gone.
     if (!mounted) return;
     ref.invalidate(postCountsProvider);
+    final Object? error = outcome.error;
     setState(
-      () => _message = outcome.error == null
+      () => _message = error == null
           ? (ok: true, text: 'Published to LinkedIn.')
-          : (ok: false, text: 'Could not publish that post.'),
+          : (
+              ok: false,
+              text: failureText(error, 'Could not publish that post.'),
+            ),
     );
   }
 
+  /// "Pick a time": the web's TimeSheet, which stays open until the OK for
+  /// the chosen time went through, and says in itself why it did not.
   Future<void> _pick() async {
     final String day = shortDay(post.scheduledFor ?? post.createdAt);
-    final ScheduleChoice? choice = await pickSchedule(
+    final PostNoticeController notice = ref.read(
+      postNoticeProvider(post.id).notifier,
+    );
+    final PostDetailAction actions = _actions;
+    // The card leaves the tree once the post is approved, so the counts are
+    // refreshed through the scope, not this card's ref.
+    final ProviderContainer scope = ProviderScope.containerOf(
       context,
+      listen: false,
+    );
+    await showTimeSheet(
+      context,
+      postId: post.id,
       heading: 'Pick a time',
       description:
           '${day.isEmpty ? 'This' : '$day\u2019s'} post didn\u2019t go out. When should it go out?',
-      confirmLabel: 'Approve for this time',
-      confirmLabelFor: (DateTime at) => approveForChoice(at),
-    );
-    final DateTime? at = choice?.when;
-    if (at == null || !mounted) return;
-    setState(() => _message = null);
-    final Object? problem = await _actions.approveAt(at);
-    // The card leaves the tree once the post is no longer failed, so the
-    // ref may already be gone.
-    if (!mounted) return;
-    ref.invalidate(postCountsProvider);
-    setState(
-      () => _message = problem == null
-          ? (ok: true, text: 'Approved. It goes out at the time you picked.')
-          : (ok: false, text: 'Could not change the schedule.'),
+      onPick: (DateTime at) async {
+        final Object? problem = await actions.approveAt(at);
+        if (problem != null) {
+          notice.sheetError(
+            failureText(problem, 'Could not change the schedule.'),
+          );
+          return false;
+        }
+        scope.invalidate(postCountsProvider);
+        if (mounted) {
+          setState(
+            () => _message = (
+              ok: true,
+              text: 'Approved. It goes out at the time you picked.',
+            ),
+          );
+        }
+        return true;
+      },
     );
   }
 
@@ -294,18 +327,12 @@ class _FailedCardState extends ConsumerState<FailedCard> {
         ),
       );
     } else {
-      if (held && fixed) {
-        body.add(
-          Text(
-            'Fixed: it keeps the writing rules now. Pick a time for it.',
-            style: LandingType.body(
-              14,
-              height: 1.6,
-              color: LandingColors.ink88,
-            ),
-          ),
-        );
-      } else if (words != null) {
+      final TextStyle lineStyle = LandingType.body(
+        14,
+        height: 1.6,
+        color: LandingColors.ink88,
+      );
+      if (widget.whyBox && words != null && !(held && fixed)) {
         body.add(
           Container(
             width: double.infinity,
@@ -346,20 +373,21 @@ class _FailedCardState extends ConsumerState<FailedCard> {
             ),
           ),
         );
-      } else {
-        // The app's old card line, for a failed post the server gave no reason for.
+        body.add(const SizedBox(height: 12));
+      } else if (words != null) {
+        // One line (the web's `line`): the post's own page.
         body.add(
           Text(
-            'The last publish attempt failed. Publishing again is safe \u2014 nothing reached LinkedIn.',
-            style: LandingType.body(
-              14,
-              height: 1.6,
-              color: LandingColors.ink88,
-            ),
+            held && fixed
+                ? 'Fixed: it keeps the writing rules now. Pick a time for it.'
+                : reconnectKind && connectedNow
+                ? '${words.line} LinkedIn is connected now, so it can go out.'
+                : words.line,
+            style: lineStyle,
           ),
         );
+        body.add(const SizedBox(height: 12));
       }
-      body.add(const SizedBox(height: 12));
       if (needsReconnect) {
         body.addAll(<Widget>[
           PrimaryButton(
@@ -404,7 +432,7 @@ class _FailedCardState extends ConsumerState<FailedCard> {
                   label: 'Edit',
                   size: LandingButtonSize.lg,
                   expand: true,
-                  onPressed: busy ? null : widget.onOpen,
+                  onPressed: busy ? null : widget.onEdit,
                 ),
               ),
             ],

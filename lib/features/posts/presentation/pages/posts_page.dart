@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
-import '../../../../core/ui/widgets/open_link.dart';
 import '../../application/post_library_controllers.dart';
 import '../../domain/library_post.dart';
 import '../../domain/post_counts.dart';
@@ -72,13 +71,16 @@ class _PostsPageState extends ConsumerState<PostsPage> {
     if (mounted) showLandingToast(context, message);
   }
 
+  // The web's library says only these two in passing (a toast): "Post
+  // approved!" and, on a failure, the server's own words. A delete that went
+  // through says nothing — the post is simply gone from the list.
   Future<void> _approve(LibraryPost post) async {
     try {
       await ref.read(postLibraryProvider.notifier).approve(post.id);
       ref.invalidate(postCountsProvider);
-      _toast('Post approved.');
-    } on Object {
-      _toast('Could not approve that post.');
+      _toast('Post approved!');
+    } on Object catch (e) {
+      _toast(failureText(e, 'Could not approve that post.'));
     }
   }
 
@@ -86,27 +88,24 @@ class _PostsPageState extends ConsumerState<PostsPage> {
     final bool confirmed = await confirmDestructive(
       context,
       title: 'Delete this post?',
-      message:
-          'It is removed from your library and, if it was scheduled, it will '
-          'not go out.',
+      message: 'Are you sure you want to delete this post?',
       confirmLabel: 'Delete post',
     );
     if (!confirmed) return;
     try {
       await ref.read(postLibraryProvider.notifier).delete(post.id);
       ref.invalidate(postCountsProvider);
-      _toast('Post deleted.');
-    } on Object {
-      _toast('Could not delete that post.');
+    } on Object catch (e) {
+      _toast(failureText(e, 'Could not delete that post.'));
     }
   }
 
-  Future<void> _openLinkedIn(String url) async {
-    final String? message = await openLinkOrCopy(ref, url);
-    if (message != null) _toast(message);
-  }
-
   void _open(LibraryPost post) => context.push(ZaveRoutes.post(post.id));
+
+  /// "Edit" on a held post: the post opens in Write (`/create?postId=`), as
+  /// the web's link.
+  void _edit(LibraryPost post) =>
+      context.push('${ZaveRoutes.create}?postId=${post.id}');
 
   Future<void> _refresh() async {
     ref.invalidate(postLibraryProvider);
@@ -280,7 +279,12 @@ class _PostsPageState extends ConsumerState<PostsPage> {
         for (int i = 0; i < shown.length; i++) ...<Widget>[
           if (i > 0) const SizedBox(height: 16),
           if (tab == PostLibraryFilter.failed)
-            FailedCard(post: shown[i], onOpen: () => _open(shown[i]))
+            FailedCard(
+              post: shown[i],
+              onOpen: () => _open(shown[i]),
+              onEdit: () => _edit(shown[i]),
+              whyBox: true,
+            )
           else
             NeedsCard(
               post: shown[i],
@@ -298,7 +302,6 @@ class _PostsPageState extends ConsumerState<PostsPage> {
           onOpen: _open,
           onApprove: _approve,
           onDelete: _delete,
-          onOpenLinkedIn: _openLinkedIn,
         ),
       if (_q.isEmpty &&
           (library.value?.hasMore ?? false) &&
@@ -361,7 +364,6 @@ class _Tiles extends StatelessWidget {
     required this.onOpen,
     required this.onApprove,
     required this.onDelete,
-    required this.onOpenLinkedIn,
   });
 
   final List<LibraryPost> posts;
@@ -370,7 +372,6 @@ class _Tiles extends StatelessWidget {
   final void Function(LibraryPost) onOpen;
   final void Function(LibraryPost) onApprove;
   final void Function(LibraryPost) onDelete;
-  final void Function(String url) onOpenLinkedIn;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -392,9 +393,6 @@ class _Tiles extends StatelessWidget {
                   onOpen: () => onOpen(posts[i]),
                   onApprove: () => onApprove(posts[i]),
                   onDelete: () => onDelete(posts[i]),
-                  onOpenLinkedIn: posts[i].linkedinUrl == null
-                      ? null
-                      : () => onOpenLinkedIn(posts[i].linkedinUrl!),
                 ),
               ],
             ],
