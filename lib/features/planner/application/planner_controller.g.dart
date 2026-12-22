@@ -294,7 +294,7 @@ final class PlannerControllerProvider
   PlannerController create() => PlannerController();
 }
 
-String _$plannerControllerHash() => r'1a9570948ceb162c2dd4b65b0c66048e920499f3';
+String _$plannerControllerHash() => r'00e5aebf7e80d6eee6947f7d554e5f666f51eb22';
 
 /// The week plan.
 
