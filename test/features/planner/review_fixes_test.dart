@@ -90,7 +90,7 @@ void main() {
     expect(repo.reads, greaterThan(before));
   });
 
-  group('the news line on a day\'s format block', () {
+  group('the news source line under a written post (NewsSourceLine)', () {
     Map<String, dynamic> news() => <String, dynamic>{
       'candidates': <Map<String, dynamic>>[
         <String, dynamic>{
@@ -107,10 +107,16 @@ void main() {
       'formatId': 'industry_take',
     };
 
+    // Week 3 is odd: Friday (index 4) carries the news post.
     Future<void> pump(WidgetTester tester, PlanSlot slot) => tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SizedBox(width: 340, child: SlotFormatBlock(slot: slot)),
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 340,
+              child: NewsSourceLine(slot: slot, weekNumber: 3, dayIndex: 4),
+            ),
+          ),
         ),
       ),
     );
@@ -128,10 +134,9 @@ void main() {
           'news': news(),
         }),
       );
-      expect(
-        find.textContaining('Written from: A real headline'),
-        findsOneWidget,
-      );
+      expect(find.text('Written from'), findsOneWidget);
+      expect(find.text('A real headline'), findsOneWidget);
+      expect(find.text('Mint · 1 Nov'), findsOneWidget);
     });
 
     testWidgets('a day written in its usual format (stale pick) does not', (
@@ -171,10 +176,43 @@ void main() {
         ),
       ),
     );
+    // The web's FormatInfo: one line, "Teach · Industry take · Designed card".
     await show(posterDay: false);
-    expect(find.text('Designed card'), findsOneWidget);
-    expect(find.text('AI poster'), findsNothing);
+    expect(
+      find.textContaining(
+        'Teach · Industry take · Designed card',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('AI poster', findRichText: true), findsNothing);
     await show(posterDay: true);
-    expect(find.text('AI poster'), findsOneWidget);
+    expect(
+      find.textContaining('· AI poster', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a story day with no real story says so, with the way to add '
+      'one (the web\'s format-fallback-hint)', (tester) async {
+    final PlanSlot slot = PlanSlot.fromJson(<String, dynamic>{
+      'day': 'Wednesday',
+      'kind': 'post',
+      'role': 'story',
+      'formatId': 'numbered_steps',
+      'formatFellBack': true,
+      'status': 'planned',
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SlotFormatBlock(slot: slot)),
+      ),
+    );
+    expect(
+      find.textContaining('No real story on file yet, so this day uses a'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('We never invent one.'), findsOneWidget);
+    expect(find.text('Add a real story to unlock story posts'), findsOneWidget);
   });
 }

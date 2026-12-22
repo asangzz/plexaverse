@@ -4,8 +4,6 @@ import '../../../core/platform/image_picking.dart' show PickedImage;
 
 import '../../../core/network/failure.dart';
 import '../../../core/plan/plan_refusal.dart';
-import '../../settings/application/settings_controllers.dart';
-import '../../settings/domain/settings_entities.dart';
 import '../../posts/application/post_library_controllers.dart';
 import '../data/planner_repositories.dart';
 import '../domain/plan_slot.dart';
@@ -220,7 +218,7 @@ class PlannerController extends _$PlannerController {
     }
   }
 
-  /// Draws the day's poster and hangs it on the post that was just written.
+  /// Makes the day’s image and hangs it on the post that was just written.
   ///
   /// ## Why this is a second call
   ///
@@ -263,60 +261,27 @@ class PlannerController extends _$PlannerController {
       await _attachSlotImage(repo, plan, slotIndex);
       return;
     }
-    if (slot.format != 'text_image') return;
-
-    // The badge is decoration. The web sends an empty name and no avatar when
-    // the session has not loaded and gets a poster back regardless, so a
-    // profile read that fails must not stop the image.
-    String userName = '';
-    String? profileImageUrl;
-    try {
-      final AccountSnapshot account = await ref.read(
-        accountSnapshotProvider.future,
-      );
-      userName = account.user.name;
-      profileImageUrl = account.user.avatarUrl;
-    } on Object {
-      userName = '';
-      profileImageUrl = null;
+    // A SLAY day, or one planned before the playbook week, with an image
+    // (`text_image`): the same planner image route, as the web's
+    // `autoImageMode` asks — a company page's AI poster (`auto`: the server
+    // reads the admin switch), the designed card for anyone else. Never the
+    // old /ai/poster route; nothing at all for a day set to text only.
+    if (slot.textOnly || !slot.isPublishable || slot.format != 'text_image') {
+      return;
     }
-
+    final bool companyPage = state.value?.imageDefaults.companyPage ?? false;
     try {
-      final String? imageUrl = await repo.generateSlotPoster(
-        topic: plan.topic ?? '',
-        content: _posterBrief(result.content, slot.title, plan.topic),
-        // The slot's title, not the server's echo of it: the user may have
-        // renamed the day, and the overlay should carry what they see.
-        posterTitle: slot.title,
-        slotType: slot.type,
-        userName: userName,
-        profileImageUrl: profileImageUrl,
-        posterTag: slot.posterTag,
+      await repo.makeSlotImage(
+        weekNumber: plan.weekNumber,
+        season: plan.season,
+        dayIndex: slotIndex,
+        mode: companyPage ? SlotImageMode.auto : SlotImageMode.card,
       );
-      if (imageUrl == null || imageUrl.isEmpty) return;
-      // The raw `data:` URI goes up as-is — the server turns it into a Storage
-      // upload on the way in. See [PlannerRepository.attachPostImage].
-      await repo.attachPostImage(postId: postId, imageUrl: imageUrl);
     } on Object {
       // Deliberately swallowed — see the doc comment.
     }
   }
 
-  /// Draws a NEW poster for the post a slot already has.
-  ///
-  /// The deliberate opposite of [_attachPoster] in two ways. It runs on
-  /// demand rather than as a silent tail of generation, so its failure is
-  /// REPORTED — the user pressed a button that uses their plan, and
-  /// swallowing that would leave them staring at the old image wondering whether anything
-  /// happened. And it draws from the post's own body rather than from a
-  /// generation result, because by now the user may have edited the words the
-  /// picture is supposed to illustrate.
-  ///
-  /// Returns whether a new image landed.
-  ///
-  /// The one use case with NO server-side marker: nothing about the slot
-  /// changes while the image is being drawn, so [PlannerBusy] is the only
-  /// record that a paid-for poster is already on its way.
   /// The image a playbook day gets right after its text is written — the
   /// web's `autoImageMode`. Posters and cards are made at once. A photo day
   /// only when the user already gave a photo (`auto` then honours their
@@ -349,14 +314,18 @@ class PlannerController extends _$PlannerController {
       return;
     }
     final ImageKind? kind = slot.imageKind;
-    if (kind == null || !slot.hasPost) return;
+    if (kind == null || !slot.hasPost || slot.textOnly) return;
     if (kind == ImageKind.photo && !slot.hasReferencePhoto) return;
+    // A poster day is the designed card for anyone but a company page.
+    final bool companyPage = state.value?.imageDefaults.companyPage ?? false;
     try {
       await repo.makeSlotImage(
         weekNumber: plan.weekNumber,
         season: plan.season,
         dayIndex: slotIndex,
-        mode: SlotImageMode.auto,
+        mode: kind == ImageKind.aiPoster && !companyPage
+            ? SlotImageMode.card
+            : SlotImageMode.auto,
       );
     } on Object {
       // Nothing to undo: the post is written and the image step stays open.
@@ -451,6 +420,10 @@ class PlannerController extends _$PlannerController {
     () async {
       final WeekPlan plan = _requirePlan(slotIndex);
       final ({int week, int season})? asked = _weekOnScreen();
+      final PlannerImageAsked modes = ref.read(
+        plannerImageAskedProvider.notifier,
+      );
+      modes.set(slotIndex, mode);
       try {
         final SlotImageMade r = await ref
             .read(plannerRepositoryProvider)
@@ -476,16 +449,47 @@ class PlannerController extends _$PlannerController {
           'CONSENT_REQUIRED' =>
             'Tick the box to send your photo to OpenAI first.',
           'NO_PHOTO' => 'Add a photo first.',
-          'NO_POST' => 'Write the post first — then make its image.',
+          'NO_POST' => 'Generate the post first — then make its image.',
           _ => null,
         };
         if (line == null) rethrow;
         throw PlannerActionFailure(code: e.code, message: line);
       } finally {
+        modes.set(slotIndex, null);
         _refreshSlot(plan, slotIndex);
       }
     },
   );
+
+  /// A company page's poster style for one day; null is the page's default
+  /// (the web's DayPlanControls). Shown at once, saved behind it; a failed
+  /// save puts the saved value back. Returns the failure message, or null.
+  Future<String?> setPosterStyle(int slotIndex, String? style) async {
+    final PlannerState? current = state.value;
+    final WeekPlan? plan = current?.plan;
+    if (current == null || plan == null || slotIndex >= plan.posts.length) {
+      return null;
+    }
+    final List<PlanSlot> optimistic = List<PlanSlot>.of(plan.posts);
+    optimistic[slotIndex] = optimistic[slotIndex].copyWith(posterStyle: style);
+    state = AsyncData<PlannerState>(
+      current.copyWith(plan: plan.copyWith(posts: optimistic)),
+    );
+    try {
+      await ref
+          .read(plannerRepositoryProvider)
+          .setSlotPosterStyle(
+            planId: plan.id,
+            slotIndex: slotIndex,
+            posterStyle: style,
+          );
+      return null;
+    } on Object {
+      return 'Couldn’t save that. Try again.';
+    } finally {
+      ref.invalidateSelf();
+    }
+  }
 
   /// "No image · Text only" on the image step, or back. Calls no model.
   /// Rethrows [PlannerActionFailure].
@@ -641,73 +645,6 @@ class PlannerController extends _$PlannerController {
       ref.invalidate(postDetailProvider(postId));
     }
     ref.invalidateSelf();
-  }
-
-  Future<bool> regeneratePoster(int slotIndex) => ref
-      .read(plannerBusyProvider.notifier)
-      .run(slotIndex, SlotWork.poster, () => _regeneratePoster(slotIndex));
-
-  Future<bool> _regeneratePoster(int slotIndex) async {
-    final PlannerState? current = state.value;
-    final WeekPlan? plan = current?.plan;
-    if (plan == null || slotIndex >= plan.posts.length) return false;
-
-    final PlanSlot slot = plan.posts[slotIndex];
-    final String? postId = slot.postId;
-    if (postId == null || postId.isEmpty) return false;
-
-    final PlannerRepository repo = ref.read(plannerRepositoryProvider);
-
-    String userName = '';
-    String? profileImageUrl;
-    try {
-      final AccountSnapshot account = await ref.read(
-        accountSnapshotProvider.future,
-      );
-      userName = account.user.name;
-      profileImageUrl = account.user.avatarUrl;
-    } on Object {
-      userName = '';
-      profileImageUrl = null;
-    }
-
-    // The words as they stand now, not as they were generated.
-    String? body;
-    try {
-      body = (await ref.read(postDetailProvider(postId).future)).content;
-    } on Object {
-      body = null;
-    }
-
-    final String? imageUrl = await repo.generateSlotPoster(
-      topic: plan.topic ?? '',
-      content: _posterBrief(body, slot.title, plan.topic),
-      posterTitle: slot.title,
-      slotType: slot.type,
-      userName: userName,
-      profileImageUrl: profileImageUrl,
-      posterTag: slot.posterTag,
-    );
-    if (imageUrl == null || imageUrl.isEmpty) return false;
-
-    await repo.attachPostImage(postId: postId, imageUrl: imageUrl);
-    // Both: the planner carries the slot's preview, the post detail carries
-    // the full image, and the sheet shows one of each.
-    ref.invalidate(postDetailProvider(postId));
-    ref.invalidateSelf();
-    return true;
-  }
-
-  /// What the poster is drawn FROM: the body just written, then the day's
-  /// title, then the week's topic. The web's `postContent || title || topic`,
-  /// and the order matters — an empty brief still returns a poster, just a
-  /// generic one that illustrates nothing the post says.
-  static String _posterBrief(String? content, String title, String? topic) {
-    for (final String? candidate in <String?>[content, title, topic]) {
-      final String value = candidate?.trim() ?? '';
-      if (value.isNotEmpty) return value;
-    }
-    return '';
   }
 
   /// Replaces the week's topic and re-plans the unwritten days.
@@ -1352,6 +1289,25 @@ class PlannerSetupQuestions extends _$PlannerSetupQuestions {
   void clear(int slotIndex) {
     if (!state.containsKey(slotIndex)) return;
     state = <int, String>{...state}..remove(slotIndex);
+  }
+}
+
+/// The image mode asked for on each day while its image is being made, so the
+/// button that asked shows "Creating…" (the web's `pendingMode`). Set and
+/// cleared by [PlannerController.makeImage].
+@Riverpod(keepAlive: true)
+class PlannerImageAsked extends _$PlannerImageAsked {
+  @override
+  Map<int, SlotImageMode> build() => const <int, SlotImageMode>{};
+
+  void set(int slotIndex, SlotImageMode? mode) {
+    final Map<int, SlotImageMode> next = <int, SlotImageMode>{...state};
+    if (mode == null) {
+      next.remove(slotIndex);
+    } else {
+      next[slotIndex] = mode;
+    }
+    state = next;
   }
 }
 

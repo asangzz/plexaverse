@@ -16,17 +16,18 @@ import '../../application/planner_controller.dart';
 import '../../domain/planner_extras.dart' show FirstCommentTarget;
 import '../../domain/plan_slot.dart';
 import '../../domain/planner_repository.dart';
-import '../../domain/post_formats.dart' show ImageKind;
+import '../../domain/post_formats.dart' show ImageKind, SlotImageMode;
+import '../../domain/poster_styles.dart' show resolvePosterStyle;
 import '../../domain/video_script.dart';
-import '../month/month_model.dart' show dayMonth;
+import '../month/month_model.dart' show dayMonth, slotImageKindOf;
 import '../widgets/planner_extras_panels.dart';
 import '../widgets/playbook_panels.dart';
 import '../widgets/slot_signal.dart';
 import 'planner_sheet_frame.dart';
 
 /// A day's details (the web's `PreviewPanel` in its sheet): the day's title,
-/// its post, the playbook review and the image step, the news pick, a video
-/// day's script — and Write / Write it again / Save.
+/// its post, the playbook review and the image step, a written news post's
+/// headline, a video day's script — and Generate post / Save.
 ///
 /// The sheet works on the planner controller's week, so the page points
 /// [plannerWeekProvider] at the day's week before opening it; until that week
@@ -78,6 +79,10 @@ class _DaySheetState extends ConsumerState<DaySheet> {
 
   /// Whether the card's Write / Rewrite has been started here.
   bool _pendingStarted = false;
+
+  /// The image step under a post that already has its image — opened by
+  /// "Change the image" (or the redo on a photo day), as the web's panel.
+  bool _showImageStep = false;
 
   @override
   void dispose() {
@@ -162,52 +167,21 @@ class _DaySheetState extends ConsumerState<DaySheet> {
       slot.status != SlotStatus.generating &&
       slot.status != SlotStatus.published;
 
-  String _replaceWords(PlanSlot slot) =>
-      slot.imageKind == ImageKind.photo && !slot.hasReferencePhoto
-      ? (_bodyDirty.value
-            ? 'This replaces the current draft with a new one. Your unsaved '
-                  'edits to this post will be lost. The image stays; add a '
-                  'photo to make a new one.'
-            : 'This replaces the current draft with a new one. The old draft '
-                  'is deleted. The image stays; add a photo to make a new one.')
-      : slot.isNewShape
-      ? (_bodyDirty.value
-            ? 'This replaces the current draft with a new one and makes its '
-                  'image again. Your unsaved edits to this post will be lost.'
-            : 'This replaces the current draft with a new one and makes its '
-                  'image again. The old draft is deleted.')
-      : _bodyDirty.value
-      ? 'This replaces the current draft with a new one. Your unsaved edits '
-            'to this post will be lost. The poster is kept.'
-      : 'This replaces the current draft with a new one. The old draft is '
-            'deleted. The poster is kept — use "New image" to change that.';
-
-  Future<void> _run(
-    PlanSlot slot, {
-    required bool force,
-    bool confirmed = false,
-  }) async {
-    if (force && !confirmed) {
-      final bool ok = await showLandingConfirm(
-        context,
-        title: 'Write it again?',
-        description: _replaceWords(slot),
-        confirmLabel: 'Replace',
-        cancelLabel: 'Cancel',
-      );
-      if (!ok) return;
-    }
-
-    String note = '';
+  /// Writes the day's post; [force] is the card's "Rewrite", already
+  /// confirmed there ("Rewrite this post?").
+  Future<void> _run(PlanSlot slot, {required bool force}) async {
+    final PlannerNotes notes = ref.read(plannerNotesProvider.notifier);
+    final PlannerSetupQuestions questions = ref.read(
+      plannerSetupQuestionsProvider.notifier,
+    );
+    notes.clear(widget.slotIndex, SlotWork.writing);
+    questions.clear(widget.slotIndex);
+    String? failed;
     try {
       final GeneratedSlot? result = await ref
           .read(plannerControllerProvider.notifier)
           .generate(widget.slotIndex, force: force);
-      note = switch (result) {
-        null => "That didn't go through. Try again.",
-        GeneratedSlot(alreadyGenerated: true) => 'That day already has a post.',
-        _ => force ? 'Rewritten.' : 'Written. Review it, then approve.',
-      };
+      if (result == null) failed = 'Something went wrong';
       if (result != null && !result.alreadyGenerated && mounted) {
         _bodyDirty.value = false;
         setState(() => _bodyLoadedFor = null);
@@ -218,7 +192,11 @@ class _DaySheetState extends ConsumerState<DaySheet> {
         if (mounted) await PlanLimitSheet.show(context, refusal);
         return;
       }
-      note = switch (e.kind) {
+      if (e.isNoIdea && (e.message ?? '').isNotEmpty) {
+        questions.ask(widget.slotIndex, e.message!);
+        return;
+      }
+      failed = switch (e.kind) {
         PlannerGenerateFailureKind.needsPlan =>
           e.message ?? 'Writing posts needs a Plexaverse plan.',
         PlannerGenerateFailureKind.limitReached =>
@@ -228,32 +206,84 @@ class _DaySheetState extends ConsumerState<DaySheet> {
         PlannerGenerateFailureKind.notAPostDay =>
           e.message ?? 'This day is not a post — there is nothing to write.',
         PlannerGenerateFailureKind.failed =>
-          e.message ?? "That didn't go through. Try again.",
+          e.message ?? 'Something went wrong',
       };
     }
-
-    if (!mounted || note.isEmpty) return;
-    _say(note);
+    if (failed == null) return;
+    // A rewrite started from the card keeps the post on screen: its failure
+    // is a line, not the panel's "Generation failed".
+    if (force) {
+      if (mounted) _say(failed);
+      return;
+    }
+    notes.say(widget.slotIndex, SlotWork.writing, failed, isError: true);
   }
 
-  Future<void> _newPoster() async {
-    String note;
-    try {
-      final bool ok = await ref
-          .read(plannerControllerProvider.notifier)
-          .regeneratePoster(widget.slotIndex);
-      note = ok
-          ? 'New image.'
-          : 'The image did not come back. Your post is unchanged.';
-    } on Object catch (e) {
-      final PlanRefusal? refusal = PlanRefusal.fromError(e);
-      if (refusal != null) {
-        if (mounted) await PlanLimitSheet.show(context, refusal);
-        return;
-      }
-      note = 'The image did not come back. Your post is unchanged.';
+  Future<void> _setDayStyle(String? style) async {
+    final String? failure = await ref
+        .read(plannerControllerProvider.notifier)
+        .setPosterStyle(widget.slotIndex, style);
+    if (failure != null && mounted) _say(failure);
+  }
+
+  /// The day's redo of its image (the web's `handleRedoPoster`): a poster
+  /// day is a company page's AI poster while the admin switch is on, the
+  /// designed card for anyone else; a card day a card. A photo day goes back
+  /// to the image step instead. Asked first, with what it replaces.
+  Future<void> _redoImage(PlanSlot slot, PlannerImageDefaults d) async {
+    final bool posterByDefault = d.companyPage && d.aiPosterByDefault;
+    final ImageKind? kind = slotImageKindOf(slot);
+    final bool posterDay = kind == ImageKind.aiPoster || _formatlessImage(slot);
+    final bool redoesPoster = posterDay && posterByDefault;
+    final SlotImageMode? mode = slot.isNewShape
+        ? switch (kind) {
+            ImageKind.aiPoster =>
+              posterByDefault ? SlotImageMode.poster : SlotImageMode.card,
+            ImageKind.textCard || ImageKind.quoteCard => SlotImageMode.card,
+            _ => null,
+          }
+        : posterByDefault
+        ? SlotImageMode.poster
+        : SlotImageMode.card;
+    if (mode == null) {
+      setState(() => _showImageStep = true);
+      return;
     }
-    if (mounted) _say(note);
+    final bool ok = await showLandingConfirm(
+      context,
+      title: redoesPoster ? 'Regenerate poster?' : 'Redo the card?',
+      description: redoesPoster
+          ? 'A new poster will be generated from this post\'s current text, '
+                'in your page\'s style. The existing one is replaced and '
+                'cannot be recovered — the post copy is untouched.'
+          : posterDay
+          ? 'A new card will be designed from this post\'s current text. The '
+                'existing image is replaced — the post copy is untouched.'
+          : 'A new card will be drawn from this post\'s card text. The '
+                'existing image is replaced — the post copy is untouched.',
+      confirmLabel: 'Regenerate',
+      cancelLabel: 'Cancel',
+    );
+    if (!ok || !mounted) return;
+    try {
+      await ref
+          .read(plannerControllerProvider.notifier)
+          .makeImage(widget.slotIndex, mode);
+    } on PlannerActionFailure catch (e) {
+      final PlanRefusal? refusal = e.refusal;
+      if (refusal != null && mounted) {
+        await PlanLimitSheet.show(context, refusal);
+      } else if (mounted) {
+        _say(
+          e.message ??
+              'Could not make a new ${posterByDefault ? 'poster' : 'card'}',
+        );
+      }
+    } on Object {
+      if (mounted) {
+        _say('Could not make a new ${posterByDefault ? 'poster' : 'card'}');
+      }
+    }
   }
 
   /// The card's Write / Rewrite, once the day's week is in.
@@ -264,7 +294,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
     final bool can = force ? _canRegenerate(slot) : _canGenerate(slot);
     if (!can) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _run(slot, force: force, confirmed: true);
+      if (mounted) _run(slot, force: force);
     });
   }
 
@@ -342,7 +372,21 @@ class _DaySheetState extends ConsumerState<DaySheet> {
         ref.watch(plannerBusyProvider)[widget.slotIndex] ?? const <SlotWork>{};
     final bool busy = working.contains(SlotWork.writing);
     final bool titleBusy = working.contains(SlotWork.title);
-    final bool posterBusy = working.contains(SlotWork.poster);
+    final bool imageBusy = working.contains(SlotWork.image);
+    final String? question = ref.watch(
+      plannerSetupQuestionsProvider.select(
+        (Map<int, String> m) => m[widget.slotIndex],
+      ),
+    );
+    final PlannerNote? failure = switch (ref.watch(
+      plannerNotesProvider.select(
+        (Map<String, PlannerNote> m) =>
+            m[PlannerNotes.keyOf(widget.slotIndex, SlotWork.writing)],
+      ),
+    )) {
+      final PlannerNote n when n.isError => n,
+      _ => null,
+    };
     final bool saving = working.contains(SlotWork.saving);
     final bool scriptBusy = working.contains(SlotWork.script);
 
@@ -388,6 +432,9 @@ class _DaySheetState extends ConsumerState<DaySheet> {
 
     final String? poster =
         slot.fullImageUrl ?? post?.value?.imageUrl ?? slot.previewImageUrl;
+    final PlannerImageDefaults defaults =
+        ref.watch(plannerControllerProvider).value?.imageDefaults ??
+        const PlannerImageDefaults();
     final List<String> slides = post?.value?.imageUrls ?? const <String>[];
     final bool editable = slot.status != SlotStatus.published;
 
@@ -417,15 +464,18 @@ class _DaySheetState extends ConsumerState<DaySheet> {
             if (slot.isNewShape) ...<Widget>[
               SlotFormatBlock(
                 slot: slot,
-                posterDay: switch (ref
-                    .watch(plannerControllerProvider)
-                    .value
-                    ?.imageDefaults) {
-                  final PlannerImageDefaults d =>
-                    d.companyPage && d.aiPosterByDefault,
-                  null => false,
-                },
+                posterDay: defaults.companyPage && defaults.aiPosterByDefault,
               ),
+              // The headline a written news post was written from.
+              if (slot.hasPost)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: NewsSourceLine(
+                    slot: slot,
+                    weekNumber: plan.weekNumber,
+                    dayIndex: widget.slotIndex,
+                  ),
+                ),
               const SizedBox(height: 20),
             ],
 
@@ -441,7 +491,8 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               )
             else
               Text(slot.title, style: LandingType.h3),
-            if (editable) ...<Widget>[
+            // A SLAY day keeps its idea's title: no model-written one.
+            if (editable && !slot.isSlay) ...<Widget>[
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
@@ -449,12 +500,59 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                 // `titleEditedByUser`, which is what stops a later
                 // regenerate from quietly overwriting a typed title.
                 child: QuietButton(
-                  label: 'Rewrite the title',
-                  icon: LandingIcons.retry,
+                  label: 'Write a new title',
+                  icon: LandingIcons.pencil,
+                  semanticLabel: 'Write a new title for $day',
                   busy: titleBusy,
-                  onPressed: titleBusy ? null : _rewriteTitle,
+                  onPressed:
+                      busy || titleBusy || slot.status == SlotStatus.generating
+                      ? null
+                      : _rewriteTitle,
                 ),
               ),
+            ],
+            // A company page's poster day picks the day's look (the web's
+            // DayPlanControls); everyone else has no AI poster to style.
+            if (editable &&
+                defaults.companyPage &&
+                (slotImageKindOf(slot) == ImageKind.aiPoster ||
+                    _formatlessImage(slot))) ...<Widget>[
+              const SizedBox(height: 16),
+              Text(
+                'Poster style${slot.posterStyle == null ? ' · your page’s default' : ''}',
+                style: LandingType.mono(13, color: LandingColors.ink62),
+              ),
+              const SizedBox(height: 8),
+              PosterStyleChoice(
+                label: '$day’s poster style',
+                showHeading: false,
+                value: resolvePosterStyle(
+                  null,
+                  slot.posterStyle,
+                  defaults.defaultPosterStyle,
+                ),
+                // Held only while the day is being written (the web's
+                // `writing`), never while a save is in flight.
+                enabled:
+                    !busy && !titleBusy && slot.status != SlotStatus.generating,
+                onChanged: (String id) => _setDayStyle(id),
+              ),
+              if (slot.posterStyle != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: LandingTextLink(
+                    label: 'Use your page’s default',
+                    size: 14,
+                    color: LandingColors.white,
+                    padding: EdgeInsets.zero,
+                    onPressed:
+                        busy ||
+                            titleBusy ||
+                            slot.status == SlotStatus.generating
+                        ? null
+                        : () => _setDayStyle(null),
+                  ),
+                ),
             ],
 
             if (slot.angle.isNotEmpty) ...<Widget>[
@@ -462,11 +560,6 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               Text('Angle', style: _label),
               const SizedBox(height: 8),
               Text(slot.angle, style: _muted),
-            ],
-            // The week's news post: its headlines and the pick.
-            if (slot.isPublishable) ...<Widget>[
-              const SizedBox(height: 20),
-              NewsPicker(slotIndex: widget.slotIndex),
             ],
             // Legacy weeks only: playbook posts carry no hashtags.
             if (slot.hashtags.isNotEmpty) ...<Widget>[
@@ -573,6 +666,60 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                       ),
                     ),
               ),
+              // Redo the image — only where there IS one to redo, on a day
+              // whose image the planner makes (the web's header button).
+              if (editable &&
+                  slot.hasPost &&
+                  (slot.isNewShape || _formatlessImage(slot))) ...<Widget>[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: GhostButton(
+                    label: imageBusy ? 'Redoing…' : _redoLabel(slot, defaults),
+                    icon: LandingIcons.retry,
+                    busy: imageBusy,
+                    onPressed: imageBusy
+                        ? null
+                        : () => _redoImage(slot, defaults),
+                  ),
+                ),
+              ],
+            ],
+
+            // Nothing written yet (the web's idle hint).
+            if (slot.isPublishable &&
+                !slot.hasPost &&
+                slot.status != SlotStatus.generating &&
+                !busy) ...<Widget>[
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 20,
+                ),
+                decoration: BoxDecoration(
+                  color: LandingColors.lavender.withValues(alpha: 0.05),
+                  border: Border.all(
+                    color: LandingColors.lavender.withValues(alpha: 0.18),
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: <Widget>[
+                    LandingIcon(
+                      LandingIcons.sparkle,
+                      size: 16,
+                      color: LandingColors.lavender.withValues(alpha: 0.5),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Post not yet generated',
+                      textAlign: TextAlign.center,
+                      style: LandingType.mono(12, color: LandingColors.ink55),
+                    ),
+                  ],
+                ),
+              ),
             ],
 
             // ── The post ─────────────────────────────────────────────────
@@ -623,14 +770,47 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               ],
             ],
 
-            // ── The review and the image step (a playbook day) ───────────
-            if (slot.isNewShape) ...<Widget>[
-              if (slot.hasPost) ...<Widget>[
-                const SizedBox(height: 20),
-                SlotReviewPanel(slotIndex: widget.slotIndex),
-              ],
+            // ── The review (a playbook day) ──────────────────────────────
+            if (slot.isNewShape && slot.hasPost) ...<Widget>[
+              const SizedBox(height: 20),
+              SlotReviewPanel(slotIndex: widget.slotIndex),
+            ],
+
+            // ── The image step (the web's panel) ─────────────────────────
+            // No post yet: a photo day can take its photo first — the image
+            // is made once the post is written. A written post (not yet out)
+            // on a day whose image the planner makes: the step by itself
+            // while it has no image, behind "Change the image" once it has.
+            if (!slot.hasPost &&
+                slot.isNewShape &&
+                slotImageKindOf(slot) == ImageKind.photo) ...<Widget>[
               const SizedBox(height: 24),
-              SlotImageStep(slotIndex: widget.slotIndex),
+              _StepBox(child: SlotImageStep(slotIndex: widget.slotIndex)),
+            ],
+            if (slot.hasPost &&
+                editable &&
+                (slot.isNewShape || _formatlessImage(slot))) ...<Widget>[
+              const SizedBox(height: 20),
+              if (poster == null || poster.isEmpty || _showImageStep)
+                _StepBox(
+                  child: SlotImageStep(
+                    slotIndex: widget.slotIndex,
+                    // A new image closes the step back to "Change the
+                    // image", as the web's `onCreated`.
+                    onCreated: () {
+                      if (mounted) setState(() => _showImageStep = false);
+                    },
+                  ),
+                )
+              else
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: GhostButton(
+                    label: 'Change the image',
+                    icon: LandingIcons.image,
+                    onPressed: () => setState(() => _showImageStep = true),
+                  ),
+                ),
             ],
 
             // A video day: its script, or the way to write it.
@@ -668,14 +848,33 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                   );
                 },
               ),
-            if (_canGenerate(slot) || _canRegenerate(slot)) ...<Widget>[
-              const SizedBox(height: 12),
-              if (_canGenerate(slot) && slot.isSlay)
-                // A SLAY day is written in the chat Write, on that day (the
-                // web's `writeHref`): its idea, its shape, or Plexa's one
-                // question when it has no story yet.
+            // ── Generate (no post yet) — the web panel's footer ───────────
+            // A failed write says so here; a day with no real story gets
+            // Plexa's question and the way to answer it in Write. Rewriting a
+            // written post is the day card's "Rewrite", as on the web.
+            if (_canGenerate(slot)) ...<Widget>[
+              if (question != null) ...<Widget>[
+                const SizedBox(height: 24),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    'Plexa needs a story for this day first',
+                    style: LandingType.body(15, weight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '$question Answer it in Write and the post is written from '
+                  'what you say.',
+                  style: LandingType.body(
+                    14,
+                    height: 1.65,
+                    color: LandingColors.ink62,
+                  ),
+                ),
+                const SizedBox(height: 12),
                 PrimaryButton(
-                  label: 'Write it with Plexa',
+                  label: 'Answer in Write',
                   expand: true,
                   onPressed: () {
                     final GoRouter router = GoRouter.of(context);
@@ -688,46 +887,80 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                       ),
                     );
                   },
-                )
-              else if (_canGenerate(slot))
-                PrimaryButton(
-                  label: slot.format == 'carousel'
-                      ? 'Build this carousel'
-                      : 'Write this post',
-                  expand: true,
-                  busy: busy,
-                  onPressed: busy ? null : () => _run(slot, force: false),
-                )
-              else ...<Widget>[
-                GhostButton(
-                  label: slot.format == 'carousel'
-                      ? 'Build it again'
-                      : 'Write it again',
-                  icon: LandingIcons.retry,
-                  expand: true,
-                  busy: busy,
-                  onPressed: busy ? null : () => _run(slot, force: true),
                 ),
-                // Only where the day carries one: a playbook day makes its
-                // image in the image step above instead.
-                if (!slot.isNewShape &&
-                    slot.format == 'text_image') ...<Widget>[
-                  const SizedBox(height: 12),
-                  GhostButton(
-                    label: poster == null ? 'Add an image' : 'New image',
-                    icon: LandingIcons.image,
-                    expand: true,
-                    busy: posterBusy,
-                    onPressed: posterBusy ? null : _newPoster,
+              ] else if (failure != null) ...<Widget>[
+                const SizedBox(height: 24),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    'Generation failed',
+                    style: LandingType.body(
+                      15,
+                      weight: FontWeight.w700,
+                      color: const Color(0xFFFFB3B5),
+                    ),
                   ),
-                ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  failure.text,
+                  style: LandingType.body(
+                    14,
+                    height: 1.65,
+                    color: LandingColors.ink62,
+                  ),
+                ),
               ],
+              const SizedBox(height: 16),
+              GhostButton(
+                label: busy
+                    ? 'Writing…'
+                    : question != null || failure != null
+                    ? 'Try again'
+                    : 'Generate post',
+                icon: LandingIcons.sparkle,
+                expand: true,
+                busy: busy,
+                onPressed: busy ? null : () => _run(slot, force: false),
+              ),
             ],
           ],
         ),
       ),
     );
   }
+}
+
+/// A SLAY day, or one planned before the playbook week, with an image — the
+/// web's `isFormatlessImageDay`.
+bool _formatlessImage(PlanSlot slot) =>
+    !slot.isNewShape && slot.isPublishable && slot.format == 'text_image';
+
+/// The redo's words (the web's `redoLabel`).
+String _redoLabel(PlanSlot slot, PlannerImageDefaults d) {
+  final ImageKind? kind = slotImageKindOf(slot);
+  final bool posterDay = kind == ImageKind.aiPoster || _formatlessImage(slot);
+  if (posterDay && d.companyPage && d.aiPosterByDefault) return 'Redo poster';
+  if (slot.isNewShape && kind == ImageKind.photo) return 'Change image';
+  return 'Redo card';
+}
+
+/// The image step's box under the post (the web's bordered panel).
+class _StepBox extends StatelessWidget {
+  const _StepBox({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: LandingColors.white.withValues(alpha: 0.03),
+      border: Border.all(color: LandingColors.white.withValues(alpha: 0.08)),
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: child,
+  );
 }
 
 TextStyle get _label => LandingType.mono(13, color: LandingColors.ink62);

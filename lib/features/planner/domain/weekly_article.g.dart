@@ -13,6 +13,7 @@ _WeeklyArticle _$WeeklyArticleFromJson(Map<String, dynamic> json) =>
       season: (json['season'] as num).toInt(),
       title: json['title'] as String? ?? '',
       thesis: json['thesis'] as String?,
+      subtitle: json['subtitle'] as String?,
       body: json['body'] as String? ?? '',
       sections:
           (json['sections'] as List<dynamic>?)
@@ -39,6 +40,7 @@ Map<String, dynamic> _$WeeklyArticleToJson(_WeeklyArticle instance) =>
       'season': instance.season,
       'title': instance.title,
       'thesis': instance.thesis,
+      'subtitle': instance.subtitle,
       'body': instance.body,
       'sections': instance.sections,
       'readingMinutes': instance.readingMinutes,

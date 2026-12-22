@@ -294,7 +294,7 @@ final class PlannerControllerProvider
   PlannerController create() => PlannerController();
 }
 
-String _$plannerControllerHash() => r'05ae3987241eb2b1ff9c56d71ea24287b24f0408';
+String _$plannerControllerHash() => r'1a9570948ceb162c2dd4b65b0c66048e920499f3';
 
 /// The week plan.
 
@@ -801,6 +801,73 @@ abstract class _$PlannerSetupQuestions extends $Notifier<Map<int, String>> {
             as $ClassProviderElement<
               AnyNotifier<Map<int, String>, Map<int, String>>,
               Map<int, String>,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
+/// The image mode asked for on each day while its image is being made, so the
+/// button that asked shows "Creating…" (the web's `pendingMode`). Set and
+/// cleared by [PlannerController.makeImage].
+
+@ProviderFor(PlannerImageAsked)
+final plannerImageAskedProvider = PlannerImageAskedProvider._();
+
+/// The image mode asked for on each day while its image is being made, so the
+/// button that asked shows "Creating…" (the web's `pendingMode`). Set and
+/// cleared by [PlannerController.makeImage].
+final class PlannerImageAskedProvider
+    extends $NotifierProvider<PlannerImageAsked, Map<int, SlotImageMode>> {
+  /// The image mode asked for on each day while its image is being made, so the
+  /// button that asked shows "Creating…" (the web's `pendingMode`). Set and
+  /// cleared by [PlannerController.makeImage].
+  PlannerImageAskedProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'plannerImageAskedProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$plannerImageAskedHash();
+
+  @$internal
+  @override
+  PlannerImageAsked create() => PlannerImageAsked();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Map<int, SlotImageMode> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Map<int, SlotImageMode>>(value),
+    );
+  }
+}
+
+String _$plannerImageAskedHash() => r'1e7fcbaebfbaf04585102cf937ce3e361b8cc825';
+
+/// The image mode asked for on each day while its image is being made, so the
+/// button that asked shows "Creating…" (the web's `pendingMode`). Set and
+/// cleared by [PlannerController.makeImage].
+
+abstract class _$PlannerImageAsked extends $Notifier<Map<int, SlotImageMode>> {
+  Map<int, SlotImageMode> build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref =
+        this.ref as $Ref<Map<int, SlotImageMode>, Map<int, SlotImageMode>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<Map<int, SlotImageMode>, Map<int, SlotImageMode>>,
+              Map<int, SlotImageMode>,
               Object?,
               Object?
             >;

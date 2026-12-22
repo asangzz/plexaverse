@@ -522,6 +522,25 @@ PostFormatInfo? slotFormatOf(PlanSlot slot) {
   return slot.formatSpec;
 }
 
+/// The image kind of the format a day is written in — the retired news
+/// post's fallback kind on an open day (the web's `slotImageKind`).
+ImageKind? slotImageKindOf(PlanSlot slot) {
+  if (!slot.hasPost) {
+    final Object? fallback = slot.rawNews?['fallback'];
+    if (fallback is Map && fallback['formatId'] is String) {
+      final String id = fallback['formatId'] as String;
+      if (id != slot.formatId) {
+        return ImageKind.parse(switch (fallback['imageKind']) {
+              final String k => k,
+              _ => null,
+            }) ??
+            formatInfo(id)?.imageKind;
+      }
+    }
+  }
+  return slot.imageKind;
+}
+
 /// "SLAY", "Project breakdown" — how the day's post is written.
 String roleAndFormat(MonthDay day) {
   final PlanSlot? slot = day.slot;

@@ -35,6 +35,11 @@ abstract class WeeklyArticle with _$WeeklyArticle {
     /// ABOUT; a thesis says what it CLAIMS.
     String? thesis,
 
+    /// The line under the headline (the server's `subtitle`), shown under
+    /// the title as the web's newsletter panel does. Null when none was
+    /// written.
+    String? subtitle,
+
     /// The body, 1200–1800 words. What the user pastes into LinkedIn.
     ///
     /// **Empty on the summary.** `GET /planner/article` stopped sending it —

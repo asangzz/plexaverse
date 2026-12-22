@@ -205,6 +205,15 @@ abstract class PlannerRepository {
     required bool textOnly,
   });
 
+  /// A company page's poster style for one day (the planner PATCH,
+  /// `updates.posterStyle`); null goes back to the page's default. Calls no
+  /// model. Throws [PlannerActionFailure].
+  Future<void> setSlotPosterStyle({
+    required String planId,
+    required int slotIndex,
+    required String? posterStyle,
+  });
+
   /// Builds this week's first plan (POST /ai/init-week-plan) — a new user
   /// whose week has none yet. Idempotent on the server. Throws
   /// [PlannerActionFailure] with the server's sentence.

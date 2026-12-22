@@ -663,6 +663,23 @@ class ApiPlannerRepository implements PlannerRepository {
   });
 
   @override
+  Future<void> setSlotPosterStyle({
+    required String planId,
+    required int slotIndex,
+    required String? posterStyle,
+  }) => _action(() async {
+    // Sent even when null: null is "the page's default", not "unchanged".
+    await _client.patch<Map<String, dynamic>>(
+      ApiPaths.planner,
+      data: <String, dynamic>{
+        'planId': planId,
+        'slotIndex': slotIndex,
+        'updates': <String, dynamic>{'posterStyle': posterStyle},
+      },
+    );
+  });
+
+  @override
   Future<void> initWeekPlan() => _action(() async {
     final response = await _client.post<Map<String, dynamic>>(
       ApiPaths.aiInitWeekPlan,
@@ -1574,6 +1591,19 @@ class FakePlannerRepository implements PlannerRepository {
     return textOnly;
   }
 
+  @override
+  Future<void> setSlotPosterStyle({
+    required String planId,
+    required int slotIndex,
+    required String? posterStyle,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    _replaceSlot(
+      slotIndex,
+      (PlanSlot s) => s.copyWith(posterStyle: posterStyle),
+    );
+  }
+
   /// The mock's first plan exists from the start; asking again is a no-op,
   /// as on the server.
   @override
@@ -1657,10 +1687,12 @@ class FakePlannerRepository implements PlannerRepository {
     thesis:
         'Teams keep fixing onboarding by writing more documentation, when '
         'the failure is almost always a design failure in the first week.',
+    subtitle: 'Why more documentation never fixes the first week.',
     body:
         'Most teams treat onboarding as a documentation exercise. Write '
         'enough down, the thinking goes, and a new joiner will find their '
         'way.\n\nIt does not work, and the reason is not effort.\n\n'
+        '## The first week decides the year\n\n'
         '(…full article body…)',
     sections: <String>[
       'The first week decides the year',

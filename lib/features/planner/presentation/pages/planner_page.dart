@@ -314,8 +314,6 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
         weekNumber: day.week.weekNumber,
         season: read.season,
         date: day.date,
-        weekPosition: day.week.position,
-        weekCount: read.weeks.length,
       ),
     );
     if (mounted) _reread();

@@ -13,8 +13,17 @@ import 'package:plexaverse/features/planner/domain/post_formats.dart';
 /// user's photo, a card day a card, and an AI poster on either charges for an
 /// image the format never uses (PLANNER_REDESIGN.md §3.8). These pin the
 /// dispatch: playbook days go through /planner/image by their kind, a photo
-/// day with no photo waits for one, and only a legacy day gets the old poster.
+/// day with no photo waits for one, a legacy image day goes the same route,
+/// and a poster day is the designed card for anyone but a company page.
 class _Recording extends FakePlannerRepository {
+  _Recording({this.companyPage = false, this.textOnlyDays = const <int>{}});
+
+  /// The week's image defaults: a company page makes AI posters.
+  final bool companyPage;
+
+  /// Days the user set to "No image · Text only".
+  final Set<int> textOnlyDays;
+
   final List<String> calls = <String>[];
 
   /// Days written in this test, so a re-read shows their post — the server
@@ -31,6 +40,10 @@ class _Recording extends FakePlannerRepository {
     final PlannerState s = await super.fetchWeek(week: week, season: season);
     final WeekPlan plan = s.plan!;
     return s.copyWith(
+      rawImageDefaults: <String, dynamic>{
+        'companyPage': companyPage,
+        'aiPosterByDefault': companyPage,
+      },
       plan: plan.copyWith(
         posts: <PlanSlot>[
           for (int i = 0; i < plan.posts.length; i++)
@@ -51,6 +64,7 @@ class _Recording extends FakePlannerRepository {
   }
 
   PlanSlot _asWritten(int i, PlanSlot slot) {
+    if (textOnlyDays.contains(i)) slot = slot.copyWith(textOnly: true);
     final String? id = written[i];
     if (id == null) return slot;
     final String? format = fellBackTo[i];
@@ -111,8 +125,8 @@ void main() {
   late _Recording repo;
   late ProviderContainer container;
 
-  setUp(() async {
-    repo = _Recording();
+  Future<void> start(_Recording r) async {
+    repo = r;
     container = ProviderContainer(
       overrides: [plannerRepositoryProvider.overrideWithValue(repo)],
     );
@@ -120,7 +134,9 @@ void main() {
     // before the generate call reads its plan.
     container.listen(plannerControllerProvider, (_, _) {});
     await container.read(plannerControllerProvider.future);
-  });
+  }
+
+  setUp(() => start(_Recording()));
 
   tearDown(() => container.dispose());
 
@@ -130,13 +146,26 @@ void main() {
         .generate(day, force: true);
   }
 
-  test(
-    'an AI-poster playbook day is made through /planner/image, auto',
-    () async {
-      await generate(4); // Friday: industry_take, ai_poster
-      expect(repo.calls, <String>['image:auto:4:consent=false']);
-    },
-  );
+  test('an AI-poster playbook day is the designed card for a personal account '
+      '(the web\'s autoImageMode)', () async {
+    await generate(4); // Friday: industry_take, ai_poster
+    expect(repo.calls, <String>['image:card:4:consent=false']);
+  });
+
+  test('a company page\'s AI-poster day asks for auto', () async {
+    container.dispose();
+    await start(_Recording(companyPage: true));
+    await generate(4);
+    expect(repo.calls, <String>['image:auto:4:consent=false']);
+  });
+
+  test('a day set to text only gets no image', () async {
+    container.dispose();
+    await start(_Recording(textOnlyDays: <int>{1, 4}));
+    await generate(4);
+    await generate(1);
+    expect(repo.calls, isEmpty);
+  });
 
   test(
     'a photo day with no photo makes no image — the step asks for one',
@@ -151,9 +180,17 @@ void main() {
     expect(repo.calls, isNot(contains('poster')));
   });
 
-  test('a legacy text_image day still gets the old poster', () async {
+  test('a legacy text_image day goes through /planner/image too — the '
+      'designed card, never the old poster', () async {
     await generate(1);
-    expect(repo.calls, <String>['poster', 'attach']);
+    expect(repo.calls, <String>['image:card:1:consent=false']);
+  });
+
+  test('a company page\'s legacy image day asks for auto', () async {
+    container.dispose();
+    await start(_Recording(companyPage: true));
+    await generate(1);
+    expect(repo.calls, <String>['image:auto:1:consent=false']);
   });
 
   test('the image follows the format the post was WRITTEN in', () async {
@@ -162,7 +199,7 @@ void main() {
     // and rewrote the slot. The image is made for what was written.
     repo.fellBackTo[2] = 'numbered_steps';
     await generate(2);
-    expect(repo.calls, <String>['image:auto:2:consent=false']);
+    expect(repo.calls, <String>['image:card:2:consent=false']);
   });
 
   test(

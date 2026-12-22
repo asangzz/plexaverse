@@ -22,8 +22,10 @@ import '../../application/planner_setup.dart';
 import '../../domain/plan_slot.dart';
 import '../../domain/planner_repository.dart';
 import '../../domain/post_formats.dart';
-import '../month/month_model.dart' show ideaSourceChip, timeLabel;
-import '../widgets/playbook_panels.dart' show TickBox;
+import '../month/month_model.dart'
+    show ideaSourceChip, slotImageKindOf, timeLabel;
+import '../../domain/poster_styles.dart' show resolvePosterStyle;
+import '../widgets/playbook_panels.dart' show PosterStyleChoice, TickBox;
 
 /// `/planner/setup?week=&day=&step=` — "Set up your week", one step at a
 /// time (the web's `DaySetup`, board LandingPlannerSetup): each post day's
@@ -79,6 +81,13 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
   /// "Try another design": the card last drawn here.
   int _designNo = 0;
 
+  /// A card was drawn by "Try another design": it is the day's image already.
+  bool _redrawn = false;
+
+  /// A company page's poster style picked on the image step (null: the
+  /// day's, else the company's default — and none is sent).
+  String? _pickedStyle;
+
   @override
   void initState() {
     super.initState();
@@ -106,6 +115,8 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
     _choice = null;
     _consent = false;
     _designNo = 0;
+    _redrawn = false;
+    _pickedStyle = null;
   }
 
   /// Another post day, on the step its state says.
@@ -574,15 +585,24 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
 
   // ─── Step 2: add the image ────────────────────────────────────────────────
 
-  SetupImageChoice _defaultChoice(PlanSlot slot, PlannerImageDefaults d) {
+  /// The choice the step opens on — the web's `defaultChoice`: text only
+  /// while the post really has no image, the photo on a photo day, a company
+  /// page's poster on a poster day while the admin switch is on and an image
+  /// is left, else the designed card.
+  SetupImageChoice _defaultChoice(
+    PlanSlot slot,
+    PlannerImageDefaults d,
+    int? left,
+  ) {
     final bool hasImage =
         (slot.fullImageUrl ?? slot.previewImageUrl ?? '').isNotEmpty;
     if (slot.textOnly && !hasImage) return SetupImageChoice.none;
-    final ImageKind? kind = slot.imageKind;
+    final ImageKind? kind = slot.isNewShape ? slotImageKindOf(slot) : null;
     if (kind == ImageKind.photo) return SetupImageChoice.photo;
     final bool posterDay =
-        kind == ImageKind.aiPoster || (!slot.isNewShape && slot.wantsImage);
-    if (d.companyPage && d.aiPosterByDefault && posterDay) {
+        kind == ImageKind.aiPoster ||
+        (!slot.isNewShape && slot.isPublishable && slot.format == 'text_image');
+    if (d.companyPage && d.aiPosterByDefault && posterDay && left != 0) {
       return SetupImageChoice.poster;
     }
     return SetupImageChoice.card;
@@ -597,7 +617,6 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
     PlanSlot slot,
   ) {
     final PlannerImageDefaults defaults = state.imageDefaults;
-    final SetupImageChoice choice = _choice ?? _defaultChoice(slot, defaults);
     final Set<SlotWork> working =
         ref.watch(plannerBusyProvider)[day] ?? const <SlotWork>{};
     final bool busy =
@@ -617,6 +636,8 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
         ? math.max(0, images.remaining ?? images.limit)
         : null;
     final String period = _periodPhrase(images?.period);
+    final SetupImageChoice choice =
+        _choice ?? _defaultChoice(slot, defaults, left);
     final ImageKind? kind = slot.imageKind;
     final String cardTitle = switch (kind) {
       ImageKind.quoteCard => 'Card with a quote from the post',
@@ -690,7 +711,12 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
                         label: busy && working.contains(SlotWork.image)
                             ? 'Designing another card…'
                             : 'Try another design',
-                        onPressed: busy ? null : () => _anotherDesign(day),
+                        onPressed: busy
+                            ? null
+                            : () => _anotherDesign(
+                                day,
+                                hasImage: (current ?? '').isNotEmpty,
+                              ),
                       )
                     : null,
               ),
@@ -757,12 +783,26 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
             ],
           ),
         ),
+        // A company page's poster: its look, picked here.
+        if (defaults.companyPage &&
+            choice == SetupImageChoice.poster) ...<Widget>[
+          const SizedBox(height: 10),
+          PosterStyleChoice(
+            label: '$weekday’s poster style',
+            value: resolvePosterStyle(
+              _pickedStyle,
+              slot.posterStyle,
+              defaults.defaultPosterStyle,
+            ),
+            enabled: !busy,
+            onChanged: (String id) => setState(() => _pickedStyle = id),
+          ),
+        ],
         if (choice == SetupImageChoice.photo) ...<Widget>[
           const SizedBox(height: 6),
           TickBox(
             checked: _consent,
-            title: 'Send my photo to OpenAI',
-            body: left == null
+            label: left == null
                 ? photoConsentText
                 : '$photoConsentText Uses 1 of $left image${left == 1 ? '' : 's'} left $period.',
             onChanged: busy ? null : (bool v) => setState(() => _consent = v),
@@ -842,8 +882,14 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
     }
   }
 
-  Future<void> _anotherDesign(int day) async {
-    final int next = _designNo + 1;
+  Future<void> _anotherDesign(int day, {required bool hasImage}) async {
+    // The post's current image is taken as its own card (design 0), so the
+    // first tap is the next one; with no image yet, design 0 (the web's).
+    final int next = _redrawn
+        ? _designNo + 1
+        : hasImage
+        ? 1
+        : 0;
     final bool ok = await _action(
       () => ref
           .read(plannerControllerProvider.notifier)
@@ -852,6 +898,7 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
     if (ok && mounted) {
       setState(() {
         _designNo = next;
+        _redrawn = true;
         _choice = SetupImageChoice.card;
       });
     }
@@ -866,13 +913,19 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
     switch (choice) {
       case SetupImageChoice.none:
         ok = await _action(() => planner.setTextOnly(day, true));
-      case SetupImageChoice.card when _designNo > 0:
+      case SetupImageChoice.card when _redrawn:
         // The card drawn by "Try another design" is already the day's image.
         ok = true;
       case SetupImageChoice.card:
         ok = await _action(() => planner.makeImage(day, SlotImageMode.card));
       case SetupImageChoice.poster:
-        ok = await _action(() => planner.makeImage(day, SlotImageMode.poster));
+        ok = await _action(
+          () => planner.makeImage(
+            day,
+            SlotImageMode.poster,
+            posterStyle: _pickedStyle,
+          ),
+        );
       case SetupImageChoice.photo:
         if (!hasPhoto) {
           notes.say(
