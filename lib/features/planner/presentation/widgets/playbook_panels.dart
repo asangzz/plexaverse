@@ -463,9 +463,12 @@ class SlotReviewPanel extends ConsumerWidget {
 /// the 10-minute preview link of a photo uploaded this session. The image
 /// itself is drawn above, in the day's sheet.
 class SlotImageStep extends ConsumerStatefulWidget {
-  const SlotImageStep({required this.slotIndex, super.key});
+  const SlotImageStep({required this.slotIndex, this.onCreated, super.key});
 
   final int slotIndex;
+
+  /// Called once an image was made here.
+  final VoidCallback? onCreated;
 
   @override
   ConsumerState<SlotImageStep> createState() => _SlotImageStepState();
@@ -536,6 +539,7 @@ class _SlotImageStepState extends ConsumerState<SlotImageStep> {
             consent: mode == SlotImageMode.reference && _consentTicked,
             posterStyle: mode == SlotImageMode.poster ? _pickedStyle : null,
           );
+      widget.onCreated?.call();
     } on PlannerActionFailure catch (e) {
       final refusal = e.refusal;
       if (refusal != null && mounted) {

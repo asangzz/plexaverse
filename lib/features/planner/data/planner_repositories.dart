@@ -1687,10 +1687,12 @@ class FakePlannerRepository implements PlannerRepository {
     thesis:
         'Teams keep fixing onboarding by writing more documentation, when '
         'the failure is almost always a design failure in the first week.',
+    subtitle: 'Why more documentation never fixes the first week.',
     body:
         'Most teams treat onboarding as a documentation exercise. Write '
         'enough down, the thinking goes, and a new joiner will find their '
         'way.\n\nIt does not work, and the reason is not effort.\n\n'
+        '## The first week decides the year\n\n'
         '(…full article body…)',
     sections: <String>[
       'The first week decides the year',

@@ -22,7 +22,8 @@ import '../../application/planner_setup.dart';
 import '../../domain/plan_slot.dart';
 import '../../domain/planner_repository.dart';
 import '../../domain/post_formats.dart';
-import '../month/month_model.dart' show ideaSourceChip, timeLabel;
+import '../month/month_model.dart'
+    show ideaSourceChip, slotImageKindOf, timeLabel;
 import '../../domain/poster_styles.dart' show resolvePosterStyle;
 import '../widgets/playbook_panels.dart' show PosterStyleChoice, TickBox;
 
@@ -584,15 +585,24 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
 
   // ─── Step 2: add the image ────────────────────────────────────────────────
 
-  SetupImageChoice _defaultChoice(PlanSlot slot, PlannerImageDefaults d) {
+  /// The choice the step opens on — the web's `defaultChoice`: text only
+  /// while the post really has no image, the photo on a photo day, a company
+  /// page's poster on a poster day while the admin switch is on and an image
+  /// is left, else the designed card.
+  SetupImageChoice _defaultChoice(
+    PlanSlot slot,
+    PlannerImageDefaults d,
+    int? left,
+  ) {
     final bool hasImage =
         (slot.fullImageUrl ?? slot.previewImageUrl ?? '').isNotEmpty;
     if (slot.textOnly && !hasImage) return SetupImageChoice.none;
-    final ImageKind? kind = slot.imageKind;
+    final ImageKind? kind = slot.isNewShape ? slotImageKindOf(slot) : null;
     if (kind == ImageKind.photo) return SetupImageChoice.photo;
     final bool posterDay =
-        kind == ImageKind.aiPoster || (!slot.isNewShape && slot.wantsImage);
-    if (d.companyPage && d.aiPosterByDefault && posterDay) {
+        kind == ImageKind.aiPoster ||
+        (!slot.isNewShape && slot.isPublishable && slot.format == 'text_image');
+    if (d.companyPage && d.aiPosterByDefault && posterDay && left != 0) {
       return SetupImageChoice.poster;
     }
     return SetupImageChoice.card;
@@ -607,7 +617,6 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
     PlanSlot slot,
   ) {
     final PlannerImageDefaults defaults = state.imageDefaults;
-    final SetupImageChoice choice = _choice ?? _defaultChoice(slot, defaults);
     final Set<SlotWork> working =
         ref.watch(plannerBusyProvider)[day] ?? const <SlotWork>{};
     final bool busy =
@@ -627,6 +636,8 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
         ? math.max(0, images.remaining ?? images.limit)
         : null;
     final String period = _periodPhrase(images?.period);
+    final SetupImageChoice choice =
+        _choice ?? _defaultChoice(slot, defaults, left);
     final ImageKind? kind = slot.imageKind;
     final String cardTitle = switch (kind) {
       ImageKind.quoteCard => 'Card with a quote from the post',

@@ -84,6 +84,7 @@ Future<_Repo> _pump(
   required int day,
   bool companyPage = false,
   bool aiPosterByDefault = false,
+  VoidCallback? onCreated,
 }) async {
   tester.view.physicalSize = const Size(400, 1600) * 3;
   tester.view.devicePixelRatio = 3;
@@ -100,7 +101,9 @@ Future<_Repo> _pump(
       ],
       child: MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(child: SlotImageStep(slotIndex: day)),
+          body: SingleChildScrollView(
+            child: SlotImageStep(slotIndex: day, onCreated: onCreated),
+          ),
         ),
       ),
     ),
@@ -183,6 +186,16 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(repo.calls, <String>['card:1']);
+  });
+
+  testWidgets('a made image tells the sheet, which closes the step (the '
+      'web\'s onCreated)', (WidgetTester tester) async {
+    int created = 0;
+    await _pump(tester, day: 0, onCreated: () => created++);
+    await tester.tap(find.text('Create card'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(created, 1);
   });
 
   test('a day\'s poster style is saved on the slot, and null is the page\'s '

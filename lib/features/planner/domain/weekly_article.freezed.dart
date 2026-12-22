@@ -19,7 +19,10 @@ mixin _$WeeklyArticle {
 /// are titled in one model call so they read as one arc.
  String get title;/// The arguable claim the article defends. A topic says what the week is
 /// ABOUT; a thesis says what it CLAIMS.
- String? get thesis;/// The body, 1200–1800 words. What the user pastes into LinkedIn.
+ String? get thesis;/// The line under the headline (the server's `subtitle`), shown under
+/// the title as the web's newsletter panel does. Null when none was
+/// written.
+ String? get subtitle;/// The body, 1200–1800 words. What the user pastes into LinkedIn.
 ///
 /// **Empty on the summary.** `GET /planner/article` stopped sending it —
 /// it was 6,422 of that response's 7,148 bytes for text the planner screen
@@ -65,16 +68,16 @@ $WeeklyArticleCopyWith<WeeklyArticle> get copyWith => _$WeeklyArticleCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is WeeklyArticle&&(identical(other.id, id) || other.id == id)&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&(identical(other.season, season) || other.season == season)&&(identical(other.title, title) || other.title == title)&&(identical(other.thesis, thesis) || other.thesis == thesis)&&(identical(other.body, body) || other.body == body)&&const DeepCollectionEquality().equals(other.sections, sections)&&(identical(other.readingMinutes, readingMinutes) || other.readingMinutes == readingMinutes)&&(identical(other.status, status) || other.status == status)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.publishedUrl, publishedUrl) || other.publishedUrl == publishedUrl)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&const DeepCollectionEquality().equals(other.newsletterNameSuggestions, newsletterNameSuggestions)&&(identical(other.sourcePostId, sourcePostId) || other.sourcePostId == sourcePostId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WeeklyArticle&&(identical(other.id, id) || other.id == id)&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&(identical(other.season, season) || other.season == season)&&(identical(other.title, title) || other.title == title)&&(identical(other.thesis, thesis) || other.thesis == thesis)&&(identical(other.subtitle, subtitle) || other.subtitle == subtitle)&&(identical(other.body, body) || other.body == body)&&const DeepCollectionEquality().equals(other.sections, sections)&&(identical(other.readingMinutes, readingMinutes) || other.readingMinutes == readingMinutes)&&(identical(other.status, status) || other.status == status)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.publishedUrl, publishedUrl) || other.publishedUrl == publishedUrl)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&const DeepCollectionEquality().equals(other.newsletterNameSuggestions, newsletterNameSuggestions)&&(identical(other.sourcePostId, sourcePostId) || other.sourcePostId == sourcePostId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,weekNumber,season,title,thesis,body,const DeepCollectionEquality().hash(sections),readingMinutes,status,publishedAt,publishedUrl,scheduledFor,const DeepCollectionEquality().hash(newsletterNameSuggestions),sourcePostId);
+int get hashCode => Object.hash(runtimeType,id,weekNumber,season,title,thesis,subtitle,body,const DeepCollectionEquality().hash(sections),readingMinutes,status,publishedAt,publishedUrl,scheduledFor,const DeepCollectionEquality().hash(newsletterNameSuggestions),sourcePostId);
 
 @override
 String toString() {
-  return 'WeeklyArticle(id: $id, weekNumber: $weekNumber, season: $season, title: $title, thesis: $thesis, body: $body, sections: $sections, readingMinutes: $readingMinutes, status: $status, publishedAt: $publishedAt, publishedUrl: $publishedUrl, scheduledFor: $scheduledFor, newsletterNameSuggestions: $newsletterNameSuggestions, sourcePostId: $sourcePostId)';
+  return 'WeeklyArticle(id: $id, weekNumber: $weekNumber, season: $season, title: $title, thesis: $thesis, subtitle: $subtitle, body: $body, sections: $sections, readingMinutes: $readingMinutes, status: $status, publishedAt: $publishedAt, publishedUrl: $publishedUrl, scheduledFor: $scheduledFor, newsletterNameSuggestions: $newsletterNameSuggestions, sourcePostId: $sourcePostId)';
 }
 
 
@@ -85,7 +88,7 @@ abstract mixin class $WeeklyArticleCopyWith<$Res>  {
   factory $WeeklyArticleCopyWith(WeeklyArticle value, $Res Function(WeeklyArticle) _then) = _$WeeklyArticleCopyWithImpl;
 @useResult
 $Res call({
- String id, int weekNumber, int season, String title, String? thesis, String body, List<String> sections, int readingMinutes, String status, String? publishedAt, String? publishedUrl, String? scheduledFor, List<String> newsletterNameSuggestions, String? sourcePostId
+ String id, int weekNumber, int season, String title, String? thesis, String? subtitle, String body, List<String> sections, int readingMinutes, String status, String? publishedAt, String? publishedUrl, String? scheduledFor, List<String> newsletterNameSuggestions, String? sourcePostId
 });
 
 
@@ -102,13 +105,14 @@ class _$WeeklyArticleCopyWithImpl<$Res>
 
 /// Create a copy of WeeklyArticle
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? weekNumber = null,Object? season = null,Object? title = null,Object? thesis = freezed,Object? body = null,Object? sections = null,Object? readingMinutes = null,Object? status = null,Object? publishedAt = freezed,Object? publishedUrl = freezed,Object? scheduledFor = freezed,Object? newsletterNameSuggestions = null,Object? sourcePostId = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? weekNumber = null,Object? season = null,Object? title = null,Object? thesis = freezed,Object? subtitle = freezed,Object? body = null,Object? sections = null,Object? readingMinutes = null,Object? status = null,Object? publishedAt = freezed,Object? publishedUrl = freezed,Object? scheduledFor = freezed,Object? newsletterNameSuggestions = null,Object? sourcePostId = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,weekNumber: null == weekNumber ? _self.weekNumber : weekNumber // ignore: cast_nullable_to_non_nullable
 as int,season: null == season ? _self.season : season // ignore: cast_nullable_to_non_nullable
 as int,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,thesis: freezed == thesis ? _self.thesis : thesis // ignore: cast_nullable_to_non_nullable
+as String?,subtitle: freezed == subtitle ? _self.subtitle : subtitle // ignore: cast_nullable_to_non_nullable
 as String?,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,sections: null == sections ? _self.sections : sections // ignore: cast_nullable_to_non_nullable
 as List<String>,readingMinutes: null == readingMinutes ? _self.readingMinutes : readingMinutes // ignore: cast_nullable_to_non_nullable
@@ -203,10 +207,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  int weekNumber,  int season,  String title,  String? thesis,  String body,  List<String> sections,  int readingMinutes,  String status,  String? publishedAt,  String? publishedUrl,  String? scheduledFor,  List<String> newsletterNameSuggestions,  String? sourcePostId)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  int weekNumber,  int season,  String title,  String? thesis,  String? subtitle,  String body,  List<String> sections,  int readingMinutes,  String status,  String? publishedAt,  String? publishedUrl,  String? scheduledFor,  List<String> newsletterNameSuggestions,  String? sourcePostId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _WeeklyArticle() when $default != null:
-return $default(_that.id,_that.weekNumber,_that.season,_that.title,_that.thesis,_that.body,_that.sections,_that.readingMinutes,_that.status,_that.publishedAt,_that.publishedUrl,_that.scheduledFor,_that.newsletterNameSuggestions,_that.sourcePostId);case _:
+return $default(_that.id,_that.weekNumber,_that.season,_that.title,_that.thesis,_that.subtitle,_that.body,_that.sections,_that.readingMinutes,_that.status,_that.publishedAt,_that.publishedUrl,_that.scheduledFor,_that.newsletterNameSuggestions,_that.sourcePostId);case _:
   return orElse();
 
 }
@@ -224,10 +228,10 @@ return $default(_that.id,_that.weekNumber,_that.season,_that.title,_that.thesis,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  int weekNumber,  int season,  String title,  String? thesis,  String body,  List<String> sections,  int readingMinutes,  String status,  String? publishedAt,  String? publishedUrl,  String? scheduledFor,  List<String> newsletterNameSuggestions,  String? sourcePostId)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  int weekNumber,  int season,  String title,  String? thesis,  String? subtitle,  String body,  List<String> sections,  int readingMinutes,  String status,  String? publishedAt,  String? publishedUrl,  String? scheduledFor,  List<String> newsletterNameSuggestions,  String? sourcePostId)  $default,) {final _that = this;
 switch (_that) {
 case _WeeklyArticle():
-return $default(_that.id,_that.weekNumber,_that.season,_that.title,_that.thesis,_that.body,_that.sections,_that.readingMinutes,_that.status,_that.publishedAt,_that.publishedUrl,_that.scheduledFor,_that.newsletterNameSuggestions,_that.sourcePostId);case _:
+return $default(_that.id,_that.weekNumber,_that.season,_that.title,_that.thesis,_that.subtitle,_that.body,_that.sections,_that.readingMinutes,_that.status,_that.publishedAt,_that.publishedUrl,_that.scheduledFor,_that.newsletterNameSuggestions,_that.sourcePostId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -244,10 +248,10 @@ return $default(_that.id,_that.weekNumber,_that.season,_that.title,_that.thesis,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  int weekNumber,  int season,  String title,  String? thesis,  String body,  List<String> sections,  int readingMinutes,  String status,  String? publishedAt,  String? publishedUrl,  String? scheduledFor,  List<String> newsletterNameSuggestions,  String? sourcePostId)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  int weekNumber,  int season,  String title,  String? thesis,  String? subtitle,  String body,  List<String> sections,  int readingMinutes,  String status,  String? publishedAt,  String? publishedUrl,  String? scheduledFor,  List<String> newsletterNameSuggestions,  String? sourcePostId)?  $default,) {final _that = this;
 switch (_that) {
 case _WeeklyArticle() when $default != null:
-return $default(_that.id,_that.weekNumber,_that.season,_that.title,_that.thesis,_that.body,_that.sections,_that.readingMinutes,_that.status,_that.publishedAt,_that.publishedUrl,_that.scheduledFor,_that.newsletterNameSuggestions,_that.sourcePostId);case _:
+return $default(_that.id,_that.weekNumber,_that.season,_that.title,_that.thesis,_that.subtitle,_that.body,_that.sections,_that.readingMinutes,_that.status,_that.publishedAt,_that.publishedUrl,_that.scheduledFor,_that.newsletterNameSuggestions,_that.sourcePostId);case _:
   return null;
 
 }
@@ -259,7 +263,7 @@ return $default(_that.id,_that.weekNumber,_that.season,_that.title,_that.thesis,
 @JsonSerializable()
 
 class _WeeklyArticle extends WeeklyArticle {
-  const _WeeklyArticle({required this.id, required this.weekNumber, required this.season, this.title = '', this.thesis, this.body = '', final  List<String> sections = const <String>[], this.readingMinutes = 0, this.status = 'ready', this.publishedAt, this.publishedUrl, this.scheduledFor, final  List<String> newsletterNameSuggestions = const <String>[], this.sourcePostId}): _sections = sections,_newsletterNameSuggestions = newsletterNameSuggestions,super._();
+  const _WeeklyArticle({required this.id, required this.weekNumber, required this.season, this.title = '', this.thesis, this.subtitle, this.body = '', final  List<String> sections = const <String>[], this.readingMinutes = 0, this.status = 'ready', this.publishedAt, this.publishedUrl, this.scheduledFor, final  List<String> newsletterNameSuggestions = const <String>[], this.sourcePostId}): _sections = sections,_newsletterNameSuggestions = newsletterNameSuggestions,super._();
   factory _WeeklyArticle.fromJson(Map<String, dynamic> json) => _$WeeklyArticleFromJson(json);
 
 @override final  String id;
@@ -271,6 +275,10 @@ class _WeeklyArticle extends WeeklyArticle {
 /// The arguable claim the article defends. A topic says what the week is
 /// ABOUT; a thesis says what it CLAIMS.
 @override final  String? thesis;
+/// The line under the headline (the server's `subtitle`), shown under
+/// the title as the web's newsletter panel does. Null when none was
+/// written.
+@override final  String? subtitle;
 /// The body, 1200–1800 words. What the user pastes into LinkedIn.
 ///
 /// **Empty on the summary.** `GET /planner/article` stopped sending it —
@@ -347,16 +355,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _WeeklyArticle&&(identical(other.id, id) || other.id == id)&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&(identical(other.season, season) || other.season == season)&&(identical(other.title, title) || other.title == title)&&(identical(other.thesis, thesis) || other.thesis == thesis)&&(identical(other.body, body) || other.body == body)&&const DeepCollectionEquality().equals(other._sections, _sections)&&(identical(other.readingMinutes, readingMinutes) || other.readingMinutes == readingMinutes)&&(identical(other.status, status) || other.status == status)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.publishedUrl, publishedUrl) || other.publishedUrl == publishedUrl)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&const DeepCollectionEquality().equals(other._newsletterNameSuggestions, _newsletterNameSuggestions)&&(identical(other.sourcePostId, sourcePostId) || other.sourcePostId == sourcePostId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _WeeklyArticle&&(identical(other.id, id) || other.id == id)&&(identical(other.weekNumber, weekNumber) || other.weekNumber == weekNumber)&&(identical(other.season, season) || other.season == season)&&(identical(other.title, title) || other.title == title)&&(identical(other.thesis, thesis) || other.thesis == thesis)&&(identical(other.subtitle, subtitle) || other.subtitle == subtitle)&&(identical(other.body, body) || other.body == body)&&const DeepCollectionEquality().equals(other._sections, _sections)&&(identical(other.readingMinutes, readingMinutes) || other.readingMinutes == readingMinutes)&&(identical(other.status, status) || other.status == status)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.publishedUrl, publishedUrl) || other.publishedUrl == publishedUrl)&&(identical(other.scheduledFor, scheduledFor) || other.scheduledFor == scheduledFor)&&const DeepCollectionEquality().equals(other._newsletterNameSuggestions, _newsletterNameSuggestions)&&(identical(other.sourcePostId, sourcePostId) || other.sourcePostId == sourcePostId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,weekNumber,season,title,thesis,body,const DeepCollectionEquality().hash(_sections),readingMinutes,status,publishedAt,publishedUrl,scheduledFor,const DeepCollectionEquality().hash(_newsletterNameSuggestions),sourcePostId);
+int get hashCode => Object.hash(runtimeType,id,weekNumber,season,title,thesis,subtitle,body,const DeepCollectionEquality().hash(_sections),readingMinutes,status,publishedAt,publishedUrl,scheduledFor,const DeepCollectionEquality().hash(_newsletterNameSuggestions),sourcePostId);
 
 @override
 String toString() {
-  return 'WeeklyArticle(id: $id, weekNumber: $weekNumber, season: $season, title: $title, thesis: $thesis, body: $body, sections: $sections, readingMinutes: $readingMinutes, status: $status, publishedAt: $publishedAt, publishedUrl: $publishedUrl, scheduledFor: $scheduledFor, newsletterNameSuggestions: $newsletterNameSuggestions, sourcePostId: $sourcePostId)';
+  return 'WeeklyArticle(id: $id, weekNumber: $weekNumber, season: $season, title: $title, thesis: $thesis, subtitle: $subtitle, body: $body, sections: $sections, readingMinutes: $readingMinutes, status: $status, publishedAt: $publishedAt, publishedUrl: $publishedUrl, scheduledFor: $scheduledFor, newsletterNameSuggestions: $newsletterNameSuggestions, sourcePostId: $sourcePostId)';
 }
 
 
@@ -367,7 +375,7 @@ abstract mixin class _$WeeklyArticleCopyWith<$Res> implements $WeeklyArticleCopy
   factory _$WeeklyArticleCopyWith(_WeeklyArticle value, $Res Function(_WeeklyArticle) _then) = __$WeeklyArticleCopyWithImpl;
 @override @useResult
 $Res call({
- String id, int weekNumber, int season, String title, String? thesis, String body, List<String> sections, int readingMinutes, String status, String? publishedAt, String? publishedUrl, String? scheduledFor, List<String> newsletterNameSuggestions, String? sourcePostId
+ String id, int weekNumber, int season, String title, String? thesis, String? subtitle, String body, List<String> sections, int readingMinutes, String status, String? publishedAt, String? publishedUrl, String? scheduledFor, List<String> newsletterNameSuggestions, String? sourcePostId
 });
 
 
@@ -384,13 +392,14 @@ class __$WeeklyArticleCopyWithImpl<$Res>
 
 /// Create a copy of WeeklyArticle
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? weekNumber = null,Object? season = null,Object? title = null,Object? thesis = freezed,Object? body = null,Object? sections = null,Object? readingMinutes = null,Object? status = null,Object? publishedAt = freezed,Object? publishedUrl = freezed,Object? scheduledFor = freezed,Object? newsletterNameSuggestions = null,Object? sourcePostId = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? weekNumber = null,Object? season = null,Object? title = null,Object? thesis = freezed,Object? subtitle = freezed,Object? body = null,Object? sections = null,Object? readingMinutes = null,Object? status = null,Object? publishedAt = freezed,Object? publishedUrl = freezed,Object? scheduledFor = freezed,Object? newsletterNameSuggestions = null,Object? sourcePostId = freezed,}) {
   return _then(_WeeklyArticle(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,weekNumber: null == weekNumber ? _self.weekNumber : weekNumber // ignore: cast_nullable_to_non_nullable
 as int,season: null == season ? _self.season : season // ignore: cast_nullable_to_non_nullable
 as int,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,thesis: freezed == thesis ? _self.thesis : thesis // ignore: cast_nullable_to_non_nullable
+as String?,subtitle: freezed == subtitle ? _self.subtitle : subtitle // ignore: cast_nullable_to_non_nullable
 as String?,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,sections: null == sections ? _self._sections : sections // ignore: cast_nullable_to_non_nullable
 as List<String>,readingMinutes: null == readingMinutes ? _self.readingMinutes : readingMinutes // ignore: cast_nullable_to_non_nullable

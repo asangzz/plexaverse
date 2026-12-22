@@ -26,8 +26,8 @@ import '../widgets/slot_signal.dart';
 import 'planner_sheet_frame.dart';
 
 /// A day's details (the web's `PreviewPanel` in its sheet): the day's title,
-/// its post, the playbook review and the image step, the news pick, a video
-/// day's script — and Write / Write it again / Save.
+/// its post, the playbook review and the image step, a written news post's
+/// headline, a video day's script — and Generate post / Save.
 ///
 /// The sheet works on the planner controller's week, so the page points
 /// [plannerWeekProvider] at the day's week before opening it; until that week
@@ -167,42 +167,9 @@ class _DaySheetState extends ConsumerState<DaySheet> {
       slot.status != SlotStatus.generating &&
       slot.status != SlotStatus.published;
 
-  String _replaceWords(PlanSlot slot) =>
-      slot.imageKind == ImageKind.photo && !slot.hasReferencePhoto
-      ? (_bodyDirty.value
-            ? 'This replaces the current draft with a new one. Your unsaved '
-                  'edits to this post will be lost. The image stays; add a '
-                  'photo to make a new one.'
-            : 'This replaces the current draft with a new one. The old draft '
-                  'is deleted. The image stays; add a photo to make a new one.')
-      : slot.isNewShape
-      ? (_bodyDirty.value
-            ? 'This replaces the current draft with a new one and makes its '
-                  'image again. Your unsaved edits to this post will be lost.'
-            : 'This replaces the current draft with a new one and makes its '
-                  'image again. The old draft is deleted.')
-      : _bodyDirty.value
-      ? 'This replaces the current draft with a new one. Your unsaved edits '
-            'to this post will be lost. The poster is kept.'
-      : 'This replaces the current draft with a new one. The old draft is '
-            'deleted. The poster is kept — use "New image" to change that.';
-
-  Future<void> _run(
-    PlanSlot slot, {
-    required bool force,
-    bool confirmed = false,
-  }) async {
-    if (force && !confirmed) {
-      final bool ok = await showLandingConfirm(
-        context,
-        title: 'Write it again?',
-        description: _replaceWords(slot),
-        confirmLabel: 'Replace',
-        cancelLabel: 'Cancel',
-      );
-      if (!ok) return;
-    }
-
+  /// Writes the day's post; [force] is the card's "Rewrite", already
+  /// confirmed there ("Rewrite this post?").
+  Future<void> _run(PlanSlot slot, {required bool force}) async {
     final PlannerNotes notes = ref.read(plannerNotesProvider.notifier);
     final PlannerSetupQuestions questions = ref.read(
       plannerSetupQuestionsProvider.notifier,
@@ -309,12 +276,12 @@ class _DaySheetState extends ConsumerState<DaySheet> {
       } else if (mounted) {
         _say(
           e.message ??
-              'Could not make a new ${redoesPoster ? 'poster' : 'card'}',
+              'Could not make a new ${posterByDefault ? 'poster' : 'card'}',
         );
       }
     } on Object {
       if (mounted) {
-        _say('Could not make a new ${redoesPoster ? 'poster' : 'card'}');
+        _say('Could not make a new ${posterByDefault ? 'poster' : 'card'}');
       }
     }
   }
@@ -327,7 +294,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
     final bool can = force ? _canRegenerate(slot) : _canGenerate(slot);
     if (!can) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _run(slot, force: force, confirmed: true);
+      if (mounted) _run(slot, force: force);
     });
   }
 
@@ -537,7 +504,8 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                   icon: LandingIcons.pencil,
                   semanticLabel: 'Write a new title for $day',
                   busy: titleBusy,
-                  onPressed: titleBusy || slot.status == SlotStatus.generating
+                  onPressed:
+                      busy || titleBusy || slot.status == SlotStatus.generating
                       ? null
                       : _rewriteTitle,
                 ),
@@ -563,7 +531,10 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                   slot.posterStyle,
                   defaults.defaultPosterStyle,
                 ),
-                enabled: !busy,
+                // Held only while the day is being written (the web's
+                // `writing`), never while a save is in flight.
+                enabled:
+                    !busy && !titleBusy && slot.status != SlotStatus.generating,
                 onChanged: (String id) => _setDayStyle(id),
               ),
               if (slot.posterStyle != null)
@@ -574,7 +545,12 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                     size: 14,
                     color: LandingColors.white,
                     padding: EdgeInsets.zero,
-                    onPressed: busy ? null : () => _setDayStyle(null),
+                    onPressed:
+                        busy ||
+                            titleBusy ||
+                            slot.status == SlotStatus.generating
+                        ? null
+                        : () => _setDayStyle(null),
                   ),
                 ),
             ],
@@ -816,7 +792,16 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                 (slot.isNewShape || _formatlessImage(slot))) ...<Widget>[
               const SizedBox(height: 20),
               if (poster == null || poster.isEmpty || _showImageStep)
-                _StepBox(child: SlotImageStep(slotIndex: widget.slotIndex))
+                _StepBox(
+                  child: SlotImageStep(
+                    slotIndex: widget.slotIndex,
+                    // A new image closes the step back to "Change the
+                    // image", as the web's `onCreated`.
+                    onCreated: () {
+                      if (mounted) setState(() => _showImageStep = false);
+                    },
+                  ),
+                )
               else
                 Align(
                   alignment: Alignment.centerLeft,

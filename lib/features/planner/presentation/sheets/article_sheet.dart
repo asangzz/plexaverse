@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,28 +9,38 @@ import '../../../../core/ui/landing/landing_kit.dart';
 import '../../../../core/ui/widgets/open_link.dart';
 import '../../../profile/application/profile_controllers.dart';
 import '../../../profile/domain/public_profile_words.dart';
+import '../../../preferences/application/preferences_controller.dart';
 import '../../application/planner_controller.dart';
 import '../../application/planner_month.dart';
+import '../../domain/article_blocks.dart';
 import '../../domain/planner_extras.dart' show FirstCommentTarget;
 import '../../domain/weekly_article.dart';
-import '../month/month_model.dart';
 import '../month/month_parts.dart' show MonthGlyphs;
 import '../widgets/planner_extras_panels.dart';
 import 'planner_sheet_frame.dart';
 
-/// "1,240 words · Week 1 of 5": [weekPosition] is 0-based
-/// ([MonthWeek.position]), so the first week of the month reads Week 1.
-String articleWeekLine({
-  required int words,
-  required int weekPosition,
-  required int weekCount,
-}) =>
-    '${words > 0 ? '${thousands(words)} words · ' : ''}Week '
-    '${weekPosition + 1} of $weekCount';
+/// The fallback that goes with the editor link everywhere it is offered —
+/// the web's `MANUAL_ROUTE_STEP` (components/planner/SundayArticlePanel.tsx).
+const String manualRouteStep =
+    "If that page doesn't open the editor, click “Write article” in the share "
+    'box on your LinkedIn home — same editor, two clicks.';
 
-/// The week's newsletter (LandingPlannerArticle): the article is PREPARED and
-/// handed off — LinkedIn has no API for articles — so the page is the steps
-/// to put it up at a computer, a reminder, and "I published it".
+/// The longest newsletter name the panel takes (the web's
+/// `MAX_NEWSLETTER_LENGTH`).
+const int maxNewsletterLength = 60;
+
+/// The week's newsletter hand-off — the web's `SundayArticlePanel`.
+///
+/// LinkedIn's API cannot publish an article or create a newsletter, so the
+/// article is the one thing the user moves by hand: the body shown readably,
+/// Copy title / Copy article, the steps for LinkedIn's editor, a reminder and
+/// "I published it". On a first article the newsletter is named here first
+/// (Step 1), and everything that hands the article over waits for it.
+///
+/// Phone adaptations: the copy is plain text (a phone's clipboard carries no
+/// HTML, so it never claims the formatting was kept), the editor opens in the
+/// browser after its steps instead of the web's split-screen panel, and the
+/// reminder's time comes from the phone's own time picker.
 ///
 /// Works on the article controller's week, so the page points
 /// [plannerWeekProvider] at the article's week before opening it.
@@ -37,215 +49,131 @@ class ArticleSheet extends ConsumerStatefulWidget {
     required this.weekNumber,
     required this.season,
     required this.date,
-    required this.weekPosition,
-    required this.weekCount,
     super.key,
   });
 
   final int weekNumber;
   final int season;
 
-  /// The newsletter's day.
+  /// The newsletter's day — the reminder is for this day.
   final DateTime date;
-
-  /// Its 0-based place in the month on screen ([MonthWeek.position]); the
-  /// sheet reads "Week {weekPosition + 1} of {weekCount}".
-  final int weekPosition;
-  final int weekCount;
 
   @override
   ConsumerState<ArticleSheet> createState() => _ArticleSheetState();
 }
 
+enum _Copy { idle, copied, failed }
+
 class _ArticleSheetState extends ConsumerState<ArticleSheet> {
   bool _marking = false;
+  bool _titleCopied = false;
+  _Copy _copy = _Copy.idle;
 
-  void _say(String m) => showLandingToast(context, m);
+  /// The article went onto the clipboard at least once this visit: the
+  /// editor's steps then say so (and do not forget it with the button).
+  bool _everCopied = false;
+  Timer? _titleReset;
+  Timer? _copyReset;
 
-  Future<String?> _body(ArticleState a) =>
-      ref.read(articleControllerProvider.notifier).fetchArticleBody(a);
+  /// Set the moment the name saves, so the panel moves on at once and the
+  /// first-edition step stays (LinkedIn still asks to create it).
+  String? _savedName;
+  bool _naming = false;
+  String? _nameNote;
+  final TextEditingController _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _titleReset?.cancel();
+    _copyReset?.cancel();
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<bool> _put(String text) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      return true;
+    } on Object {
+      return false;
+    }
+  }
 
   Future<void> _copyTitle(WeeklyArticle article) async {
-    await Clipboard.setData(ClipboardData(text: article.title));
-    if (mounted) _say('Title copied.');
-  }
-
-  Future<void> _copyArticle(ArticleState a) async {
-    final String? body = await _body(a);
+    final bool ok = await _put(article.title);
     if (!mounted) return;
-    if (body == null || body.isEmpty) {
-      _say("The article didn't load, so there was nothing to copy.");
-      return;
-    }
-    await Clipboard.setData(ClipboardData(text: body));
-    if (mounted) _say('Article copied — paste it into the editor.');
+    setState(() {
+      _titleCopied = ok;
+      if (!ok) _copy = _Copy.failed;
+    });
+    _titleReset?.cancel();
+    _titleReset = Timer(const Duration(milliseconds: 2800), () {
+      if (mounted) setState(() => _titleCopied = false);
+    });
   }
 
-  Future<void> _openEditor() async {
-    final bool opened = await openLinkKeepingClipboard(
-      ref,
-      linkedInArticleComposerUrl,
-    );
-    if (!mounted || opened) return;
-    _say('Open LinkedIn and start a new article to paste it.');
-  }
-
-  /// "Read and edit": the editor while the article is not published, the
-  /// read-only page once it is (a published article is frozen).
-  Future<void> _read(ArticleState a) async {
-    final String? body = await _body(a);
+  Future<void> _copyArticle(List<ArticleBlock> blocks) async {
+    final bool ok = blocks.isNotEmpty && await _put(blocksToPlain(blocks));
     if (!mounted) return;
-    if (body == null) {
-      _say("The article didn't load. Try again.");
-      return;
-    }
-    final WeeklyArticle article = a.article!;
-    if (article.isPublished) {
-      await showPlannerSheet<void>(
-        context,
-        builder: (BuildContext ctx) => _ArticleRead(
-          article: article,
-          body: body,
-          day: dayMonth(widget.date),
-        ),
-      );
-      return;
-    }
-    final bool? saved = await showPlannerSheet<bool>(
-      context,
-      builder: (BuildContext ctx) => ArticleEditSheet(
-        title: article.title,
-        body: body,
-        onSave: (String? title, String? text) => ref
-            .read(articleControllerProvider.notifier)
-            .saveEdits(title: title, body: text),
-      ),
-    );
-    if (saved != true || !mounted) return;
-    ref.invalidate(
-      plannerArticleBodyProvider(widget.weekNumber, widget.season),
-    );
-    ref.invalidate(plannerMonthProvider);
-    _say('Saved. Copy it from here when you are at a computer.');
+    setState(() {
+      _copy = ok ? _Copy.copied : _Copy.failed;
+      if (ok) _everCopied = true;
+    });
+    _copyReset?.cancel();
+    _copyReset = Timer(const Duration(milliseconds: 2800), () {
+      if (mounted) setState(() => _copy = _Copy.idle);
+    });
   }
 
-  /// "I published it": the link is optional (LandingPlannerArticle's "Mark
-  /// the article as published").
+  Future<void> _saveName() async {
+    final String name = _name.text.trim();
+    if (name.isEmpty || _naming) return;
+    setState(() {
+      _naming = true;
+      _nameNote = null;
+    });
+    final String? failure = await ref
+        .read(articleControllerProvider.notifier)
+        .setNewsletterName(name);
+    if (!mounted) return;
+    setState(() {
+      _naming = false;
+      if (failure == null) {
+        _savedName = name;
+      } else {
+        _nameNote = failure;
+      }
+    });
+  }
+
   Future<void> _markPublished() async {
-    final String? link = await LandingSheet.show<String>(
-      context,
-      builder: (BuildContext ctx) => const MarkArticlePublishedSheet(),
-    );
-    if (link == null || !mounted) return;
     setState(() => _marking = true);
     try {
-      await ref
-          .read(articleControllerProvider.notifier)
-          .markPublished(url: link.isEmpty ? null : link);
+      await ref.read(articleControllerProvider.notifier).markPublished();
       ref.invalidate(plannerMonthProvider);
-      if (mounted) _say('Marked as published.');
     } on Object {
-      if (mounted) _say('That did not save. Try again.');
+      if (mounted) {
+        showLandingToast(context, 'Failed to mark the article published');
+      }
     } finally {
       if (mounted) setState(() => _marking = false);
     }
   }
 
-  /// "Not this week": not counted as published; still markable after.
-  Future<void> _skip() async {
-    final String? failure = await ref.read(articleSkipProvider.notifier).run();
-    if (!mounted) return;
-    ref.invalidate(plannerMonthProvider);
-    if (failure != null) _say(failure);
-  }
-
-  Future<void> _nameNewsletter(ArticleState state) async {
-    final String? name = await LandingSheet.show<String>(
-      context,
-      builder: (BuildContext ctx) => _NewsletterNameSheet(
-        suggestions:
-            state.article?.newsletterNameSuggestions ?? const <String>[],
-      ),
-    );
-    if (name == null) return;
-    final String? failure = await ref
-        .read(articleControllerProvider.notifier)
-        .setNewsletterName(name);
-    if (!mounted) return;
-    _say(failure ?? 'Saved. Captions will name it from now on.');
-  }
-
-  Future<void> _setReminder(ArticleState state) async {
-    final DateTime? existing = state.article?.reminderAt();
-    if (existing != null) {
-      final bool? clear = await LandingSheet.show<bool>(
+  Future<void> _openHandoff({required bool firstEdition, String? name}) =>
+      LandingSheet.show<void>(
         context,
-        builder: (BuildContext ctx) => LandingSheet(
-          title: 'Reminder',
-          description:
-              'We will nudge you at this time. We cannot post the article for '
-              'you — LinkedIn has no API for articles — so this is a reminder '
-              'to paste it in yourself.',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              PrimaryButton(
-                label: 'Pick a different time',
-                expand: true,
-                onPressed: () => Navigator.of(ctx).pop(false),
-              ),
-              const SizedBox(height: 12),
-              GhostButton(
-                label: 'Clear the reminder',
-                expand: true,
-                onPressed: () => Navigator.of(ctx).pop(true),
-              ),
-            ],
-          ),
+        builder: (BuildContext ctx) => ArticleHandoffSheet(
+          copied: _everCopied,
+          firstEdition: firstEdition,
+          newsletterName: name,
         ),
       );
-      if (clear == null || !mounted) return;
-      if (clear) {
-        await _saveReminder(null);
-        return;
-      }
-    }
-
-    final DateTime now = DateTime.now();
-    if (!mounted) return;
-    final DateTime? day = await showDatePicker(
-      context: context,
-      initialDate: existing ?? now.add(const Duration(days: 1)),
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 365)),
-    );
-    if (day == null || !mounted) return;
-    final TimeOfDay? time = await showTimePicker(
-      context: context,
-      initialTime: existing == null
-          ? const TimeOfDay(hour: 9, minute: 0)
-          : TimeOfDay.fromDateTime(existing),
-    );
-    if (time == null || !mounted) return;
-    await _saveReminder(
-      DateTime(day.year, day.month, day.day, time.hour, time.minute),
-    );
-  }
-
-  Future<void> _saveReminder(DateTime? when) async {
-    final String? failure = await ref
-        .read(articleControllerProvider.notifier)
-        .setArticleReminder(when);
-    if (!mounted) return;
-    _say(
-      failure ??
-          (when == null ? 'Reminder cleared.' : 'We will nudge you then.'),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    final String header = '${dayMonth(widget.date)} · Newsletter';
+    const String title = 'Your article for this week';
+    const String closeLabel = 'Close the article panel';
     final AsyncValue<ArticleState> read = ref.watch(articleControllerProvider);
     final ArticleState? state = read.value;
     final bool ours =
@@ -253,533 +181,309 @@ class _ArticleSheetState extends ConsumerState<ArticleSheet> {
         state.weekNumber == widget.weekNumber &&
         state.season == widget.season;
 
+    final Widget intro = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          'LinkedIn has no API for articles, so this one goes over by hand. '
+          'Copy, paste, publish — two minutes.',
+          style: LandingType.body(15, height: 1.5, color: LandingColors.ink62),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Newsletter · Week ${widget.weekNumber}',
+          style: LandingType.mono(14, color: LandingColors.ink50),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+
     if (!ours || state.article == null) {
       final bool failed = read.hasError && !read.isLoading;
       return PlannerSheetFrame(
-        title: header,
-        closeLabel: 'Close and go back to the Planner',
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
-          child: failed || (ours && state.article == null)
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        failed
-                            ? 'Couldn’t load this week’s article.'
-                            : 'No article for this week yet',
-                        style: LandingType.h3,
-                      ),
+        title: title,
+        closeLabel: closeLabel,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              intro,
+              if (failed || (ours && state.article == null))
+                ArticleEmptyBox(failed: failed)
+              else
+                Semantics(
+                  liveRegion: true,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 40),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: LandingColors.lavender,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          'Loading the article…',
+                          style: LandingType.mono(
+                            14,
+                            color: LandingColors.ink62,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      failed
-                          ? 'Close this and open it again — nothing has been '
-                                'lost.'
-                          : 'It is written with the week plan, on Saturday.',
-                      style: LandingType.body(
-                        15,
-                        height: 1.5,
-                        color: LandingColors.ink62,
-                      ),
-                    ),
-                    if (failed) ...<Widget>[
-                      const SizedBox(height: 16),
-                      GhostButton(
-                        label: 'Try again',
-                        icon: LandingIcons.retry,
-                        onPressed: () =>
-                            ref.invalidate(articleControllerProvider),
-                      ),
-                    ],
-                  ],
-                )
-              : const LandingSkeletonGroup(
-                  label: 'Loading the article',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      LandingSkeleton(width: 160, height: 14),
-                      SizedBox(height: 14),
-                      LandingSkeleton(height: 60),
-                      SizedBox(height: 14),
-                      LandingSkeleton(height: 260),
-                    ],
                   ),
                 ),
+            ],
+          ),
         ),
       );
     }
 
     final WeeklyArticle article = state.article!;
-    final String? body = ref
-        .watch(plannerArticleBodyProvider(widget.weekNumber, widget.season))
-        .value;
-    final int words = body == null ? 0 : wordCount(body);
+    final AsyncValue<String> bodyRead = article.hasBody
+        ? AsyncData<String>(article.body)
+        : ref.watch(
+            plannerArticleBodyProvider(widget.weekNumber, widget.season),
+          );
+    final List<ArticleBlock> blocks = parseArticleBlocks(bodyRead.value);
+    final bool published = article.isPublished;
+    // LinkedIn asks for the newsletter on the first article — still true
+    // after the name is saved here (the server's flag follows the name).
+    final bool firstEdition = state.isFirstArticle || _savedName != null;
+    final String? chosen = _savedName ?? state.newsletterName;
+    final bool needsNewsletter = chosen == null && firstEdition;
     final bool publicProfileOn =
         ref.watch(publicProfileSettingsControllerProvider).value?.published ??
         false;
+    final String? preferredTime = ref
+        .watch(preferencesControllerProvider)
+        .value
+        ?.preferredTime;
 
     return PlannerSheetFrame(
-      title: header,
-      closeLabel: 'Close and go back to the Planner',
-      action: LandingIconButton(
-        glyph: article.isPublished ? MonthGlyphs.book : MonthGlyphs.pencil,
-        label: article.isPublished
-            ? 'Read the article'
-            : 'Read and edit the article',
-        onPressed: () => _read(state),
+      title: title,
+      closeLabel: closeLabel,
+      footer: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+        ),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: LandingColors.hairline)),
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: ArticleActions(
+              article: article,
+              published: published,
+              needsNewsletter: needsNewsletter,
+              titleCopied: _titleCopied,
+              articleCopied: _copy == _Copy.copied,
+              copyFailed: _copy == _Copy.failed,
+              publicProfileOn: publicProfileOn,
+              marking: _marking,
+              reminder: ArticleReminder(
+                date: widget.date,
+                preferredTime: preferredTime,
+                scheduledFor: article.scheduledFor,
+              ),
+              onCopyTitle: () => _copyTitle(article),
+              onCopyArticle: () => _copyArticle(blocks),
+              onOpenEditor: () =>
+                  _openHandoff(firstEdition: firstEdition, name: chosen),
+              onMarkPublished: _markPublished,
+              onDone: () => Navigator.of(context).maybePop(),
+              firstComment: FirstCommentFold(
+                kind: FirstCommentTarget.article,
+                id: article.id,
+                canDraft: !published,
+              ),
+            ),
+          ),
+        ),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            ArticleSteps(
-              state: state,
-              weekLine: articleWeekLine(
-                words: words,
-                weekPosition: widget.weekPosition,
-                weekCount: widget.weekCount,
+            intro,
+            if (published) ...<Widget>[
+              const ArticlePublishedBox(),
+              const SizedBox(height: 20),
+            ],
+            if (!published && needsNewsletter) ...<Widget>[
+              _newsletterStep(article),
+              const SizedBox(height: 20),
+            ],
+            Opacity(
+              opacity: needsNewsletter && !published ? 0.45 : 1,
+              child: ArticleBody(
+                article: article,
+                blocks: blocks,
+                loading: bodyRead.isLoading && !bodyRead.hasValue,
               ),
-              words: words,
-              day: widget.date,
-              publicProfileOn: publicProfileOn,
-              marking: _marking,
-              skipping: ref.watch(articleSkipProvider),
-              onSkip: _skip,
-              onCopyTitle: () => _copyTitle(article),
-              onCopyArticle: () => _copyArticle(state),
-              onOpenEditor: _openEditor,
-              onMarkPublished: _markPublished,
-              onNameNewsletter: () => _nameNewsletter(state),
-              onSetReminder: () => _setReminder(state),
-            ),
-            // The comment the user posts under the article by hand.
-            const SizedBox(height: 16),
-            FirstCommentFold(
-              kind: FirstCommentTarget.article,
-              id: article.id,
-              canDraft: !article.isPublished,
             ),
           ],
         ),
       ),
     );
   }
-}
 
-/// The newsletter page's content: its title, the hand-off at a computer as
-/// four steps, the reminder and "I published it".
-class ArticleSteps extends StatelessWidget {
-  const ArticleSteps({
-    required this.state,
-    required this.weekLine,
-    required this.words,
-    required this.day,
-    required this.publicProfileOn,
-    required this.onCopyTitle,
-    required this.onCopyArticle,
-    required this.onOpenEditor,
-    required this.onMarkPublished,
-    required this.onNameNewsletter,
-    required this.onSetReminder,
-    this.marking = false,
-    this.skipping = false,
-    this.onSkip,
-    this.now,
-    super.key,
-  });
-
-  final ArticleState state;
-
-  /// "1,380 words · Week 3 of 5".
-  final String weekLine;
-  final int words;
-  final DateTime day;
-  final bool publicProfileOn;
-  final bool marking;
-  final VoidCallback onCopyTitle;
-  final VoidCallback onCopyArticle;
-  final VoidCallback onOpenEditor;
-  final VoidCallback onMarkPublished;
-  final VoidCallback onNameNewsletter;
-  final VoidCallback onSetReminder;
-
-  /// "Not this week" is busy.
-  final bool skipping;
-
-  /// "Not this week" — offered once the article's day has passed unmarked.
-  final VoidCallback? onSkip;
-
-  /// The clock the day-passed states read; null = now.
-  final DateTime? now;
-
-  static String _when(DateTime at) =>
-      '${dayMonth(at)}, ${at.hour.toString().padLeft(2, '0')}:'
-      '${at.minute.toString().padLeft(2, '0')}';
-
-  @override
-  Widget build(BuildContext context) {
-    final WeeklyArticle article = state.article!;
-    final bool published = article.isPublished;
-    final bool skipped = article.isSkipped;
-    final DateTime today = midnight(now ?? DateTime.now());
-    // The article's day is over and nobody said whether it went out.
-    final bool unmarked =
-        !published && !skipped && midnight(day).isBefore(today);
-    final DateTime? reminder = article.reminderAt();
-    final DateTime? publishedAt = DateTime.tryParse(
-      article.publishedAt ?? '',
-    )?.toLocal();
-    final String? linkedinUrl = articleLinkOf(article.publishedUrl);
-    final bool needsName = state.isFirstArticle && state.newsletterName == null;
-    final TextStyle sub = LandingType.body(
-      13,
-      height: 1.4,
-      color: LandingColors.ink55,
-    );
-    final TextStyle tag = LandingType.mono(12, color: LandingColors.ink62);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Text(
-          weekLine,
-          style: LandingType.mono(
-            13,
-            lineHeight: 18,
-            color: LandingColors.ink62,
-          ),
-        ),
-        const SizedBox(height: 14),
-        Semantics(
-          header: true,
-          child: Text(
-            article.title,
-            style: LandingType.display(28, em: -0.04, height: 1.06),
-          ),
-        ),
-        if (article.thesis case final String thesis
-            when thesis.trim().isNotEmpty) ...<Widget>[
-          const SizedBox(height: 8),
+  /// "Step 1 · Create your newsletter" — the first article only.
+  Widget _newsletterStep(WeeklyArticle article) {
+    final List<String> suggestions = article.newsletterNameSuggestions;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: LandingColors.white.withValues(alpha: 0.05),
+        border: Border.all(color: LandingColors.white.withValues(alpha: 0.12)),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
           Text(
-            thesis.trim(),
+            'Step 1 · Create your newsletter',
+            style: LandingType.mono(14, color: LandingColors.ink62),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'A newsletter means every future weekly article lands with your '
+            'subscribers directly, instead of waiting to be found in the '
+            'feed. Pick the name here — you’ll create it inside LinkedIn’s '
+            'editor in a moment, and only ever once.',
             style: LandingType.body(
-              15,
-              height: 1.5,
+              14,
+              height: 1.65,
               color: LandingColors.ink62,
             ),
           ),
-        ],
-        const SizedBox(height: 14),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: published
-              ? const LandingChip(label: 'Published', dot: LandingColors.live)
-              : skipped
-              ? const LandingChip(label: 'Not this week')
-              : unmarked
-              ? const LandingChip(
-                  label: 'Not marked as published',
-                  dot: LandingColors.xp,
-                )
-              : const LandingChip(
-                  label: 'Ready to copy into LinkedIn',
-                  dot: LandingColors.white,
-                ),
-        ),
-        if (state.newsletterName case final String name) ...<Widget>[
-          const SizedBox(height: 8),
-          Text(
-            '${article.readMinutes} min read · $name',
-            style: LandingType.mono(12, color: LandingColors.ink55),
-          ),
-        ],
-        const SizedBox(height: 14),
-        if (published) ...<Widget>[
-          if (publishedAt != null) ...<Widget>[
-            Text(
-              'You marked it on ${dayMonth(publishedAt)} at '
-              '${clockLabel(publishedAt)}.',
-              style: LandingType.body(
-                15,
-                height: 1.5,
-                color: LandingColors.ink88,
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          LandingPanel(
-            tone: PanelTone.nightCorner,
-            radius: 24,
-            padding: const EdgeInsets.fromLTRB(16, 16, 18, 18),
-            child: Text(
-              'This week’s captions mention it by name, so every post points '
-              'back here.',
-              style: LandingType.body(
-                14,
-                height: 1.45,
-                color: LandingColors.ink62,
-              ),
-            ),
-          ),
-          if (linkedinUrl != null) ...<Widget>[
-            const SizedBox(height: 14),
-            Center(child: OpenLinkButton(url: linkedinUrl)),
-          ],
-        ] else if (unmarked || skipped) ...<Widget>[
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              skipped
-                  ? 'Not counted as published. You can still mark it until '
-                        '${dayMonth(weekEndOf(day))}.'
-                  : '${weekdayName(day)} has passed and the article isn’t '
-                        'marked. If it went out, mark it so it counts.',
-              style: LandingType.body(
-                15,
-                height: 1.5,
-                color: LandingColors.ink88,
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          PrimaryButton(
-            label: marking ? 'Saving…' : 'I published it',
-            icon: MonthGlyphs.check,
-            expand: true,
-            busy: marking,
-            onPressed: marking ? null : onMarkPublished,
-          ),
-          if (publicProfileOn) ...<Widget>[
-            const SizedBox(height: 12),
-            Text(
-              kPublicProfileArticleLine,
-              key: const ValueKey<String>('article-public-profile-line'),
-              style: LandingType.body(
-                14,
-                height: 1.6,
-                color: LandingColors.ink62,
-              ),
-            ),
-          ],
-          if (unmarked && onSkip != null) ...<Widget>[
-            const SizedBox(height: 10),
-            GhostButton(
-              label: 'Not this week',
-              expand: true,
-              busy: skipping,
-              onPressed: skipping ? null : onSkip,
-            ),
-          ],
-        ] else ...<Widget>[
-          LandingPanel(
-            tone: PanelTone.nightCorner,
-            radius: 24,
-            padding: const EdgeInsets.fromLTRB(16, 16, 18, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Finish this one at a computer',
-                  style: LandingType.body(
-                    17,
-                    weight: FontWeight.w700,
-                    height: 1.3,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'LinkedIn’s phone app can’t write articles, so Plexaverse '
-                  'can’t publish it either. The steps wait here for later.',
-                  style: LandingType.body(
-                    14,
-                    height: 1.45,
-                    color: LandingColors.ink62,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // The first edition: LinkedIn asks the user to CREATE the
-          // newsletter while they publish it. The note stays once a name is
-          // recorded — the name is ours; LinkedIn is where it comes to be.
-          if (state.isFirstArticle) ...<Widget>[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              decoration: BoxDecoration(
-                color: LandingColors.glass,
-                border: Border.all(color: LandingColors.glassLine),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          if (suggestions.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 16),
+            Semantics(
+              label: 'Suggested names',
+              container: true,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: <Widget>[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const Padding(
-                        padding: EdgeInsets.only(top: 2),
-                        child: LandingIcon(
-                          MonthGlyphs.info,
-                          size: 18,
-                          color: LandingColors.xp,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'You will need to create a newsletter on LinkedIn '
-                          'first.',
-                          style: LandingType.body(
-                            14,
-                            height: 1.45,
-                            color: LandingColors.ink88,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (needsName) ...<Widget>[
-                    const SizedBox(height: 12),
-                    GhostButton(
-                      label: 'Name your newsletter',
-                      onPressed: onNameNewsletter,
+                  for (final String s in suggestions)
+                    ChipToggle(
+                      label: s,
+                      pressed: _name.text.trim() == s,
+                      onPressed: _naming
+                          ? null
+                          : () => setState(() {
+                              _name
+                                ..text = s
+                                ..selection = TextSelection.collapsed(
+                                  offset: s.length,
+                                );
+                            }),
                     ),
-                  ],
                 ],
               ),
             ),
           ],
-          const SizedBox(height: 14),
-          Semantics(
-            container: true,
-            label: 'Steps',
-            child: Column(
-              children: <Widget>[
-                _Step(
-                  n: 1,
-                  title: 'Copy the title',
-                  sub: Text('Ready', style: sub),
-                  trailing: LandingIconButton(
-                    glyph: MonthGlyphs.copy,
-                    label: 'Copy the title',
-                    onPressed: onCopyTitle,
-                  ),
-                ),
-                _Step(
-                  n: 2,
-                  title: 'Copy the article',
-                  sub: Text(
-                    words > 0 ? '${thousands(words)} words · ready' : 'Ready',
-                    style: sub,
-                  ),
-                  trailing: LandingIconButton(
-                    glyph: MonthGlyphs.copy,
-                    label: 'Copy the article',
-                    onPressed: onCopyArticle,
-                  ),
-                ),
-                _Step(
-                  n: 3,
-                  title: 'Open LinkedIn’s article editor',
-                  sub: Text('Paste the title, then the article', style: sub),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text('Computer', style: tag),
-                      const SizedBox(width: 4),
-                      LandingIconButton(
-                        glyph: LandingIcons.external,
-                        tone: LandingIconButtonTone.ghost,
-                        label: 'Open LinkedIn’s article editor',
-                        onPressed: onOpenEditor,
-                      ),
-                    ],
-                  ),
-                ),
-                _Step(
-                  n: 4,
-                  title: 'I published it',
-                  sub: Text('Add the link if you like', style: sub),
-                  trailing: Text('Not yet', style: tag),
-                ),
-              ],
-            ),
+          const SizedBox(height: 16),
+          LandingField(
+            label: 'Newsletter name',
+            controller: _name,
+            placeholder: 'Pick one above, or write your own',
+            maxLength: maxNewsletterLength,
+            enabled: !_naming,
+            textInputAction: TextInputAction.done,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _saveName(),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 10),
           PrimaryButton(
-            label: reminder == null
-                ? 'Set a reminder'
-                : 'Reminder set for ${_when(reminder)}',
-            icon: LandingIcons.clock,
-            expand: true,
+            label: _naming ? 'Saving…' : 'Save',
             size: LandingButtonSize.lg,
-            onPressed: onSetReminder,
+            busy: _naming,
+            onPressed: _name.text.trim().isEmpty || _naming ? null : _saveName,
           ),
-          const SizedBox(height: 8),
-          Text(
-            '${dayMonth(day)} at the time you pick. We can’t publish an '
-            'article for you — this reminds you to.',
-            textAlign: TextAlign.center,
-            style: LandingType.body(
-              13,
-              height: 1.45,
-              color: LandingColors.ink55,
-            ),
-          ),
-          if (publicProfileOn) ...<Widget>[
-            const SizedBox(height: 16),
-            Text(
-              kPublicProfileArticleLine,
-              key: const ValueKey<String>('article-public-profile-line'),
-              style: LandingType.body(
-                14,
-                height: 1.6,
-                color: LandingColors.ink62,
+          if (_nameNote case final String note) ...<Widget>[
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                note,
+                style: LandingType.body(14, color: const Color(0xFFFFB3B5)),
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          Center(
-            child: GhostButton(
-              label: marking ? 'Saving…' : 'I published it',
-              icon: MonthGlyphs.check,
-              busy: marking,
-              onPressed: marking ? null : onMarkPublished,
-            ),
-          ),
         ],
-      ],
+      ),
     );
   }
 }
 
-class _Step extends StatelessWidget {
-  const _Step({
-    required this.n,
-    required this.title,
-    required this.sub,
-    required this.trailing,
-  });
+/// "Couldn’t load this week’s article." / "No article for this week yet."
+class ArticleEmptyBox extends StatelessWidget {
+  const ArticleEmptyBox({required this.failed, super.key});
 
-  final int n;
-  final String title;
-  final Widget sub;
-  final Widget trailing;
+  final bool failed;
 
   @override
   Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 52),
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    decoration: const BoxDecoration(
-      border: Border(top: BorderSide(color: LandingColors.hairline)),
+    padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+    decoration: BoxDecoration(
+      color: LandingColors.white.withValues(alpha: 0.04),
+      border: Border.all(color: LandingColors.white.withValues(alpha: 0.1)),
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: Semantics(
+      liveRegion: true,
+      child: Column(
+        children: <Widget>[
+          Text(
+            failed
+                ? 'Couldn’t load this week’s article.'
+                : 'No article for this week yet.',
+            textAlign: TextAlign.center,
+            style: LandingType.body(15, weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            failed
+                ? 'Close this and open it again — nothing has been lost.'
+                : 'It is written with the week plan, on the Saturday before '
+                      'the week begins.',
+            textAlign: TextAlign.center,
+            style: LandingType.body(
+              14,
+              height: 1.6,
+              color: LandingColors.ink62,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// "Published" — the settled state.
+class ArticlePublishedBox extends StatelessWidget {
+  const ArticlePublishedBox({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+    decoration: BoxDecoration(
+      color: LandingColors.live.withValues(alpha: 0.07),
+      border: Border.all(color: LandingColors.live.withValues(alpha: 0.3)),
+      borderRadius: BorderRadius.circular(24),
     ),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Container(
           width: 28,
@@ -787,11 +491,12 @@ class _Step extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: LandingColors.ghostLine),
+            color: LandingColors.live.withValues(alpha: 0.15),
           ),
-          child: Text(
-            '$n',
-            style: LandingType.mono(13, color: LandingColors.ink88),
+          child: const LandingIcon(
+            MonthGlyphs.check,
+            size: 14,
+            color: LandingColors.live,
           ),
         ),
         const SizedBox(width: 12),
@@ -800,433 +505,704 @@ class _Step extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                title,
+                'Published',
+                style: LandingType.body(15, weight: FontWeight.w700),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'This week’s captions mention it by name, so every post '
+                'points back here.',
                 style: LandingType.body(
-                  15,
-                  weight: FontWeight.w700,
-                  height: 1.35,
+                  14,
+                  height: 1.6,
+                  color: LandingColors.ink62,
                 ),
               ),
-              sub,
             ],
           ),
         ),
-        const SizedBox(width: 12),
-        trailing,
       ],
     ),
   );
 }
 
-/// The whole article, to read before it goes over.
-class _ArticleRead extends StatelessWidget {
-  const _ArticleRead({
+/// The article itself: title, subtitle, "N words" / "N sections", the body.
+class ArticleBody extends StatelessWidget {
+  const ArticleBody({
     required this.article,
-    required this.body,
-    required this.day,
+    required this.blocks,
+    this.loading = false,
+    super.key,
   });
 
   final WeeklyArticle article;
-  final String body;
-  final String day;
+  final List<ArticleBlock> blocks;
+  final bool loading;
+
+  TextSpan _inline(String text, TextStyle base) => TextSpan(
+    style: base,
+    children: <InlineSpan>[
+      for (final InlineRun r in inlineRuns(text))
+        TextSpan(
+          text: r.text,
+          style: r.bold
+              ? const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: LandingColors.white,
+                )
+              : r.italic
+              ? const TextStyle(fontStyle: FontStyle.italic)
+              : null,
+        ),
+    ],
+  );
 
   @override
-  Widget build(BuildContext context) => PlannerSheetFrame(
-    title: '$day · Read it',
-    closeLabel: 'Close and go back to the article',
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+  Widget build(BuildContext context) {
+    final int words = countArticleWords(blocks);
+    final int sections = articleSections(blocks);
+    final TextStyle para = LandingType.body(
+      15,
+      height: 1.7,
+      color: LandingColors.white.withValues(alpha: 0.7),
+    );
+    Widget pill(String label) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: LandingColors.white.withValues(alpha: 0.06),
+        border: Border.all(color: LandingColors.white.withValues(alpha: 0.1)),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: LandingType.mono(
+          13,
+          color: LandingColors.white.withValues(alpha: 0.8),
+        ),
+      ),
+    );
+
+    return SelectionArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            '${thousands(wordCount(body))} words',
-            style: LandingType.mono(13, color: LandingColors.ink62),
-          ),
-          const SizedBox(height: 14),
           Semantics(
             header: true,
             child: Text(
               article.title,
-              style: LandingType.display(28, em: -0.04, height: 1.06),
+              style: LandingType.body(
+                22,
+                weight: FontWeight.w800,
+                height: 1.25,
+                em: -0.02,
+              ),
             ),
           ),
-          if (article.thesis case final String thesis
-              when thesis.trim().isNotEmpty) ...<Widget>[
-            const SizedBox(height: 12),
+          if (article.subtitle case final String sub
+              when sub.trim().isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
             Text(
-              thesis.trim(),
+              sub.trim(),
               style: LandingType.body(
-                17,
-                weight: FontWeight.w600,
+                16,
                 height: 1.5,
-                color: LandingColors.ink88,
+                color: LandingColors.white.withValues(alpha: 0.8),
               ),
             ),
           ],
-          const SizedBox(height: 20),
-          LandingPanel(
-            tone: PanelTone.night,
-            radius: 24,
-            padding: const EdgeInsets.all(18),
-            child: SelectableText(
-              body,
-              style: LandingType.body(
-                15,
-                height: 1.7,
-                color: LandingColors.ink88,
-              ),
+          const SizedBox(height: 12),
+          if (!loading)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                pill('$words words'),
+                if (sections > 0) pill('$sections sections'),
+              ],
             ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: LandingColors.white.withValues(alpha: 0.03),
+              border: Border.all(
+                color: LandingColors.white.withValues(alpha: 0.08),
+              ),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: loading
+                ? const LandingSkeletonGroup(
+                    label: 'Loading the article',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        LandingSkeleton(height: 14),
+                        SizedBox(height: 10),
+                        LandingSkeleton(height: 14),
+                        SizedBox(height: 10),
+                        LandingSkeleton(width: 180, height: 14),
+                      ],
+                    ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      for (int i = 0; i < blocks.length; i++)
+                        switch (blocks[i]) {
+                          ArticleH2(:final String text) => Padding(
+                            padding: EdgeInsets.only(
+                              top: i == 0 ? 0 : 20,
+                              bottom: 6,
+                            ),
+                            child: Semantics(
+                              header: true,
+                              child: Text.rich(
+                                _inline(
+                                  text,
+                                  LandingType.body(
+                                    16,
+                                    weight: FontWeight.w700,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          ArticleH3(:final String text) => Padding(
+                            padding: EdgeInsets.only(
+                              top: i == 0 ? 0 : 16,
+                              bottom: 4,
+                            ),
+                            child: Text.rich(
+                              _inline(
+                                text,
+                                LandingType.body(
+                                  15,
+                                  weight: FontWeight.w600,
+                                  height: 1.35,
+                                  color: LandingColors.ink88,
+                                ),
+                              ),
+                            ),
+                          ),
+                          ArticleBullets(:final List<String> items) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                for (final String item in items)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      left: 4,
+                                      bottom: 4,
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        Text('•  ', style: para),
+                                        Expanded(
+                                          child: Text.rich(_inline(item, para)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          ArticleParagraph(:final String text) => Padding(
+                            padding: EdgeInsets.only(
+                              bottom: i == blocks.length - 1 ? 0 : 10,
+                            ),
+                            child: Text.rich(_inline(text, para)),
+                          ),
+                        },
+                    ],
+                  ),
           ),
         ],
       ),
-    ),
-  );
-}
-
-/// "Name your newsletter": the first edition creates it on LinkedIn, and the
-/// name typed here is what later captions call it.
-class _NewsletterNameSheet extends StatefulWidget {
-  const _NewsletterNameSheet({required this.suggestions});
-
-  final List<String> suggestions;
-
-  @override
-  State<_NewsletterNameSheet> createState() => _NewsletterNameSheetState();
-}
-
-class _NewsletterNameSheetState extends State<_NewsletterNameSheet> {
-  final TextEditingController _controller = TextEditingController();
-
-  static const int _maxLength = 120;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+    );
   }
-
-  void _save() {
-    final String name = _controller.text.trim();
-    if (name.isEmpty) return;
-    Navigator.of(context).pop(name);
-  }
-
-  @override
-  Widget build(BuildContext context) => LandingSheet(
-    title: 'Name your newsletter',
-    description:
-        'Create it in LinkedIn’s own composer while you publish, then tell us '
-        'what you called it. Every later edition goes into the same '
-        'newsletter.',
-    footer: <Widget>[
-      PrimaryButton(
-        label: 'Save the name',
-        onPressed: _controller.text.trim().isEmpty ? null : _save,
-      ),
-    ],
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        if (widget.suggestions.isNotEmpty) ...<Widget>[
-          Text('Ideas', style: LandingType.fieldLabel),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: <Widget>[
-              for (final String s in widget.suggestions)
-                ChipToggle(
-                  label: s,
-                  pressed: _controller.text.trim() == s,
-                  onPressed: () => setState(() {
-                    _controller
-                      ..text = s
-                      ..selection = TextSelection.collapsed(offset: s.length);
-                  }),
-                ),
-            ],
-          ),
-          const SizedBox(height: 20),
-        ],
-        LandingField(
-          label: 'Newsletter name',
-          controller: _controller,
-          placeholder: 'The Onboarding Letter',
-          maxLength: _maxLength,
-          textInputAction: TextInputAction.done,
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (_) => _save(),
-        ),
-      ],
-    ),
-  );
 }
 
-const List<String> _weekdays = <String>[
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-
-/// "Thursday".
-String weekdayName(DateTime d) => _weekdays[d.weekday - 1];
-
-/// The Saturday that ends [d]'s Sunday-to-Saturday planner week.
-DateTime weekEndOf(DateTime d) =>
-    addDays(d, d.weekday == 7 ? 6 : 6 - d.weekday);
-
-/// "8:40 pm".
-String clockLabel(DateTime at) {
-  final int h = at.hour % 12 == 0 ? 12 : at.hour % 12;
-  return '$h:${at.minute.toString().padLeft(2, '0')} '
-      '${at.hour < 12 ? 'am' : 'pm'}';
-}
-
-/// A link to the article on LinkedIn the user pasted, or null: only an
-/// https address on linkedin.com is opened (the web's `linkedinArticleUrl`).
-String? articleLinkOf(String? raw) {
-  final String text = raw?.trim() ?? '';
-  if (text.isEmpty || text.length > 600) return null;
-  final Uri? u = Uri.tryParse(text);
-  if (u == null || u.scheme != 'https' || u.userInfo.isNotEmpty) return null;
-  if (u.hasPort && u.port != 443) return null;
-  final String host = u.host.toLowerCase();
-  return host == 'linkedin.com' || host.endsWith('.linkedin.com') ? text : null;
-}
-
-/// "View on LinkedIn" for a published article with its link.
-class OpenLinkButton extends ConsumerWidget {
-  const OpenLinkButton({required this.url, super.key});
-
-  final String url;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => GhostButton(
-    label: 'View on LinkedIn',
-    icon: LandingIcons.external,
-    onPressed: () => openLinkKeepingClipboard(ref, url),
-  );
-}
-
-/// "Mark the article as published" — pops the link ('' for none), or null
-/// on Cancel.
-class MarkArticlePublishedSheet extends StatefulWidget {
-  const MarkArticlePublishedSheet({super.key});
-
-  @override
-  State<MarkArticlePublishedSheet> createState() =>
-      _MarkArticlePublishedSheetState();
-}
-
-class _MarkArticlePublishedSheetState extends State<MarkArticlePublishedSheet> {
-  final TextEditingController _link = TextEditingController();
-
-  /// The link's format problem, checked here before the sheet closes.
-  String? _linkProblem;
-
-  @override
-  void dispose() {
-    _link.dispose();
-    super.dispose();
-  }
-
-  void _mark() {
-    final String text = _link.text.trim();
-    if (text.isNotEmpty && articleLinkOf(text) == null) {
-      setState(
-        () => _linkProblem =
-            'That isn’t a LinkedIn link. Paste the address from LinkedIn, '
-            'or leave it empty.',
-      );
-      return;
-    }
-    Navigator.of(context).pop(text);
-  }
-
-  @override
-  Widget build(BuildContext context) => LandingSheet(
-    title: 'Mark the article as published',
-    footer: <Widget>[
-      PrimaryButton(label: 'Mark as published', onPressed: _mark),
-      GhostButton(
-        label: 'Cancel',
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-    ],
-    child: LandingField(
-      label: 'Link to the article on LinkedIn (optional)',
-      controller: _link,
-      hint: 'It’s in your browser’s address bar on LinkedIn.',
-      error: _linkProblem,
-      placeholder: 'https://www.linkedin.com/pulse/…',
-      keyboardType: TextInputType.url,
-      textInputAction: TextInputAction.done,
-      onChanged: (_) {
-        if (_linkProblem != null) setState(() => _linkProblem = null);
-      },
-      onSubmitted: (_) => _mark(),
-    ),
-  );
-}
-
-/// "Read and edit" (LandingPlannerArticle): the title and the whole article,
-/// editable in place, with Copy text and Save changes. Pops true once saved.
-class ArticleEditSheet extends ConsumerStatefulWidget {
-  const ArticleEditSheet({
-    required this.title,
-    required this.body,
-    required this.onSave,
+/// The panel's foot (the web dialog's footer): the first comment, then Copy
+/// title / Copy article, the editor, "I published it", the reminder and the
+/// manual route — or "Done" once it is published.
+class ArticleActions extends StatelessWidget {
+  const ArticleActions({
+    required this.article,
+    required this.published,
+    required this.needsNewsletter,
+    required this.titleCopied,
+    required this.articleCopied,
+    required this.copyFailed,
+    required this.publicProfileOn,
+    required this.marking,
+    required this.reminder,
+    required this.onCopyTitle,
+    required this.onCopyArticle,
+    required this.onOpenEditor,
+    required this.onMarkPublished,
+    required this.onDone,
+    this.firstComment,
     super.key,
   });
 
-  final String title;
-  final String body;
+  final WeeklyArticle article;
 
-  /// Saves the changed fields (null = unchanged); answers an error sentence
-  /// or null.
-  final Future<String?> Function(String? title, String? body) onSave;
-
-  @override
-  ConsumerState<ArticleEditSheet> createState() => _ArticleEditSheetState();
-}
-
-class _ArticleEditSheetState extends ConsumerState<ArticleEditSheet> {
-  late final TextEditingController _title = TextEditingController(
-    text: widget.title,
-  );
-  late final TextEditingController _body = TextEditingController(
-    text: widget.body,
-  );
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _body.dispose();
-    super.dispose();
-  }
-
-  bool get _changed =>
-      _title.text.trim() != widget.title.trim() ||
-      _body.text.trim() != widget.body.trim();
-
-  Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: _body.text));
-    if (mounted) showLandingToast(context, 'Article copied.');
-  }
-
-  Future<void> _save() async {
-    final String title = _title.text.trim();
-    final String body = _body.text.trim();
-    final bool saved = await ref
-        .read(articleEditSaveProvider.notifier)
-        .run(
-          () => widget.onSave(
-            title == widget.title.trim() ? null : title,
-            body == widget.body.trim() ? null : body,
-          ),
-        );
-    if (saved && mounted) Navigator.of(context).pop(true);
-  }
+  /// The article's first comment (the web's `ArticleFirstComment`).
+  final Widget? firstComment;
+  final bool published;
+  final bool needsNewsletter;
+  final bool titleCopied;
+  final bool articleCopied;
+  final bool copyFailed;
+  final bool publicProfileOn;
+  final bool marking;
+  final Widget reminder;
+  final VoidCallback onCopyTitle;
+  final VoidCallback onCopyArticle;
+  final VoidCallback onOpenEditor;
+  final VoidCallback onMarkPublished;
+  final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context) {
-    final ({bool saving, String? error}) save = ref.watch(
-      articleEditSaveProvider,
-    );
-    return _frame(save.saving, save.error);
-  }
-
-  Widget _frame(bool saving, String? failure) => PlannerSheetFrame(
-    title: 'Read and edit',
-    closeLabel: 'Close and go back to the article',
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Semantics(
-            header: true,
-            child: Text(
-              'Read and edit',
-              style: LandingType.display(28, em: -0.04, height: 1.06),
-            ),
-          ),
-          const SizedBox(height: 16),
-          LandingField(
-            label: 'Title',
-            controller: _title,
-            multiline: true,
-            minLines: 1,
-            maxLines: 3,
-            maxLength: 200,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 16),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _body,
-            builder: (BuildContext context, TextEditingValue v, _) =>
-                LandingField(
-                  label: 'The article · ${thousands(wordCount(v.text))} words',
-                  controller: _body,
-                  multiline: true,
-                  minLines: 10,
-                  maxLines: 24,
-                  onChanged: (_) => setState(() {}),
-                ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'What you copy is what you see here. LinkedIn’s editor can still '
-            'change it after you paste.',
-            style: LandingType.body(
-              13,
-              height: 1.45,
-              color: LandingColors.ink55,
-            ),
-          ),
-          if (failure case final String e) ...<Widget>[
-            const SizedBox(height: 12),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                e,
-                style: LandingType.body(
-                  14,
-                  height: 1.45,
-                  color: LandingColors.error,
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 18),
+    final bool off = needsNewsletter;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (firstComment case final Widget fold) ...<Widget>[
+          fold,
+          const SizedBox(height: 10),
+        ],
+        if (published)
+          GhostButton(label: 'Done', expand: true, onPressed: onDone)
+        else ...<Widget>[
           Row(
             children: <Widget>[
-              Expanded(
-                child: GhostButton(
-                  label: 'Copy text',
-                  icon: MonthGlyphs.copy,
-                  expand: true,
-                  onPressed: _copy,
-                ),
+              GhostButton(
+                label: titleCopied ? 'Title copied' : 'Copy title',
+                icon: titleCopied ? MonthGlyphs.check : MonthGlyphs.copy,
+                onPressed: off ? null : onCopyTitle,
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: PrimaryButton(
-                  label: 'Save changes',
+                  // A phone's clipboard carries text only: never "formatting
+                  // kept" (the web's rich copy).
+                  label: articleCopied ? 'Copied' : 'Copy article',
+                  icon: articleCopied ? MonthGlyphs.check : MonthGlyphs.copy,
                   expand: true,
-                  busy: saving,
-                  onPressed: saving || !_changed ? null : _save,
+                  onPressed: off ? null : onCopyArticle,
                 ),
               ),
             ],
           ),
+          if (copyFailed) ...<Widget>[
+            const SizedBox(height: 10),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'Your phone blocked the clipboard. Select the text above and '
+                'copy it by hand.',
+                style: LandingType.body(
+                  14,
+                  height: 1.6,
+                  color: const Color(0xFFFFB3B5),
+                ),
+              ),
+            ),
+          ],
+          if (publicProfileOn) ...<Widget>[
+            const SizedBox(height: 10),
+            Text(
+              kPublicProfileArticleLine,
+              key: const ValueKey<String>('article-public-profile-line'),
+              style: LandingType.body(
+                14,
+                height: 1.6,
+                color: LandingColors.ink62,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: GhostButton(
+                  label: 'Open LinkedIn’s editor',
+                  expand: true,
+                  onPressed: off ? null : onOpenEditor,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GhostButton(
+                  label: marking ? 'Saving…' : 'I published it',
+                  expand: true,
+                  busy: marking,
+                  onPressed: marking || off ? null : onMarkPublished,
+                ),
+              ),
+            ],
+          ),
+          if (!off) ...<Widget>[const SizedBox(height: 10), reminder],
+          const SizedBox(height: 10),
+          Text(
+            manualRouteStep,
+            textAlign: TextAlign.center,
+            style: LandingType.mono(
+              13,
+              height: 1.5,
+              color: LandingColors.ink55,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// "Set a reminder" for the newsletter's day — the web's `ArticleReminder`
+/// (components/planner/month/ArticleReminder.tsx). It never publishes: the
+/// words say "Remind me", never "Publish" or "Schedule".
+class ArticleReminder extends ConsumerStatefulWidget {
+  const ArticleReminder({
+    required this.date,
+    required this.preferredTime,
+    required this.scheduledFor,
+    super.key,
+  });
+
+  /// The newsletter's day.
+  final DateTime date;
+  final String? preferredTime;
+
+  /// The reminder on file (ISO), or null.
+  final String? scheduledFor;
+
+  @override
+  ConsumerState<ArticleReminder> createState() => _ArticleReminderState();
+}
+
+class _ArticleReminderState extends ConsumerState<ArticleReminder> {
+  bool _open = false;
+  bool _setting = false;
+  String? _refused;
+  late TimeOfDay _time = _initial(widget.preferredTime);
+
+  static TimeOfDay _initial(String? preferred) {
+    final List<String> parts = (preferred ?? '').split(':');
+    final int? h = int.tryParse(parts.first);
+    final int? m = parts.length > 1 ? int.tryParse(parts[1]) : null;
+    return h == null
+        ? const TimeOfDay(hour: 9, minute: 0)
+        : TimeOfDay(hour: h, minute: m ?? 0);
+  }
+
+  Future<void> _save(DateTime? when) async {
+    setState(() {
+      _setting = true;
+      _refused = null;
+    });
+    final String? failure = await ref
+        .read(articleControllerProvider.notifier)
+        .setArticleReminder(when);
+    if (!mounted) return;
+    setState(() {
+      _setting = false;
+      _refused = failure;
+      if (failure == null) _open = false;
+    });
+  }
+
+  Future<void> _pickTime() async {
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: _time,
+    );
+    if (picked != null && mounted) setState(() => _time = picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final DateTime? at = DateTime.tryParse(
+      widget.scheduledFor ?? '',
+    )?.toLocal();
+    if (at != null) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: GhostButton(
+          label: _setting
+              ? 'Clearing…'
+              : 'Reminder at ${reminderClock(at)} · clear',
+          semanticLabel: 'Clear this reminder',
+          busy: _setting,
+          onPressed: _setting ? null : () => _save(null),
+        ),
+      );
+    }
+    if (!_open) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: GhostButton(
+          label: 'Set a reminder',
+          onPressed: () => setState(() => _open = true),
+        ),
+      );
+    }
+    final DateTime when = DateTime(
+      widget.date.year,
+      widget.date.month,
+      widget.date.day,
+      _time.hour,
+      _time.minute,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          'Time to be reminded',
+          style: LandingType.body(14, weight: FontWeight.w600),
+        ),
+        const SizedBox(height: 6),
+        GhostButton(
+          label: reminderClock(when),
+          icon: LandingIcons.clock,
+          semanticLabel: 'Time to be reminded: ${reminderClock(when)}',
+          onPressed: _setting ? null : _pickTime,
+        ),
+        const SizedBox(height: 10),
+        GhostButton(
+          label: _setting ? 'Setting…' : 'Remind me',
+          busy: _setting,
+          onPressed: _setting ? null : () => _save(when),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'We can’t publish an article for you — this reminds you to.',
+          style: LandingType.body(13, height: 1.55, color: LandingColors.ink62),
+        ),
+        if (_refused case final String note) ...<Widget>[
+          const SizedBox(height: 6),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              note,
+              style: LandingType.body(
+                13,
+                weight: FontWeight.w600,
+                color: const Color(0xFFFFB3B5),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// "9:00 AM" — the web's `toLocaleTimeString('en-US', { hour: 'numeric',
+/// minute: '2-digit' })`.
+String reminderClock(DateTime at) {
+  final int h = at.hour % 12 == 0 ? 12 : at.hour % 12;
+  return '$h:${at.minute.toString().padLeft(2, '0')} '
+      '${at.hour < 12 ? 'AM' : 'PM'}';
+}
+
+/// "Open LinkedIn’s editor": the hand-off's steps, then the editor in the
+/// browser — the web's LinkedIn panel, whose split screen a phone has not.
+class ArticleHandoffSheet extends ConsumerWidget {
+  const ArticleHandoffSheet({
+    required this.copied,
+    required this.firstEdition,
+    this.newsletterName,
+    super.key,
+  });
+
+  /// The article was copied this visit: say it is on the clipboard.
+  final bool copied;
+
+  /// LinkedIn will ask to create the newsletter while this one is published.
+  final bool firstEdition;
+  final String? newsletterName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final TextStyle step = LandingType.body(
+      14,
+      height: 1.6,
+      color: LandingColors.ink62,
+    );
+    const TextStyle strong = TextStyle(
+      fontWeight: FontWeight.w700,
+      color: LandingColors.white,
+    );
+    final List<InlineSpan> steps = <InlineSpan>[
+      const TextSpan(
+        children: <InlineSpan>[
+          TextSpan(text: 'Paste the '),
+          TextSpan(text: 'title', style: strong),
+          TextSpan(
+            text:
+                ' into LinkedIn\'s title field — the “Copy title” button put '
+                'it on your clipboard.',
+          ),
         ],
       ),
-    ),
-  );
+      const TextSpan(
+        // Not the web's "Headings and bold come through": a phone copies
+        // plain text.
+        text: 'Click into the body and paste the article (⌘V / Ctrl+V).',
+      ),
+      if (firstEdition)
+        TextSpan(
+          children: <InlineSpan>[
+            const TextSpan(text: 'Before publishing, choose '),
+            const TextSpan(text: 'Create a newsletter', style: strong),
+            const TextSpan(text: ' and name it '),
+            if (newsletterName case final String name)
+              TextSpan(text: name, style: strong)
+            else
+              const TextSpan(text: 'the name you picked'),
+            const TextSpan(
+              text:
+                  '. LinkedIn asks only on your first article — every week '
+                  'after this one goes out to the subscribers it collects.',
+            ),
+          ],
+        ),
+      const TextSpan(
+        text:
+            'Read it once. It is yours — change any line that isn\'t how '
+            'you\'d say it.',
+      ),
+      const TextSpan(
+        children: <InlineSpan>[
+          TextSpan(text: 'Hit '),
+          TextSpan(text: 'Publish', style: strong),
+          TextSpan(text: ', then come back and press “I published it”.'),
+        ],
+      ),
+      const TextSpan(text: manualRouteStep),
+    ];
+
+    return LandingSheet(
+      title: 'Open LinkedIn’s editor',
+      closeLabel: 'Close and go back to the article',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (copied) ...<Widget>[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: LandingColors.live.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const LandingIcon(
+                    MonthGlyphs.check,
+                    size: 16,
+                    color: LandingColors.live,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'Article copied',
+                          style: LandingType.body(
+                            13,
+                            weight: FontWeight.w600,
+                            color: LandingColors.live,
+                          ),
+                        ),
+                        Text(
+                          'It is on your clipboard. Paste it into the editor.',
+                          style: LandingType.body(
+                            13,
+                            height: 1.5,
+                            color: LandingColors.ink62,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+          PrimaryButton(
+            label: 'Open LinkedIn\'s article editor',
+            icon: LandingIcons.external,
+            expand: true,
+            onPressed: () async {
+              final bool opened = await openLinkKeepingClipboard(
+                ref,
+                linkedInArticleComposerUrl,
+              );
+              if (!opened && context.mounted) {
+                showLandingToast(
+                  context,
+                  'Open LinkedIn and start a new article to paste it.',
+                );
+              }
+            },
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'GUIDED ACTION',
+            style: LandingType.mono(
+              12,
+              weight: FontWeight.w700,
+              color: LandingColors.white,
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (int i = 0; i < steps.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Container(
+                    width: 24,
+                    height: 24,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: LandingColors.lavender.withValues(alpha: 0.2),
+                      border: Border.all(
+                        color: LandingColors.lavender.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Text(
+                      '${i + 1}',
+                      style: LandingType.mono(
+                        12,
+                        weight: FontWeight.w700,
+                        color: LandingColors.lavender,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(style: step, children: <InlineSpan>[steps[i]]),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
