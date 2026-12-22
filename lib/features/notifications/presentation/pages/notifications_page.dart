@@ -14,6 +14,7 @@ import '../../application/push_registration.dart';
 import '../../domain/notification_models.dart' show NoticeStatus;
 import '../../../../core/ui/widgets/open_link.dart';
 import '../notification_links.dart';
+import '../open_notice_route.dart';
 import '../notification_visuals.dart';
 import '../widgets/notification_card.dart';
 import '../widgets/push_alerts_card.dart';
@@ -94,7 +95,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     _markRead(n);
     switch (resolveNotificationLink(n.payload, title: n.title)) {
       case NoticeInApp(:final String route):
-        context.push(route);
+        openNoticeRoute(GoRouter.of(context), route);
       case NoticeOnWeb(:final String url):
         unawaited(openLinkAndReport(context, ref, url));
       case NoticeNowhere():
