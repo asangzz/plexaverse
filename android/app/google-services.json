@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "926746651524",
+    "project_id": "plexaverse-app",
+    "storage_bucket": "plexaverse-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:926746651524:android:6ce0ee542020dfb4e58bd1",
+        "android_client_info": {
+          "package_name": "com.plexaverse.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQxMi60NttqFgqYeBP21sYz8lEoGaM1GE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
