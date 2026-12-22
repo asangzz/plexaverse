@@ -173,7 +173,7 @@ class ApiOnboardingRepository implements OnboardingRepository {
 
   @override
   Future<String?> analyzeStyleScreenshots(List<PickedImage> images) async {
-    if (images.isEmpty) return null;
+    if (images.isEmpty) return 'No files provided';
     try {
       final FormData form = FormData();
       for (final PickedImage image in images) {
@@ -188,15 +188,17 @@ class ApiOnboardingRepository implements OnboardingRepository {
           ),
         );
       }
-      final response = await _client.sendMultipart<Map<String, dynamic>>(
+      await _client.sendMultipart<Map<String, dynamic>>(
         ApiPaths.aiAnalyzeStyleScreenshot,
         form,
       );
-      final String? text = response.data?['analyzedStyleText'] as String?;
-      return (text == null || text.trim().isEmpty) ? null : text.trim();
-    } on Object {
-      // Best-effort by contract — see OnboardingRepository.
       return null;
+    } on DioException catch (e) {
+      // The server's own words, as the web's `data.error || 'Failed to
+      // analyse screenshots'` (OnboardingChat.tsx, TeachVoiceChat.tsx).
+      return _reasonFrom(e) ?? 'Failed to analyse screenshots';
+    } on Object {
+      return 'Analysis failed';
     }
   }
 
@@ -359,9 +361,7 @@ class FakeOnboardingRepository implements OnboardingRepository {
   @override
   Future<String?> analyzeStyleScreenshots(List<PickedImage> images) async {
     await Future<void>.delayed(const Duration(milliseconds: 1400));
-    if (images.isEmpty) return null;
-    return 'Short sentences. One idea per line. No throat-clearing — the '
-        'first line says the thing, and the rest earns it.';
+    return images.isEmpty ? 'No files provided' : null;
   }
 
   @override

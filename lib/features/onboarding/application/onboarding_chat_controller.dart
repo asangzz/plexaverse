@@ -1305,16 +1305,17 @@ class OnboardingChatController extends _$OnboardingChatController {
       badge: 'Uploaded',
     );
     state = state.copyWith(isBotTyping: true);
-    final String? read = await _repo.analyzeStyleScreenshots(images);
+    final String? failed = await _repo.analyzeStyleScreenshots(images);
     if (_disposed) return;
     state = state.copyWith(
       isBotTyping: false,
       styleShots: const <PickedImage>[],
     );
-    if (read == null) {
+    if (failed != null) {
+      // The server's own reason, as the web says it (OnboardingChat.tsx).
       await _sendBot(
-        'Hmm, I had trouble reading those — Analysis failed. Want to write a '
-        'quick sample instead?',
+        'Hmm, I had trouble reading those — $failed. Want to write a quick '
+        'sample instead?',
       );
       await _enter(OnboardingStep.styleWrite);
       return;
