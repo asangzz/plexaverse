@@ -13,6 +13,7 @@ import 'package:plexaverse/features/pricing/domain/autopay.dart';
 import 'package:plexaverse/features/profile/data/profile_repositories.dart';
 import 'package:plexaverse/features/profile/domain/public_profile_words.dart';
 import 'package:plexaverse/features/profile/presentation/pages/profile_page.dart';
+import 'package:plexaverse/features/profile/presentation/widgets/public_page_card.dart';
 import 'package:plexaverse/features/settings/domain/settings_entities.dart';
 
 import 'profile_harness.dart';
@@ -52,7 +53,7 @@ void main() {
       expect(find.text('posts'), findsOneWidget);
     });
 
-    testWidgets('the rows say their state and open Settings', (
+    testWidgets('the rows say their state and open their sections', (
       WidgetTester tester,
     ) async {
       await pumpProfile(tester, ProfileWorld());
@@ -93,11 +94,18 @@ void main() {
       expect(find.text('GST invoices'), findsOneWidget);
       expect(find.text('None yet.'), findsOneWidget);
       expect(find.text('Change State'), findsOneWidget);
-      // Back up to the rows.
-      await tester.ensureVisible(find.text('Settings', skipOffstage: false));
+      // The web's phone has no Settings row (the menu opens Settings), and
+      // Public profile scrolls to "Your public page" (#public-page-settings).
+      expect(find.text('Settings', skipOffstage: false), findsNothing);
+      await tester.ensureVisible(
+        find.text('Public profile', skipOffstage: false),
+      );
       await tester.pump();
-      await tapText(tester, 'Settings');
-      expect(find.text('Settings page'), findsOneWidget);
+      await tester.tap(find.text('Public profile'));
+      await settle(tester);
+      expect(find.text('Your public page'), findsOneWidget);
+      expect(find.text(kPublicProfileToggleLabel), findsOneWidget);
+      expect(find.text('Settings page'), findsNothing);
     });
 
     testWidgets('Your data & privacy: the rights rows and Log out', (
@@ -278,7 +286,14 @@ void main() {
       await tapText(tester, 'Publish my page');
       expect(repo.writes, <String>['publish:priya-sharma:adult']);
       expect(find.text(kPublicProfileConsentText), findsNothing);
-      expect(find.text('View your public page'), findsOneWidget);
+      expect(
+        find.text('Your page is live.', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.text('View your public page', skipOffstage: false),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a taken handle is said and cannot be published', (
@@ -289,7 +304,13 @@ void main() {
       );
       await pumpProfile(tester, ProfileWorld(profile: repo));
       await tapText(tester, 'Publish your profile');
-      await tester.enterText(find.byType(TextField), 'asha-rao');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(PublicPageCard),
+          matching: find.byType(TextField),
+        ),
+        'asha-rao',
+      );
       await settle(tester);
       expect(find.text('That handle is taken. Try another.'), findsOneWidget);
       await tapText(tester, kPublicProfileConsentText);
@@ -302,6 +323,72 @@ void main() {
         isNull,
       );
       expect(repo.writes, isEmpty);
+    });
+
+    testWidgets('the switch opens the step inline; live, the card counts its '
+        'followers and changes the handle with Save handle', (
+      WidgetTester tester,
+    ) async {
+      final FakeProfileRepository repo = FakeProfileRepository(
+        latency: Duration.zero,
+        handle: 'priya-sharma',
+      );
+      await pumpProfile(tester, ProfileWorld(profile: repo));
+      final Finder card = find.byType(PublicPageCard);
+      await tester.ensureVisible(card);
+      await settle(tester);
+      // The web's PublicPageCard, inline: the count and the way to a new
+      // handle, never a sheet.
+      expect(find.text('23'), findsOneWidget);
+      expect(
+        find.text('people follow your page. You see how many, never who.'),
+        findsOneWidget,
+      );
+      await tapText(tester, 'Change your handle');
+      expect(
+        find.text('Your old address stops working once the new one is saved.'),
+        findsOneWidget,
+      );
+      GhostButton saveHandle() => tester.widget<GhostButton>(
+        find.widgetWithText(GhostButton, 'Save handle'),
+      );
+      expect(saveHandle().onPressed, isNull, reason: 'unchanged');
+      await tester.enterText(
+        find.descendant(of: card, matching: find.byType(TextField)),
+        'priya-writes',
+      );
+      await settle(tester);
+      await tapText(tester, 'Save handle');
+      expect(repo.writes, <String>['publish:priya-writes']);
+      expect(
+        find.text('Your page is now at plexaverse.com/priya-writes.'),
+        findsOneWidget,
+      );
+      expect(find.text('Save handle'), findsNothing);
+    });
+
+    testWidgets('switching the live page off asks first, in the web’s words', (
+      WidgetTester tester,
+    ) async {
+      final FakeProfileRepository repo = FakeProfileRepository(
+        latency: Duration.zero,
+        handle: 'priya-sharma',
+      );
+      await pumpProfile(tester, ProfileWorld(profile: repo));
+      await tapText(tester, kPublicProfileToggleLabel);
+      expect(find.text('Take your page offline?'), findsOneWidget);
+      expect(find.text(kPublicPageOfflineNote), findsWidgets);
+      expect(find.text('Keep it on'), findsOneWidget);
+      expect(repo.writes, isEmpty);
+      await tapText(tester, 'Take it offline');
+      expect(repo.writes, <String>['unpublish']);
+      expect(
+        find.text(
+          'Your page is offline and your handle is freed.',
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
     });
   });
 
