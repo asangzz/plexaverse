@@ -5,104 +5,48 @@ import 'package:flutter/material.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 
 // The Profile boards' own small parts that the Landing kit does not draw:
-// the board sheet (a grabber and a 26px Manrope title), the red-ring alert,
-// the underlined quiet action and the plan card's pills. Each is the board's
-// measure; everything else on these screens is the kit.
+// the red-ring alert, the underlined quiet action and the plan card's pills.
+// Each is the board's measure; everything else on these screens is the kit.
 
-/// LandingProfileStopAutopay / LandingProfilePdf's sheet: an ink card rising
-/// from the foot with 32px top corners, a grabber, a Manrope 26px title, an
-/// optional line under it, then [children] 14px apart.
+/// The Profile page's sheets (Stop autopay, the LinkedIn PDF, Take your page
+/// offline) — the web's kit `Dialog` (components/landing/kit/dialog.tsx, as
+/// PlanCard.tsx, EditProfileDialog.tsx and PublicPageCard.tsx use it): the
+/// [LandingSheet] header (the 22px title, the line under it, the 44px close
+/// X), then [children] 14px apart.
 ///
-/// Shown with [LandingSheet.show]; dismissed by the barrier, a drag, or the
-/// system back — the board draws no close button.
+/// Shown with [LandingSheet.show]; the X, the barrier, a drag and the system
+/// back close it. [showClose] false hides the X while something must not be
+/// interrupted (the web's `dismissible={false}`).
 class ProfileSheet extends StatelessWidget {
   const ProfileSheet({
     required this.title,
     required this.children,
     this.description,
+    this.showClose = true,
     super.key,
   });
 
   final String title;
   final String? description;
   final List<Widget> children;
+  final bool showClose;
 
   @override
-  Widget build(BuildContext context) {
-    final MediaQueryData media = MediaQuery.of(context);
-    return Padding(
-      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: media.size.height - 24),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LandingSurfaces.ink,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-            border: Border(top: BorderSide(color: LandingColors.glassLine)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Semantics(
-              scopesRoute: true,
-              namesRoute: true,
-              explicitChildNodes: true,
-              label: title,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
-                child: DefaultTextStyle(
-                  style: LandingType.body(15, color: LandingColors.white),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: LandingColors.tickOff,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          title,
-                          style: LandingType.display(
-                            26,
-                            weight: FontWeight.w800,
-                            em: -0.04,
-                            height: 1.08,
-                          ),
-                        ),
-                      ),
-                      if (description != null) ...<Widget>[
-                        const SizedBox(height: 14),
-                        Text(
-                          description!,
-                          style: LandingType.body(
-                            15,
-                            height: 1.6,
-                            color: LandingColors.ink62,
-                          ),
-                        ),
-                      ],
-                      for (final Widget child in children) ...<Widget>[
-                        const SizedBox(height: 14),
-                        child,
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LandingSheet(
+    title: title,
+    description: description,
+    showClose: showClose,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (int i = 0; i < children.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(height: 14),
+          children[i],
+        ],
+      ],
+    ),
+  );
 }
 
 /// The boards' alert: a red ring with a mark, a bold line and a quiet one.

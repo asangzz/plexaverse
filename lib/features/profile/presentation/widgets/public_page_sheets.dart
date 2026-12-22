@@ -142,6 +142,7 @@ class _TakeOfflineSheetState extends ConsumerState<_TakeOfflineSheet> {
     return PopScope(
       canPop: !save.saving,
       child: ProfileSheet(
+        showClose: !save.saving,
         title: 'Take your page offline?',
         description:
             widget.offlineNote ??
