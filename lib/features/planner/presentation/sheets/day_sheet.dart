@@ -415,7 +415,17 @@ class _DaySheetState extends ConsumerState<DaySheet> {
 
             // ── What the day is (a playbook day) ─────────────────────────
             if (slot.isNewShape) ...<Widget>[
-              SlotFormatBlock(slot: slot),
+              SlotFormatBlock(
+                slot: slot,
+                posterDay: switch (ref
+                    .watch(plannerControllerProvider)
+                    .value
+                    ?.imageDefaults) {
+                  final PlannerImageDefaults d =>
+                    d.companyPage && d.aiPosterByDefault,
+                  null => false,
+                },
+              ),
               const SizedBox(height: 20),
             ],
 

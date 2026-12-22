@@ -114,8 +114,11 @@ void main() {
     expect(find.text('Read the whole post'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(PrimaryButton, 'Approve'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(repo.updated, contains('a1'));
+    // The web's words for it, exactly.
+    expect(find.text('Post approved!'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
   testWidgets('Didn’t go out: the reason and the way out', (
@@ -154,6 +157,34 @@ void main() {
     );
     expect(find.text('Written from'), findsOneWidget);
     expect(find.text('Shipped the billing rewrite'), findsOneWidget);
+  });
+
+  testWidgets('a failed card’s time sheet says in itself why the OK failed', (
+    WidgetTester tester,
+  ) async {
+    final _Repo repo = await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          'f1',
+          PostLibraryStatus.failed,
+          title: 'Stuck',
+          failure: PostFailure(kind: 'refused', at: now),
+        ),
+      ])..failUpdate = true,
+    );
+    await tester.tap(find.textContaining('Didn\u2019t go out').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(GhostButton, 'Pick a time'));
+    await tester.pumpAndSettle();
+    final List<DateTime> choices = timeChoices();
+    await tester.tap(find.text(approveForChoice(choices.first)));
+    await tester.pumpAndSettle();
+
+    // The sheet stays open with its own error line, as the web's does.
+    expect(find.text(approveForChoice(choices.first)), findsOneWidget);
+    expect(find.text('Could not change the schedule.'), findsOneWidget);
+    expect(repo.updated, isEmpty);
   });
 
   testWidgets('an empty tab says so, and Drafts offers Write a post', (
@@ -360,8 +391,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.connects, 1);
     expect(find.text('Reconnect and try again'), findsNothing);
+    // The post's own page says it in one line, as the web's does.
     expect(
-      find.text('LinkedIn is connected now, so it can go out.'),
+      find.textContaining('LinkedIn is connected now, so it can go out.'),
       findsOneWidget,
     );
     expect(find.text('Publish now'), findsWidgets);
@@ -482,6 +514,138 @@ void main() {
     });
   });
 
+  testWidgets('one post: only the web’s actions — no Copy text, no extra '
+      'Publish now or Schedule', (WidgetTester tester) async {
+    await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          'a1',
+          PostLibraryStatus.pendingApproval,
+          title: 'Wait for me',
+          scheduledFor: now.add(const Duration(days: 1)),
+        ),
+      ]),
+      home: const PostDetailPage(postId: 'a1'),
+    );
+    await tester.dragUntilVisible(
+      find.text('Delete this post'),
+      find.byType(Scrollable).first,
+      const Offset(0, -200),
+    );
+    expect(find.text('Delete this post'), findsOneWidget);
+    expect(find.text('Copy text'), findsNothing);
+    expect(find.text('Publish now'), findsNothing);
+    expect(find.text('Schedule'), findsNothing);
+    expect(find.text('Change time'), findsNothing);
+  });
+
+  testWidgets('a failed OK says so on the page, with Try again', (
+    WidgetTester tester,
+  ) async {
+    final DateTime at = now.add(const Duration(days: 1));
+    final _Repo repo = _Repo(<LibraryPost>[
+      post(
+        'a1',
+        PostLibraryStatus.pendingApproval,
+        title: 'Wait for me',
+        scheduledFor: at,
+      ),
+    ])..failUpdate = true;
+    await pump(tester, repo, home: const PostDetailPage(postId: 'a1'));
+
+    await tester.tap(find.text('Approve for ${whenPhrase(at)}'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Your OK didn\u2019t go through, so nothing is scheduled. Your edits are kept.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsNothing);
+
+    repo.failUpdate = false;
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Try again'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Your OK didn\u2019t go through'), findsNothing);
+    await tester.dragUntilVisible(
+      find.text('Approved. It goes out at ${whenPhrase(at)}.'),
+      find.byType(Scrollable).first,
+      const Offset(0, -200),
+    );
+    expect(
+      find.text('Approved. It goes out at ${whenPhrase(at)}.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Change time offers the web’s six times and says the move', (
+    WidgetTester tester,
+  ) async {
+    final DateTime at = now.add(const Duration(days: 2));
+    final _Repo repo = await pump(
+      tester,
+      _Repo(<LibraryPost>[
+        post(
+          's1',
+          PostLibraryStatus.approved,
+          title: 'Booked',
+          scheduledFor: at,
+        ),
+      ]),
+      home: const PostDetailPage(postId: 's1'),
+    );
+    await tester.tap(find.widgetWithText(GhostButton, 'Change time'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Change the time'), findsWidgets);
+    final List<DateTime> choices = timeChoices();
+    expect(choices, hasLength(6));
+    for (final DateTime c in choices) {
+      expect(find.widgetWithText(ChipToggle, choiceLabel(c)), findsOneWidget);
+    }
+    // The first is chosen, as the web's select opens on it.
+    expect(find.text(moveToChoice(choices.first)), findsOneWidget);
+    await tester.tap(find.text(choiceLabel(choices[2])));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(moveToChoice(choices[2])));
+    await tester.pumpAndSettle();
+
+    expect(repo.times.last, choices[2]);
+    expect(find.text('Change the time'), findsNothing);
+    await tester.dragUntilVisible(
+      find.text('Moved. It goes out at ${whenPhrase(choices[2])}.'),
+      find.byType(Scrollable).first,
+      const Offset(0, -200),
+    );
+  });
+
+  test('the times on offer are the web’s: 9, 13, 18 and 20 o’clock, at '
+      'least 15 minutes ahead', () {
+    final List<DateTime> from1250 = timeChoices(
+      now: DateTime(2026, 12, 22, 12, 50),
+    );
+    expect(from1250, <DateTime>[
+      DateTime(2026, 12, 22, 18),
+      DateTime(2026, 12, 22, 20),
+      DateTime(2026, 12, 23, 9),
+      DateTime(2026, 12, 23, 13),
+      DateTime(2026, 12, 23, 18),
+      DateTime(2026, 12, 23, 20),
+    ]);
+    expect(
+      timeChoices(now: DateTime(2026, 12, 22, 12, 40)).first,
+      DateTime(2026, 12, 22, 13),
+    );
+    expect(
+      choiceLabel(
+        DateTime(2026, 12, 22, 13),
+        now: DateTime(2026, 12, 22, 12, 40),
+      ),
+      'Today, 1:00 pm',
+    );
+  });
+
   test('tile words follow the web', () {
     final LibraryPost tagged = post(
       'x',
@@ -507,6 +671,9 @@ class _Repo implements PostLibraryRepository {
   final List<String> deleted = <String>[];
   final List<String> published = <String>[];
   final List<DateTime?> times = <DateTime?>[];
+
+  /// Every update fails, as a server that refuses it.
+  bool failUpdate = false;
 
   @override
   Future<PostPage> fetchPage({
@@ -542,6 +709,7 @@ class _Repo implements PostLibraryRepository {
     DateTime? scheduledFor,
     bool clearSchedule = false,
   }) async {
+    if (failUpdate) throw StateError('refused');
     updated.add(id);
     times.add(scheduledFor);
     final LibraryPost p = posts.firstWhere((LibraryPost p) => p.id == id);

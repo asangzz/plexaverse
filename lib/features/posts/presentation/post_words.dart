@@ -1,3 +1,6 @@
+import 'package:dio/dio.dart' show DioException;
+
+import '../../../core/network/failure.dart';
 import '../../../core/time/account_clock.dart';
 import '../domain/library_post.dart';
 
@@ -188,6 +191,45 @@ String approveForChoice(DateTime at, {DateTime? now}) =>
 /// "Move it to tomorrow, 9:00 am" — the web's TimeSheet move label.
 String moveToChoice(DateTime at, {DateTime? now}) =>
     'Move it to ${_lowerDayWord(choiceLabel(at, now: now))}';
+
+/// The hours a post can be moved to: the planner's posting hours (the web's
+/// post-state `CHOICE_HOURS`).
+const List<int> choiceHours = <int>[9, 13, 18, 20];
+
+/// The times "Pick a time" offers — the web's `timeChoices`: the next
+/// [count] of 9:00 am, 1:00 pm, 6:00 pm and 8:00 pm on the account's clock,
+/// over at most four days, each at least 15 minutes ahead (a task booked for
+/// a moment already gone would publish at once — that is "Publish now").
+List<DateTime> timeChoices({DateTime? now, int count = 6}) {
+  final DateTime n = now ?? DateTime.now();
+  final DateTime earliest = n.add(const Duration(minutes: 15));
+  final DateTime today = AccountClock.nowWall(n);
+  final List<DateTime> out = <DateTime>[];
+  for (int day = 0; day < 4 && out.length < count; day++) {
+    for (final int h in choiceHours) {
+      final DateTime at = AccountClock.at(
+        today.year,
+        today.month,
+        today.day + day,
+        h,
+      );
+      if (!at.isBefore(earliest)) out.add(at);
+      if (out.length >= count) break;
+    }
+  }
+  return out;
+}
+
+/// What a failed write says: the server's own message, as the web shows
+/// `error.message`, else [fallback].
+String failureText(Object error, String fallback) {
+  final Object? inner = error is DioException ? error.error : error;
+  if (inner is Failure) {
+    final String? message = inner.message?.trim();
+    if (message != null && message.isNotEmpty) return message;
+  }
+  return fallback;
+}
 
 /// Monday, Wednesday … for "Wednesday’s post".
 String weekdayLong(DateTime? at) =>

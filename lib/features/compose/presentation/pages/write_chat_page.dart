@@ -183,9 +183,7 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
 
     return LandingScaffold(
       bottomSafe: s.composerMode == null && !_shapeBarShown(s),
-      header: _Header(
-        line: planned != null ? '${planned.weekday}’s post' : null,
-      ),
+      header: const _Header(),
       bottom: _shapeBarShown(s)
           ? StructureWriteBar(
               shapeName: _selectedShapeName(s),
@@ -716,14 +714,11 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
   }
 }
 
-/// Close, Plexa, "Write a post", and the day it is for.
 /// The phone header of the web's Write chat (and the Write tour board): the
-/// mono "Plexa" over "Write a post", Close at the right, a hairline under.
-/// A planner day's line ("Wednesday’s post") is kept under the title.
+/// mono "Plexa" over "Write a post", Close at the right, a hairline under —
+/// nothing else, as on the web (a planner day is named in the chat itself).
 class _Header extends StatelessWidget {
-  const _Header({this.line});
-
-  final String? line;
+  const _Header();
 
   @override
   Widget build(BuildContext context) {
@@ -753,13 +748,6 @@ class _Header extends StatelessWidget {
                       style: LandingType.display(24, em: -0.04),
                     ),
                   ),
-                  if (line != null)
-                    Text(
-                      line!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: LandingType.mono(12, color: LandingColors.ink50),
-                    ),
                 ],
               ),
             ),
