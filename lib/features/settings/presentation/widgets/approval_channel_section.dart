@@ -37,15 +37,20 @@ class ApprovalChannelSection extends ConsumerWidget {
     // Same second belt the original carried: a chip tap IS the save, so a
     // double tap must not become two writes.
     if (writes.isBusy(SettingsWrite.approvalChannel)) return;
-    if (channel == preferences.approvalChannel) return;
+    if (channel == _shown(preferences.approvalChannel)) return;
     final String? failure = await writes.saveApprovalChannel(channel);
     if (!context.mounted) return;
-    showSettingsMessage(context, failure ?? 'Saved.');
+    showSettingsMessage(
+      context,
+      failure ??
+          'Saved — approvals go to '
+              '${channel == 'whatsapp' ? 'WhatsApp' : 'Slack'}',
+    );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final String current = preferences.approvalChannel;
+    final String current = _shown(preferences.approvalChannel);
     final bool saving = ref.watch(
       settingsWriteControllerProvider.select(
         (Set<String> open) => open.contains(SettingsWrite.approvalChannel),
@@ -63,30 +68,46 @@ class ApprovalChannelSection extends ConsumerWidget {
             current: current,
             onSelect: saving ? null : (String c) => _select(context, ref, c),
           ),
-          // Amber only when the choice cannot be honoured. A note that shows
-          // whenever WhatsApp is picked would train people to ignore it, and
-          // then it is not there when it matters.
-          if (current == 'whatsapp')
-            switch (ref.watch(whatsAppControllerProvider)) {
-              AsyncData<WhatsAppConnection>(:final WhatsAppConnection value)
-                  when !value.isLive =>
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: UnavailableNote(
-                    message: value.optedOut
-                        ? 'You told WhatsApp to stop messaging you. Turn it '
-                              'back on under Connected accounts above.'
-                        : 'No WhatsApp number is connected yet. Connect one '
-                              'under Connected accounts above and approvals '
-                              'will arrive there.',
-                  ),
-                ),
-              _ => const SizedBox.shrink(),
-            },
+          // The web's line, when the chosen channel has nothing connected
+          // to it: nothing would arrive.
+          if (_notConnected(ref, current)) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(
+              'No ${current == 'whatsapp' ? 'WhatsApp number' : 'Slack workspace'} '
+              'is connected yet, so nothing will arrive. Connect one under '
+              'Connected accounts.',
+              style: LandingType.body(
+                14,
+                height: 1.5,
+                color: const Color(0xFFFFD166),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
+}
+
+/// The web offers WhatsApp and Slack only; any other stored channel (an old
+/// `email`) reads as Slack, as the web's ApprovalsSection reads it.
+String _shown(String channel) => channel == 'whatsapp' ? 'whatsapp' : 'slack';
+
+/// Whether the chosen channel has nothing connected — known only once its
+/// connection has been read; an unread or failed read says nothing.
+bool _notConnected(WidgetRef ref, String channel) {
+  if (channel == 'whatsapp') {
+    return switch (ref.watch(whatsAppControllerProvider)) {
+      AsyncData<WhatsAppConnection>(:final WhatsAppConnection value) =>
+        !value.isLive,
+      _ => false,
+    };
+  }
+  return switch (ref.watch(slackControllerProvider)) {
+    AsyncData<SlackConnection>(:final SlackConnection value) =>
+      !value.isConnected,
+    _ => false,
+  };
 }
 
 /// The board's "Send approvals to" control — one glass pill, the chosen
@@ -100,7 +121,6 @@ class _ChannelPicker extends StatelessWidget {
   static const List<(String, String)> _options = <(String, String)>[
     ('whatsapp', 'WhatsApp'),
     ('slack', 'Slack'),
-    ('email', 'Email'),
   ];
 
   @override

@@ -10,6 +10,8 @@ import 'package:plexaverse/features/pricing/application/billing_state_controller
 import 'package:plexaverse/features/pricing/domain/billing_state.dart';
 import 'package:plexaverse/features/settings/domain/time_zones.dart';
 import 'package:plexaverse/features/settings/presentation/pages/settings_page.dart';
+import 'package:plexaverse/core/ui/landing/landing_kit.dart';
+import 'package:plexaverse/features/settings/presentation/widgets/approval_channel_section.dart';
 import 'package:plexaverse/features/settings/presentation/widgets/cadence_section.dart';
 import 'package:plexaverse/features/settings/presentation/widgets/settings_page_kit.dart';
 
@@ -211,5 +213,68 @@ void main() {
     expect(find.text('Asia/Kolkata'), findsOneWidget);
     expect(find.text('Daily mission time'), findsNothing);
     expect(find.textContaining('mission'), findsNothing);
+  });
+
+  Future<void> pumpBody(WidgetTester tester, Widget child) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[envProvider.overrideWithValue(Env.mock)],
+        child: MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: child)),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('Approvals: WhatsApp and Slack only; an old Email reads as '
+      'Slack (the web\'s ApprovalsSection)', (WidgetTester tester) async {
+    await pumpBody(
+      tester,
+      const ApprovalChannelSection(
+        preferences: UserPreferences(approvalChannel: 'email'),
+      ),
+    );
+    expect(find.text('WhatsApp'), findsOneWidget);
+    expect(find.text('Slack'), findsOneWidget);
+    expect(find.text('Email'), findsNothing);
+    expect(
+      tester
+          .widget<LandingPressable>(
+            find.ancestor(
+              of: find.text('Slack'),
+              matching: find.byType(LandingPressable),
+            ),
+          )
+          .selected,
+      isTrue,
+    );
+    // Past the fake backend's latency for the connection reads.
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('Auto-post: off asks "Pause auto-post?" first, with the web\'s '
+      'words', (WidgetTester tester) async {
+    await pumpBody(
+      tester,
+      const AutoPostSection(
+        preferences: UserPreferences(autoPostEnabled: true),
+      ),
+    );
+    expect(
+      find.text(
+        'Plexa writes each planned post the day before and sends it to you '
+        'for approval. Off stops it writing (and spending on AI) until you '
+        'turn it back on.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(LandingSwitch));
+    for (int i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(find.text('Pause auto-post?'), findsOneWidget);
+    expect(find.text('Yes, pause'), findsOneWidget);
+    expect(find.text('Keep it on'), findsOneWidget);
   });
 }

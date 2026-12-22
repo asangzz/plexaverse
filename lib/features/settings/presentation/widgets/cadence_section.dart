@@ -54,6 +54,37 @@ class AutoPostSection extends ConsumerWidget {
 
   final UserPreferences preferences;
 
+  /// The web's AutoPostSection: on at once; off only after "Pause
+  /// auto-post?" — then the line that says what happened.
+  Future<void> _apply(BuildContext context, WidgetRef ref, bool next) async {
+    if (!next) {
+      final bool ok = await showLandingConfirm(
+        context,
+        title: 'Pause auto-post?',
+        description:
+            'Plexa stops writing your planned posts. Nothing already written '
+            'is deleted.',
+        confirmLabel: 'Yes, pause',
+        cancelLabel: 'Keep it on',
+      );
+      if (!ok || !context.mounted) return;
+    }
+    await ref.read(preferencesControllerProvider.notifier).setAutoPost(next);
+    if (!context.mounted) return;
+    final bool? now = ref
+        .read(preferencesControllerProvider)
+        .value
+        ?.autoPostEnabled;
+    showSettingsMessage(
+      context,
+      now != next
+          ? 'Could not change auto-post. Try again.'
+          : next
+          ? 'On. Your next planned post will be ready the day before.'
+          : 'Paused. Turn it back on any time.',
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool enabled = preferences.autoPostEnabled;
@@ -66,12 +97,11 @@ class AutoPostSection extends ConsumerWidget {
         child: SettingsSwitchRow(
           title: 'Write my planned posts for me',
           subtitle:
-              'Plexa writes each planned post the day before and sends it '
-              'for your approval.',
+              'Plexa writes each planned post the day before and sends it to '
+              'you for approval. Off stops it writing (and spending on AI) '
+              'until you turn it back on.',
           value: enabled,
-          onChanged: (bool next) => ref
-              .read(preferencesControllerProvider.notifier)
-              .setAutoPost(next),
+          onChanged: (bool next) => _apply(context, ref, next),
         ),
       ),
     );

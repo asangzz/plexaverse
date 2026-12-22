@@ -633,12 +633,11 @@ class SettingsProfilePage extends ConsumerWidget {
           builder: (UserPreferences prefs) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: _spaced(<Widget>[
+              // The web's Profile & voice holds these two only: no brand
+              // switch (the web never offers one after onboarding), and the
+              // company brand lives on Posting.
               ProfileSection(preferences: prefs),
               const YourVoiceSection(),
-              BrandTypeSection(preferences: prefs),
-              // Company-brand identity renders only for a company brand,
-              // exactly as the web gates it on `brandType === 'company'`.
-              if (prefs.isCompany) CompanyBrandSection(preferences: prefs),
             ]),
           ),
         ),
@@ -684,6 +683,17 @@ class SettingsPostingPage extends ConsumerWidget {
               AutoPostSection(preferences: prefs),
               ConnectionsSection(brandType: prefs.brandType),
               ApprovalChannelSection(preferences: prefs),
+              // The web's PostingSettings: a company brand's section sits
+              // between Approvals and Comment topics.
+              if (prefs.isCompany)
+                SettingsSection(
+                  title: 'Company brand',
+                  lead:
+                      'What your company page’s posts and posters are made '
+                      'from.',
+                  boxed: false,
+                  child: CompanyBrandSection(preferences: prefs),
+                ),
               SubjectsSection(preferences: prefs),
             ]),
           ),
