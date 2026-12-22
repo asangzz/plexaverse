@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/zave_routes.dart';
 import '../../../../core/ui/landing/landing_kit.dart';
 import '../../domain/plan_offer.dart';
 import '../../domain/pricing.dart';
@@ -216,39 +218,64 @@ class _BoardButton extends StatelessWidget {
   );
 }
 
-/// The block's place while UPI AutoPay runs — the web's "UPI AutoPay is on".
+/// The block's place while UPI AutoPay runs — the web's "UPI AutoPay is on",
+/// whose "Settings → Billing" is a link to Plan & billing; here the note
+/// opens it.
 class _AutopayLiveNote extends StatelessWidget {
   const _AutopayLiveNote();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      decoration: BoxDecoration(
-        color: LandingColors.glass,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: LandingColors.glassLine),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Text(
-            'UPI AutoPay is on',
-            textAlign: TextAlign.center,
-            style: LandingType.body(16, weight: FontWeight.w700),
+    final TextStyle line = LandingType.body(
+      14,
+      height: 1.6,
+      color: LandingColors.ink62,
+    );
+    return LandingPressable(
+      onTap: () => context.push(ZaveRoutes.settingsBilling),
+      semanticLabel:
+          'UPI AutoPay is on. Your next payment and Stop autopay are in '
+          'Settings → Billing.',
+      builder: (BuildContext context, bool pressed) => ExcludeSemantics(
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          decoration: BoxDecoration(
+            color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: LandingColors.glassLine),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Your next payment and Stop autopay are in Settings → Billing.',
-            textAlign: TextAlign.center,
-            style: LandingType.body(
-              14,
-              height: 1.6,
-              color: LandingColors.ink62,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                'UPI AutoPay is on',
+                textAlign: TextAlign.center,
+                style: LandingType.body(16, weight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text.rich(
+                TextSpan(
+                  children: <InlineSpan>[
+                    const TextSpan(
+                      text: 'Your next payment and Stop autopay are in ',
+                    ),
+                    TextSpan(
+                      text: 'Settings → Billing',
+                      style: line.copyWith(
+                        decoration: TextDecoration.underline,
+                        decorationColor: LandingColors.ink62,
+                      ),
+                    ),
+                    const TextSpan(text: '.'),
+                  ],
+                ),
+                textAlign: TextAlign.center,
+                style: line,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
