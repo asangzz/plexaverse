@@ -122,14 +122,14 @@ String invoiceLine(TaxDocument doc) {
 
 /// One document — the web's `InvoiceDoc`: its date and number, the amount,
 /// what it is, and View or print / Download.
-class _DocumentCard extends StatelessWidget {
+class _DocumentCard extends ConsumerWidget {
   const _DocumentCard({required this.document, required this.fromNotice});
 
   final TaxDocument document;
   final bool fromNotice;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final String number = document.number;
     return GlassBox(
       highlight: fromNotice,
@@ -178,13 +178,52 @@ class _DocumentCard extends StatelessWidget {
                 label: 'Download',
                 glyph: SettingsGlyphs.download,
                 semanticLabel: 'Download $number',
-                onPressed: () =>
-                    showTaxDocumentSheet(context, document, download: true),
+                onPressed: () => downloadTaxDocument(context, ref, document),
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The web's Download link, in one step: the page is fetched with the
+/// user's token and handed straight to the share sheet (Save to Files,
+/// Drive …) as the `.html` file the web downloads — no document sheet on the
+/// way. A phone has no Downloads folder an app may write to without asking,
+/// so the share sheet is where the file is saved.
+Future<void> downloadTaxDocument(
+  BuildContext context,
+  WidgetRef ref,
+  TaxDocument document,
+) async {
+  final ImageSharingService sharing = ref.read(imageSharingProvider);
+  final String html;
+  // Held for the length of the read: the page's provider is autoDispose.
+  final ProviderSubscription<AsyncValue<String>> hold = ref.listenManual(
+    taxDocumentHtmlProvider(document.id),
+    (_, _) {},
+  );
+  try {
+    html = await ref.read(taxDocumentHtmlProvider(document.id).future);
+  } on Object {
+    hold.close();
+    if (context.mounted) {
+      showSettingsMessage(context, 'We could not load this document.');
+    }
+    return;
+  }
+  hold.close();
+  final ShareResult result = await sharing.shareTextFile(
+    contents: html,
+    fileName: document.fileName,
+    text: '${document.kind.label} ${document.number}',
+  );
+  if (result is ShareFailed && context.mounted) {
+    showSettingsMessage(
+      context,
+      'We could not open the share sheet. Try again.',
     );
   }
 }
@@ -447,21 +486,17 @@ class _NoInvoicesYet extends ConsumerWidget {
   }
 }
 
-/// The empty state's box: 20px radius, a quiet 16% line, 16 / 14 padding.
-/// (The web's dashed edge; Flutter draws no dashed border, so a solid hairline.)
+/// The empty state's box — the web's `rounded-[20px] border border-dashed
+/// border-white/[0.16] px-4 py-3.5`.
 class _EmptyBox extends StatelessWidget {
   const _EmptyBox({required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
+  Widget build(BuildContext context) => LandingDashedBox(
+    color: const Color(0x29FFFFFF),
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    decoration: BoxDecoration(
-      border: Border.all(color: const Color(0x29FFFFFF)),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: child,
+    child: SizedBox(width: double.infinity, child: child),
   );
 }

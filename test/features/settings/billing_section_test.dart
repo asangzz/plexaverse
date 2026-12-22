@@ -13,6 +13,7 @@ import 'package:plexaverse/features/settings/application/settings_controllers.da
 import 'package:plexaverse/features/settings/domain/account_extras.dart';
 import 'package:plexaverse/features/settings/domain/settings_repository.dart';
 import 'package:plexaverse/features/settings/presentation/widgets/billing_section.dart';
+import 'package:plexaverse/features/settings/presentation/widgets/billing_state_row.dart';
 
 /// The Settings billing section: the plan's status, and — on a UPI AutoPay
 /// account — the mandate with the user's own Stop autopay
@@ -1086,18 +1087,24 @@ void main() {
       await tester.ensureVisible(find.text('Add your State'));
       await tester.tap(find.text('Add your State'));
       await step(tester);
-      // Pre-selected from the region; nothing saved yet.
-      expect(find.text('Maharashtra'), findsOneWidget);
+      // The web's StatePickerDialog: "Your GST State", the region's
+      // suggestion first and selected; nothing saved yet.
+      expect(find.text('Your GST State'), findsOneWidget);
+      expect(find.text('Maharashtra (27)'), findsOneWidget);
+      expect(find.text('Suggested from your region'), findsOneWidget);
       expect((await repo.fetchBillingState()).stateCode, isNull);
 
-      // A different choice, from the sheet of States.
-      await tester.tap(
-        find.byKey(const ValueKey<String>('billing-state-field')),
+      // A different choice, found by name.
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(GstStateSheet),
+          matching: find.byType(EditableText),
+        ),
+        'bih',
       );
-      await step(tester);
-      await tester.tap(find.text('Bihar'));
-      await step(tester);
-      await tester.ensureVisible(find.text('Save'));
+      await tester.pump();
+      await tester.tap(find.text('Bihar (10)'));
+      await tester.pump();
       await tester.tap(find.text('Save'));
       await step(tester);
 
@@ -1105,7 +1112,8 @@ void main() {
       expect(saved.stateCode, '10');
       expect(saved.source, BillingStateSource.settings);
       text = texts(tester);
-      expect(text, contains('Bihar'));
+      expect(find.byType(GstStateSheet), findsNothing);
+      expect(text, contains('Bihar (10)'));
       expect(
         text,
         contains(
@@ -1113,7 +1121,7 @@ void main() {
           'only.',
         ),
       );
-      expect(text, contains('Saved. Invoices from now on show Bihar.'));
+      expect(text, contains('Saved. Invoices from now on show Bihar (10).'));
       expect(text, contains('Change'));
     });
 
