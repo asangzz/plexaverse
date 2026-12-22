@@ -44,11 +44,12 @@ Future<void> _runAction(
   }
 }
 
-/// A role's accent: teach periwinkle, story live green, opinion the XP gold.
+/// A role's accent — the web's `ROLE_ACCENT` (components/planner/
+/// slot-format.ts): teach #7B6CFF, story #3DD68C, opinion #F2B441.
 Color roleAccent(PostRole role) => switch (role) {
-  PostRole.teach => LandingColors.periwinkle,
-  PostRole.story => LandingColors.live,
-  PostRole.opinion => LandingColors.xp,
+  PostRole.teach => const Color(0xFF7B6CFF),
+  PostRole.story => const Color(0xFF3DD68C),
+  PostRole.opinion => const Color(0xFFF2B441),
 };
 
 TextStyle get _label => LandingType.mono(13, color: LandingColors.ink62);

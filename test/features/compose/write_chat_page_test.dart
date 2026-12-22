@@ -82,6 +82,25 @@ void main() {
       await _settle(tester, 800);
       expect(find.text('Recommended for this post'), findsOneWidget);
       expect(find.textContaining('Why: Sample reason'), findsOneWidget);
+      // Each row's heading as the web's ScrollRow draws it: the category,
+      // " · " its note, and the category's accent dot.
+      expect(find.text('Teach · Something worth saving'), findsOneWidget);
+      expect(find.text('Story · Who you are, with proof'), findsOneWidget);
+      expect(find.text('Opinion · What you believe'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (Widget w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration! as BoxDecoration).shape == BoxShape.circle &&
+              <Color?>[
+                const Color(0xFF7B6CFF),
+                const Color(0xFF3DD68C),
+                const Color(0xFFF2B441),
+              ].contains((w.decoration! as BoxDecoration).color),
+        ),
+        findsNWidgets(3),
+      );
       expect(find.text('Steal a post’s structure'), findsOneWidget);
       // Folded behind "Steal one", as on the web.
       expect(find.text('Read its structure'), findsNothing);
@@ -149,7 +168,9 @@ void main() {
       tester,
       WriteChatPage.fromQuery(const <String, String>{'week': '4', 'day': '2'}),
     );
-    expect(find.text('Wednesday’s post'), findsOneWidget);
+    // The header is the web's: Plexa over "Write a post" and Close, no day
+    // line — the chat names the day.
+    expect(find.text('Wednesday’s post'), findsNothing);
     expect(find.textContaining('Your plan for Wednesday is'), findsOneWidget);
     // The web's PlanChoice: the planned idea's own row, then another topic.
     expect(find.text('Pick another topic'), findsOneWidget);

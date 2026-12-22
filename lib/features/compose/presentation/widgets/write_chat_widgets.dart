@@ -420,15 +420,7 @@ class StructurePicker extends StatelessWidget {
         ],
         for (final ({StructureRole? role, List<WriteStructure> items}) row
             in rows) ...<Widget>[
-          Semantics(
-            header: true,
-            child: Text(
-              row.role == null
-                  ? 'More shapes'
-                  : '${row.role!.label} · ${row.role!.purpose}',
-              style: LandingType.mono(12, color: LandingColors.ink62),
-            ),
-          ),
+          _RowHeading(role: row.role),
           const SizedBox(height: 8),
           // Sized by its tallest card (a fixed height clipped long names and
           // larger text); the row scrolls sideways, the next card peeking.
@@ -469,6 +461,75 @@ class StructurePicker extends StatelessWidget {
           disabled: disabled,
         ),
       ],
+    );
+  }
+}
+
+/// A category's accent — the web's `ROLE_ACCENT` (components/planner/
+/// slot-format.ts): teach #7B6CFF, story #3DD68C, opinion #F2B441.
+Color structureRoleAccent(StructureRole role) => switch (role) {
+  StructureRole.teach => const Color(0xFF7B6CFF),
+  StructureRole.story => const Color(0xFF3DD68C),
+  StructureRole.opinion => const Color(0xFFF2B441),
+};
+
+/// A shape row's heading, as the web's ScrollRow draws it: the category's
+/// 8px accent dot, "Teach" in 14px semibold white and " · Something worth
+/// saving" in normal weight white/55 — one line, cut short at the edge.
+/// The rows of no category (an older server) read "More shapes", no dot.
+class _RowHeading extends StatelessWidget {
+  const _RowHeading({required this.role});
+
+  final StructureRole? role;
+
+  @override
+  Widget build(BuildContext context) {
+    final StructureRole? r = role;
+    return Semantics(
+      header: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 32),
+        child: Row(
+          children: <Widget>[
+            if (r != null) ...<Widget>[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: structureRoleAccent(r),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  text: r == null ? 'More shapes' : r.label,
+                  children: <InlineSpan>[
+                    if (r != null)
+                      TextSpan(
+                        text: ' · ${r.purpose}',
+                        style: LandingType.body(
+                          14,
+                          height: 1.45,
+                          color: LandingColors.ink55,
+                        ),
+                      ),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: LandingType.body(
+                  14,
+                  weight: FontWeight.w600,
+                  height: 1.45,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
