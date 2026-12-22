@@ -54,7 +54,7 @@ final class TeachVoiceControllerProvider
 }
 
 String _$teachVoiceControllerHash() =>
-    r'd11fb179e34fd43a8e9230cc0e8dce4d80a5119a';
+    r'689259e791396119a5dc141340f8f73df25018dc';
 
 /// "Teach my voice" — the Settings-side conversation with Plexa, the web's
 /// TeachVoiceChat. It writes through the same two routes onboarding uses

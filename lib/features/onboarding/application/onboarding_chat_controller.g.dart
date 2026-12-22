@@ -99,7 +99,7 @@ final class OnboardingChatControllerProvider
 }
 
 String _$onboardingChatControllerHash() =>
-    r'ab81c75041ee8e57b0ae1a01b09133aaec0dae5a';
+    r'4abf1592f0210d0a764ee8d22be35b68495ff1fe';
 
 /// Drives the onboarding conversation.
 ///
