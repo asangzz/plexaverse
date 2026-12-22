@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plexaverse/features/planner/application/planner_controller.dart';
 import 'package:plexaverse/features/planner/data/planner_repositories.dart';
 import 'package:plexaverse/features/planner/domain/plan_slot.dart';
 import 'package:plexaverse/features/planner/domain/post_formats.dart';
@@ -55,6 +56,13 @@ class _Repo extends FakePlannerRepository {
       ),
     );
   }
+
+  @override
+  Future<void> setSlotPosterStyle({
+    required String planId,
+    required int slotIndex,
+    required String? posterStyle,
+  }) async => calls.add('style:$slotIndex:$posterStyle');
 
   @override
   Future<SlotImageMade> makeSlotImage({
@@ -175,5 +183,22 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(repo.calls, <String>['card:1']);
+  });
+
+  test('a day\'s poster style is saved on the slot, and null is the page\'s '
+      'default (the web\'s DayPlanControls)', () async {
+    final _Repo repo = _Repo(companyPage: true, aiPosterByDefault: true);
+    final ProviderContainer c = ProviderContainer(
+      overrides: [plannerRepositoryProvider.overrideWithValue(repo)],
+    );
+    addTearDown(c.dispose);
+    c.listen(plannerControllerProvider, (_, _) {});
+    await c.read(plannerControllerProvider.future);
+    final PlannerController planner = c.read(
+      plannerControllerProvider.notifier,
+    );
+    expect(await planner.setPosterStyle(0, 'bold'), isNull);
+    expect(await planner.setPosterStyle(0, null), isNull);
+    expect(repo.calls, <String>['style:0:bold', 'style:0:null']);
   });
 }

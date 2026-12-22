@@ -934,6 +934,7 @@ class PosterStyleChoice extends StatelessWidget {
     required this.onChanged,
     this.enabled = true,
     this.label = 'Poster style',
+    this.showHeading = true,
     super.key,
   });
 
@@ -944,15 +945,20 @@ class PosterStyleChoice extends StatelessWidget {
   /// What the group is called for a screen reader.
   final String label;
 
+  /// "Poster style" above the chips; off where the caller says it itself.
+  final bool showHeading;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: <Widget>[
-      Text(
-        'Poster style',
-        style: LandingType.mono(12, color: LandingColors.ink62),
-      ),
-      const SizedBox(height: 8),
+      if (showHeading) ...<Widget>[
+        Text(
+          'Poster style',
+          style: LandingType.mono(12, color: LandingColors.ink62),
+        ),
+        const SizedBox(height: 8),
+      ],
       Semantics(
         label: label,
         container: true,

@@ -461,6 +461,36 @@ class PlannerController extends _$PlannerController {
     },
   );
 
+  /// A company page's poster style for one day; null is the page's default
+  /// (the web's DayPlanControls). Shown at once, saved behind it; a failed
+  /// save puts the saved value back. Returns the failure message, or null.
+  Future<String?> setPosterStyle(int slotIndex, String? style) async {
+    final PlannerState? current = state.value;
+    final WeekPlan? plan = current?.plan;
+    if (current == null || plan == null || slotIndex >= plan.posts.length) {
+      return null;
+    }
+    final List<PlanSlot> optimistic = List<PlanSlot>.of(plan.posts);
+    optimistic[slotIndex] = optimistic[slotIndex].copyWith(posterStyle: style);
+    state = AsyncData<PlannerState>(
+      current.copyWith(plan: plan.copyWith(posts: optimistic)),
+    );
+    try {
+      await ref
+          .read(plannerRepositoryProvider)
+          .setSlotPosterStyle(
+            planId: plan.id,
+            slotIndex: slotIndex,
+            posterStyle: style,
+          );
+      return null;
+    } on Object {
+      return 'Couldn’t save that. Try again.';
+    } finally {
+      ref.invalidateSelf();
+    }
+  }
+
   /// "No image · Text only" on the image step, or back. Calls no model.
   /// Rethrows [PlannerActionFailure].
   Future<bool> setTextOnly(int slotIndex, bool textOnly) => _noted(

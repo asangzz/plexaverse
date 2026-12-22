@@ -663,6 +663,23 @@ class ApiPlannerRepository implements PlannerRepository {
   });
 
   @override
+  Future<void> setSlotPosterStyle({
+    required String planId,
+    required int slotIndex,
+    required String? posterStyle,
+  }) => _action(() async {
+    // Sent even when null: null is "the page's default", not "unchanged".
+    await _client.patch<Map<String, dynamic>>(
+      ApiPaths.planner,
+      data: <String, dynamic>{
+        'planId': planId,
+        'slotIndex': slotIndex,
+        'updates': <String, dynamic>{'posterStyle': posterStyle},
+      },
+    );
+  });
+
+  @override
   Future<void> initWeekPlan() => _action(() async {
     final response = await _client.post<Map<String, dynamic>>(
       ApiPaths.aiInitWeekPlan,
@@ -1572,6 +1589,19 @@ class FakePlannerRepository implements PlannerRepository {
           : s.copyWith(textOnly: false),
     );
     return textOnly;
+  }
+
+  @override
+  Future<void> setSlotPosterStyle({
+    required String planId,
+    required int slotIndex,
+    required String? posterStyle,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    _replaceSlot(
+      slotIndex,
+      (PlanSlot s) => s.copyWith(posterStyle: posterStyle),
+    );
   }
 
   /// The mock's first plan exists from the start; asking again is a no-op,

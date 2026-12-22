@@ -17,6 +17,7 @@ import '../../domain/planner_extras.dart' show FirstCommentTarget;
 import '../../domain/plan_slot.dart';
 import '../../domain/planner_repository.dart';
 import '../../domain/post_formats.dart' show ImageKind, SlotImageMode;
+import '../../domain/poster_styles.dart' show resolvePosterStyle;
 import '../../domain/video_script.dart';
 import '../month/month_model.dart' show dayMonth, slotImageKindOf;
 import '../widgets/planner_extras_panels.dart';
@@ -249,6 +250,13 @@ class _DaySheetState extends ConsumerState<DaySheet> {
       return;
     }
     notes.say(widget.slotIndex, SlotWork.writing, failed, isError: true);
+  }
+
+  Future<void> _setDayStyle(String? style) async {
+    final String? failure = await ref
+        .read(plannerControllerProvider.notifier)
+        .setPosterStyle(widget.slotIndex, style);
+    if (failure != null && mounted) _say(failure);
   }
 
   /// The day's redo of its image (the web's `handleRedoPoster`): a poster
@@ -516,7 +524,8 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               )
             else
               Text(slot.title, style: LandingType.h3),
-            if (editable) ...<Widget>[
+            // A SLAY day keeps its idea's title: no model-written one.
+            if (editable && !slot.isSlay) ...<Widget>[
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
@@ -524,12 +533,50 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                 // `titleEditedByUser`, which is what stops a later
                 // regenerate from quietly overwriting a typed title.
                 child: QuietButton(
-                  label: 'Rewrite the title',
-                  icon: LandingIcons.retry,
+                  label: 'Write a new title',
+                  icon: LandingIcons.pencil,
+                  semanticLabel: 'Write a new title for $day',
                   busy: titleBusy,
-                  onPressed: titleBusy ? null : _rewriteTitle,
+                  onPressed: titleBusy || slot.status == SlotStatus.generating
+                      ? null
+                      : _rewriteTitle,
                 ),
               ),
+            ],
+            // A company page's poster day picks the day's look (the web's
+            // DayPlanControls); everyone else has no AI poster to style.
+            if (editable &&
+                defaults.companyPage &&
+                (slotImageKindOf(slot) == ImageKind.aiPoster ||
+                    _formatlessImage(slot))) ...<Widget>[
+              const SizedBox(height: 16),
+              Text(
+                'Poster style${slot.posterStyle == null ? ' · your page’s default' : ''}',
+                style: LandingType.mono(13, color: LandingColors.ink62),
+              ),
+              const SizedBox(height: 8),
+              PosterStyleChoice(
+                label: '$day’s poster style',
+                showHeading: false,
+                value: resolvePosterStyle(
+                  null,
+                  slot.posterStyle,
+                  defaults.defaultPosterStyle,
+                ),
+                enabled: !busy,
+                onChanged: (String id) => _setDayStyle(id),
+              ),
+              if (slot.posterStyle != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: LandingTextLink(
+                    label: 'Use your page’s default',
+                    size: 14,
+                    color: LandingColors.white,
+                    padding: EdgeInsets.zero,
+                    onPressed: busy ? null : () => _setDayStyle(null),
+                  ),
+                ),
             ],
 
             if (slot.angle.isNotEmpty) ...<Widget>[
