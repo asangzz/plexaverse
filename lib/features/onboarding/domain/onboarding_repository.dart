@@ -78,8 +78,9 @@ abstract class OnboardingRepository {
 
   /// `POST /ai/analyze-style-screenshot` — the writing voice, read out of
   /// screenshots of the user's own posts. The server seeds the style memory
-  /// from them. Null when nothing usable came back — a screenshot of
-  /// something that is not a post is the ordinary case, not an error.
+  /// from them. Returns the failure reason — the server's own error text, as
+  /// the web quotes `data.error` — or null when the server took them (a 2xx,
+  /// whatever text came back: the web does not judge it either).
   Future<String?> analyzeStyleScreenshots(List<PickedImage> images);
 
   /// `POST /ai/style-memory` — the written sample, as the `baseline` voice.

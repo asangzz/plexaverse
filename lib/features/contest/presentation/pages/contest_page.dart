@@ -11,6 +11,7 @@ import '../../../plexa/presentation/widgets/quiz_plexa.dart';
 import '../../application/contest_controllers.dart';
 import '../../application/contest_home_controllers.dart';
 import '../../application/feed_comments_controllers.dart';
+import '../../application/levels_view.dart';
 import '../../domain/contest_dates.dart';
 import '../../domain/contest_repository.dart';
 import '../../domain/levels_words.dart';
@@ -364,9 +365,6 @@ class _UpcomingState extends ConsumerState<_Upcoming> {
   }
 }
 
-/// Which view of the levels the tabs show. Today first, every visit.
-enum _LevelsView { today, week }
-
 /// The running levels.
 class _Running extends ConsumerStatefulWidget {
   const _Running({required this.overview, required this.entry});
@@ -381,8 +379,6 @@ class _Running extends ConsumerStatefulWidget {
 class _RunningState extends ConsumerState<_Running> {
   /// When the page was opened: "just joined" is judged once, not per frame.
   final DateTime _openedAt = DateTime.now();
-
-  _LevelsView _view = _LevelsView.today;
 
   /// When the path on screen was read — said beside a failed re-read.
   DateTime? _pathReadAt;
@@ -435,6 +431,7 @@ class _RunningState extends ConsumerState<_Running> {
         .value
         ?.week;
     final bool learnersShown = learners != null && learners.shows;
+    final LevelsView view = ref.watch(levelsViewProvider);
 
     // The rail's cards read the path only when it says running; loading,
     // failed or briefly out of step with the overview, they say so in
@@ -453,7 +450,7 @@ class _RunningState extends ConsumerState<_Running> {
         ? null
         : countDayLevels(today.nodes);
     final ({int done, int offered})? dayDone = isDayDone(today);
-    final bool allDone = _view == _LevelsView.today && dayDone != null;
+    final bool allDone = view == LevelsView.today && dayDone != null;
     final bool bankEnded =
         quiz?.status == QuizStatus.noQuizToday &&
         quiz?.reason == QuizReason.bankEnded;
@@ -469,14 +466,14 @@ class _RunningState extends ConsumerState<_Running> {
             height: 80,
           );
 
-    final String failedTitle = _view == _LevelsView.week
+    final String failedTitle = view == LevelsView.week
         ? 'Couldn’t load this week’s levels'
         : 'Couldn’t load today’s levels';
     void retryPath() => ref.invalidate(contestPathProvider);
 
     Widget centre;
     if (pathLoading) {
-      centre = _view == _LevelsView.week
+      centre = view == LevelsView.week
           ? const PathSkeleton()
           : const TodaySkeleton();
     } else if (week == null) {
@@ -504,7 +501,7 @@ class _RunningState extends ConsumerState<_Running> {
             retrying: path.isLoading,
             onRetry: retryPath,
           ),
-        if (_view == _LevelsView.today) ...<Widget>[
+        if (view == LevelsView.today) ...<Widget>[
           // The web's order: the missed day first, then Discover's way in.
           MissedDayNotice(path: ready),
           if (discoverShortcutShows(feedComments))
@@ -529,7 +526,7 @@ class _RunningState extends ConsumerState<_Running> {
               ),
             ),
           Expanded(
-            child: _view == _LevelsView.week
+            child: view == LevelsView.week
                 ? PathView(
                     key: const ValueKey<String>('levels-week'),
                     path: ready,
@@ -605,25 +602,25 @@ class _RunningState extends ConsumerState<_Running> {
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             child: Align(
                               alignment: Alignment.centerLeft,
-                              child: LandingSegmented<_LevelsView>(
+                              child: LandingSegmented<LevelsView>(
                                 label: kViewsLabel,
                                 width: 270,
                                 firstWidth: 131,
-                                selected: _view,
-                                onSelect: (_LevelsView v) {
-                                  if (v == _view) return;
+                                selected: view,
+                                onSelect: (LevelsView v) {
+                                  if (v == view) return;
                                   ref
                                       .read(contestOpenNodeProvider.notifier)
                                       .close();
-                                  setState(() => _view = v);
+                                  ref.read(levelsViewProvider.notifier).show(v);
                                 },
-                                tabs: const <LandingTab<_LevelsView>>[
-                                  LandingTab<_LevelsView>(
-                                    _LevelsView.today,
+                                tabs: const <LandingTab<LevelsView>>[
+                                  LandingTab<LevelsView>(
+                                    LevelsView.today,
                                     kTodayTab,
                                   ),
-                                  LandingTab<_LevelsView>(
-                                    _LevelsView.week,
+                                  LandingTab<LevelsView>(
+                                    LevelsView.week,
                                     kWeekTab,
                                   ),
                                 ],

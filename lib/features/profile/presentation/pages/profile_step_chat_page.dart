@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -157,16 +159,10 @@ class _ProfileStepChatPageState extends ConsumerState<ProfileStepChatPage> {
       ),
     );
 
-    final Widget chat = ListView(
-      padding: const EdgeInsets.fromLTRB(
-        LandingSize.gutter,
-        24,
-        LandingSize.gutter,
-        40,
-      ),
-      children: <Widget>[
-        if (view != null)
-          switch (s) {
+    // The step's chat draws its own log and pinned footer (_StepStage); the
+    // loading and failed reads have no footer.
+    final Widget chat = view != null
+        ? switch (s) {
             'about' => _AboutChat(
               key: ValueKey<String>('about-${origin.name}'),
               view: view,
@@ -191,25 +187,33 @@ class _ProfileStepChatPageState extends ConsumerState<ProfileStepChatPage> {
               preview: _preview,
             ),
           }
-        else if (read.hasError)
-          ProfileAlert(
-            title: 'Couldn’t load your profile steps',
-            detail: 'Check your connection and try again.',
-          )
-        else
-          const StepLoading('Loading your profile steps'),
-        if (view == null && read.hasError) ...<Widget>[
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: GhostButton(
-              label: 'Try again',
-              onPressed: () => ref.invalidate(profileLevelsProvider),
+        : ListView(
+            padding: const EdgeInsets.fromLTRB(
+              LandingSize.gutter,
+              24,
+              LandingSize.gutter,
+              40,
             ),
-          ),
-        ],
-      ],
-    );
+            children: <Widget>[
+              if (read.hasError)
+                ProfileAlert(
+                  title: 'Couldn’t load your profile steps',
+                  detail: 'Check your connection and try again.',
+                )
+              else
+                const StepLoading('Loading your profile steps'),
+              if (read.hasError) ...<Widget>[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: GhostButton(
+                    label: 'Try again',
+                    onPressed: () => ref.invalidate(profileLevelsProvider),
+                  ),
+                ),
+              ],
+            ],
+          );
 
     return LandingScaffold(
       header: header,
@@ -263,6 +267,72 @@ class _ProfileStepChatPageState extends ConsumerState<ProfileStepChatPage> {
 }
 
 /// The way out once a step is done, and the next step (the web's
+/// One stage of a step's chat, as the web's ProfileStepShell lays it out:
+/// the conversation in a log ANCHORED TO THE BOTTOM, as a chat is (a short
+/// question sits just above its answer; `content-end`, `min-h-full`), and
+/// the stage's actions in a footer PINNED under it on black, outside the
+/// scroll. Keyed per stage, so a new question opens at its top.
+class _StepStage extends StatelessWidget {
+  const _StepStage({required this.body, required this.footer, super.key});
+
+  final List<Widget> body;
+  final List<Widget> footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final double safeBottom = MediaQuery.paddingOf(context).bottom;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Expanded(
+          child: Semantics(
+            label: 'Conversation with Plexa',
+            container: true,
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints c) =>
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(
+                      LandingSize.gutter,
+                      24,
+                      LandingSize.gutter,
+                      12,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: math.max(0, c.maxHeight - 36),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: body,
+                      ),
+                    ),
+                  ),
+            ),
+          ),
+        ),
+        if (footer.isNotEmpty)
+          ColoredBox(
+            color: LandingColors.black,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                LandingSize.gutter,
+                4,
+                LandingSize.gutter,
+                math.max(safeBottom, 14),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: footer,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// DoneFooter): "Back to levels" / "Back to profile", "Next: …", and the
 /// step's own "Change it".
 class _DoneFooter extends StatelessWidget {
@@ -540,9 +610,9 @@ class _HeadlineChatState extends ConsumerState<_HeadlineChat> {
     switch (_stage) {
       case _HeadlineStage.now:
         final bool noHeadline = w.errorCode == 'NO_HEADLINE';
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
+        return _StepStage(
+          key: const ValueKey<String>('headline-now'),
+          body: <Widget>[
             PlexaAsks(
               title: _done
                   ? 'Here’s the headline you saved.'
@@ -605,7 +675,8 @@ class _HeadlineChatState extends ConsumerState<_HeadlineChat> {
               ],
             ),
             const _WorkError('headline'),
-            const SizedBox(height: 24),
+          ],
+          footer: <Widget>[
             PrimaryButton(
               label: options.isNotEmpty || grading
                   ? 'Write me better ones'
@@ -632,9 +703,9 @@ class _HeadlineChatState extends ConsumerState<_HeadlineChat> {
 
       case _HeadlineStage.pick:
         final bool own = _writingOwn || (options.isEmpty && !grading);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
+        return _StepStage(
+          key: const ValueKey<String>('headline-pick'),
+          body: <Widget>[
             PlexaAsks(
               title: own
                   ? 'Write it the way you want it.'
@@ -702,7 +773,8 @@ class _HeadlineChatState extends ConsumerState<_HeadlineChat> {
               ],
             ),
             const _WorkError('headline'),
-            const SizedBox(height: 24),
+          ],
+          footer: <Widget>[
             PrimaryButton(
               label: 'Use this one',
               expand: true,
@@ -726,9 +798,9 @@ class _HeadlineChatState extends ConsumerState<_HeadlineChat> {
 
       case _HeadlineStage.paste:
         final String fin = _chosen;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
+        return _StepStage(
+          key: const ValueKey<String>('headline-paste'),
+          body: <Widget>[
             PlexaAsks(
               said: fin,
               title: 'Paste it on LinkedIn, then tell me.',
@@ -753,7 +825,8 @@ class _HeadlineChatState extends ConsumerState<_HeadlineChat> {
               ],
             ),
             const _WorkError('headline'),
-            const SizedBox(height: 24),
+          ],
+          footer: <Widget>[
             PrimaryButton(
               label: 'I’ve pasted it',
               expand: true,
@@ -778,9 +851,9 @@ class _HeadlineChatState extends ConsumerState<_HeadlineChat> {
 
       case _HeadlineStage.done:
         final String saved = now ?? _chosen;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
+        return _StepStage(
+          key: const ValueKey<String>('headline-done'),
+          body: <Widget>[
             PlexaAsks(
               title: w.justSaved
                   ? 'Done. Today’s level is finished.'
@@ -798,7 +871,8 @@ class _HeadlineChatState extends ConsumerState<_HeadlineChat> {
                   ),
               ],
             ),
-            const SizedBox(height: 24),
+          ],
+          footer: <Widget>[
             _DoneFooter(
               view: widget.view,
               step: 'headline',
@@ -1127,9 +1201,9 @@ class _AboutChatState extends ConsumerState<_AboutChat> {
     switch (_stage) {
       case _AboutStage.ask:
         final bool noMaterial = w.errorCode == 'NO_MATERIAL';
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
+        return _StepStage(
+          key: const ValueKey<String>('about-ask'),
+          body: <Widget>[
             PlexaAsks(
               title: saved != null
                   ? 'Your About is your landing page. Shall I draft a new one?'
@@ -1157,7 +1231,8 @@ class _AboutChatState extends ConsumerState<_AboutChat> {
               ],
             ),
             if (!noMaterial) const _WorkError('about'),
-            const SizedBox(height: 24),
+          ],
+          footer: <Widget>[
             PrimaryButton(
               label: saved != null ? 'Draft a new one' : 'Draft it',
               expand: true,
@@ -1181,9 +1256,9 @@ class _AboutChatState extends ConsumerState<_AboutChat> {
       case _AboutStage.check:
         final bool hasText = _text.text.trim().isNotEmpty;
         final AboutDraft? d = w.about;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
+        return _StepStage(
+          key: const ValueKey<String>('about-check'),
+          body: <Widget>[
             PlexaAsks(
               title: drafting
                   ? 'Drafting your About…'
@@ -1241,7 +1316,8 @@ class _AboutChatState extends ConsumerState<_AboutChat> {
               PlexaNote(text: w.error ?? '', after: storyLink)
             else
               const _WorkError('about'),
-            const SizedBox(height: 24),
+          ],
+          footer: <Widget>[
             PrimaryButton(
               label: 'Looks right',
               expand: true,
@@ -1265,9 +1341,9 @@ class _AboutChatState extends ConsumerState<_AboutChat> {
 
       case _AboutStage.paste:
         final String text = _text.text.trim();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
+        return _StepStage(
+          key: const ValueKey<String>('about-paste'),
+          body: <Widget>[
             PlexaAsks(
               said: 'Looks right',
               title: 'Paste it into About on LinkedIn, then tell me.',
@@ -1292,7 +1368,8 @@ class _AboutChatState extends ConsumerState<_AboutChat> {
               ],
             ),
             const _WorkError('about'),
-            const SizedBox(height: 24),
+          ],
+          footer: <Widget>[
             PrimaryButton(
               label: 'I’ve pasted it',
               expand: true,
@@ -1317,9 +1394,9 @@ class _AboutChatState extends ConsumerState<_AboutChat> {
 
       case _AboutStage.done:
         final String text = saved ?? _text.text.trim();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
+        return _StepStage(
+          key: const ValueKey<String>('about-done'),
+          body: <Widget>[
             PlexaAsks(
               title: w.justSaved
                   ? 'Done. Today’s level is finished.'
@@ -1337,7 +1414,8 @@ class _AboutChatState extends ConsumerState<_AboutChat> {
                   ),
               ],
             ),
-            const SizedBox(height: 24),
+          ],
+          footer: <Widget>[
             _DoneFooter(
               view: widget.view,
               step: 'about',
@@ -1555,9 +1633,9 @@ class _BannerChatState extends ConsumerState<_BannerChat> {
     switch (_stage) {
       case _BannerStage.line:
         final bool noMaterial = w.errorCode == 'NO_MATERIAL';
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
+        return _StepStage(
+          key: const ValueKey<String>('banner-line'),
+          body: <Widget>[
             if (noMaterial) ...<Widget>[
               PlexaNote(
                 text: w.error ?? 'I need a story of yours first.',
@@ -1644,7 +1722,8 @@ class _BannerChatState extends ConsumerState<_BannerChat> {
               ],
             ),
             if (!noMaterial) const _WorkError('banner'),
-            const SizedBox(height: 24),
+          ],
+          footer: <Widget>[
             PrimaryButton(
               label: 'Use this line',
               expand: true,
@@ -1665,9 +1744,9 @@ class _BannerChatState extends ConsumerState<_BannerChat> {
         );
 
       case _BannerStage.upload:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
+        return _StepStage(
+          key: const ValueKey<String>('banner-upload'),
+          body: <Widget>[
             PlexaAsks(
               said: line,
               title: 'Now put it on your banner and upload it.',
@@ -1690,7 +1769,8 @@ class _BannerChatState extends ConsumerState<_BannerChat> {
               ],
             ),
             const _WorkError('banner'),
-            const SizedBox(height: 24),
+          ],
+          footer: <Widget>[
             PrimaryButton(
               label: 'My banner is up',
               expand: true,
@@ -1714,9 +1794,9 @@ class _BannerChatState extends ConsumerState<_BannerChat> {
         );
 
       case _BannerStage.done:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
+        return _StepStage(
+          key: const ValueKey<String>('banner-done'),
+          body: <Widget>[
             PlexaAsks(
               title: w.justSaved
                   ? 'Done. Today’s level is finished.'
@@ -1734,7 +1814,8 @@ class _BannerChatState extends ConsumerState<_BannerChat> {
                   ),
               ],
             ),
-            const SizedBox(height: 24),
+          ],
+          footer: <Widget>[
             _DoneFooter(
               view: widget.view,
               step: 'banner',
@@ -1800,9 +1881,9 @@ class _GuideChat extends ConsumerWidget {
     }
 
     if (!made) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
+      return _StepStage(
+        key: const ValueKey<String>('guide-make'),
+        body: <Widget>[
           const PlexaAsks(
             title: 'Give visitors something to take away: a free guide.',
             sub:
@@ -1814,7 +1895,8 @@ class _GuideChat extends ConsumerWidget {
             'Making the guide is what finishes this level.',
             style: LandingType.body(14, color: LandingColors.ink62),
           ),
-          const SizedBox(height: 24),
+        ],
+        footer: <Widget>[
           PrimaryButton(
             label: 'Make my guide',
             expand: true,
@@ -1827,9 +1909,9 @@ class _GuideChat extends ConsumerWidget {
 
     final String? title = g?.title ?? view.guideTitle;
     final String? url = g?.publicUrl;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
+    return _StepStage(
+      key: const ValueKey<String>('guide-ready'),
+      body: <Widget>[
         PlexaAsks(
           title: 'Your guide is ready. Add it to Featured.',
           sub:
@@ -1889,7 +1971,8 @@ class _GuideChat extends ConsumerWidget {
           const SizedBox(height: 12),
           PlexaNote(text: w.error!),
         ],
-        const SizedBox(height: 24),
+      ],
+      footer: <Widget>[
         if (!done && origin == ProfileStepOrigin.levels) ...<Widget>[
           PrimaryButton(
             label: 'Finish this level',

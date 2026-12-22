@@ -168,6 +168,7 @@ class _LinkedInPdfSheetState extends ConsumerState<_LinkedInPdfSheet> {
     return PopScope(
       canPop: !reading,
       child: ProfileSheet(
+        showClose: !reading,
         title: 'Add your LinkedIn PDF',
         description:
             'It fills in your experience, so your posts sound like you.',
@@ -398,6 +399,7 @@ class _BackgroundSheetState extends ConsumerState<_BackgroundSheet> {
     return PopScope(
       canPop: !busy,
       child: ProfileSheet(
+        showClose: !busy,
         title: 'Your background',
         description:
             'Your role is the one thing we need. Paste the rest from LinkedIn '

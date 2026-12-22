@@ -10,6 +10,7 @@ import '../../router/zave_routes.dart';
 import '../../../features/auth/application/sign_out_controller.dart';
 import '../../../features/contest/application/contest_controllers.dart'
     show contestOverviewProvider, refreshContestStanding;
+import '../../../features/contest/application/levels_view.dart';
 import '../../../features/contest/domain/contest_overview.dart';
 import '../../../features/home/application/home_controllers.dart'
     show levelsFinishedProvider;
@@ -163,8 +164,12 @@ class ZaveShellHost extends ConsumerWidget {
                   unread: unread,
                   onBell: () => context.push(ZaveRoutes.notifications),
                   onMenu: () => openMenu(ctx),
-                  // The mark and the word go to Levels (the web's header).
-                  onHome: () => navigate(ZaveRoutes.contest),
+                  // The mark and the word go to Levels, on Today (the web's
+                  // MobileHeader: `setView('today')`).
+                  onHome: () {
+                    ref.read(levelsViewProvider.notifier).today();
+                    navigate(ZaveRoutes.contest);
+                  },
                   extras: <Widget>[
                     _LevelsChip(onTap: () => navigate(ZaveRoutes.contest)),
                   ],
@@ -182,7 +187,15 @@ class ZaveShellHost extends ConsumerWidget {
           ),
           LandingDock(
             current: dockSectionOf(currentRoute),
-            onSelect: (DockSection s) => navigate(dockRouteOf(s, brandType)),
+            onSelect: (DockSection s) {
+              // Re-tapping Levels while on Levels goes back to Today (the
+              // web's AppDock: `setView('today')` on the current item).
+              if (s == DockSection.levels &&
+                  dockSectionOf(currentRoute) == DockSection.levels) {
+                ref.read(levelsViewProvider.notifier).today();
+              }
+              navigate(dockRouteOf(s, brandType));
+            },
           ),
         ],
       ),

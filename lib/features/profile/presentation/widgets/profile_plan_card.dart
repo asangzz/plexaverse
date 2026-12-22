@@ -345,6 +345,7 @@ class _StopAutopaySheet extends ConsumerWidget {
     return PopScope(
       canPop: !busy,
       child: ProfileSheet(
+        showClose: !busy,
         title: 'Stop autopay?',
         description: stopConsequence(status),
         children: <Widget>[

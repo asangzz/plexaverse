@@ -110,13 +110,16 @@ class _BillingStatePickerState extends State<BillingStatePicker> {
           ),
         ),
         const SizedBox(height: 14),
+        // The web's `landing` select (BillingStatePicker.tsx): a mono
+        // label in white/62, a 52px field on glass with the glass edge and
+        // a white/62 chevron.
         ExcludeSemantics(
           child: Text(
             BillingStatePicker.fieldLabel,
-            style: LandingType.body(
+            style: LandingType.mono(
               14,
-              weight: FontWeight.w700,
-              lineHeight: 18,
+              lineHeight: 20,
+              color: LandingColors.ink62,
             ),
           ),
         ),
@@ -129,11 +132,15 @@ class _BillingStatePickerState extends State<BillingStatePicker> {
               '${name ?? BillingStatePicker.placeholder}',
           builder: (BuildContext context, bool pressed) => ExcludeSemantics(
             child: Container(
-              height: LandingSize.fieldHeight,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
+              height: 52,
+              padding: const EdgeInsets.only(left: 18, right: 20),
               decoration: BoxDecoration(
-                color: pressed ? LandingColors.ghostHover : LandingColors.glass,
-                border: Border.all(color: LandingColors.fieldLine),
+                color: LandingColors.glass,
+                border: Border.all(
+                  color: pressed
+                      ? LandingColors.ghostLine
+                      : LandingColors.glassLine,
+                ),
                 borderRadius: BorderRadius.circular(LandingSize.fieldRadius),
               ),
               child: Row(
@@ -156,7 +163,7 @@ class _BillingStatePickerState extends State<BillingStatePicker> {
                   const LandingIcon(
                     _chevronDown,
                     size: 18,
-                    color: LandingColors.ink55,
+                    color: LandingColors.ink62,
                   ),
                 ],
               ),

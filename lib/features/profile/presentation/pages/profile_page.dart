@@ -32,7 +32,7 @@ import '../widgets/profile_english_card.dart';
 import '../widgets/profile_kit.dart';
 import '../widgets/profile_gst_card.dart';
 import '../widgets/profile_plan_card.dart';
-import '../widgets/public_page_sheets.dart';
+import '../widgets/public_page_card.dart';
 import 'public_page_page.dart';
 
 /// The signed-in Profile page — the dock's fifth section (the web's
@@ -122,7 +122,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             const _Rows(),
             const _Actions(),
             // The full sections, as the web's phone draws them under the
-            // summary: the four LinkedIn steps, growth, then GST details.
+            // summary: the public page, the four LinkedIn steps, growth,
+            // Business English, then GST details.
+            const SizedBox(height: 24),
+            PublicPageCard(key: _publicPageKey),
             const SizedBox(height: 24),
             const LinkedInStepsCard(),
             // The web profile's Growth card: the roadmap's weekly
@@ -335,9 +338,11 @@ class _ProfileHero extends ConsumerWidget {
   }
 }
 
-/// LandingProfile's rows: a name and its state. Public profile opens its
-/// settings; Business English practice (today's calls left from its own
-/// overview) and GST details scroll to their cards below, as the web's do.
+/// "Your public page", which the Public profile row scrolls to (the web's
+/// `#public-page-settings`) and "Publish your profile" opens.
+final GlobalKey<PublicPageCardState> _publicPageKey =
+    GlobalKey<PublicPageCardState>(debugLabel: 'profile-public-page');
+
 /// GST details, which its row scrolls to (the web's `#gst-card`).
 final GlobalKey _gstKey = GlobalKey(debugLabel: 'profile-gst');
 
@@ -357,6 +362,10 @@ void _scrollToSection(BuildContext context, GlobalKey key) {
   );
 }
 
+/// LandingProfile's rows (the web's PhoneRows): a name and its state, each
+/// scrolling to its section below — Public profile, Business English
+/// practice (today's calls left from its own overview) and GST details. No
+/// Settings row: the web's phone has none, and the menu opens Settings.
 class _Rows extends ConsumerWidget {
   const _Rows();
 
@@ -369,15 +378,13 @@ class _Rows extends ConsumerWidget {
         .watch(practiceOverviewControllerProvider)
         .value;
     final BillingState? gst = ref.watch(billingStateProvider).value;
-    void settings() => context.push(ZaveRoutes.settings);
-
     final List<Widget> rows = <Widget>[
       if (page != null)
         _ProfileRow(
           label: 'Public profile',
           value: page.published ? 'On' : 'Off',
           live: page.published,
-          onTap: () => context.push(ZaveRoutes.settingsPublicProfile),
+          onTap: () => _scrollToSection(context, _publicPageKey),
         ),
       _ProfileRow(
         label: 'Business English practice',
@@ -398,7 +405,6 @@ class _Rows extends ConsumerWidget {
               : 'Not set yet',
           onTap: () => _scrollToSection(context, _gstKey),
         ),
-      _ProfileRow(label: 'Settings', onTap: settings, chevron: true),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -553,10 +559,9 @@ class _ActionsState extends ConsumerState<_Actions> {
     });
   }
 
-  Future<void> _publish() async {
-    final bool live = await showPublishPageSheet(context);
-    if (live && mounted) showLandingToast(context, 'Your page is live.');
-  }
+  /// The web's `onPublish`: the card below opens its publish step, comes
+  /// into view and focuses the handle.
+  void _publish() => _publicPageKey.currentState?.open();
 
   void _viewPage() => Navigator.of(context).push(
     MaterialPageRoute<void>(

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:plexaverse/features/contest/application/contest_controllers.dart';
 import 'package:plexaverse/features/contest/application/contest_home_controllers.dart';
+import 'package:plexaverse/features/contest/application/levels_view.dart';
 import 'package:plexaverse/features/contest/data/contest_repositories.dart';
 import 'package:plexaverse/features/contest/domain/contest_repository.dart';
 import 'package:plexaverse/features/contest/domain/levels_words.dart';
@@ -403,6 +404,17 @@ void main() {
     await settle(tester);
     expect(find.text('Wed · Day 11 · Today'), findsOneWidget);
     expect(find.text('Sun · Day 8'), findsOneWidget);
+
+    // The header's mark and word, and a re-tap of Levels in the dock, set
+    // the view back to Today (the web's `setView('today')` in MobileHeader
+    // and AppDock) — the shell does it through the same provider.
+    final ProviderContainer c = ProviderScope.containerOf(
+      tester.element(find.text(kLevelsHeadline)),
+    );
+    c.read(levelsViewProvider.notifier).today();
+    await settle(tester);
+    expect(find.text('Sun · Day 8'), findsNothing);
+    expect(find.text('Start'), findsOneWidget);
   });
 
   // Review of 24 Nov 2026 (FL1): there is no join card any more, and a learner

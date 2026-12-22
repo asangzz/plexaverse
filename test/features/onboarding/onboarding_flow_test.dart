@@ -277,6 +277,15 @@ class _UnreadableCv extends FakeOnboardingRepository {
       throw const OnboardingUnavailable('No text');
 }
 
+/// The screenshot analysis fails with the server's own words.
+class _UnreadableShots extends FakeOnboardingRepository {
+  const _UnreadableShots();
+
+  @override
+  Future<String?> analyzeStyleScreenshots(List<PickedImage> images) async =>
+      'Failed to analyze style from screenshots';
+}
+
 class _Subscribed extends FakeOnboardingRepository {
   const _Subscribed();
 
@@ -561,6 +570,28 @@ void main() {
     ]);
     expect(state().answers.usedCvUpload, isTrue);
     expect(state().answers.cv?.headline, isNotNull);
+  });
+
+  testWidgets('a failed screenshot read quotes the server, as the web does', (
+    WidgetTester tester,
+  ) async {
+    await open(tester, onboarding: const _UnreadableShots());
+    await act(tester, () => chat().acknowledgeWelcome());
+    await act(tester, () => chat().connectLinkedin());
+    await act(tester, () => chat().saveBillingState('27'));
+    await act(tester, () => chat().startPlan());
+    await act(tester, () => chat().uploadCv());
+    await act(tester, () => chat().switchToScreenshots());
+    await act(tester, () => chat().pickScreenshots());
+    await act(tester, () => chat().analyseScreenshots());
+    expect(
+      state().messages.map((m) => m.text),
+      contains(
+        'Hmm, I had trouble reading those — Failed to analyze style from '
+        'screenshots. Want to write a quick sample instead?',
+      ),
+    );
+    expect(state().step, OnboardingStep.styleWrite);
   });
 
   testWidgets(

@@ -174,15 +174,19 @@ class _GoesOutState extends State<GoesOut> {
         ),
         if (custom && at != null) ...<Widget>[
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          // The web's two kit fields (`FIELD`, 48px): the date takes the
+          // room (min 170), the time beside it (min 130).
+          Row(
             children: <Widget>[
-              _SmallField(
-                label: 'Date',
-                value: fullPostTime(at).split(',').first,
-                onTap: _pickDate,
+              Expanded(
+                child: _SmallField(
+                  label: 'Date',
+                  value: fullPostTime(at).split(',').first,
+                  minWidth: 170,
+                  onTap: _pickDate,
+                ),
               ),
+              const SizedBox(width: 8),
               _SmallField(
                 label: 'Time',
                 value: clockTime(at),
@@ -250,16 +254,21 @@ class _SelectField extends StatelessWidget {
   }
 }
 
+/// The kit's field (the web's `FIELD` class — 20px corners, a white/40 edge
+/// that brightens to white/60 under a finger, white/6, 20px in, 16px text) at
+/// the web's 48px, opening the date or time picker.
 class _SmallField extends StatelessWidget {
   const _SmallField({
     required this.label,
     required this.value,
     required this.onTap,
+    this.minWidth = 130,
   });
 
   final String label;
   final String value;
   final VoidCallback onTap;
+  final double minWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -267,13 +276,15 @@ class _SmallField extends StatelessWidget {
       onTap: onTap,
       semanticLabel: '$label: $value',
       builder: (BuildContext context, bool pressed) => Container(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 130),
-        padding: const EdgeInsets.symmetric(horizontal: 18),
+        constraints: BoxConstraints(minHeight: 48, minWidth: minWidth),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         alignment: Alignment.centerLeft,
         decoration: BoxDecoration(
-          color: pressed ? LandingColors.ghostHover : LandingColors.glass,
+          color: LandingColors.glass,
           borderRadius: BorderRadius.circular(LandingSize.fieldRadius),
-          border: Border.all(color: LandingColors.fieldLine),
+          border: Border.all(
+            color: pressed ? const Color(0x99FFFFFF) : LandingColors.fieldLine,
+          ),
         ),
         child: Text(value, style: LandingType.body(16)),
       ),

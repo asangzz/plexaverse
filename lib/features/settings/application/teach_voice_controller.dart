@@ -134,21 +134,22 @@ class TeachVoiceController extends _$TeachVoiceController {
       badge: 'Uploaded',
     );
     state = state.copyWith(typing: true, sending: true);
-    String? read;
+    String? failed;
     try {
-      read = await ref
+      failed = await ref
           .read(onboardingRepositoryProvider)
           .analyzeStyleScreenshots(images);
     } on Object {
-      read = null;
+      failed = 'Analysis failed';
     }
     if (!ref.mounted) return;
     ref.invalidate(voiceSummaryProvider);
     state = state.copyWith(typing: false, sending: false);
-    if (read == null) {
+    if (failed != null) {
+      // The server's own reason, as the web says it (TeachVoiceChat.tsx).
       if (await _bot(
-        "Hmm, I couldn't read those — Analysis failed. Want to type a quick "
-        'sample instead?',
+        "Hmm, I couldn't read those — $failed. Want to type a quick sample "
+        'instead?',
       )) {
         _go(TeachVoiceStep.write);
       }

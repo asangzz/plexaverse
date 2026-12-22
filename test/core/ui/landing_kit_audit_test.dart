@@ -62,6 +62,25 @@ void main() {
       expect(find.text('Too short'), findsOneWidget);
     });
 
+    testWidgets('a link field turns off autocorrect and suggestions '
+        '(the web\'s spellCheck={false})', (WidgetTester t) async {
+      await t.pumpWidget(
+        _host(
+          const LandingField(
+            label: 'Link',
+            hideLabel: true,
+            autocorrect: false,
+            enableSuggestions: false,
+          ),
+        ),
+      );
+      final TextField f = t.widget<TextField>(find.byType(TextField));
+      expect(f.autocorrect, isFalse);
+      expect(f.enableSuggestions, isFalse);
+      await t.pumpWidget(_host(const LandingField(label: 'Name')));
+      expect(t.widget<TextField>(find.byType(TextField)).autocorrect, isTrue);
+    });
+
     testWidgets('a password keeps its eye', (WidgetTester t) async {
       await t.pumpWidget(
         _host(const LandingField(label: 'Password', obscure: true)),
@@ -204,7 +223,7 @@ void main() {
   });
 
   group('sheet', () {
-    testWidgets('the boards\' sheet: handle closes, action first', (
+    testWidgets('the web\'s sheet: a visible close X, action first', (
       WidgetTester t,
     ) async {
       bool? answer;
@@ -234,9 +253,14 @@ void main() {
       final double primaryY = t.getTopLeft(find.text('Stop autopay')).dy;
       final double ghostY = t.getTopLeft(find.text('Keep autopay')).dy;
       expect(primaryY, lessThan(ghostY));
-      // Board: padding-top 12, a 4px handle, 14px gap → the title at 30.
+      // The web's dialog.tsx header: pt-6 + the title block's pt-2 → 32,
+      // and the 44px glass close X at the right, pulled up 4px (-mt-1).
       final double sheetTop = t.getTopLeft(find.byType(LandingSheet)).dy;
-      expect(t.getTopLeft(find.text('Stop autopay?')).dy - sheetTop, 30);
+      expect(t.getTopLeft(find.text('Stop autopay?')).dy - sheetTop, 32);
+      final Finder close = find.byType(LandingIconButton);
+      expect(close, findsOneWidget);
+      expect(t.getSize(close), const Size(44, 44));
+      expect(t.getTopLeft(close).dy - sheetTop, 20);
       // The sheet's actions are the boards' 52px, sized or not.
       expect(
         t

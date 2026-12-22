@@ -810,10 +810,9 @@ class LevelSheetSkeleton extends StatelessWidget {
   );
 }
 
-/// A link field in the kit's field — 54px, 20px corners, a white/40 edge on
-/// white/6, the error under it — with what a URL needs and the kit's field
-/// does not offer: no autocorrect and no suggestion strip. The web's `field`
-/// with `type="url"`, `spellCheck={false}`.
+/// A link field: the kit's [LandingField] (the web's `field`) with
+/// `type="url"` and `spellCheck={false}` — no autocorrect, no suggestion
+/// strip — its label for screen readers only and its error under it.
 class LevelLinkField extends StatelessWidget {
   const LevelLinkField({
     required this.label,
@@ -836,66 +835,19 @@ class LevelLinkField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
 
   @override
-  Widget build(BuildContext context) {
-    final String? said = error;
-    final bool hasError = said != null && said.isNotEmpty;
-    OutlineInputBorder edge(Color c) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(LandingSize.fieldRadius),
-      borderSide: BorderSide(color: c),
-    );
-    final Color idle = hasError ? LandingColors.error : LandingColors.fieldLine;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Semantics(
-          label: label,
-          child: TextField(
-            controller: controller,
-            focusNode: focusNode,
-            keyboardType: TextInputType.url,
-            textInputAction: TextInputAction.send,
-            autofillHints: const <String>[AutofillHints.url],
-            autocorrect: false,
-            enableSuggestions: false,
-            onChanged: onChanged,
-            onSubmitted: onSubmitted,
-            cursorColor: LandingColors.white,
-            style: LandingType.body(16, height: 1.25),
-            decoration: InputDecoration(
-              isDense: true,
-              filled: true,
-              fillColor: LandingColors.glass,
-              hintText: placeholder,
-              hintMaxLines: 1,
-              hintStyle: LandingType.body(16, color: LandingColors.ink50),
-              constraints: const BoxConstraints(
-                minHeight: LandingSize.fieldHeight,
-              ),
-              contentPadding: const EdgeInsets.fromLTRB(20, 17, 20, 17),
-              border: edge(idle),
-              enabledBorder: edge(idle),
-              focusedBorder: edge(
-                hasError ? LandingColors.error : LandingColors.fieldFocus,
-              ),
-            ),
-          ),
-        ),
-        if (hasError) ...<Widget>[
-          const SizedBox(height: 6),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              said,
-              style: LandingType.body(
-                13,
-                height: 1.6,
-                color: LevelColors.wrongText,
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
+  Widget build(BuildContext context) => LandingField(
+    label: label,
+    hideLabel: true,
+    controller: controller,
+    placeholder: placeholder,
+    focusNode: focusNode,
+    error: error,
+    keyboardType: TextInputType.url,
+    textInputAction: TextInputAction.send,
+    autofillHints: const <String>[AutofillHints.url],
+    autocorrect: false,
+    enableSuggestions: false,
+    onChanged: onChanged,
+    onSubmitted: onSubmitted,
+  );
 }
