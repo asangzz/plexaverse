@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:plexaverse/features/planner/application/planner_controller.dart';
 import 'package:plexaverse/features/planner/data/planner_repositories.dart';
 import 'package:plexaverse/features/planner/domain/plan_slot.dart';
-import 'package:plexaverse/features/planner/domain/planner_repository.dart';
 import 'package:plexaverse/features/planner/domain/post_formats.dart';
 import 'package:plexaverse/features/planner/presentation/widgets/playbook_panels.dart';
 import 'package:plexaverse/features/settings/data/settings_repositories.dart';
