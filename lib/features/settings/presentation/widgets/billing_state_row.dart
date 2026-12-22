@@ -248,6 +248,9 @@ class _GstStateSheetState extends ConsumerState<GstStateSheet> {
                       return _GstStateRow(
                         label: gstStateLabel(o.code),
                         note: note,
+                        // The web prints the region's suggestion under the
+                        // name, and "Now" at the row's end.
+                        noteBelow: o.code != onRecord && note != null,
                         selected: o.code == value,
                         onTap: saving
                             ? null
@@ -283,10 +286,12 @@ class _GstStateRow extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.note,
+    this.noteBelow = false,
   });
 
   final String label;
   final String? note;
+  final bool noteBelow;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -325,16 +330,24 @@ class _GstStateRow extends StatelessWidget {
           child: Row(
             children: <Widget>[
               Expanded(
-                child: Text(
-                  label,
-                  style: LandingType.body(
-                    15,
-                    weight: FontWeight.w700,
-                    color: ink,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      label,
+                      style: LandingType.body(
+                        15,
+                        weight: FontWeight.w700,
+                        color: ink,
+                      ),
+                    ),
+                    if (note != null && noteBelow)
+                      Text(note!, style: LandingType.body(13, color: ink)),
+                  ],
                 ),
               ),
-              if (note != null) ...<Widget>[
+              if (note != null && !noteBelow) ...<Widget>[
                 const SizedBox(width: 8),
                 Text(
                   note!,

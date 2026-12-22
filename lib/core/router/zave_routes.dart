@@ -161,6 +161,12 @@ class ZaveRoutes {
   static String settingsPrivacyAt(String section) =>
       '$settingsPrivacy?section=$section';
 
+  /// Profile & voice, Posting or App opened at one of their sections — the
+  /// web's `/settings/profile#voice`, `/settings/posting#auto-post`,
+  /// `/settings/app#timezone` … — carried as `?section=`.
+  static String settingsAt(String screen, String section) =>
+      '$screen?section=$section';
+
   /// The signed-in Profile page — the dock's fifth section (the web's
   /// `/profile`, the LandingProfile board). Not the public page, which is
   /// `www.plexaverse.com/<handle>` on the web.

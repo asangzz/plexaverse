@@ -442,6 +442,11 @@ void main() {
         '/analytics',
         '/posts',
         '/schedule',
+        // Reserved on the web (RESERVED_HANDLES), so never someone's page.
+        '/write',
+        '/reach',
+        '/leaderboard',
+        '/plexaverse-team',
       ]) {
         expect(notificationCategory(route: route, title: 'x'), isNull);
       }

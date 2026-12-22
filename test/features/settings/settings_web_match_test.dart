@@ -38,6 +38,17 @@ Future<GoRouter> _pump(
     initialLocation: initial,
     routes: <RouteBase>[
       GoRoute(path: '/', builder: (_, _) => const SettingsPage()),
+      // Stand-ins that print where the home sent them.
+      for (final String path in <String>[
+        '/settings/profile',
+        '/settings/posting',
+        '/settings/app',
+      ])
+        GoRoute(
+          path: path,
+          builder: (_, GoRouterState state) =>
+              Scaffold(body: Text('at ${state.uri}')),
+        ),
       GoRoute(
         path: '/settings/privacy',
         builder: (_, GoRouterState state) =>
@@ -190,6 +201,25 @@ void main() {
     expect(find.text('Download your data'), findsOneWidget);
     // Nothing was downloaded on the way: the export sheet is not open.
     expect(find.text('Your data'), findsNothing);
+  });
+
+  testWidgets('the home\'s rows open their screen at the web\'s section '
+      '(#voice, #comment-topics, #timezone)', (WidgetTester tester) async {
+    final GoRouter router = await _pump(tester, '/');
+    for (final (String row, String at) in <(String, String)>[
+      ('Your voice', '/settings/profile?section=voice'),
+      ('Comment topics', '/settings/posting?section=comment-topics'),
+      ('Time zone', '/settings/app?section=timezone'),
+    ]) {
+      final Finder f = find.text(row);
+      await tester.ensureVisible(f);
+      await tester.pump();
+      await tester.tap(f);
+      await _settle(tester, 4);
+      expect(find.text('at $at'), findsOneWidget);
+      router.pop();
+      await _settle(tester);
+    }
   });
 
   testWidgets('App: Time zone only — no Daily mission time (the web dropped '

@@ -105,11 +105,21 @@ String? deviceTimeZone({
 }) {
   final String abbr = abbreviation.trim();
   if (abbr.isEmpty) return null;
+  // Read on every build of the App screen: the answer for "now" is kept,
+  // as the phone's zone rarely changes while the app runs.
+  final String key = '$abbr|${offset.inMinutes}';
+  if (at == null && _deviceZoneCache.containsKey(key)) {
+    return _deviceZoneCache[key];
+  }
   final List<String> fits = <String>[
     for (final String z in timeZoneChoices(''))
       if (!_isAlias(z) &&
           sameTimeZoneNow(z, abbreviation: abbr, offset: offset, at: at))
         z,
   ];
-  return fits.length == 1 ? fits.single : null;
+  final String? zone = fits.length == 1 ? fits.single : null;
+  if (at == null) _deviceZoneCache[key] = zone;
+  return zone;
 }
+
+final Map<String, String?> _deviceZoneCache = <String, String?>{};

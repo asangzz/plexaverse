@@ -253,6 +253,14 @@ NoticeTarget resolveNotificationLink(String? link, {String? title}) {
           }.contains(fragment)) {
         return NoticeInApp(ZaveRoutes.settingsPrivacyAt(fragment));
       }
+      // Profile & voice, Posting and App at a section (`#voice`,
+      // `#auto-post`, `#timezone` …); an id the screen lacks opens its top.
+      if ((screen == ZaveRoutes.settingsProfile ||
+              screen == ZaveRoutes.settingsPosting ||
+              screen == ZaveRoutes.settingsApp) &&
+          RegExp(r'^[a-z-]+$').hasMatch(fragment)) {
+        return NoticeInApp(ZaveRoutes.settingsAt(screen!, fragment));
+      }
       return NoticeInApp(screen ?? ZaveRoutes.settings);
     }
     return const NoticeInApp(ZaveRoutes.settings);

@@ -385,13 +385,46 @@ GoRouter appRouter(Ref ref) {
       _menuPage(ZaveRoutes.settings, const SettingsPage()),
       // Settings' screens at the web's addresses (nav.ts), so a notice's
       // /settings/billing#debit opens Plan & billing at the debit.
-      _menuPage(ZaveRoutes.settingsProfile, const SettingsProfilePage()),
+      GoRoute(
+        path: ZaveRoutes.settingsProfile,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CupertinoPage<void>(
+          key: state.pageKey,
+          child: MenuPageDock(
+            child: SettingsProfilePage(
+              section: state.uri.queryParameters['section'],
+            ),
+          ),
+        ),
+      ),
       _menuPage(
         ZaveRoutes.settingsPublicProfile,
         const SettingsPublicProfilePage(),
       ),
-      _menuPage(ZaveRoutes.settingsPosting, const SettingsPostingPage()),
-      _menuPage(ZaveRoutes.settingsApp, const SettingsAppPage()),
+      GoRoute(
+        path: ZaveRoutes.settingsPosting,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CupertinoPage<void>(
+          key: state.pageKey,
+          child: MenuPageDock(
+            child: SettingsPostingPage(
+              section: state.uri.queryParameters['section'],
+            ),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: ZaveRoutes.settingsApp,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CupertinoPage<void>(
+          key: state.pageKey,
+          child: MenuPageDock(
+            child: SettingsAppPage(
+              section: state.uri.queryParameters['section'],
+            ),
+          ),
+        ),
+      ),
       _menuPage(ZaveRoutes.settingsAccount, const SettingsAccountPage()),
       GoRoute(
         path: ZaveRoutes.settingsPrivacy,
