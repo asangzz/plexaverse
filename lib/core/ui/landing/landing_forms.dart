@@ -41,6 +41,8 @@ class LandingField extends StatefulWidget {
     this.autofocus = false,
     this.focusNode,
     this.textCapitalization = TextCapitalization.none,
+    this.autocorrect = true,
+    this.enableSuggestions = true,
     this.icon,
     this.suffix,
     this.height = LandingSize.fieldHeight,
@@ -75,6 +77,11 @@ class LandingField extends StatefulWidget {
   final bool autofocus;
   final FocusNode? focusNode;
   final TextCapitalization textCapitalization;
+
+  /// False for a link or a handle (the web's `spellCheck={false}`): no
+  /// autocorrect, and no suggestion strip.
+  final bool autocorrect;
+  final bool enableSuggestions;
 
   /// The board's 18px line icon inside the field's left edge (mail, lock,
   /// person, link …). Decorative: the label names the field.
@@ -132,6 +139,8 @@ class _LandingFieldState extends State<LandingField> {
       autofillHints: widget.autofillHints,
       inputFormatters: widget.inputFormatters,
       textCapitalization: widget.textCapitalization,
+      autocorrect: widget.autocorrect,
+      enableSuggestions: widget.enableSuggestions,
       minLines: widget.multiline ? widget.minLines : 1,
       maxLines: widget.multiline ? widget.maxLines : 1,
       maxLength: widget.maxLength,

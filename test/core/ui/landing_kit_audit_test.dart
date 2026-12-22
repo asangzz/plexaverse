@@ -62,6 +62,25 @@ void main() {
       expect(find.text('Too short'), findsOneWidget);
     });
 
+    testWidgets('a link field turns off autocorrect and suggestions '
+        '(the web\'s spellCheck={false})', (WidgetTester t) async {
+      await t.pumpWidget(
+        _host(
+          const LandingField(
+            label: 'Link',
+            hideLabel: true,
+            autocorrect: false,
+            enableSuggestions: false,
+          ),
+        ),
+      );
+      final TextField f = t.widget<TextField>(find.byType(TextField));
+      expect(f.autocorrect, isFalse);
+      expect(f.enableSuggestions, isFalse);
+      await t.pumpWidget(_host(const LandingField(label: 'Name')));
+      expect(t.widget<TextField>(find.byType(TextField)).autocorrect, isTrue);
+    });
+
     testWidgets('a password keeps its eye', (WidgetTester t) async {
       await t.pumpWidget(
         _host(const LandingField(label: 'Password', obscure: true)),
