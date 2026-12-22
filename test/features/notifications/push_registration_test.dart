@@ -51,14 +51,46 @@ void main() {
 
   group('PushRegistration', () {
     test(
-      'register() never asks the OS and sends nothing before permission',
+      'register() asks the OS itself when never asked, then sends the token',
       () async {
+        final ProviderContainer c = container();
+        await c.read(pushRegistrationProvider.notifier).register();
+        expect(await push.permission(), PushPermission.granted);
+        expect(repo.registered, <String>[NotificationsService.fakeToken]);
+      },
+    );
+
+    test(
+      'with the switch off, register() asks nothing and sends nothing',
+      () async {
+        await PushPreference.set(on: false);
         final ProviderContainer c = container();
         await c.read(pushRegistrationProvider.notifier).register();
         expect(repo.registered, isEmpty);
         expect(await push.permission(), PushPermission.notDetermined);
+        expect(await PushPreference.asked(), isFalse);
       },
     );
+
+    test(
+      'register() shows the OS prompt once per install, then never again',
+      () async {
+        final ProviderContainer c = container();
+        await c.read(pushRegistrationProvider.notifier).register();
+        expect(await PushPreference.asked(), isTrue);
+        expect(repo.registered, <String>[NotificationsService.fakeToken]);
+      },
+    );
+
+    test('already asked and not allowed: register() asks nothing', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        PushPreference.askedKey: true,
+      });
+      final ProviderContainer c = container();
+      await c.read(pushRegistrationProvider.notifier).register();
+      expect(repo.registered, isEmpty);
+      expect(await push.permission(), PushPermission.notDetermined);
+    });
 
     test(
       'enable() asks, then registers the token with platform + version',

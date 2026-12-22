@@ -15,6 +15,7 @@ import '../../../core/router/zave_routes.dart';
 import '../../../core/platform/link_opening.dart';
 import '../data/notification_repositories.dart';
 import '../presentation/notification_links.dart';
+import '../presentation/open_notice_route.dart';
 import 'notification_controllers.dart';
 
 part 'push_registration.g.dart';
@@ -37,6 +38,27 @@ class PushPreference {
     }
   }
 
+  /// The SharedPreferences key: this install has shown the OS prompt once.
+  static const String askedKey = 'plexa_push_asked';
+
+  static Future<bool> asked() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(askedKey) ?? false;
+    } on Object {
+      return true; // Unreadable: never risk asking on every launch.
+    }
+  }
+
+  static Future<void> markAsked() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(askedKey, true);
+    } on Object {
+      // Best-effort.
+    }
+  }
+
   static Future<void> set({required bool on}) async {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -55,11 +77,12 @@ class PushPreference {
 ///
 /// Called from the auth lifecycle:
 ///   - [register] at boot when a session is restored, and on every sign-in
-///     (`PlexaverseApp` listens to the auth gate). It never asks the OS: the
-///     token is sent only when this phone's switch is on AND notifications are
-///     already allowed. Taps are routed whether or not push is on.
+///     (`PlexaverseApp` listens to the auth gate). While this phone's switch
+///     is on and the OS has never asked, it shows the OS prompt itself (owner,
+///     22 Dec 2026 — no trip to Settings); the token is sent once allowed.
+///     Taps are routed whether or not push is on.
 ///   - [enable] / [disable] — the Settings switch and the inbox's "Get instant
-///     alerts" card. [enable] is the only place the OS prompt is shown.
+///     alerts" card; [enable] also asks again where the OS still allows it.
 ///   - [unregister] at the *start* of sign-out, before the session is
 ///     cleared (the DELETE needs the access token).
 ///
@@ -93,7 +116,21 @@ class PushRegistration extends _$PushRegistration {
       final NotificationsService push = ref.read(notificationsServiceProvider);
       _listenForTaps(push);
       if (!await PushPreference.isOn()) return;
-      if (await push.permission() != PushPermission.granted) return;
+      // Owner, 22 Dec 2026: a signed-in learner is asked by the OS itself,
+      // without a trip to Settings — ONCE per install. The phone remembers it
+      // asked (PushPreference.asked), because Android never reports "not
+      // asked yet": firebase_messaging reads every ungranted Android phone as
+      // denied. After the one ask, only the Settings switch asks again.
+      PushPermission permission = await push.permission();
+      if (permission != PushPermission.granted &&
+          permission != PushPermission.unavailable &&
+          !await PushPreference.asked()) {
+        await PushPreference.markAsked();
+        permission = await push.requestPermission()
+            ? PushPermission.granted
+            : PushPermission.denied;
+      }
+      if (permission != PushPermission.granted) return;
       await _sendToken(push);
     } on Object catch (error, stack) {
       // No Firebase config, a network blip or NOT_READY — push is simply off
@@ -252,7 +289,7 @@ class PushRegistration extends _$PushRegistration {
         title: message.title,
       )) {
         case NoticeInApp(:final String route):
-          unawaited(router.push<void>(route));
+          openNoticeRoute(router, route);
         case NoticeOnWeb(:final String url):
           unawaited(ref.read(linkOpeningProvider).open(url));
         case NoticeNowhere():
