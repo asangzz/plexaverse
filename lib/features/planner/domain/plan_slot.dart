@@ -247,8 +247,8 @@ abstract class PlanSlot with _$PlanSlot {
   /// Nothing written yet: a news pick or a search can still change the post.
   bool get isOpen => status == SlotStatus.planned && !hasPost;
 
-  /// A day planned from the idea pool, written as a SLAY post. The web's
-  /// `isSlayDay`.
+  /// A day planned from the idea pool: the user's own story in SLAY, or a
+  /// post for the reader ([isForReaders]). The web's `isSlayDay`.
   bool get isSlay => writtenAs == 'slay';
 
   /// Where a SLAY day's idea comes from — one of the web's `IdeaSource`
@@ -256,7 +256,11 @@ abstract class PlanSlot with _$PlanSlot {
   /// know). The web's `readSlotIdea(slot.idea)?.source`.
   String? get ideaSource {
     final Map<String, dynamic>? idea = rawIdea;
-    if (idea == null || idea['key'] is! String) return null;
+    final Object? key = idea?['key'];
+    if (idea == null || key is! String) return null;
+    // An audience bank topic is known by its key: the server sends its day
+    // under a source older builds know (`slotsForShippedApps`).
+    if (key.startsWith('bank:')) return 'audience_bank';
     final Object? source = idea['source'];
     return source is String && ideaSources.contains(source) ? source : null;
   }
@@ -268,8 +272,14 @@ abstract class PlanSlot with _$PlanSlot {
     return label is String && label.trim().isNotEmpty ? label.trim() : null;
   }
 
+  /// A pool day written for the reader: a bank topic, or one from the user's
+  /// field and experience. The web's `isReaderDay`.
+  bool get isForReaders =>
+      isSlay && ideaSource != 'story_this_week' && ideaSource != 'story_bank';
+
   /// The web's `IDEA_SOURCES`.
   static const List<String> ideaSources = <String>[
+    'audience_bank',
     'story_this_week',
     'story_bank',
     'experience',

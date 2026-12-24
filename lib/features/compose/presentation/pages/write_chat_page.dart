@@ -20,7 +20,7 @@ import '../widgets/write_chat_widgets.dart';
 import '../widgets/write_states.dart';
 
 /// Write a post, as one chat with Plexa — the web's `WriteChat.tsx` (the
-/// LandingChatWrite boards): topic → shape → SLAY draft → image → time →
+/// LandingChatWrite boards): topic → shape → draft → image → time →
 /// LinkedIn preview + first comment → Approve.
 ///
 /// `/create` for a personal account; `?week=&day=[&season=]` opens on that
@@ -276,8 +276,8 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
       return <Widget>[
         PlexaLine(
           q != null
-              ? 'What do you want to post about? Pick one of these from your own stories and posts.\n\nOr tell me something new: $q'
-              : 'What do you want to post about? Pick one of these from your own stories and posts, or tell me something new.',
+              ? 'What do you want to post about? Pick one of these.\n\nOr tell me something new: $q'
+              : 'What do you want to post about? Pick one of these, or tell me something new.',
         ),
         if (topicOpen) TopicList(ideas: list, onPick: _chat.pickIdea),
       ];
@@ -431,10 +431,12 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
     // 3. Writing, the question, the draft.
     if (busyWriting) {
       out.add(
-        const PlexaSays(
+        PlexaSays(
           children: <Widget>[
             PlexaLine(
-              'Writing your post in SLAY: story, lesson, one step, your question…',
+              s.topicIdea?.source == IdeaSource.audienceBank
+                  ? 'Writing it for your readers: their problem, what helps, one step, a question…'
+                  : 'Writing your post: the point, one step, a question for your readers…',
               busy: true,
             ),
           ],
@@ -468,6 +470,7 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
             ),
             DraftCard(
               content: s.content,
+              style: s.draft?.style ?? PostStyle.slay,
               changes: s.editing ? const <ChangedSpan>[] : s.changes,
               editing: s.editing && s.step == ChatStep.draft,
               editController: _edit,
@@ -607,6 +610,7 @@ class _WriteChatPageState extends ConsumerState<WriteChatPage> {
               image: uri == null
                   ? null
                   : ComposeImage(dataUri: uri, aiGenerated: false),
+              imageLabel: s.image is ChatCardImage ? 'Card' : null,
             ),
             FirstCommentCard(
               controller: _comment,

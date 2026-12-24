@@ -65,6 +65,10 @@ class NetworkConfig {
     '/contest/tasks/comment',
     '/contest/tasks/connect',
     '/placement/writing',
+    // The chat Write: the draft (75 s for its first writer alone), a rewrite,
+    // the shape and the card, and reading a stolen post's shape.
+    '/write/',
+    '/structures/steal',
   ];
 
   /// Whether [path] is served by a model call and so needs

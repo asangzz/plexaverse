@@ -16,6 +16,7 @@ class LinkedInPreview extends StatefulWidget {
     this.headline,
     this.avatarUrl,
     this.image,
+    this.imageLabel,
     super.key,
   });
 
@@ -26,6 +27,9 @@ class LinkedInPreview extends StatefulWidget {
   final String? headline;
   final String? avatarUrl;
   final ComposeImage? image;
+
+  /// What the image is ("Card"), when its flags do not say.
+  final String? imageLabel;
 
   @override
   State<LinkedInPreview> createState() => _LinkedInPreviewState();
@@ -171,8 +175,10 @@ class _LinkedInPreviewState extends State<LinkedInPreview> {
                     fit: StackFit.expand,
                     children: <Widget>[
                       ComposeImageView(image: image),
+                      // Bottom right, as on the web: a poster's bottom left
+                      // is its author.
                       Positioned(
-                        left: 12,
+                        right: 12,
                         bottom: 12,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -184,7 +190,7 @@ class _LinkedInPreviewState extends State<LinkedInPreview> {
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            '${image.aiGenerated ? 'Poster' : 'Your photo'} · 4:5',
+                            '${widget.imageLabel ?? (image.aiGenerated ? 'Poster' : 'Your photo')} · 4:5',
                             style: LandingType.mono(
                               13,
                               color: LandingColors.ink88,

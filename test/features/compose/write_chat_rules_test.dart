@@ -28,6 +28,63 @@ void main() {
     });
   });
 
+  group('a post for the reader (lib/audience-brief.ts audienceParts)', () {
+    const String post =
+        'Ten apps. One login. None saw your password.\n\n'
+        'So what did they see?\n\n'
+        'A signed message that says who you are.\n\n'
+        'Open one app and look for “Sign in with”.\n\n'
+        'Which login would you least like to lose?';
+
+    test('a full one has all four, under their own names', () {
+      expect(audienceParts(post), <String, bool>{
+        'problem': true,
+        'useful': true,
+        'step': true,
+        'question': true,
+      });
+      expect(
+        draftTags(
+          post,
+          PostStyle.audience,
+        ).map(((SlayStep, bool) t) => t.$1.name),
+        <String>['Problem', 'Useful', 'Step', 'Question'],
+      );
+      expect(
+        draftTags(post, PostStyle.slay).map(((SlayStep, bool) t) => t.$1.name),
+        <String>['Story', 'Lesson', 'Actionable', 'You'],
+      );
+    });
+
+    test('opening on the author is not the reader’s problem; “I/O” is', () {
+      for (final String mine in <String>['I built one.', 'We’ve one rule.']) {
+        expect(audienceParts('$mine\n$post')['problem'], isFalse);
+      }
+      expect(audienceParts('I/O is slow.\n$post')['problem'], isTrue);
+      expect(audienceParts('')['problem'], isFalse);
+    });
+  });
+
+  test('the planner day a post is saved on', () {
+    const Map<String, dynamic> day = <String, dynamic>{
+      'weekNumber': 5,
+      'dayIndex': 0,
+    };
+    // From their field: no idea, so the day drops the topic it was planned with.
+    expect(
+      planSlotOf(
+        day,
+        const WriteDraft(content: 'x', style: PostStyle.audience),
+      ),
+      day,
+    );
+    expect(
+      (planSlotOf(day, const WriteDraft(content: 'x'))['idea']!
+          as Map<String, dynamic>)['label'],
+      'Your story',
+    );
+  });
+
   test('changed spans are marked and clipped, never thrown on', () {
     final List<Segment> s = highlightSegments(
       'Hello world',
@@ -152,6 +209,31 @@ void main() {
     );
   });
 
+  test('a day with no topic is written for the reader', () {
+    expect(
+      planLine(const WritePlannedDay(weekday: 'Friday')),
+      'For Friday I’d write something useful to your readers, from your field and experience. Shall I, or would you like a different topic?',
+    );
+  });
+
+  test('a bank topic is known by its key, whatever source it comes under', () {
+    for (final String source in <String>[
+      'audience_bank',
+      'structure',
+      'story_bank',
+    ]) {
+      expect(
+        WriteIdea.fromJson(<String, dynamic>{
+          'key': 'bank:t1',
+          'source': source,
+          'label': 'T',
+        }).source,
+        IdeaSource.audienceBank,
+      );
+    }
+    expect(IdeaSource.audienceBank.label, 'For your readers');
+  });
+
   test('models read the twins leniently', () {
     final WriteIdeas ideas = WriteIdeas.fromJson(<String, dynamic>{
       'ideas': <Object?>[
@@ -179,6 +261,12 @@ void main() {
     });
     expect((d as DraftWritten).draft.substanceIds, <String>['s1']);
     expect(d.draft.structureLabel, 'X');
+    expect(d.draft.style, isNull, reason: 'a server that sends none');
+    // …is not one that said "their own story": the day keeps its topic.
+    expect(
+      planSlotOf(<String, dynamic>{'weekNumber': 1}, d.draft),
+      hasLength(1),
+    );
 
     final RewriteResult r = RewriteResult.fromJson(<String, dynamic>{
       'content': 'abc',

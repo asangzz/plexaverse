@@ -129,6 +129,7 @@ class ApiWriteChatRepository implements WriteChatRepository {
     required String instruction,
     String? ideaKey,
     String? notes,
+    PostStyle? style,
   }) => _guard(() async {
     final Response<Map<String, dynamic>> r = await _client
         .post<Map<String, dynamic>>(
@@ -138,6 +139,7 @@ class ApiWriteChatRepository implements WriteChatRepository {
             'instruction': instruction,
             'ideaKey': ?ideaKey,
             'notes': ?notes,
+            'style': ?style?.name,
           },
         );
     return RewriteResult.fromJson(_body(r, 'write/rewrite'));
@@ -147,6 +149,7 @@ class ApiWriteChatRepository implements WriteChatRepository {
   Future<String> makeCard({
     required String content,
     String? title,
+    String? ideaKey,
     int variant = 0,
   }) => _guard(() async {
     final Response<Map<String, dynamic>> r = await _client
@@ -155,6 +158,7 @@ class ApiWriteChatRepository implements WriteChatRepository {
           data: <String, dynamic>{
             'content': content,
             'title': ?title,
+            'ideaKey': ?ideaKey,
             if (variant > 0) 'variant': variant,
           },
         );
@@ -242,6 +246,7 @@ class ApiWriteChatRepository implements WriteChatRepository {
             'imageThumbUrl': ?post.imageThumbUrl,
             'scheduledFor': ?post.scheduledFor,
             'substanceIds': post.substanceIds,
+            'ideaKey': ?post.ideaKey,
             'aiWritten': post.aiWritten,
             if (post.aiEdited) 'aiEdited': true,
             'planSlot': ?post.planSlot,
@@ -306,6 +311,15 @@ class FakeWriteChatRepository implements WriteChatRepository {
     ),
   ];
 
+  /// A topic for the reader: written at once, with no shape to pick.
+  static const WriteIdea _sampleTopic = WriteIdea(
+    key: 'bank:sample-topic',
+    source: IdeaSource.audienceBank,
+    label: 'Sample topic: when a chart needs no legend',
+    proof: 'Sample: people who read more charts than they make',
+    steps: <String>['The problem', 'What helps', 'One step', 'A question'],
+  );
+
   @override
   Future<WriteIdeas> fetchIdeas(WriteDayRef? day) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -317,6 +331,7 @@ class FakeWriteChatRepository implements WriteChatRepository {
     );
     return WriteIdeas(
       ideas: const <WriteIdea>[
+        _sampleTopic,
         sample,
         WriteIdea(
           key: 'experience:sample',
@@ -350,6 +365,13 @@ class FakeWriteChatRepository implements WriteChatRepository {
     );
   }
 
+  static const String _sampleTopicText =
+      'Sample post: your chart has five colours and one legend.\n\n'
+      'Every colour sends the reader away from the line and back again.\n\n'
+      'Names at the end of each line answer that in one look.\n\n'
+      'Open your last chart and write each name beside its line.\n\n'
+      'Which chart do you still have to explain out loud?';
+
   static const String _sampleText =
       'Sample post: our weekly report took 40 seconds to load last month.\n\n'
       'The lesson: how fast a report opens is part of what it says.\n\n'
@@ -364,6 +386,16 @@ class FakeWriteChatRepository implements WriteChatRepository {
     WriteDayRef? day,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (ideaKey == _sampleTopic.key) {
+      return const DraftWritten(
+        WriteDraft(
+          content: _sampleTopicText,
+          style: PostStyle.audience,
+          posterTitle: 'SAMPLE: NO LEGEND',
+          idea: _sampleTopic,
+        ),
+      );
+    }
     return const DraftWritten(
       WriteDraft(
         content: _sampleText,
@@ -380,6 +412,7 @@ class FakeWriteChatRepository implements WriteChatRepository {
     required String instruction,
     String? ideaKey,
     String? notes,
+    PostStyle? style,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 700));
     const String opening = 'Sample rewrite: ';
@@ -393,6 +426,7 @@ class FakeWriteChatRepository implements WriteChatRepository {
   Future<String> makeCard({
     required String content,
     String? title,
+    String? ideaKey,
     int variant = 0,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));

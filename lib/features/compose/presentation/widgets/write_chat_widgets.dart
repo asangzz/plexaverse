@@ -208,6 +208,17 @@ class TopicList extends StatelessWidget {
                             ),
                           ),
                         ],
+                        if (idea.steps.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 4),
+                          Text(
+                            idea.steps.join(' → '),
+                            style: LandingType.body(
+                              13,
+                              lineHeight: 19,
+                              color: LandingColors.ink62,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -262,7 +273,7 @@ class PlanChoiceCard extends StatelessWidget {
         _PlanRow(
           glyph: LandingIcons.search,
           title: 'Pick another topic',
-          sub: 'From your stories, or tell Plexa something new',
+          sub: 'From your list, or tell Plexa something new',
           onTap: disabled ? null : onOther,
         ),
       ],
@@ -915,7 +926,7 @@ class _StealPanelState extends State<_StealPanel> {
 
 // ─── The draft ─────────────────────────────────────────────────────────────
 
-/// The post, its SLAY tags, Plexa's changes marked; edit it by hand.
+/// The post, its four tags, Plexa's changes marked; edit it by hand.
 class DraftCard extends StatelessWidget {
   const DraftCard({
     required this.content,
@@ -925,12 +936,14 @@ class DraftCard extends StatelessWidget {
     required this.onEdit,
     required this.onChanged,
     required this.onDoneEditing,
+    this.style = PostStyle.slay,
     this.writtenFrom,
     this.busy = false,
     super.key,
   });
 
   final String content;
+  final PostStyle style;
   final List<ChangedSpan> changes;
   final bool editing;
   final TextEditingController editController;
@@ -942,7 +955,6 @@ class DraftCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Map<String, bool> parts = localSlay(content);
     final List<Segment> segments = highlightSegments(content, changes);
     final bool marked = segments.any((Segment s) => s.changed);
     return LandingPanel(
@@ -965,8 +977,8 @@ class DraftCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: <Widget>[
-              for (final SlayStep s in slaySteps)
-                _SlayTag(step: s, ok: parts[s.key] ?? false),
+              for (final (SlayStep s, bool ok) in draftTags(content, style))
+                _SlayTag(step: s, ok: ok),
             ],
           ),
           const SizedBox(height: 14),

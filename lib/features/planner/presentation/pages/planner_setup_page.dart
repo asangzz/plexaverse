@@ -23,7 +23,7 @@ import '../../domain/plan_slot.dart';
 import '../../domain/planner_repository.dart';
 import '../../domain/post_formats.dart';
 import '../month/month_model.dart'
-    show ideaSourceChip, slotImageKindOf, timeLabel;
+    show ideaSourceChip, isStoryDay, slotImageKindOf, timeLabel;
 import '../../domain/poster_styles.dart' show resolvePosterStyle;
 import '../widgets/playbook_panels.dart' show PosterStyleChoice, TickBox;
 
@@ -224,7 +224,7 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
       ref.watch(preferencesControllerProvider).value?.preferredTime,
     );
     final String eyebrow =
-        '$weekday · ${slot.isSlay ? 'SLAY post' : 'Post'} · $time';
+        '$weekday · ${slot.isSlay && !slot.isForReaders ? 'SLAY post' : 'Post'} · $time';
     final bool hasImageStep = daySteps.any(
       (SetupStep s) => s.kind == SetupStepKind.image,
     );
@@ -379,7 +379,10 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
       source = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('No story this week', style: label),
+          Text(
+            isStoryDay(slot, day) ? 'No story this week' : 'From your field',
+            style: label,
+          ),
           const SizedBox(height: 6),
           Text(
             'Plexa writes $weekday’s post from your field and experience',
@@ -387,9 +390,10 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            'In a proven structure${shape == null ? '' : ' ($shape)'}, from '
-            'what you know. Nothing is made up. Have something from this '
-            'week? Tell Plexa in Write for a stronger post.',
+            'Something useful to your readers, in a proven '
+            'structure${shape == null ? '' : ' ($shape)'}. Nothing is made '
+            'up. Have something from this week? Tell Plexa in Write for a '
+            'stronger post.',
             style: sub,
           ),
         ],
@@ -414,8 +418,7 @@ class _PlannerSetupPageState extends ConsumerState<PlannerSetupPage> {
             slot.isSlay
                 ? '${chip ?? 'Your own material'}'
                       '${shape == null ? '' : ' · shape: $shape'}'
-                      ' · written in SLAY: your story, its lesson, one step '
-                      'to take, a question for your readers'
+                      ' · ${slot.isForReaders ? 'their problem, what helps, one step to take, a question' : 'written in SLAY: your story, its lesson, one step to take, a question for your readers'}'
                 : slot.isNewShape
                 ? 'This week’s plan · written in your voice from your own '
                       'experience'

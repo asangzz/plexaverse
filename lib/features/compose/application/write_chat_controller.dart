@@ -172,6 +172,10 @@ class WriteChatState {
     final String? shape = structureName ?? draft?.structureLabel;
     final String tail = shape != null ? ' · shape: $shape' : '';
     if (topicIdea != null) return '“${topicIdea!.label}”$tail';
+    // "Nothing happened this week": Plexa took a topic, and names it.
+    if (topicText != null && draft?.idea != null) {
+      return '“${draft!.idea!.label}”$tail';
+    }
     if (topicText != null) return 'your words$tail';
     return null;
   }
@@ -264,7 +268,11 @@ class WriteChatController extends Notifier<WriteChatState> {
   }
 
   Future<void> _loadStructures() async {
-    if (state.structures != null || state.structuresLoading) return;
+    // An empty list is a read that failed: ask again.
+    if ((state.structures?.all.isNotEmpty ?? false) ||
+        state.structuresLoading) {
+      return;
+    }
     _set((WriteChatState s) => s.structuresLoading = true);
     try {
       final WriteStructures list = await _repo.fetchStructures();
@@ -289,8 +297,10 @@ class WriteChatController extends Notifier<WriteChatState> {
       s.topicIdea = idea;
       s.topicText = null;
     });
-    // "Another post like your best one" carries its own shape: write it now.
-    if (idea.source == IdeaSource.bestPost) {
+    // "Another post like your best one" and a topic for the readers carry
+    // their own shape: write it now.
+    if (idea.source == IdeaSource.bestPost ||
+        idea.source == IdeaSource.audienceBank) {
       write(structureId: null, clearStructure: true);
       return;
     }
@@ -467,7 +477,7 @@ class WriteChatController extends Notifier<WriteChatState> {
 
   // ── Writing ──────────────────────────────────────────────────────────────
 
-  /// The SLAY draft. A failure is never counted, and goes back to the draft
+  /// The draft. A failure is never counted, and goes back to the draft
   /// it already had, else the shape step, else the topic.
   Future<void> write({
     String? structureId,
@@ -536,6 +546,8 @@ class WriteChatController extends Notifier<WriteChatState> {
         }
         s.step = back;
       });
+      // A topic written at once never opened the shapes: they are offered now.
+      if (back == ChatStep.structure && day == null) _loadStructures();
     }
   }
 
@@ -590,8 +602,9 @@ class WriteChatController extends Notifier<WriteChatState> {
       final RewriteResult r = await _repo.rewrite(
         text: state.content,
         instruction: instruction,
-        ideaKey: state.topicIdea?.key,
+        ideaKey: state.draft?.idea?.key ?? state.topicIdea?.key,
         notes: state.notes.isEmpty ? null : state.notes,
+        style: state.draft?.style,
       );
       if (!ref.mounted) return;
       final String commentNote =
@@ -603,7 +616,7 @@ class WriteChatController extends Notifier<WriteChatState> {
         s.rewriting = false;
         s.content = r.content;
         s.changes = r.changes;
-        s.draft = s.draft?.withContent(r.content);
+        s.draft = s.draft?.withContent(r.content, style: r.style);
         s.aiBaseline = r.content;
         s.turns = <ChatTurn>[
           ...s.turns,
@@ -682,6 +695,7 @@ class WriteChatController extends Notifier<WriteChatState> {
       final String uri = await _repo.makeCard(
         content: content,
         title: state.draft?.posterTitle,
+        ideaKey: state.draft?.idea?.key,
         variant: variant,
       );
       if (!ref.mounted) return;
@@ -829,15 +843,10 @@ class WriteChatController extends Notifier<WriteChatState> {
           imageThumbUrl: thumb,
           scheduledFor: approve ? time!.at : null,
           substanceIds: state.draft?.substanceIds ?? const <String>[],
+          ideaKey: state.draft?.idea?.key,
           aiWritten: marker.aiWritten,
           aiEdited: marker.aiEdited,
-          planSlot: d == null
-              ? null
-              : <String, dynamic>{
-                  ...d.toJson(),
-                  if (state.draft?.idea != null)
-                    'idea': state.draft!.idea!.toPlanSlotIdea(),
-                },
+          planSlot: d == null ? null : planSlotOf(d.toJson(), state.draft),
         ),
       );
       bool commentSaved = true;
@@ -876,19 +885,16 @@ class WriteChatController extends Notifier<WriteChatState> {
     }
   }
 
-  /// "Write another": back to an empty chat on the same day.
+  /// "Write another": back to an empty chat on the same day, with a fresh
+  /// list — the topic just saved is used up.
   void restart() {
     _generation += 1;
     _lastCard = null;
     _cardVariant = 0;
     _autoCardFor = null;
-    final WriteIdeas? ideas = state.ideas;
     final WriteStructures? structures = state.structures;
-    state = WriteChatState()
-      ..ideas = ideas
-      ..ideasLoading = false
-      ..structures = structures;
-    if (ideas == null) loadIdeas();
+    state = WriteChatState()..structures = structures;
+    loadIdeas();
   }
 }
 

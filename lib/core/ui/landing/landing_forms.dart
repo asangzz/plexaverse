@@ -62,7 +62,8 @@ class LandingField extends StatefulWidget {
   /// A password: drawn with the kit's show / hide eye.
   final bool obscure;
 
-  /// A text area (at least 120px, grows).
+  /// A text area (at least 120px, grows; one that starts at one line starts
+  /// at the field's height).
   final bool multiline;
   final int minLines;
   final int? maxLines;
@@ -155,7 +156,7 @@ class _LandingFieldState extends State<LandingField> {
         hintText: widget.placeholder,
         hintStyle: LandingType.body(16, color: LandingColors.ink50),
         counterText: '',
-        constraints: widget.multiline
+        constraints: widget.multiline && widget.minLines > 1
             ? const BoxConstraints(minHeight: 120)
             : BoxConstraints(minHeight: widget.height),
         contentPadding: EdgeInsets.fromLTRB(

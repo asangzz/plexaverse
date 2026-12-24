@@ -72,11 +72,14 @@ void main() {
       expect(find.text('Write a post'), findsOneWidget);
       expect(
         find.text(
-          'What do you want to post about? Pick one of these from your own stories and posts, or tell me something new.',
+          'What do you want to post about? Pick one of these, or tell me something new.',
         ),
         findsOneWidget,
       );
       expect(find.text('Or tell Plexa what happened…'), findsWidgets);
+      // The box is as tall as its words, level with its Send button (two
+      // lines here: the test font is wide) — not a 120px text area.
+      expect(tester.getSize(find.byType(TextField)).height, lessThan(100));
 
       await tester.tap(find.text('Sample story: a slow report you made fast'));
       await _settle(tester, 800);
@@ -119,7 +122,7 @@ void main() {
       await tester.pump();
       expect(
         find.text(
-          'Writing your post in SLAY: story, lesson, one step, your question…',
+          'Writing your post: the point, one step, a question for your readers…',
         ),
         findsOneWidget,
       );
@@ -144,6 +147,7 @@ void main() {
       await tester.tap(find.text('Use this time'));
       await _settle(tester, 400);
       expect(find.text('First comment'), findsOneWidget);
+      expect(find.text('Card · 4:5'), findsOneWidget);
       expect(
         find.textContaining('/ 1250 · no links or hashtags'),
         findsOneWidget,
@@ -160,6 +164,38 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('a topic for the readers is written at once, with its own tags', (
+    WidgetTester tester,
+  ) async {
+    await _pump(tester, const WriteChatPage());
+    expect(find.text('For your readers'), findsOneWidget);
+    // Written at once, so its row says what the post will be made of.
+    expect(
+      find.text('The problem → What helps → One step → A question'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Sample topic: when a chart needs no legend'));
+    await tester.pump();
+    expect(
+      find.text(
+        'Writing it for your readers: their problem, what helps, one step, a question…',
+      ),
+      findsOneWidget,
+    );
+    await _settle(tester, 1200);
+    expect(find.text('Recommended for this post'), findsNothing);
+    for (final String tag in <String>[
+      'Problem',
+      'Useful',
+      'Step',
+      'Question',
+    ]) {
+      expect(find.text(tag), findsOneWidget);
+    }
+    expect(find.text('Lesson'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('a planner day opens on its plan and skips the shape', (
     WidgetTester tester,

@@ -46,12 +46,15 @@ abstract class WriteChatRepository {
     required String instruction,
     String? ideaKey,
     String? notes,
+    PostStyle? style,
   });
 
-  /// The designed card, as a `data:image/jpeg;base64,…` URI. Free.
+  /// The designed card, as a `data:image/jpeg;base64,…` URI. Free. A bank
+  /// topic ([ideaKey]) has its own poster, which comes first.
   Future<String> makeCard({
     required String content,
     String? title,
+    String? ideaKey,
     int variant = 0,
   });
 

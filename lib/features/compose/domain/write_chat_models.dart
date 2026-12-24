@@ -16,6 +16,8 @@ List<String> _strings(Object? v) => v is List
 
 /// Where an idea comes from — the card's kicker (`IDEA_SOURCE_LABEL`).
 enum IdeaSource {
+  /// A topic that helps the reader, with its own poster (24 Dec 2026).
+  audienceBank('audience_bank', 'For your readers'),
   storyThisWeek('story_this_week', 'Your story this week'),
   storyBank('story_bank', 'From your Substance Bank'),
   experience('experience', 'From your experience'),
@@ -30,6 +32,28 @@ enum IdeaSource {
     (IdeaSource s) => s.wire == v,
     orElse: () => IdeaSource.storyBank,
   );
+
+  /// The source of an idea on the wire. The key decides for a bank topic: the
+  /// planner sends its day under a source older builds know (the web's
+  /// `slotsForShippedApps`).
+  static IdeaSource of(Object? key, Object? source) =>
+      isBankKey(key) ? IdeaSource.audienceBank : parse(source);
+}
+
+/// Whether an idea's key is an audience bank topic's (`bank:<id>`).
+bool isBankKey(Object? key) => key is String && key.startsWith('bank:');
+
+/// How a post is written: for the reader, or the user's own story in SLAY
+/// (the web's `PostStyle`, lib/audience-brief.ts).
+enum PostStyle {
+  slay,
+  audience;
+
+  static PostStyle? parse(Object? v) => switch (v) {
+    'audience' => PostStyle.audience,
+    'slay' => PostStyle.slay,
+    _ => null,
+  };
 }
 
 /// One topic from the idea pool.
@@ -44,7 +68,7 @@ class WriteIdea {
 
   factory WriteIdea.fromJson(Map<String, dynamic> j) => WriteIdea(
     key: _str(j['key']),
-    source: IdeaSource.parse(j['source']),
+    source: IdeaSource.of(j['key'], j['source']),
     label: _str(j['label']),
     proof: _str(j['proof']),
     steps: _strings(j['steps']),
@@ -270,10 +294,11 @@ class ShapePick {
   final String reason;
 }
 
-/// A SLAY draft — `POST /write/draft` (kind 'draft').
+/// A draft — `POST /write/draft` (kind 'draft').
 class WriteDraft {
   const WriteDraft({
     required this.content,
+    this.style = PostStyle.slay,
     this.posterTitle,
     this.firstComment,
     this.idea,
@@ -283,6 +308,7 @@ class WriteDraft {
 
   factory WriteDraft.fromJson(Map<String, dynamic> j) => WriteDraft(
     content: _str(j['content']),
+    style: PostStyle.parse(j['style']),
     posterTitle: _strOrNull(j['posterTitle']),
     firstComment: _strOrNull(j['firstComment']),
     idea: WriteIdea.read(j['idea']),
@@ -291,14 +317,19 @@ class WriteDraft {
   );
 
   final String content;
+
+  /// Which four tags the draft shows (SLAY's when null), and how a rewrite
+  /// keeps writing it. Null when the server did not say.
+  final PostStyle? style;
   final String? posterTitle;
   final String? firstComment;
   final WriteIdea? idea;
   final String? structureLabel;
   final List<String> substanceIds;
 
-  WriteDraft withContent(String text) => WriteDraft(
+  WriteDraft withContent(String text, {PostStyle? style}) => WriteDraft(
     content: text,
+    style: style ?? this.style,
     posterTitle: posterTitle,
     firstComment: firstComment,
     idea: idea,
@@ -339,6 +370,7 @@ class RewriteResult {
   const RewriteResult({
     required this.content,
     this.changes = const <ChangedSpan>[],
+    this.style,
   });
 
   factory RewriteResult.fromJson(Map<String, dynamic> j) => RewriteResult(
@@ -351,10 +383,14 @@ class RewriteResult {
               ChangedSpan(c['start'] as int, c['end'] as int),
         )
         .toList(growable: false),
+    style: PostStyle.parse(j['style']),
   );
 
   final String content;
   final List<ChangedSpan> changes;
+
+  /// Null when the server did not say: the draft keeps its own.
+  final PostStyle? style;
 }
 
 /// One of the three times — `GET /write/timing`.
@@ -468,6 +504,7 @@ class ChatPostToSave {
     this.imageThumbUrl,
     this.scheduledFor,
     this.substanceIds = const <String>[],
+    this.ideaKey,
     this.aiWritten = true,
     this.aiEdited = false,
     this.planSlot,
@@ -483,6 +520,9 @@ class ChatPostToSave {
   final String? imageThumbUrl;
   final String? scheduledFor;
   final List<String> substanceIds;
+
+  /// The topic it was written from: a bank topic is not offered again.
+  final String? ideaKey;
   final bool aiWritten;
   final bool aiEdited;
   final Map<String, dynamic>? planSlot;

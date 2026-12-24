@@ -97,6 +97,9 @@ PODS:
     - FlutterMacOS
   - flutter_web_auth_2 (3.0.0):
     - Flutter
+  - flutter_webrtc (1.8.0):
+    - Flutter
+    - WebRTC-SDK (= 150.7871.09)
   - freerasp (1.0.0):
     - Flutter
   - GoogleAdsOnDeviceConversion (3.6.1):
@@ -208,6 +211,7 @@ PODS:
   - video_player_avfoundation (0.0.1):
     - Flutter
     - FlutterMacOS
+  - WebRTC-SDK (150.7871.09)
   - workmanager_apple (0.0.1):
     - Flutter
 
@@ -222,6 +226,7 @@ DEPENDENCIES:
   - flutter_native_splash (from `.symlinks/plugins/flutter_native_splash/ios`)
   - flutter_secure_storage_darwin (from `.symlinks/plugins/flutter_secure_storage_darwin/darwin`)
   - flutter_web_auth_2 (from `.symlinks/plugins/flutter_web_auth_2/ios`)
+  - flutter_webrtc (from `.symlinks/plugins/flutter_webrtc/ios`)
   - freerasp (from `.symlinks/plugins/freerasp/ios`)
   - image_picker_ios (from `.symlinks/plugins/image_picker_ios/ios`)
   - integration_test (from `.symlinks/plugins/integration_test/ios`)
@@ -263,6 +268,7 @@ SPEC REPOS:
     - razorpay-pod
     - ScreenProtectorKit
     - SQLCipher
+    - WebRTC-SDK
 
 EXTERNAL SOURCES:
   connectivity_plus:
@@ -285,6 +291,8 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/flutter_secure_storage_darwin/darwin"
   flutter_web_auth_2:
     :path: ".symlinks/plugins/flutter_web_auth_2/ios"
+  flutter_webrtc:
+    :path: ".symlinks/plugins/flutter_webrtc/ios"
   freerasp:
     :path: ".symlinks/plugins/freerasp/ios"
   image_picker_ios:
@@ -339,6 +347,7 @@ SPEC CHECKSUMS:
   flutter_native_splash: df59bb2e1421aa0282cb2e95618af4dcb0c56c29
   flutter_secure_storage_darwin: 557817588b80e60213cbecb573c45c76b788018d
   flutter_web_auth_2: 06d500582775790a0d4c323222fcb6d7990f9603
+  flutter_webrtc: 63ab40168d232b73cc97e9a9ffcd5b02205a5af9
   freerasp: bb827d80b926abcfb8f4ca4ff4557c2fe4a5ae21
   GoogleAdsOnDeviceConversion: e3b71da24ff4cf01cf520756ac1c2b93c07b86ff
   GoogleAppMeasurement: a6d37949071d456e9147dac6789c4342e0e7a8c5
@@ -364,6 +373,7 @@ SPEC CHECKSUMS:
   sqlcipher_flutter_libs: d1cde2d92cd9dbf09a77e460ea19412fac319d48
   url_launcher_ios: bb13df5870e8c4234ca12609d04010a21be43dfa
   video_player_avfoundation: e54d03b3b19f64f2c557354f72ce538387541ba6
+  WebRTC-SDK: 53fc94fff62e3d9f523081b49476647bf185119b
   workmanager_apple: 7bac258335c310689a641e2d66e88d4845d372e9
 
 PODFILE CHECKSUM: 04727bd67ae326b9203f509875116c1da752608a

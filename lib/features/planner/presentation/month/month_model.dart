@@ -487,6 +487,7 @@ int reviewFixes(MonthDay day, MonthState state) {
 
 /// The web's `IDEA_SOURCE_CHIP`.
 const Map<String, String> ideaSourceChip = <String, String>{
+  'audience_bank': 'For your readers',
   'story_this_week': 'This week’s story',
   'story_bank': 'From your stories',
   'experience': 'From your experience',
@@ -541,11 +542,18 @@ ImageKind? slotImageKindOf(PlanSlot slot) {
   return slot.imageKind;
 }
 
-/// "SLAY", "Project breakdown" — how the day's post is written.
+/// The week's story day (Wednesday): the one a story of the user's own
+/// belongs on. The web's `isStoryDay`.
+bool isStoryDay(PlanSlot? slot, int dayIndex) =>
+    (PostRole.parse(slot?.rawRole) ?? roleForDay(dayIndex)) == PostRole.story;
+
+/// "SLAY", "For readers", "Project breakdown" — how the day's post is written.
 String roleAndFormat(MonthDay day) {
   final PlanSlot? slot = day.slot;
-  if (slot == null) return 'SLAY';
-  if (slot.isSlay) return 'SLAY';
+  if (slot == null) {
+    return isStoryDay(null, day.slotIndex) ? 'SLAY' : 'For readers';
+  }
+  if (slot.isSlay) return slot.isForReaders ? 'For readers' : 'SLAY';
   final PostFormatInfo? f = slotFormatOf(slot);
   if (f != null) return f.name;
   if (slot.role != null) return '';

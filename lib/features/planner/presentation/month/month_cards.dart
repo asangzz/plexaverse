@@ -323,20 +323,32 @@ class MonthPostCard extends ConsumerWidget {
           title: 'Planned with its week',
           body:
               'Plexa plans this week on ${dayMonth(planDay(day.week))}, from '
-              'the stories you add that week. Its posts are written once it '
-              'is planned.',
+              'topics that help your readers and the stories you add that '
+              'week. Its posts are written once it is planned.',
         ),
-        MonthState.planned when askStory => const DashedNote(
-          glyph: MonthGlyphs.spark,
-          title: 'No story this week',
-          body:
-              'Plexa writes it from your field and experience. Nothing is '
-              'made up. Add a story in Write for a stronger post.',
-        ),
+        MonthState.planned when askStory =>
+          isStoryDay(slot, day.slotIndex)
+              ? const DashedNote(
+                  glyph: MonthGlyphs.spark,
+                  title: 'No story this week',
+                  body:
+                      'Plexa writes it from your field and experience. Nothing '
+                      'is made up. Add a story in Write for a stronger post.',
+                )
+              : const DashedNote(
+                  glyph: MonthGlyphs.spark,
+                  title: 'From your field',
+                  body:
+                      'Plexa writes something useful to your readers from your '
+                      'field and experience. Nothing is made up.',
+                ),
         MonthState.planned when slot != null => DashedNote(
           glyph: MonthGlyphs.spark,
           title: slot.title.isEmpty ? 'Not written yet' : slot.title,
-          body: slay
+          body: slay && slot.isForReaders
+              ? 'Written for your readers: their problem, what helps, one '
+                    'step to take, and a question.'
+              : slay
               ? 'Written in SLAY: your story, its lesson, one step to take, '
                     'and a question for your readers.'
                     '${slot.ideaLabel == null ? '' : ' From: ${slot.ideaLabel}'}'
@@ -910,14 +922,19 @@ class _PostActions extends StatelessWidget {
     );
 
     if (state == MonthState.planned) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      // One line, as on the web; two only when it is too narrow for both
+      // (large text). Each keeps its own width.
+      return Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        runSpacing: 8,
         children: <Widget>[
-          details,
-          CardButton(
-            label: 'Write the post',
-            glyph: MonthGlyphs.spark,
-            onPressed: onWrite,
+          IntrinsicWidth(child: details),
+          IntrinsicWidth(
+            child: CardButton(
+              label: 'Write the post',
+              glyph: MonthGlyphs.spark,
+              onPressed: onWrite,
+            ),
           ),
         ],
       );

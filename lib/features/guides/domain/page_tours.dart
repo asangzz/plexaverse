@@ -91,9 +91,9 @@ const List<PageTour> pageTours = <PageTour>[
       TourStep(
         title: 'Your week, planned',
         body:
-            'Three posts a week, on Monday, Wednesday and Friday, each from '
-            'something that really happened to you. Thursday is your '
-            'newsletter; Tuesday and the weekend are rest.',
+            'Three posts a week, on Monday, Wednesday and Friday. Most help '
+            'your readers; one is your own story when you have one. Thursday '
+            'is your newsletter; Tuesday and the weekend are rest.',
       ),
       TourStep(
         anchors: <String>['planner-setup'],

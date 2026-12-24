@@ -1,6 +1,7 @@
 /// The chat Write screen's rules — a port of the web's
-/// `components/create/chat/write-chat-model.ts`, `lib/slay.ts`'s SLAY check
-/// and `components/create/ai-written.ts`. Pure, so each is tested on its own.
+/// `components/create/chat/write-chat-model.ts`, `lib/slay.ts`'s SLAY check,
+/// `lib/audience-brief.ts`'s check of a post for the reader and
+/// `components/create/ai-written.ts`. Pure, so each is tested on its own.
 library;
 
 import 'write_chat_models.dart';
@@ -52,6 +53,40 @@ const List<SlayStep> slaySteps = <SlayStep>[
   ),
 ];
 
+/// What a post for the reader is made of (the web's `AUDIENCE_PARTS`).
+const List<SlayStep> audienceSteps = <SlayStep>[
+  SlayStep(
+    'problem',
+    'P',
+    'Problem',
+    "Line 1 is the reader's problem or question.",
+  ),
+  SlayStep(
+    'useful',
+    'U',
+    'Useful',
+    'What the reader can do, understand or decide with it.',
+  ),
+  SlayStep('step', 'S', 'Step', 'One thing to do today.'),
+  SlayStep(
+    'question',
+    'Q',
+    'Question',
+    "A question about the reader's own experience, as the last line.",
+  ),
+];
+
+/// The draft's four tags and whether the text has each now: SLAY for the
+/// user's own story, else Problem · Useful · Step · Question.
+List<(SlayStep, bool)> draftTags(String text, PostStyle style) {
+  final bool slay = style == PostStyle.slay;
+  final Map<String, bool> has = slay ? localSlay(text) : audienceParts(text);
+  return <(SlayStep, bool)>[
+    for (final SlayStep s in slay ? slaySteps : audienceSteps)
+      (s, has[s.key] ?? false),
+  ];
+}
+
 final RegExp _timeFrame = RegExp(
   r"\b(yesterday|today|tonight|this (?:morning|week|month|year|quarter)|last (?:night|week|month|year|quarter|monday|tuesday|wednesday|thursday|friday|saturday|sunday|sprint)|(?:a|one|two|three|four|five|six|\d+) (?:days?|weeks?|months?|years?) (?:ago|in|later|into)|(?:on|every|by|until) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|in (?:january|february|march|april|may|june|july|august|september|october|november|december)|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{4}|in (?:19|20)\d{2}|(?:19|20)\d{2}|my first (?:day|week|month|job|year)|when i (?:was|started|joined|left|moved)|(?:in|on|by|over) (?:one|an?|that|a single) (?:afternoon|morning|evening|night|weekend|day|week)|(?:day|week|month|year) (?:one|two|three|\d+))\b",
   caseSensitive: false,
@@ -86,12 +121,7 @@ final RegExp _endsWithQuestion = RegExp(
 /// The SLAY parts a text has now — the server's own rule (lib/slay.ts
 /// `slayParts`), so a hand edit updates the tags as it is typed.
 Map<String, bool> localSlay(String text) {
-  final List<String> lines = text
-      .replaceAll(RegExp(r'\r\n?'), '\n')
-      .split('\n')
-      .map((String l) => l.trim())
-      .where((String l) => l.isNotEmpty)
-      .toList();
+  final List<String> lines = _bodyLines(text);
   final bool question =
       lines.isNotEmpty && _endsWithQuestion.hasMatch(lines.last);
   if (lines.isEmpty) {
@@ -109,14 +139,42 @@ Map<String, bool> localSlay(String text) {
       _concreteFigure.hasMatch(joined) ||
       _spelledFigure.hasMatch(joined);
   final bool lesson = _lesson.hasMatch(joined);
-  final bool action =
-      _actionPhrase.hasMatch(joined) ||
-      body.any((String l) => _imperativeStart.hasMatch(l));
   return <String, bool>{
     'story': story,
     'lesson': lesson,
-    'actionable': action,
+    'actionable': _hasActionStep(body),
     'you': question,
+  };
+}
+
+List<String> _bodyLines(String text) => text
+    .replaceAll(RegExp(r'\r\n?'), '\n')
+    .split('\n')
+    .map((String l) => l.trim())
+    .where((String l) => l.isNotEmpty)
+    .toList();
+
+/// Does one of these lines give the reader something to do?
+bool _hasActionStep(List<String> lines) =>
+    _actionPhrase.hasMatch(lines.join('\n')) ||
+    lines.any((String l) => _imperativeStart.hasMatch(l));
+
+/// "I/O" and "i.e." are not the author.
+final RegExp _opensOnSelf = RegExp(
+  r"^(?:i(?![/.]\w)|i['’](?:m|ve|d|ll)|my|me|we|we['’](?:re|ve|d|ll)|our)\b",
+  caseSensitive: false,
+);
+
+/// The parts a post for the reader has now — the server's own rule
+/// (lib/audience-brief.ts `audienceParts`).
+Map<String, bool> audienceParts(String text) {
+  final List<String> lines = _bodyLines(text);
+  return <String, bool>{
+    'problem': lines.isNotEmpty && !_opensOnSelf.hasMatch(lines.first),
+    'useful': lines.length >= 5,
+    'step':
+        lines.isNotEmpty && _hasActionStep(lines.sublist(0, lines.length - 1)),
+    'question': lines.isNotEmpty && _endsWithQuestion.hasMatch(lines.last),
   };
 }
 
@@ -236,7 +294,29 @@ String planLine(WritePlannedDay planned) {
       : '';
   return planned.idea != null
       ? 'Your plan for ${planned.weekday} is “${planned.idea!.label}”$shape. Shall I write it, or would you like a different topic?'
-      : '${planned.weekday} has no story planned, so I’d write it from your field and experience$shape. Shall I, or would you like a different topic?';
+      : 'For ${planned.weekday} I’d write something useful to your readers, from your field and experience$shape. Shall I, or would you like a different topic?';
+}
+
+/// The planner slot a saved chat post goes on (`POST /posts` `planSlot`). A
+/// post from the user's own words is on its day as their story; one from their
+/// field names no idea, and the day drops the topic it was planned with (the
+/// web's `planSlotOf`).
+Map<String, dynamic> planSlotOf(Map<String, dynamic> day, WriteDraft? draft) {
+  final WriteIdea? idea =
+      draft?.idea ??
+      (draft?.style == PostStyle.slay
+          ? WriteIdea(
+              key: 'own_words',
+              source: IdeaSource.storyThisWeek,
+              label: (draft!.posterTitle ?? '').trim().isEmpty
+                  ? 'Your story'
+                  : draft.posterTitle!.trim(),
+            )
+          : null);
+  return <String, dynamic>{
+    ...day,
+    if (idea != null) 'idea': idea.toPlanSlotIdea(),
+  };
 }
 
 const List<String> _weekdays = <String>[

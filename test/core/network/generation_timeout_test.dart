@@ -88,6 +88,10 @@ void main() {
         '/contest/tasks/comment',
         '/contest/tasks/connect',
         '/placement/writing',
+        '/write/draft',
+        '/write/rewrite',
+        '/write/shape',
+        '/structures/steal',
       ]) {
         expect(
           through(path).receiveTimeout,

@@ -233,7 +233,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
-    expect(find.text('No story this week'), findsOneWidget);
+    // Monday is not the story day: it is written for the reader.
+    expect(find.text('From your field'), findsOneWidget);
+    expect(find.text('No story this week'), findsNothing);
+    expect(find.textContaining('SLAY post'), findsNothing);
     await tester.tap(find.text('Write it for me'));
     await tester.pumpAndSettle();
 

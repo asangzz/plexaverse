@@ -63,6 +63,69 @@ void main() {
     });
   });
 
+  group('how a pool day is written', () {
+    PlanSlot slot(Map<String, dynamic>? idea) =>
+        PlanSlot.fromJson(<String, dynamic>{
+          'day': 'Monday',
+          'kind': 'post',
+          'writtenAs': 'slay',
+          'idea': idea,
+        });
+    MonthDay on(int index, PlanSlot? s) {
+      final MonthWeek w = monthWeeks(december, anchor)[2];
+      return MonthDay(
+        week: w,
+        slotIndex: index,
+        date: w.dates[index],
+        kind: MonthDayKind.post,
+        slot: s,
+        plan: null,
+      );
+    }
+
+    test('a bank topic is for readers, under any source the server sends', () {
+      for (final String source in <String>['structure', 'audience_bank']) {
+        final PlanSlot s = slot(<String, dynamic>{
+          'key': 'bank:t1',
+          'source': source,
+          'label': 'When a chart needs no legend',
+        });
+        expect(s.ideaSource, 'audience_bank');
+        expect(ideaSourceChip[s.ideaSource], 'For your readers');
+        expect(roleAndFormat(on(0, s)), 'For readers');
+      }
+    });
+
+    test('the user’s own story is SLAY; their field is for readers', () {
+      final PlanSlot story = slot(<String, dynamic>{
+        'key': 'substance:1',
+        'source': 'story_bank',
+        'label': 'The slow report',
+      });
+      expect(roleAndFormat(on(2, story)), 'SLAY');
+      expect(roleAndFormat(on(2, slot(null))), 'For readers');
+      expect(
+        roleAndFormat(
+          on(
+            0,
+            slot(<String, dynamic>{
+              'key': 'structure:1',
+              'source': 'structure',
+              'label': 'A shape',
+            }),
+          ),
+        ),
+        'For readers',
+      );
+    });
+
+    test('a week not planned yet: Wednesday is the story day', () {
+      expect(roleAndFormat(on(0, null)), 'For readers');
+      expect(roleAndFormat(on(2, null)), 'SLAY');
+      expect(roleAndFormat(on(4, null)), 'For readers');
+    });
+  });
+
   group('a post day’s state', () {
     final MonthWeek week3 = monthWeeks(december, anchor)[2];
     WeekPlan plan(PlanSlot monday) => WeekPlan(
